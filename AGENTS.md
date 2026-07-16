@@ -74,7 +74,7 @@ on the **host running Docker** (see https://kind.sigs.k8s.io/docs/user/known-iss
 
 CI raises these limits automatically via the `.github/actions/bump-inotify` composite action.
 
-This should be done automatically when creating clusters with https://github.com/Kong/team-k8s/blob/13508f297d0b1ad9ea4dec301ecbcc1663d540b1/hack/colima_create_environment.sh#L26
+This must be done automatically when creating clusters with https://github.com/Kong/team-k8s/blob/13508f297d0b1ad9ea4dec301ecbcc1663d540b1/hack/colima_create_environment.sh#L26
 
 ### CRD Validation Tests
 
@@ -279,8 +279,11 @@ If you change CRDs in `config/crd/kong-operator/`, run `make verify.crd-breaking
    make verify.crd-breaking-changes
    ```
 
-6. **Update `CHANGELOG.md`.** Add an entry for every change that a user can see. See the Changelog section below.
-   Bugfix entries go under a `### Fixes` heading, not `### Fixed`. The `make lint.markdownlint` target enforces this.
+6. **Add a changelog fragment** - Do NOT edit `CHANGELOG.md` directly. PRs carry a
+   per-PR fragment at `changelog/unreleased/kong-operator/<PR>.yaml`. The changelog
+   bot scaffolds it from your Conventional Commit title. Edit it for richer prose.
+   Exempt with the `skip-changelog` label or a non-releasable type. `CHANGELOG.md`
+   is generated at release time via `make changelog`. See `changelog/README.md`.
 
 ### Verify Before Commit
 
