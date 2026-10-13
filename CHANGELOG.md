@@ -78,6 +78,12 @@
 
 ### Fixes
 
+- Konnect entities that resolve API authentication through a parent chain,
+  including Event Gateway policies and AI Gateway consumer credentials, no longer
+  get stuck terminating when an ancestor has already been deleted. Their cleanup
+  finalizer is now released during deletion if an ancestor no longer exists.
+  [#6080](https://github.com/Kong/kong-operator/pull/6080)
+  [#7172](https://github.com/Kong/kong-operator/pull/7172)
 - `KongPluginInstallation` retries a failed plugin image fetch with backoff,
   logs the error, and emits an event on the resource. Updating the referenced
   pull Secret now triggers a reconcile, so rotated credentials recover the
