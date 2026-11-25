@@ -92,6 +92,12 @@
   the same and its data planes no longer resync periodically.
   [#6945](https://github.com/Kong/kong-operator/pull/6945)
   [#6953](https://github.com/Kong/kong-operator/pull/6953)
+- The admission webhook no longer fails or wrongly rejects changes while
+  another `Gateway` is starting, for example `KongPlugin` changes failing with
+  `internal validation error`. It now validates against a Kong Gateway that
+  already received its configuration and license, instead of one still
+  waiting for its first sync.
+  [#6808](https://github.com/Kong/kong-operator/pull/6808)
 - `AIGatewayModelProvider`: a `gemini` provider with GCP workload identity
   federation now works. On-prem, the operator no longer drops the auth JSON
   and the AWS credentials from the rendered configuration. On Konnect, the
