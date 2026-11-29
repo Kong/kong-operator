@@ -146,8 +146,17 @@ func TestEventGatewayVirtualClusterConsumePolicyChainEmptyParentAndStaleClaims(t
 	recreated.SetGatewayID("gateway-id")
 	recreated.Status.Conditions = []metav1.Condition{envtest.ProgrammedCondition(recreated.Generation)}
 	require.NoError(t, cl.Status().Update(ctx, recreated))
+	// Programmed may still be true from before the VirtualCluster was deleted:
+	// wait for the recreated parent's Konnect ID to be reflected in the chain
+	// status before waiting for Programmed, so a stale condition cannot make the
+	// assertion below read the previous parent ID.
+	require.EventuallyWithT(t, func(ct *assert.CollectT) {
+		if !assert.NoError(ct, cl.Get(ctx, client.ObjectKeyFromObject(chain), chain)) {
+			return
+		}
+		assert.Equal(ct, "recreated-vc-id", chain.GetVirtualClusterID())
+	}, consts.WaitTime, consts.TickTime)
 	waitForConsumeChainCondition(t, cl, chain, "Programmed", metav1.ConditionTrue, "Programmed")
-	require.Equal(t, "recreated-vc-id", chain.GetVirtualClusterID())
 	require.Empty(t, chain.GetKonnectID())
 	assertNoChainWrites(t, remote, before)
 }
