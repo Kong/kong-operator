@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Unreleased](#unreleased)
 - [v2.4.0](#v240)
 - [v2.4.0-rapid.3.1](#v240-rapid31)
 - [v2.4.0-rapid.3.0](#v240-rapid30)
@@ -208,6 +209,13 @@
   `AIGatewayMCPServer` and `AIGatewayModel` is now sent to Konnect and on-prem
   AI Gateways. Before, the operator dropped it, and the 8 MiB default applied.
   [#6788](https://github.com/Kong/kong-operator/pull/6788)
+
+## [Unreleased]
+
+### Changed
+
+- Updated the default AI Gateway data plane image to `kong/kong-ai-gateway-dev:2.4.0-rc.1`.
+  [#6747](https://github.com/Kong/kong-operator/issues/6747)
 
 ## [v2.4.0]
 
