@@ -77,6 +77,9 @@ apiGroupVersions:
                     # empty list must reach the request to clear that default.
                     _omitZero: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayAuthStrategiesSDK
             fieldName: AIGatewayAuthStrategies
@@ -199,6 +202,9 @@ apiGroupVersions:
             resolvesTo: name
             reverseWatch: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayModelsSDK
             fieldName: AIGatewayModels
@@ -358,6 +364,9 @@ apiGroupVersions:
             resolvesTo: name
             reverseWatch: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayModelProvidersSDK
             fieldName: AIGatewayModelProviders
@@ -437,6 +446,9 @@ apiGroupVersions:
             resolvesTo: name
             supportCrossNamespaceReference: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayAgentsSDK
             fieldName: AIGatewayAgents
@@ -469,6 +481,9 @@ apiGroupVersions:
             kinds: [AIGatewayPolicy]
             resolvesTo: name
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayConsumersSDK
             fieldName: AIGatewayConsumers
@@ -493,6 +508,9 @@ apiGroupVersions:
             kinds: [AIGatewayPolicy]
             resolvesTo: name
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayConsumerGroupsSDK
             fieldName: AIGatewayConsumerGroups
@@ -887,6 +905,9 @@ apiGroupVersions:
                   certificates:
                     _description: *aigwMCPCertificateDescription
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayMCPServersSDK
             fieldName: AIGatewayMCPServers
@@ -972,6 +993,9 @@ apiGroupVersions:
             resolvesTo: name
             reverseWatch: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayPoliciesSDK
             fieldName: AIGatewayPolicies
@@ -1022,6 +1046,9 @@ apiGroupVersions:
                   _validations:
                     - "+kubebuilder:validation:XValidation:rule=\"self == oldSelf\",message=\"name is immutable\""
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayCustomPoliciesSDK
             fieldName: AIGatewayCustomPolicies
@@ -1051,6 +1078,9 @@ apiGroupVersions:
           - path: spec.apiSpec.cert
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayCACertificatesSDK
             fieldName: AIGatewayCACertificates
@@ -1080,6 +1110,9 @@ apiGroupVersions:
           - path: spec.apiSpec.keyAlt
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayCertificatesSDK
             fieldName: AIGatewayCertificates
@@ -1110,6 +1143,9 @@ apiGroupVersions:
             resolvesTo: name
             supportCrossNamespaceReference: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewaySNIsSDK
             fieldName: AIGatewaySNIs
@@ -1159,6 +1195,9 @@ apiGroupVersions:
           - path: spec.apiSpec.hcv.config.aws_iam.secretAccessKey
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayVaultsSDK
             fieldName: AIGatewayVaults
@@ -1230,6 +1269,9 @@ apiGroupVersions:
                   _validations:
                     - "+kubebuilder:validation:XValidation:rule=\"self == oldSelf\",message=\"name is immutable\""
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayDatastoresSDK
             fieldName: AIGatewayDatastores
@@ -1283,6 +1325,10 @@ apiGroupVersions:
   configuration.konghq.com/v1alpha1:
     categories:
       - kong
+    validation:
+      arrayConstraints: true
+      unicodePatterns: true
+      inlineSensitiveValueLength: true
     # Don't generate groupversion_info.go for this API group — it is hand-written.
     # zz_generated_groupversion_info.go (addKnownTypesGenerated) is still emitted.
     generateGroupVersionInfo: false
@@ -1301,6 +1347,19 @@ apiGroupVersions:
             # A stored object keeping its reference can still be updated, e.g. its
             # finalizer removed.
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.gatewayRef) || self.spec.gatewayRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.gatewayRef) && oldSelf.value().spec.gatewayRef == self.spec.gatewayRef)",message="spec.gatewayRef must use namespacedRef",fieldPath=".spec.gatewayRef",optionalOldSelf=true'
+          spec:
+            apiSpec:
+              name:
+                _validations:
+                  # Konnect's name rule, missing from the request schemas of
+                  # the OAS. TODO: drop once they declare it, see
+                  # https://github.com/Kong/platform-api/issues/3703.
+                  - '+kubebuilder:validation:Pattern=`^[\p{L}\p{N}][\p{L}\p{N} _\-\.:/+'']*[\p{L}\p{N}]$`'
+              certificate:
+                _validations:
+                  # Konnect refuses an empty certificate, which the OAS doesn't
+                  # declare.
+                  - '+kubebuilder:validation:XValidation:rule="!has(self.value) || self.value.size() >= 1",message="an inline value must not be empty"'
         dataSources:
           - path: spec.apiSpec.certificate
             type: Secret
@@ -1440,14 +1499,6 @@ apiGroupVersions:
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.spec.parentRef) || oldSelf.spec.parentRef.kind != 'OnPremEventGateway' || !has(oldSelf.status) || !has(oldSelf.status.createInputsHash) || !has(self.spec.parentRef) || self.spec.parentRef == oldSelf.spec.parentRef\",message=\"parentRef is immutable once the static key has been pushed: create a new EventGatewayStaticKey for the other gateway, or delete this one and create it again\",fieldPath=\".spec.parentRef\""
           spec:
             apiSpec:
-              name:
-                _validations:
-                  # Konnect's rule, which the OpenAPI spec doesn't declare
-                  # (checked against the API): letters (incl. non-ASCII) and
-                  # digits at both ends, spaces and _ . : / + ' - inside.
-                  # TODO: drop this once the OAS declares the pattern:
-                  # https://github.com/Kong/platform-api/issues/3703
-                  - '+kubebuilder:validation:Pattern=`^[\p{L}\p{N}][\p{L}\p{N} _.:/+''-]*[\p{L}\p{N}]$`'
               value:
                 # The OpenAPI description says plain text values are encrypted
                 # and never returned: that holds in Konnect, not for the CR.
@@ -1488,6 +1539,22 @@ apiGroupVersions:
             # A stored object keeping its reference can still be updated, e.g. its
             # finalizer removed.
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.gatewayRef) || self.spec.gatewayRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.gatewayRef) && oldSelf.value().spec.gatewayRef == self.spec.gatewayRef)",message="spec.gatewayRef must use namespacedRef",fieldPath=".spec.gatewayRef",optionalOldSelf=true'
+          spec:
+            apiSpec:
+              name:
+                _validations:
+                  # Konnect's name rule, missing from the request schemas of
+                  # the OAS. TODO: drop once they declare it, see
+                  # https://github.com/Kong/platform-api/issues/3703.
+                  - '+kubebuilder:validation:Pattern=`^[\p{L}\p{N}][\p{L}\p{N} _\-\.:/+'']*[\p{L}\p{N}]$`'
+              ports:
+                _validations:
+                  # controller-gen can't bound an integer-or-string item, so
+                  # the rule copies the OAS integer bounds. MaxItems is ours,
+                  # for the CEL cost budget. String ports aren't checked: a
+                  # pattern rule doesn't fit the budget.
+                  - "+kubebuilder:validation:MaxItems=64"
+                  - '+kubebuilder:validation:XValidation:rule="self.all(p, type(p) != int || (p >= 1 && p <= 65535))",message="an integer port must be between 1 and 65535"'
         ops:
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayListenersSDK
@@ -2095,6 +2162,9 @@ apiGroupVersions:
             fieldName: eventGatewayVirtualClusterRef
 
   konnect.konghq.com/v1alpha1:
+    # Only the KonnectEventGateway name has an x-unicode-pattern in this group.
+    validation:
+      unicodePatterns: true
     categories:
       - konnect
       - kong

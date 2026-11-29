@@ -58,6 +58,8 @@ type Config struct {
 	// Categories are kubebuilder resource categories applied to root CRD
 	// types via +kubebuilder:resource:categories=...
 	Categories []string
+	// Validation selects OAS validations emitted on top of the default ones.
+	Validation config.ValidationConfig
 	// SkipGetForUIDEntities is the set of entity names for which getForUID
 	// generation should be skipped (e.g. because a hand-written implementation
 	// already exists in an ops_<entity>_manual.go file).
@@ -2454,11 +2456,13 @@ func (g *Generator) generateSchemaTypes(refs map[string]bool, parsed *parser.Par
 					g.writeDedicatedSensitiveTypesForSchema(&body, elemTypeName)
 				}
 				body.WriteString(comment)
+				g.writeNamedTypeConstraintMarkers(&body, schema)
 				fmt.Fprintf(&body, "type %s []%s\n\n", goName, elemTypeName)
 
 			default:
 				// Generate based on the schema's actual type
 				body.WriteString(comment)
+				g.writeNamedTypeConstraintMarkers(&body, schema)
 				goType := schemaToGoType(schema)
 				if goType == "apiextensionsv1.JSON" {
 					// Alias, not a named type: a defined type does not inherit
@@ -2544,9 +2548,10 @@ func (g *Generator) writeSchemaTypeField(buf *strings.Builder, prop *parser.Prop
 	isSensitive := g.isSchemaFieldSensitiveLeaf(typeName, jsonFieldName)
 	// Ref-ified shared schema-type field: emitted as a slice of the generated ref
 	// struct, which carries its own item-level validation. Mirror generateCRDType:
-	// suppress OAS-derived item string markers, keep only required/optional and the
+	// suppress OAS-derived item string markers, keep required/optional, the
 	// array-level MaxItems bound (unbounded slices of CEL-validated structs can blow
-	// the per-CRD cost budget), and swap the element type for the ref struct.
+	// the per-CRD cost budget) and, with arrayConstraints on, the MinItems bound,
+	// and swap the element type for the ref struct.
 	refTypeName := g.schemaTypeRefFields()[typeName][jsonFieldName]
 
 	description := prop.Description
@@ -2566,16 +2571,22 @@ func (g *Generator) writeSchemaTypeField(buf *strings.Builder, prop *parser.Prop
 		if prop.Type == "array" && prop.MaxItems != nil {
 			fmt.Fprintf(buf, "\t// %s\n", markerValidationMaxItems(int(*prop.MaxItems)))
 		}
+		if prop.Type == "array" && prop.MinItems != nil && g.config.Validation.ArrayConstraints {
+			fmt.Fprintf(buf, "\t// %s\n", markerValidationMinItems(int(*prop.MinItems)))
+		}
 	case isSensitive:
 		// Sensitive leaf: emit only required/optional; SensitiveDataSource carries
 		// the shared validation for its inline value representation.
+		requiredness := markerOptional()
 		if prop.Required && !prop.Nullable {
-			fmt.Fprintf(buf, "\t// %s\n", markerRequired())
-		} else {
-			fmt.Fprintf(buf, "\t// %s\n", markerOptional())
+			requiredness = markerRequired()
+		}
+		tags := append([]string{requiredness}, inlineSensitiveValueTags(prop, g.config.Validation)...)
+		for _, tag := range applyValidationOverrides(tags, fieldCursor.Sub(jsonTagForProperty(prop))) {
+			fmt.Fprintf(buf, "\t// %s\n", tag)
 		}
 	default:
-		tags := KubebuilderTags(prop, fieldCursor)
+		tags := kubebuilderTagsWith(prop, fieldCursor, g.config.Validation)
 		if freeformObjectRef(g.parsed, prop) {
 			tags = append(tags, markerValidationTypeObject())
 		}
@@ -2773,6 +2784,40 @@ func (g *Generator) writeNestedInlineTypes(buf *strings.Builder, props []*parser
 	}
 }
 
+// nestedInlineTypesHaveUnion reports whether writeNestedInlineTypes emits a
+// union type for props. It walks the same inline types with the same skip
+// rules, because an import that the file does not use also fails to compile.
+func (g *Generator) nestedInlineTypesHaveUnion(props []*parser.Property, entityName, parentTypeName string) bool {
+	inlineTypeHasUnion := func(nested []*parser.Property, typeName string) bool {
+		for _, p := range nested {
+			if !g.shouldSkipSchemaProperty(typeName, p) && len(p.OneOf) > 0 {
+				return true
+			}
+		}
+		return g.nestedInlineTypesHaveUnion(nested, entityName, typeName)
+	}
+
+	for _, prop := range props {
+		if g.shouldSkipSchemaProperty(parentTypeName, prop) {
+			continue
+		}
+		if prop.Type == "array" && prop.Items != nil && isInlineObjectWithProperties(prop.Items) {
+			if inlineTypeHasUnion(prop.Items.Properties, g.inlineTypeName(entityName, parentTypeName, prop.Name)) {
+				return true
+			}
+			continue
+		}
+		if prop.Items != nil && g.nestedInlineTypesHaveUnion([]*parser.Property{prop.Items}, entityName, parentTypeName) {
+			return true
+		}
+		if isInlineObjectWithProperties(prop) &&
+			inlineTypeHasUnion(prop.Properties, g.inlineTypeName(entityName, parentTypeName, prop.Name)) {
+			return true
+		}
+	}
+	return false
+}
+
 // isInlineObjectWithProperties returns true for object-typed properties whose
 // shape is declared inline (sub-properties present) rather than via a $ref or
 // a oneOf union. These need a generated Go struct definition because goType
@@ -2930,15 +2975,20 @@ func (g *Generator) generateCRDType(name string, schema *parser.Schema) (string,
 			if prop.Type == "array" && prop.MaxItems != nil {
 				tags = append(tags, markerValidationMaxItems(int(*prop.MaxItems)))
 			}
+			if prop.Type == "array" && prop.MinItems != nil && g.config.Validation.ArrayConstraints {
+				tags = append(tags, markerValidationMinItems(int(*prop.MinItems)))
+			}
 			return applyValidationOverrides(tags, apiSpecCursor.Sub(jsonName(prop.Name)))
 		}
 		if g.isEntityAPISpecFieldSensitiveLeaf(entityName, jsonName(prop.Name)) {
+			requiredness := markerOptional()
 			if prop.Required && !prop.Nullable {
-				return []string{markerRequired()}
+				requiredness = markerRequired()
 			}
-			return []string{markerOptional()}
+			tags := append([]string{requiredness}, inlineSensitiveValueTags(prop, g.config.Validation)...)
+			return applyValidationOverrides(tags, apiSpecCursor.Sub(jsonName(prop.Name)))
 		}
-		return KubebuilderTags(prop, apiSpecCursor)
+		return kubebuilderTagsWith(prop, apiSpecCursor, g.config.Validation)
 	}
 
 	// In the CRD APISpec, property-level oneOf types are rendered as a pointer
@@ -3095,6 +3145,11 @@ func (g *Generator) generateCRDType(name string, schema *parser.Schema) (string,
 				break
 			}
 		}
+	}
+	if !hasUnionTypes {
+		// writeNestedInlineTypes also emits unions found inside inline objects
+		// (e.g. AIGatewayAgent config.balancer) into this file.
+		hasUnionTypes = g.nestedInlineTypesHaveUnion(schema.Properties, entityName, entityName+"APISpec")
 	}
 
 	// When ParentRef is configured, suppress the OpenAPI-derived spec ref field
@@ -4066,7 +4121,7 @@ func (g *Generator) generateUnionType(prop *parser.Property, typeNamePrefix stri
 	typeName := generatedUnionTypeName(prop, typeNamePrefix)
 	variants := g.buildUnionVariants(prop, typeName)
 	g.applyFlattenedVariantRefTypes(typeName, variants)
-	return emitDiscriminatedUnionCode(typeName, prop.Name, unionDiscriminatorJSONName(prop), variants)
+	return emitDiscriminatedUnionCode(typeName, prop.Name, unionDiscriminatorJSONName(prop), variants, g.config.Validation)
 }
 
 // applyFlattenedVariantRefTypes swaps a flattened variant's OAS-derived type
@@ -4546,7 +4601,7 @@ func emitUnionTests(pkgName string, unionSpecs []unionFieldSpec, wrapperSpecs []
 //   - Custom MarshalJSON/UnmarshalJSON that produce/consume a nested JSON object
 //     {"<discriminator>":"<disc>","<disc>":{...variant fields...}} matching the CRD schema and
 //     K8s/etcd wire format.
-func emitDiscriminatedUnionCode(typeName, propName, discriminatorJSONName string, variants []unionVariant) string {
+func emitDiscriminatedUnionCode(typeName, propName, discriminatorJSONName string, variants []unionVariant, validation config.ValidationConfig) string {
 	discriminatorFieldName := fixInitialisms(goFieldName(discriminatorJSONName))
 
 	discValues := make([]string, 0, len(variants))
@@ -4597,7 +4652,7 @@ func emitDiscriminatedUnionCode(typeName, propName, discriminatorJSONName string
 			inner.Required = false
 			buf.WriteString(formatComment(inner.Description))
 			buf.WriteString("\n\t//\n")
-			for _, tag := range KubebuilderTags(&inner, nil) {
+			for _, tag := range kubebuilderTagsWith(&inner, nil, validation) {
 				fmt.Fprintf(&buf, "\t// %s\n", tag)
 			}
 			ptr := "*"
@@ -4879,7 +4934,7 @@ func anonymousUnionVariantTypeName(unionTypeName, fieldName string) string {
 // the variant list from the schema's DiscriminatorMapping.
 func (g *Generator) emitDiscriminatedUnionType(goName string, schema *parser.Schema) string {
 	variants := g.buildUnionVariants(buildRootUnionProperty(schema), goName)
-	return emitDiscriminatedUnionCode(goName, goName, unionDiscriminatorJSONName(buildRootUnionProperty(schema)), variants)
+	return emitDiscriminatedUnionCode(goName, goName, unionDiscriminatorJSONName(buildRootUnionProperty(schema)), variants, g.config.Validation)
 }
 
 // emitAnyOfUnionType emits Go source for a ROOT-LEVEL anyOf schema without a
