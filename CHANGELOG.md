@@ -89,6 +89,12 @@
 
 ### Fixes
 
+- Deleting a Konnect entity whose `controlPlaneRef` was never resolved, for
+  example one that references a Control Plane Group or a Control Plane that was
+  never programmed, no longer hangs on the `gateway.konghq.com/konnect-cleanup`
+  finalizer.
+  [#6755](https://github.com/Kong/kong-operator/pull/6755)
+  [#7180](https://github.com/Kong/kong-operator/pull/7180)
 - The operator now retries removing the `gateway-operator.konghq.com/wait-for-owner`
   finalizer from DataPlane-owned resources when the object was modified
   concurrently, instead of failing the reconcile with a conflict error.
