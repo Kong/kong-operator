@@ -1405,21 +1405,23 @@ spec:
   webhookdefinitions:
     - admissionReviewVersions:
         - v1
+      containerPort: 443
       conversionCRDs:
         - controlplanes.gateway-operator.konghq.com
         - gatewayconfigurations.gateway-operator.konghq.com
         - konnectgatewaycontrolplanes.konnect.konghq.com
       deploymentName: controller-manager
+      generateName: conversion.gateway-operator.konghq.com
+      sideEffects: None
+      targetPort: 9443
       type: ConversionWebhook
       webhookPath: /convert
-      webhookService:
-        name: gateway-operator-webhook-service
-        namespace: placeholder
-        port: 443
     - admissionReviewVersions:
         - v1
+      containerPort: 5443
       deploymentName: controller-manager
       failurePolicy: Fail
+      generateName: gwapi.validations.kong.konghq.com
       matchPolicy: Equivalent
       rules:
         - apiGroups:
@@ -1434,6 +1436,19 @@ spec:
           resources:
             - gateways
             - httproutes
+      sideEffects: None
+      targetPort: 5443
+      timeoutSeconds: 10
+      type: ValidatingAdmissionWebhook
+      webhookPath: /
+    - admissionReviewVersions:
+        - v1
+      containerPort: 5443
+      deploymentName: controller-manager
+      failurePolicy: Fail
+      generateName: kong.validations.kong.konghq.com
+      matchPolicy: Equivalent
+      rules:
         - apiGroups:
             - configuration.konghq.com
           apiVersions:
@@ -1448,6 +1463,19 @@ spec:
             - kongclusterplugins
             - kongvaults
             - kongcustomentities
+      sideEffects: None
+      targetPort: 5443
+      timeoutSeconds: 10
+      type: ValidatingAdmissionWebhook
+      webhookPath: /
+    - admissionReviewVersions:
+        - v1
+      containerPort: 5443
+      deploymentName: controller-manager
+      failurePolicy: Fail
+      generateName: networking.validations.kong.konghq.com
+      matchPolicy: Equivalent
+      rules:
         - apiGroups:
             - networking.k8s.io
           apiVersions:
@@ -1457,6 +1485,22 @@ spec:
             - UPDATE
           resources:
             - ingresses
+      sideEffects: None
+      targetPort: 5443
+      timeoutSeconds: 10
+      type: ValidatingAdmissionWebhook
+      webhookPath: /
+    - admissionReviewVersions:
+        - v1
+      containerPort: 5443
+      deploymentName: controller-manager
+      failurePolicy: Fail
+      generateName: secrets.validations.kong.konghq.com
+      matchPolicy: Equivalent
+      objectSelector:
+        matchLabels:
+          konghq.com/secret: "true"
+      rules:
         - apiGroups:
             - ""
           apiVersions:
@@ -1467,10 +1511,7 @@ spec:
           resources:
             - secrets
       sideEffects: None
+      targetPort: 5443
       timeoutSeconds: 10
       type: ValidatingAdmissionWebhook
       webhookPath: /
-      webhookService:
-        name: gateway-operator-webhook-service
-        namespace: placeholder
-        port: 5443

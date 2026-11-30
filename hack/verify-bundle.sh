@@ -51,12 +51,29 @@ else
 	done
 fi
 
-# Both webhook definitions must be present: the conversion webhook with the
-# three conversion CRDs, and the validating webhook.
-[ "$("$YQ" '.spec.webhookdefinitions | length' "$CSV")" = "2" ] ||
-	fail "expected 2 webhookdefinitions; operator-sdk drops them silently"
+# All webhook definitions must be present: the conversion webhook with the
+# three conversion CRDs, and the four validating webhooks.
+[ "$("$YQ" '.spec.webhookdefinitions | length' "$CSV")" = "5" ] ||
+	fail "expected 5 webhookdefinitions; operator-sdk drops them silently"
 [ "$("$YQ" '[.spec.webhookdefinitions[] | select(.type == "ConversionWebhook")][0].conversionCRDs | length' "$CSV")" = "3" ] ||
 	fail "the conversion webhookdefinition must list the 3 conversion CRDs"
+
+# The API server rejects a CSV without the fields that the OLM schema
+# requires. Without containerPort and targetPort, OLM sends the traffic to
+# port 443 of the pod, where no webhook server listens.
+missing="$("$YQ" -r '.spec.webhookdefinitions[] | select(
+	(.generateName // "") == "" or (.sideEffects // "") == "" or
+	(.admissionReviewVersions // [] | length) == 0 or
+	(.containerPort // 0) == 0 or (.targetPort // 0) == 0
+	) | (.generateName // .type)' "$CSV")"
+[ -z "$missing" ] ||
+	fail "webhookdefinitions without generateName, sideEffects, admissionReviewVersions, containerPort or targetPort: $(echo "$missing" | tr '\n' ' ')"
+[ "$("$YQ" '[.spec.webhookdefinitions[] | select(has("webhookService"))] | length' "$CSV")" = "0" ] ||
+	fail "webhookService is not an OLM field; use containerPort and targetPort"
+[ "$("$YQ" '[.spec.webhookdefinitions[] | select(.type == "ConversionWebhook")][0].targetPort' "$CSV")" = "9443" ] ||
+	fail "the conversion webhookdefinition must target port 9443"
+[ "$("$YQ" '[.spec.webhookdefinitions[] | select(.type == "ValidatingAdmissionWebhook") | .targetPort] | unique | .[]' "$CSV")" = "5443" ] ||
+	fail "the validating webhookdefinitions must target port 5443"
 
 # No CRD in the bundle may carry a conversion webhook section: OLM adds it
 # from the CSV webhookdefinitions.
