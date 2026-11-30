@@ -44,7 +44,39 @@ env:
   MISE_DEBUG: 1
 
 jobs:
+  # Build the suite matrix here instead of using the input as-is so
+  # Konnect-dependent suites can be dropped with one switch.
+  #
+  # The real Konnect environment is currently unavailable. Konnect tests stay
+  # disabled until the repository variable KONNECT_TESTS_ENABLED is set to
+  # "true" (Settings -> Secrets and variables -> Actions -> Variables).
+  # Envtest and CRD validation "konnect" tests use mocks and are not affected.
+  prepare-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.suites.outputs.suites }}
+    steps:
+      - id: suites
+        env:
+          KONNECT_TESTS_ENABLED: ${{ vars.KONNECT_TESTS_ENABLED }}
+          SUITES: ${{ inputs.suites }}
+        run: |
+          suites="$(jq -c '.' <<< "$SUITES")"
+          if [[ "$KONNECT_TESTS_ENABLED" != "true" ]]; then
+            # These suites make real Konnect API calls. The on-prem suites
+            # (onpremaigateway, onpremeventgateway, eventgateway-cross-namespace
+            # with the gateway=onprem selector, gwadmin, conversion-webhook) and
+            # the on-prem gateway tests keep running.
+            suites="$(jq -c 'map(select(
+              (.suite as $suite
+               | ["konnect", "konnect-private", "hybridgateway", "aigateway", "eventgateway"] | index($suite) | not)
+              and (.suite != "eventgateway-cross-namespace-konnect")
+            ))' <<< "$suites")"
+          fi
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
+
   e2e-tests-chainsaw:
+    needs: prepare-matrix
     timeout-minutes: ${{ fromJSON(vars.GHA_EXTENDED_TIMEOUT_MINUTES || 30) }}
     runs-on: ubuntu-latest
     name: ${{ matrix.suite }}${{ matrix.ip_family && format(' {0}', matrix.ip_family) || '' }} - ${{ inputs.node_image_version }}
@@ -53,11 +85,12 @@ jobs:
       TAG: e2e-${{ github.sha }}
       CLUSTER_NAME: e2e-chainsaw
       TEST_ID: ${{ github.run_id }}
+      CHAINSAW_CONFIG: test/e2e/chainsaw/.chainsaw.yaml
       GW_ADMIN_LICENSE_REQUIRED: ${{ (matrix.suite == 'gwadmin' || matrix.suite == 'onpremeventgateway' || matrix.suite == 'eventgateway-cross-namespace-onprem') && 'true' || 'false' }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.suites) }}
+        include: ${{ fromJSON(needs.prepare-matrix.outputs.suites) }}
     steps:
     - name: Harden Runner
       uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -184,6 +217,27 @@ jobs:
         GW_ADMIN_LICENSE_FILE: ${{ steps.gwadmin-license.outputs.license-file }}
       run: make test.e2e.chainsaw.prereq DIRNAME="$DIRNAME"
 
+    - name: Exclude Konnect-only tests
+      # Some on-prem suites also contain a few tests that make real Konnect API
+      # calls. Skip only those tests, keeping the on-prem tests running.
+      if: ${{ vars.KONNECT_TESTS_ENABLED != 'true' && (matrix.suite == 'gateway' || matrix.suite == 'conversion-webhook') }}
+      env:
+        SUITE: ${{ matrix.suite }}
+      run: |
+        case "$SUITE" in
+          gateway)
+            REGEX="chainsaw/test/e2e/chainsaw/gateway/(gateway-konnect-dynamic-naming|gateway-konnect-static-naming-cross-namespace)"
+            ;;
+          conversion-webhook)
+            REGEX="chainsaw/test/e2e/chainsaw/conversion-webhook/konnect-gateway-controlplane"
+            ;;
+        esac
+        CONFIG="$RUNNER_TEMP/chainsaw-no-konnect.yaml"
+        cp test/e2e/chainsaw/.chainsaw.yaml "$CONFIG"
+        export REGEX
+        yq -i '.spec.excludeTestRegex = strenv(REGEX)' "$CONFIG"
+        echo "CHAINSAW_CONFIG=$CONFIG" >> "$GITHUB_ENV"
+
     - name: run chainsaw e2e tests
       id: chainsaw-tests
       env:
@@ -192,7 +246,6 @@ jobs:
         TEST_ID: ${{ env.TEST_ID }}
         AIGW_DP_IMAGE: ${{ inputs.aigw-dp-image }}
         CHAINSAW_TEST_DIR: test/e2e/chainsaw/${{ matrix.dir || matrix.suite }}
-        CHAINSAW_CONFIG: test/e2e/chainsaw/.chainsaw.yaml
         CHAINSAW_SELECTOR: ${{ matrix.selector }}
         EXPECTED_DEFAULT_STREAM_LISTEN: ${{ matrix.ip_family == 'ipv6' && '[::]:8899 ssl reuseport' || '0.0.0.0:8899 ssl reuseport' }}
         GW_ADMIN_LICENSE_FILE: ${{ steps.gwadmin-license.outputs.license-file }}

@@ -30,32 +30,58 @@ env:
   MISE_DEBUG: 1
 
 jobs:
+  # Build the test matrix here instead of hard-coding it on the test job so
+  # Konnect-dependent legs can be dropped with one switch.
+  #
+  # The real Konnect environment is currently unavailable. Konnect tests stay
+  # disabled until the repository variable KONNECT_TESTS_ENABLED is set to
+  # "true" (Settings -> Secrets and variables -> Actions -> Variables).
+  # Envtest and CRD validation "konnect" tests use mocks and are not affected.
+  prepare-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.matrix.outputs.include }}
+    steps:
+      - id: matrix
+        env:
+          KONNECT_TESTS_ENABLED: ${{ vars.KONNECT_TESTS_ENABLED }}
+        run: |
+          include="$(yq -o=json -I=0 '.include' <<'EOF'
+          include:
+            - suite: ko
+            - suite: ko
+              ip_family: ipv6
+            - suite: konnect
+            - suite: kic
+              kong-variant: enterprise
+            - suite: kic
+              kong-variant: oss
+            - suite: ko-isolated
+              kong-variant: enterprise
+            - suite: ko-isolated
+              kong-variant: oss
+            - suite: bluegreen
+            - suite: bluegreen
+              ip_family: ipv6
+            - suite: validatingwebhook
+              router_flavor: traditional_compatible
+            - suite: validatingwebhook
+              router_flavor: expressions
+          EOF
+          )"
+          if [[ "$KONNECT_TESTS_ENABLED" != "true" ]]; then
+            include="$(jq -c 'map(select(.suite != "konnect"))' <<< "$include")"
+          fi
+          echo "include=$include" >> "$GITHUB_OUTPUT"
+
   integration-tests:
+    needs: prepare-matrix
     timeout-minutes: ${{ fromJSON(vars.GHA_EXTENDED_TIMEOUT_MINUTES || 60) }}
     runs-on: ubuntu-latest
     name: ${{ matrix.suite }}${{ matrix.kong-variant && format(' {0}', matrix.kong-variant) || '' }}${{ matrix.router_flavor && format(' {0}', matrix.router_flavor) || '' }}${{ matrix.ip_family && format(' {0}', matrix.ip_family) || '' }} - ${{ inputs.cluster_version }}
     strategy:
       matrix:
-        include:
-          - suite: ko
-          - suite: ko
-            ip_family: ipv6
-          - suite: konnect
-          - suite: kic
-            kong-variant: enterprise
-          - suite: kic
-            kong-variant: oss
-          - suite: ko-isolated
-            kong-variant: enterprise
-          - suite: ko-isolated
-            kong-variant: oss
-          - suite: bluegreen
-          - suite: bluegreen
-            ip_family: ipv6
-          - suite: validatingwebhook
-            router_flavor: traditional_compatible
-          - suite: validatingwebhook
-            router_flavor: expressions
+        include: ${{ fromJSON(needs.prepare-matrix.outputs.include) }}
     steps:
     - name: Harden Runner
       uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
@@ -172,8 +198,11 @@ jobs:
         KONG_PLUGIN_IMAGE_REGISTRY_CREDENTIALS: ${{ secrets.KONG_PLUGIN_IMAGE_REGISTRY_CREDENTIALS }}
         KONG_CONTROLLER_OUT: stdout
         GOTESTSUM_JUNITFILE: "integration-tests-${{ matrix.suite }}-${{ matrix.kong-variant }}-${{ matrix.router_flavor }}.xml"
-        KONG_TEST_KONNECT_ACCESS_TOKEN: ${{ secrets.KONG_TEST_KONNECT_ACCESS_TOKEN }}
-        KONG_TEST_KONNECT_SERVER_URL: us.api.konghq.tech
+        # Only the konnect suite uses these. Keeping them empty while Konnect is
+        # disabled also stops any accidentally added Konnect test from calling
+        # the real environment.
+        KONG_TEST_KONNECT_ACCESS_TOKEN: ${{ vars.KONNECT_TESTS_ENABLED == 'true' && secrets.KONG_TEST_KONNECT_ACCESS_TOKEN || '' }}
+        KONG_TEST_KONNECT_SERVER_URL: ${{ vars.KONNECT_TESTS_ENABLED == 'true' && 'us.api.konghq.tech' || '' }}
         KONG_LICENSE_DATA: ${{ steps.license.outputs.license }}
         KONG_CLUSTER_VERSION: ${{ inputs.cluster_version }}
         # This is needed for ktf to find latest releases of addons.
