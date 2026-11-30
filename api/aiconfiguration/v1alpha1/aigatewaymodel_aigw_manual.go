@@ -72,6 +72,7 @@ func (obj *AIGatewayModel) ToAIGWModel(ctx context.Context, cl client.Client) (*
 
 	var (
 		policies           []AIGatewayPolicyRef
+		datastores         []AIGatewayModelDatastoreNamespacedRef
 		targets            []AIGatewayTarget
 		access             AIGatewayModelAccess
 		embeddingsProvider string
@@ -82,6 +83,7 @@ func (obj *AIGatewayModel) ToAIGWModel(ctx context.Context, cl client.Client) (*
 			return nil, fmt.Errorf("AIGatewayModel %s/%s: spec.apiSpec.api is required for type api", obj.Namespace, obj.Name)
 		}
 		policies = spec.API.Policies
+		datastores = spec.API.Datastores
 		targets = spec.API.Targets
 		access = spec.API.Access
 		if b := spec.API.Config.Balancer; b != nil && b.Semantic != nil {
@@ -92,6 +94,7 @@ func (obj *AIGatewayModel) ToAIGWModel(ctx context.Context, cl client.Client) (*
 			return nil, fmt.Errorf("AIGatewayModel %s/%s: spec.apiSpec.model is required for type model", obj.Namespace, obj.Name)
 		}
 		policies = spec.Model.Policies
+		datastores = spec.Model.Datastores
 		targets = spec.Model.Targets
 		access = spec.Model.Access
 		if b := spec.Model.Config.Balancer; b != nil && b.Semantic != nil {
@@ -115,7 +118,7 @@ func (obj *AIGatewayModel) ToAIGWModel(ctx context.Context, cl client.Client) (*
 		return nil, fmt.Errorf("resolving AIGatewayModel %s/%s policies: %w", obj.Namespace, obj.Name, err)
 	}
 
-	if err := resolveDatastoreRefs(ctx, cl, obj.Namespace, AIGatewayModelRefsToAIGatewayDatastore(obj), &model.Datastores); err != nil {
+	if err := resolveModelDatastoreRefs(ctx, cl, obj.Namespace, datastores, &model.Datastores); err != nil {
 		return nil, fmt.Errorf("resolving AIGatewayModel %s/%s datastores: %w", obj.Namespace, obj.Name, err)
 	}
 
@@ -188,6 +191,36 @@ func (obj *AIGatewayModel) ToAIGWModel(ctx context.Context, cl client.Client) (*
 	}
 
 	return &model, nil
+}
+
+// resolveModelDatastoreRefs resolves the AIGatewayDatastores referenced by the selected config
+// variant's datastores to the datastores' entity names, keeping each reference's purpose, and
+// writes them into dst, the aigw model's `datastores` field.
+//
+// dst's element type is ai-deck-converter's ModelDatastoreRef, which aigw/doc.go does not alias,
+// so the refs are built as plain mappings and decoded into dst, as in resolveDatastoreRefs.
+func resolveModelDatastoreRefs[E any](ctx context.Context, cl client.Client, namespace string, refs []AIGatewayModelDatastoreNamespacedRef, dst *[]E) error {
+	if len(refs) == 0 {
+		return nil
+	}
+	items := make([]map[string]string, 0, len(refs))
+	for _, ref := range refs {
+		name, err := resolveEntityName[AIGatewayDatastore](ctx, cl, namespace, ref.Namespace, ref.Name)
+		if err != nil {
+			return err
+		}
+		item := map[string]string{"name": name}
+		// Unset, the purpose is left to the AI Gateway default (semantic-balancer).
+		if ref.Purpose != "" {
+			item["purpose"] = ref.Purpose
+		}
+		items = append(items, item)
+	}
+	data, err := yaml.Marshal(items)
+	if err != nil {
+		return err
+	}
+	return yaml.Unmarshal(data, dst)
 }
 
 // marshalAIGWPayload builds the snake_case JSON bytes for the selected config variant

@@ -1051,6 +1051,33 @@ func (obj *{{$.EntityName}}) {{.MethodName}}(ctx context.Context, cl client.Clie
 	}
 {{- else if .DirectScalarRef}}
 	payload["{{.SDKJSONFieldName}}"] = resolved{{.GoResolverName}}[0]
+{{- else if .ItemExtraFields}}
+{{- $ref := .}}
+	// Each item keeps its OAS object shape, with the resolved Konnect value
+	// under "{{.ItemObjectKey}}" and the reference's other item fields copied
+	// next to it.
+	refs{{.GoResolverName}} := {{.RefsExpr}}
+	if len(refs{{.GoResolverName}}) != len(resolved{{.GoResolverName}}) {
+		return nil, fmt.Errorf("resolving {{.Path}} references: resolved %d of %d references", len(resolved{{.GoResolverName}}), len(refs{{.GoResolverName}}))
+	}
+	wrapped{{.GoResolverName}} := make([]map[string]any, 0, len(resolved{{.GoResolverName}}))
+	for i, v := range resolved{{.GoResolverName}} {
+		item := map[string]any{"{{.ItemObjectKey}}": v}
+{{- range .ItemExtraFields}}
+{{- if .Pointer}}
+		if refs{{$ref.GoResolverName}}[i].{{.GoName}} != nil {
+			item["{{.PayloadKey}}"] = *refs{{$ref.GoResolverName}}[i].{{.GoName}}
+		}
+{{- else}}
+		if refs{{$ref.GoResolverName}}[i].{{.GoName}} != {{.Zero}} {
+			item["{{.PayloadKey}}"] = refs{{$ref.GoResolverName}}[i].{{.GoName}}
+		}
+{{- end}}
+{{- end}}
+		wrapped{{.GoResolverName}} = append(wrapped{{.GoResolverName}}, item)
+	}
+	// Always include the resolved list, including an explicit empty list.
+	payload["{{.SDKJSONFieldName}}"] = wrapped{{.GoResolverName}}
 {{- else if .ItemObjectKey}}
 	// Each item keeps its OAS object shape, with the resolved Konnect value
 	// under "{{.ItemObjectKey}}".
@@ -1945,10 +1972,36 @@ func (obj *{{$.EntityName}}) CrossNamespaceSiblingReferences() []CrossNamespaceR
 			return nil, fmt.Errorf("resolving {{.RefPath}} references: %w", err)
 		}
 {{- if $inj.ItemObjectKey}}
+{{- if $inj.ItemExtraFields}}
+{{- $v := .}}
+		// The reference's other item fields are copied next to the resolved
+		// value.
+		refs{{.ResolverName}} := {{$inj.RefsExpr}}
+		if len(refs{{.ResolverName}}) != len(resolved{{.ResolverName}}) {
+			return nil, fmt.Errorf("resolving {{.RefPath}} references: resolved %d of %d references", len(resolved{{.ResolverName}}), len(refs{{.ResolverName}}))
+		}
+		wrapped{{.ResolverName}} := make([]map[string]any, 0, len(resolved{{.ResolverName}}))
+		for i, v := range resolved{{.ResolverName}} {
+			item := map[string]any{"{{$inj.ItemObjectKey}}": v}
+{{- range $inj.ItemExtraFields}}
+{{- if .Pointer}}
+			if refs{{$v.ResolverName}}[i].{{.GoName}} != nil {
+				item["{{.PayloadKey}}"] = *refs{{$v.ResolverName}}[i].{{.GoName}}
+			}
+{{- else}}
+			if refs{{$v.ResolverName}}[i].{{.GoName}} != {{.Zero}} {
+				item["{{.PayloadKey}}"] = refs{{$v.ResolverName}}[i].{{.GoName}}
+			}
+{{- end}}
+{{- end}}
+			wrapped{{.ResolverName}} = append(wrapped{{.ResolverName}}, item)
+		}
+{{- else}}
 		wrapped{{.ResolverName}} := make([]map[string]string, 0, len(resolved{{.ResolverName}}))
 		for _, v := range resolved{{.ResolverName}} {
 			wrapped{{.ResolverName}} = append(wrapped{{.ResolverName}}, map[string]string{"{{$inj.ItemObjectKey}}": v})
 		}
+{{- end}}
 {{- if $inj.SkipEmpty}}
 		if len(wrapped{{.ResolverName}}) > 0 {
 			{{$inj.TargetVar}}["{{.LeafSDKKey}}"] = wrapped{{.ResolverName}}
@@ -4714,5 +4767,5 @@ type {{.TypeName}} struct {
 	//
 	// +optional
 {{end}}	Namespace string ` + "`" + `json:"namespace,omitempty"` + "`" + `
-}
+{{.ExtraFields}}}
 {{end}}`

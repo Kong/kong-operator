@@ -2787,7 +2787,7 @@ func resolveAIGatewayModelModelAccessAuthStrategies(ctx context.Context, cl clie
 
 // RefsAtAIGatewayModelAPIDatastores returns the references at spec.apiSpec.api.datastores,
 // or nil when any ancestor is unset.
-func RefsAtAIGatewayModelAPIDatastores(obj *AIGatewayModel) []AIGatewayDatastoreNamespacedRef {
+func RefsAtAIGatewayModelAPIDatastores(obj *AIGatewayModel) []AIGatewayModelDatastoreNamespacedRef {
 	if obj.Spec.APISpec.AIGatewayModelConfig == nil {
 		return nil
 	}
@@ -2860,7 +2860,7 @@ func resolveAIGatewayModelAPIDatastores(ctx context.Context, cl client.Client, o
 
 // RefsAtAIGatewayModelModelDatastores returns the references at spec.apiSpec.model.datastores,
 // or nil when any ancestor is unset.
-func RefsAtAIGatewayModelModelDatastores(obj *AIGatewayModel) []AIGatewayDatastoreNamespacedRef {
+func RefsAtAIGatewayModelModelDatastores(obj *AIGatewayModel) []AIGatewayModelDatastoreNamespacedRef {
 	if obj.Spec.APISpec.AIGatewayModelConfig == nil {
 		return nil
 	}
@@ -3301,9 +3301,19 @@ func (obj *AIGatewayModel) ToCreateAIGatewayModelRequest(ctx context.Context, cl
 		if err != nil {
 			return nil, fmt.Errorf("resolving spec.apiSpec.api.datastores references: %w", err)
 		}
-		wrappedAPIDatastores := make([]map[string]string, 0, len(resolvedAPIDatastores))
-		for _, v := range resolvedAPIDatastores {
-			wrappedAPIDatastores = append(wrappedAPIDatastores, map[string]string{"name": v})
+		// The reference's other item fields are copied next to the resolved
+		// value.
+		refsAPIDatastores := RefsAtAIGatewayModelAPIDatastores(obj)
+		if len(refsAPIDatastores) != len(resolvedAPIDatastores) {
+			return nil, fmt.Errorf("resolving spec.apiSpec.api.datastores references: resolved %d of %d references", len(resolvedAPIDatastores), len(refsAPIDatastores))
+		}
+		wrappedAPIDatastores := make([]map[string]any, 0, len(resolvedAPIDatastores))
+		for i, v := range resolvedAPIDatastores {
+			item := map[string]any{"name": v}
+			if refsAPIDatastores[i].Purpose != "" {
+				item["purpose"] = refsAPIDatastores[i].Purpose
+			}
+			wrappedAPIDatastores = append(wrappedAPIDatastores, item)
 		}
 		api4["datastores"] = wrappedAPIDatastores
 		payload["api"] = api4
@@ -3320,9 +3330,19 @@ func (obj *AIGatewayModel) ToCreateAIGatewayModelRequest(ctx context.Context, cl
 		if err != nil {
 			return nil, fmt.Errorf("resolving spec.apiSpec.model.datastores references: %w", err)
 		}
-		wrappedModelDatastores := make([]map[string]string, 0, len(resolvedModelDatastores))
-		for _, v := range resolvedModelDatastores {
-			wrappedModelDatastores = append(wrappedModelDatastores, map[string]string{"name": v})
+		// The reference's other item fields are copied next to the resolved
+		// value.
+		refsModelDatastores := RefsAtAIGatewayModelModelDatastores(obj)
+		if len(refsModelDatastores) != len(resolvedModelDatastores) {
+			return nil, fmt.Errorf("resolving spec.apiSpec.model.datastores references: resolved %d of %d references", len(resolvedModelDatastores), len(refsModelDatastores))
+		}
+		wrappedModelDatastores := make([]map[string]any, 0, len(resolvedModelDatastores))
+		for i, v := range resolvedModelDatastores {
+			item := map[string]any{"name": v}
+			if refsModelDatastores[i].Purpose != "" {
+				item["purpose"] = refsModelDatastores[i].Purpose
+			}
+			wrappedModelDatastores = append(wrappedModelDatastores, item)
 		}
 		model4["datastores"] = wrappedModelDatastores
 		payload["model"] = model4
@@ -3541,9 +3561,19 @@ func (obj *AIGatewayModel) ToUpdateAIGatewayModelRequest(ctx context.Context, cl
 		if err != nil {
 			return nil, fmt.Errorf("resolving spec.apiSpec.api.datastores references: %w", err)
 		}
-		wrappedAPIDatastores := make([]map[string]string, 0, len(resolvedAPIDatastores))
-		for _, v := range resolvedAPIDatastores {
-			wrappedAPIDatastores = append(wrappedAPIDatastores, map[string]string{"name": v})
+		// The reference's other item fields are copied next to the resolved
+		// value.
+		refsAPIDatastores := RefsAtAIGatewayModelAPIDatastores(obj)
+		if len(refsAPIDatastores) != len(resolvedAPIDatastores) {
+			return nil, fmt.Errorf("resolving spec.apiSpec.api.datastores references: resolved %d of %d references", len(resolvedAPIDatastores), len(refsAPIDatastores))
+		}
+		wrappedAPIDatastores := make([]map[string]any, 0, len(resolvedAPIDatastores))
+		for i, v := range resolvedAPIDatastores {
+			item := map[string]any{"name": v}
+			if refsAPIDatastores[i].Purpose != "" {
+				item["purpose"] = refsAPIDatastores[i].Purpose
+			}
+			wrappedAPIDatastores = append(wrappedAPIDatastores, item)
 		}
 		api4["datastores"] = wrappedAPIDatastores
 		payload["api"] = api4
@@ -3560,9 +3590,19 @@ func (obj *AIGatewayModel) ToUpdateAIGatewayModelRequest(ctx context.Context, cl
 		if err != nil {
 			return nil, fmt.Errorf("resolving spec.apiSpec.model.datastores references: %w", err)
 		}
-		wrappedModelDatastores := make([]map[string]string, 0, len(resolvedModelDatastores))
-		for _, v := range resolvedModelDatastores {
-			wrappedModelDatastores = append(wrappedModelDatastores, map[string]string{"name": v})
+		// The reference's other item fields are copied next to the resolved
+		// value.
+		refsModelDatastores := RefsAtAIGatewayModelModelDatastores(obj)
+		if len(refsModelDatastores) != len(resolvedModelDatastores) {
+			return nil, fmt.Errorf("resolving spec.apiSpec.model.datastores references: resolved %d of %d references", len(resolvedModelDatastores), len(refsModelDatastores))
+		}
+		wrappedModelDatastores := make([]map[string]any, 0, len(resolvedModelDatastores))
+		for i, v := range resolvedModelDatastores {
+			item := map[string]any{"name": v}
+			if refsModelDatastores[i].Purpose != "" {
+				item["purpose"] = refsModelDatastores[i].Purpose
+			}
+			wrappedModelDatastores = append(wrappedModelDatastores, item)
 		}
 		model4["datastores"] = wrappedModelDatastores
 		payload["model"] = model4

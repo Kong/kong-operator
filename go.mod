@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	cloud.google.com/go/container v1.56.1
 	dario.cat/mergo v1.0.2
-	github.com/Kong/ai-deck-converter v0.39.1
+	github.com/Kong/ai-deck-converter v0.46.3
 	github.com/Kong/sdk-konnect-go v0.89.0
 	github.com/avast/retry-go/v5 v5.1.1
 	github.com/blang/semver/v4 v4.0.0
