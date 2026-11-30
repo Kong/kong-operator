@@ -26484,6 +26484,12 @@ spec:
                               type: string
                             namespace:
                               type: string
+                            purpose:
+                              enum:
+                              - semantic-balancer
+                              - session-affinity
+                              maxLength: 253
+                              type: string
                           required:
                           - name
                           type: object
@@ -32990,6 +32996,12 @@ spec:
                               minLength: 1
                               type: string
                             namespace:
+                              type: string
+                            purpose:
+                              enum:
+                              - semantic-balancer
+                              - session-affinity
+                              maxLength: 253
                               type: string
                           required:
                           - name

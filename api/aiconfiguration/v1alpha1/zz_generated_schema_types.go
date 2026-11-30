@@ -7809,7 +7809,7 @@ type AIGatewayModelAPI struct {
 	// The Datastores this model references, with the feature that uses each one.
 	//
 	// +optional
-	Datastores []AIGatewayDatastoreNamespacedRef `json:"datastores,omitempty"`
+	Datastores []AIGatewayModelDatastoreNamespacedRef `json:"datastores,omitempty"`
 	// The display name for this model instance.
 	//
 	// +required
@@ -10255,7 +10255,7 @@ type AIGatewayModelModel struct {
 	// The Datastores this model references, with the feature that uses each one.
 	//
 	// +optional
-	Datastores []AIGatewayDatastoreNamespacedRef `json:"datastores,omitempty"`
+	Datastores []AIGatewayModelDatastoreNamespacedRef `json:"datastores,omitempty"`
 	// The display name for this model instance.
 	//
 	// +required

@@ -4945,7 +4945,7 @@ spec:
                           feature that uses each one.
                         items:
                           description: |-
-                            AIGatewayDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
+                            AIGatewayModelDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
                             object's Konnect name is used where the Konnect API accepts it.
                           properties:
                             kind:
@@ -4963,6 +4963,18 @@ spec:
                                 Namespace defaults to the referrer's namespace. If set, it must be
                                 the same as the referrer's namespace; cross-namespace references are
                                 not supported.
+                              type: string
+                            purpose:
+                              description: |-
+                                The model feature that uses the datastore.
+                                `semantic-balancer` supplies the connection of the
+                                model vector store.
+
+                                **`session-affinity` requires a minimum runtime version of `2.4`**.
+                              enum:
+                              - semantic-balancer
+                              - session-affinity
+                              maxLength: 253
                               type: string
                           required:
                           - name
@@ -16282,7 +16294,7 @@ spec:
                           feature that uses each one.
                         items:
                           description: |-
-                            AIGatewayDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
+                            AIGatewayModelDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
                             object's Konnect name is used where the Konnect API accepts it.
                           properties:
                             kind:
@@ -16300,6 +16312,18 @@ spec:
                                 Namespace defaults to the referrer's namespace. If set, it must be
                                 the same as the referrer's namespace; cross-namespace references are
                                 not supported.
+                              type: string
+                            purpose:
+                              description: |-
+                                The model feature that uses the datastore.
+                                `semantic-balancer` supplies the connection of the
+                                model vector store.
+
+                                **`session-affinity` requires a minimum runtime version of `2.4`**.
+                              enum:
+                              - semantic-balancer
+                              - session-affinity
+                              maxLength: 253
                               type: string
                           required:
                           - name

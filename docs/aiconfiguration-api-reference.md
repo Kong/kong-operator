@@ -2338,8 +2338,6 @@ _Appears in:_
 - [AIGatewayMCPServerListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistener)
 - [AIGatewayMCPServerPassthroughListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverpassthroughlistener)
 - [AIGatewayMCPServerUpstreamServer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserver)
-- [AIGatewayModelAPI](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapi)
-- [AIGatewayModelModel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodel)
 - [AIGatewayModelProviderAnthropic](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovideranthropic)
 - [AIGatewayModelProviderAzure](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderazure)
 - [AIGatewayModelProviderBaseten](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderbaseten)
@@ -4232,7 +4230,7 @@ to/from an AI Gateway model using the files, batches, and skills APIs.
 | `access` _[AIGatewayModelAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelaccess)_ | Access control configuration for a model. |
 | `capabilities` _[]string_ | The capabilities this model supports. Set to a specific capability to restrict the model to that capability only, or to `*` to allow all capabilities that the targets support at the gateway's min_runtime_version. A capability that needs a newer min_runtime_version is left out of `*`. |
 | `config` _[AIGatewayModelAPIConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfig)_ | Routing, logging, and load balancing configuration for the model. |
-| `datastores` _[][AIGatewayDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastorenamespacedref)_ | The Datastores this model references, with the feature that uses each one. |
+| `datastores` _[][AIGatewayModelDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodeldatastorenamespacedref)_ | The Datastores this model references, with the feature that uses each one. |
 | `displayName` _string_ | The display name for this model instance. |
 | `enabled` _string_ | Whether the model is enabled. |
 | `formats` _[][AIGatewayModelFormat](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelformat)_ | List of request/response formats supported by this model. |
@@ -4998,6 +4996,26 @@ Allowed values:
 | `api` |  |
 | `model` |  |
 
+#### AIGatewayModelDatastoreNamespacedRef
+
+
+AIGatewayModelDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
+object's Konnect name is used where the Konnect API accepts it.
+
+
+
+| Field | Description |
+| --- | --- |
+| `kind` _string_ | Kind is the kind of the referenced object. |
+| `name` _string_ | Name is the name of the referenced object. |
+| `namespace` _string_ | Namespace defaults to the referrer's namespace. If set, it must be the same as the referrer's namespace; cross-namespace references are not supported. |
+| `purpose` _string_ | The model feature that uses the datastore. `semantic-balancer` supplies the connection of the model vector store.<br /><br />**`session-affinity` requires a minimum runtime version of `2.4`**. |
+
+_Appears in:_
+
+- [AIGatewayModelAPI](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapi)
+- [AIGatewayModelModel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodel)
+
 #### AIGatewayModelFormat
 
 
@@ -5027,7 +5045,7 @@ to/from an AI Gateway model using generative APIs.
 | `access` _[AIGatewayModelAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelaccess)_ | Access control configuration for a model. |
 | `capabilities` _[]string_ | The capabilities this model supports. Set to a specific capability to restrict the model to that capability only, or to `*` to allow all capabilities that the targets support at the gateway's min_runtime_version. A capability that needs a newer min_runtime_version is left out of `*`. |
 | `config` _[AIGatewayModelModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfig)_ | Routing, logging, and load balancing configuration for the model. |
-| `datastores` _[][AIGatewayDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastorenamespacedref)_ | The Datastores this model references, with the feature that uses each one. |
+| `datastores` _[][AIGatewayModelDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodeldatastorenamespacedref)_ | The Datastores this model references, with the feature that uses each one. |
 | `displayName` _string_ | The display name for this model instance. |
 | `enabled` _string_ | Whether the model is enabled. |
 | `formats` _[][AIGatewayModelFormat](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelformat)_ | List of request/response formats supported by this model. |
