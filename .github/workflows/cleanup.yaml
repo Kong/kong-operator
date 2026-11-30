@@ -10,6 +10,9 @@ permissions:
 
 jobs:
   konnect:
+    # Konnect is currently unavailable. Disable its hourly cleanup until the
+    # repository variable KONNECT_TESTS_ENABLED is set to "true".
+    if: ${{ vars.KONNECT_TESTS_ENABLED == 'true' }}
     timeout-minutes: ${{ fromJSON(vars.GHA_DEFAULT_TIMEOUT) }}
     runs-on: ubuntu-latest
     steps:

@@ -4,10 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
-	"strings"
 	"sync"
 	"time"
 
@@ -24,26 +21,17 @@ const (
 	// versionReadTimeout bounds the config version read performed around a write.
 	// It is deliberately independent from the write request's timeout.
 	versionReadTimeout = 2 * time.Second
-
-	// SyncHashVersion is the version of the payload and representation hash
-	// scheme persisted in a status.SyncStatus.
-	//
-	// Bump it whenever the canonicalization or hashing changes. Entities whose
-	// persisted hashes carry a different version are treated as unverified and
-	// sent to Konnect once more.
-	SyncHashVersion = "v1"
-
-	hashPrefix = "sha256:"
 )
 
-// ConfigVersionTracker avoids enforcing unchanged Kong Gateway entities in Konnect on every sync period.
+// ConfigVersionTracker avoids enforcing unchanged Kong Gateway and AI Gateway entities in Konnect on every sync
+// period.
 //
 // For every entity it remembers the hash of the last request sent to Konnect and the hash of the entity
-// representation Konnect returned. For every control plane it tracks the expected config version, which
-// changes whenever the control plane configuration changes.
+// representation Konnect returned. For every config scope, a Kong Gateway control plane or an AI Gateway, it
+// tracks the expected config version, which changes whenever the configuration of the scope changes.
 //
 // A periodic update of an entity is skipped when the request is unchanged and no external change to its
-// control plane was observed since the entity was last checked. When an external change was observed, the
+// config scope was observed since the entity was last checked. When an external change was observed, the
 // entity is fetched from Konnect and only updated when its representation differs.
 //
 // Writes performed by the operator itself also change the config version. They are reported through BeforeWrite and
@@ -59,6 +47,7 @@ type ConfigVersionTracker struct {
 	rebaselineWG  sync.WaitGroup
 	controlPlanes map[string]*controlPlaneConfigVersion
 	entities      map[types.UID]entitySyncRecord
+	hashKeys      syncHashKeySet
 }
 
 // NewConfigVersionTracker returns a ConfigVersionTracker that checks the config version of a control plane
@@ -82,7 +71,7 @@ type controlPlaneConfigVersion struct {
 
 	// Fields below are guarded by ConfigVersionTracker.mu.
 	serverURL      string
-	sdk            sdkkonnectgo.DPNodesSDK
+	source         versionSource
 	fetchedAt      time.Time
 	fetchErr       bool
 	version        string
@@ -91,42 +80,27 @@ type controlPlaneConfigVersion struct {
 	writesInFlight int
 }
 
-type hash [sha256.Size]byte
-
-func (h hash) String() string {
-	return hashPrefix + hex.EncodeToString(h[:])
-}
-
-func parseHash(s string) (hash, bool) {
-	if !strings.HasPrefix(s, hashPrefix) {
-		return hash{}, false
-	}
-	b, err := hex.DecodeString(strings.TrimPrefix(s, hashPrefix))
-	if err != nil || len(b) != sha256.Size {
-		return hash{}, false
-	}
-	var h hash
-	copy(h[:], b)
-	return h, true
-}
-
 type entitySyncRecord struct {
 	payloadHash hash
 	reprHash    hash
 	hasReprHash bool
 	checkedAt   time.Time
+	// keyID identifies the key the hashes were computed with. It is empty for
+	// unkeyed SHA-256 hashes.
+	keyID string
 }
 
-// BeforeWrite must be called before the operator sends a write request to the given control plane.
+// BeforeWrite must be called before the operator sends a write request to the given config scope:
+// a Kong Gateway control plane ID, or an AI Gateway scope returned by sdkops.AIGatewayWriteScope.
 // When no other write is in flight and none happened since the config version was last read, it reads the
 // config version first, so that a change made before the write is not attributed to the operator.
-func (t *ConfigVersionTracker) BeforeWrite(ctx context.Context, controlPlaneID string) {
+func (t *ConfigVersionTracker) BeforeWrite(ctx context.Context, scope string) {
 	if t == nil {
 		return
 	}
 	t.mu.Lock()
-	cp := t.controlPlane(controlPlaneID)
-	t.observeCurrentSDK(ctx, cp)
+	cp := t.controlPlane(scope)
+	t.observeCurrentSDK(ctx, scope, cp)
 	if !cp.hasCleanBaseline() {
 		if cp.version == "" {
 			// Without a baseline the version read cannot tell an operator write
@@ -146,12 +120,12 @@ func (t *ConfigVersionTracker) BeforeWrite(ctx context.Context, controlPlaneID s
 	defer cp.fetchMu.Unlock()
 
 	t.mu.Lock()
-	clean, sdk := cp.hasCleanBaseline(), cp.sdk
+	clean, source := cp.hasCleanBaseline(), cp.source
 	t.mu.Unlock()
 	var ok bool
 	if clean {
 		versionCtx, cancel := versionReadContext(ctx)
-		_, ok = t.refresh(versionCtx, cp, controlPlaneID, sdk)
+		_, ok = t.refresh(versionCtx, cp, scope, source)
 		cancel()
 	}
 
@@ -168,16 +142,16 @@ func (t *ConfigVersionTracker) BeforeWrite(ctx context.Context, controlPlaneID s
 	cp.writesInFlight++
 }
 
-// AfterWrite must be called after the operator received the response to a write request to the given control plane.
+// AfterWrite must be called after the operator received the response to a write request to the given config scope.
 // When no other write is in flight, it reads the config version, so that a later change is attributed to an
 // external actor.
-func (t *ConfigVersionTracker) AfterWrite(ctx context.Context, controlPlaneID string) {
+func (t *ConfigVersionTracker) AfterWrite(ctx context.Context, scope string) {
 	if t == nil {
 		return
 	}
 	t.mu.Lock()
-	cp := t.controlPlane(controlPlaneID)
-	t.observeCurrentSDK(ctx, cp)
+	cp := t.controlPlane(scope)
+	t.observeCurrentSDK(ctx, scope, cp)
 	if cp.writesInFlight > 0 {
 		cp.writesInFlight--
 	}
@@ -196,7 +170,7 @@ func (t *ConfigVersionTracker) AfterWrite(ctx context.Context, controlPlaneID st
 		defer cp.fetchMu.Unlock()
 
 		t.mu.Lock()
-		rebaseline, sdk := cp.needsRebaseline(), cp.sdk
+		rebaseline, source := cp.needsRebaseline(), cp.source
 		t.mu.Unlock()
 		if !rebaseline {
 			return
@@ -204,7 +178,7 @@ func (t *ConfigVersionTracker) AfterWrite(ctx context.Context, controlPlaneID st
 
 		versionCtx, cancel := versionReadContext(ctx)
 		defer cancel()
-		_, _ = t.refresh(versionCtx, cp, controlPlaneID, sdk)
+		_, _ = t.refresh(versionCtx, cp, scope, source)
 	})
 }
 
@@ -220,14 +194,14 @@ func (t *ConfigVersionTracker) waitForRebaseline() {
 // observeCurrentSDK records the SDK used by the current write. The SDK instance
 // carries the current token, and its server URL identifies the Konnect instance
 // the state belongs to. Reusing a cached SDK would keep using a rotated token.
-func (t *ConfigVersionTracker) observeCurrentSDK(ctx context.Context, cp *controlPlaneConfigVersion) {
+func (t *ConfigVersionTracker) observeCurrentSDK(ctx context.Context, scope string, cp *controlPlaneConfigVersion) {
 	wrapper, ok := sdkops.SDKFromContext(ctx)
 	if !ok {
 		return
 	}
 	serverURL := wrapper.GetServerURL()
 	if cp.serverURL != "" && cp.serverURL != serverURL {
-		// The same control plane ID is being used against a different Konnect
+		// The same config scope is being used against a different Konnect
 		// instance. Do not reuse the version state from the previous instance.
 		cp.version = ""
 		cp.changedAt = time.Time{}
@@ -235,7 +209,11 @@ func (t *ConfigVersionTracker) observeCurrentSDK(ctx context.Context, cp *contro
 		cp.fetchErr = false
 	}
 	cp.serverURL = serverURL
-	cp.sdk = wrapper.GetDPNodesSDK()
+	if id, ok := sdkops.AIGatewayIDFromWriteScope(scope); ok {
+		cp.source = newAIGatewayVersionSource(wrapper.GetAIGatewayNodesSDK(), id)
+	} else {
+		cp.source = newDPNodesVersionSource(wrapper.GetDPNodesSDK(), scope)
+	}
 }
 
 // versionReadContext returns a context for a config version read that is not
@@ -245,11 +223,11 @@ func versionReadContext(ctx context.Context) (context.Context, context.CancelFun
 }
 
 func (cp *controlPlaneConfigVersion) hasCleanBaseline() bool {
-	return !cp.ownWrite && cp.writesInFlight == 0 && cp.version != "" && cp.sdk != nil
+	return !cp.ownWrite && cp.writesInFlight == 0 && cp.version != "" && cp.source != nil
 }
 
 func (cp *controlPlaneConfigVersion) needsRebaseline() bool {
-	return cp.ownWrite && cp.writesInFlight == 0 && cp.version != "" && cp.sdk != nil
+	return cp.ownWrite && cp.writesInFlight == 0 && cp.version != "" && cp.source != nil
 }
 
 // Forget drops what is known about the entity with the given UID.
@@ -262,34 +240,34 @@ func (t *ConfigVersionTracker) Forget(uid types.UID) {
 	delete(t.entities, uid)
 }
 
-func (t *ConfigVersionTracker) controlPlane(controlPlaneID string) *controlPlaneConfigVersion {
-	cp, ok := t.controlPlanes[controlPlaneID]
+func (t *ConfigVersionTracker) controlPlane(scope string) *controlPlaneConfigVersion {
+	cp, ok := t.controlPlanes[scope]
 	if !ok {
 		cp = &controlPlaneConfigVersion{}
-		t.controlPlanes[controlPlaneID] = cp
+		t.controlPlanes[scope] = cp
 	}
 	return cp
 }
 
-// lastExternalChange returns the time of the last observed external change of the control plane's
+// lastExternalChange returns the time of the last observed external change of the config scope's
 // configuration, refreshing the config version when it is older than versionTTL.
 // The returned bool is false when the config version could not be retrieved.
 func (t *ConfigVersionTracker) lastExternalChange(
 	ctx context.Context,
-	sdk sdkkonnectgo.DPNodesSDK,
-	controlPlaneID string,
+	source versionSource,
+	scope string,
 ) (time.Time, bool) {
 	t.mu.Lock()
-	cp := t.controlPlane(controlPlaneID)
-	t.observeCurrentSDK(ctx, cp)
-	if cp.sdk == nil {
-		cp.sdk = sdk
+	cp := t.controlPlane(scope)
+	t.observeCurrentSDK(ctx, scope, cp)
+	if cp.source == nil {
+		cp.source = source
 	}
-	if cp.sdk == nil {
+	if cp.source == nil {
 		t.mu.Unlock()
 		return time.Time{}, false
 	}
-	sdk = cp.sdk
+	source = cp.source
 	t.mu.Unlock()
 
 	cp.fetchMu.Lock()
@@ -303,19 +281,19 @@ func (t *ConfigVersionTracker) lastExternalChange(
 	}
 	t.mu.Unlock()
 
-	return t.refresh(ctx, cp, controlPlaneID, sdk)
+	return t.refresh(ctx, cp, scope, source)
 }
 
-// refresh reads the config version of the control plane and records an external change when it differs from
-// the previous one and the operator did not write to the control plane in between.
+// refresh reads the config version of the config scope and records an external change when it differs from
+// the previous one and the operator did not write to the config scope in between.
 // The caller must hold cp.fetchMu.
 func (t *ConfigVersionTracker) refresh(
 	ctx context.Context,
 	cp *controlPlaneConfigVersion,
-	controlPlaneID string,
-	sdk sdkkonnectgo.DPNodesSDK,
+	scope string,
+	source versionSource,
 ) (time.Time, bool) {
-	version, err := fetchExpectedConfigVersion(ctx, sdk, controlPlaneID)
+	version, err := fetchExpectedConfigVersion(ctx, source)
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -328,8 +306,8 @@ func (t *ConfigVersionTracker) refresh(
 	cp.ownWrite = cp.writesInFlight > 0
 	cp.fetchedAt = now
 	if err != nil {
-		log.Debug(ctrllog.FromContext(ctx), "failed to get Konnect control plane expected config version",
-			"control_plane_id", controlPlaneID, "error", err.Error(),
+		log.Debug(ctrllog.FromContext(ctx), "failed to get Konnect expected config version",
+			"scope", scope, "error", err.Error(),
 		)
 		cp.fetchErr = true
 		return time.Time{}, false
@@ -344,15 +322,68 @@ func (t *ConfigVersionTracker) refresh(
 	return cp.changedAt, true
 }
 
-func fetchExpectedConfigVersion(ctx context.Context, sdk sdkkonnectgo.DPNodesSDK, controlPlaneID string) (string, error) {
+// versionSource reads the expected config version of a config scope.
+type versionSource interface {
+	expectedConfigVersion(ctx context.Context) (string, error)
+}
+
+// dpNodesVersionSource reads the expected config version of a Kong Gateway control plane.
+type dpNodesVersionSource struct {
+	sdk            sdkkonnectgo.DPNodesSDK
+	controlPlaneID string
+}
+
+// newDPNodesVersionSource returns the version source of a Kong Gateway control
+// plane, or nil when sdk is nil.
+func newDPNodesVersionSource(sdk sdkkonnectgo.DPNodesSDK, controlPlaneID string) versionSource {
 	if sdk == nil {
-		return "", errors.New("nil DPNodes SDK")
+		return nil
 	}
-	resp, err := sdk.GetExpectedConfigVersion(ctx, controlPlaneID)
+	return dpNodesVersionSource{sdk: sdk, controlPlaneID: controlPlaneID}
+}
+
+func (s dpNodesVersionSource) expectedConfigVersion(ctx context.Context) (string, error) {
+	resp, err := s.sdk.GetExpectedConfigVersion(ctx, s.controlPlaneID)
 	if err != nil {
 		return "", err
 	}
-	version := resp.GetGetExpectedConfigVersionResponse().GetExpectedConfigVersion()
+	return resp.GetGetExpectedConfigVersionResponse().GetExpectedConfigVersion(), nil
+}
+
+// aiGatewayVersionSource reads the expected config version of an AI Gateway.
+type aiGatewayVersionSource struct {
+	sdk       sdkkonnectgo.AIGatewayNodesSDK
+	gatewayID string
+}
+
+// newAIGatewayVersionSource returns the version source of an AI Gateway, or
+// nil when sdk is nil.
+func newAIGatewayVersionSource(sdk sdkkonnectgo.AIGatewayNodesSDK, gatewayID string) versionSource {
+	if sdk == nil {
+		return nil
+	}
+	return aiGatewayVersionSource{sdk: sdk, gatewayID: gatewayID}
+}
+
+func (s aiGatewayVersionSource) expectedConfigVersion(ctx context.Context) (string, error) {
+	resp, err := s.sdk.GetAiGatewayExpectedConfigVersion(ctx, s.gatewayID)
+	if err != nil {
+		return "", err
+	}
+	if resp == nil {
+		return "", ErrNilResponse
+	}
+	return resp.AIGatewayExpectedConfigVersion.GetExpectedConfigVersion(), nil
+}
+
+func fetchExpectedConfigVersion(ctx context.Context, source versionSource) (string, error) {
+	if source == nil {
+		return "", errors.New("no expected config version source")
+	}
+	version, err := source.expectedConfigVersion(ctx)
+	if err != nil {
+		return "", err
+	}
 	if version == "" {
 		return "", errors.New("empty expected config version")
 	}
@@ -407,17 +438,34 @@ const (
 // syncGuard decides, for a single update of a Konnect entity, whether the entity has to be sent to Konnect.
 // A nil syncGuard always sends.
 type syncGuard struct {
-	tracker        *ConfigVersionTracker
-	sdk            sdkkonnectgo.DPNodesSDK
-	uid            types.UID
-	controlPlaneID string
+	tracker *ConfigVersionTracker
+	source  versionSource
+	uid     types.UID
+	// scope is the config scope of the entity: a Kong Gateway control plane ID,
+	// or an AI Gateway scope returned by sdkops.AIGatewayWriteScope.
+	scope string
 	// periodic is true when the update is only due to the sync period having elapsed,
 	// in which case it can be skipped or verified with a GET instead of being sent.
 	periodic bool
 	// persisted is the sync state loaded from the entity status, when present.
 	// Its hashes are unverified until a GET confirms them.
 	persisted *configurationv1alpha1.SyncStatus
-	// pending is the record produced by a real PUT. It is persisted in status by
+	// hasher computes the hashes of the update. It is keyed for secret-bearing
+	// entities when sync hash keys are configured.
+	hasher syncHasher
+	// previousHasher, when set, verifies hashes persisted with the key that was
+	// current before a key rotation.
+	previousHasher *syncHasher
+	// secretBearing is true when the entity payload or representation can carry
+	// secret material, so only keyed hashes may be persisted in status.
+	secretBearing bool
+	// persistable is false when the hashes of the update must not be persisted
+	// in status: an entity whose sync state is tracked in memory only, such as
+	// an AI Gateway entity, or a secret-bearing entity without a configured
+	// sync hash key. The pending record is still committed to memory.
+	persistable bool
+	// pending is the record produced by a real PUT, or by a GET verification
+	// of hashes persisted with the previous key. It is persisted in status by
 	// the reconcile and committed to memory only after the status patch succeeds.
 	pending *entitySyncRecord
 
@@ -435,13 +483,64 @@ func (t *ConfigVersionTracker) guard(
 		return nil
 	}
 	return &syncGuard{
-		tracker:        t,
-		sdk:            sdk,
-		uid:            uid,
-		controlPlaneID: controlPlaneID,
-		periodic:       periodic,
-		persisted:      persisted,
+		tracker:     t,
+		source:      newDPNodesVersionSource(sdk, controlPlaneID),
+		uid:         uid,
+		scope:       controlPlaneID,
+		periodic:    periodic,
+		persisted:   persisted,
+		persistable: true,
 	}
+}
+
+// aiGatewayGuard returns the guard of an update of an AI Gateway entity. Its
+// config scope is the AI Gateway, whose expected config version is read with
+// sdk. The sync state of AI Gateway entities is tracked in memory only.
+func (t *ConfigVersionTracker) aiGatewayGuard(
+	sdk sdkkonnectgo.AIGatewayNodesSDK,
+	uid types.UID,
+	gatewayID string,
+	periodic bool,
+) *syncGuard {
+	if t == nil || sdk == nil || gatewayID == "" || uid == "" {
+		return nil
+	}
+	return &syncGuard{
+		tracker:     t,
+		source:      newAIGatewayVersionSource(sdk, gatewayID),
+		uid:         uid,
+		scope:       sdkops.AIGatewayWriteScope(gatewayID),
+		periodic:    periodic,
+		persistable: false,
+	}
+}
+
+// withSecretBearingPayload marks the guarded entity as secret-bearing: its
+// payload or Konnect representation can carry secret material.
+//
+// Its hashes are keyed HMAC-SHA256 digests computed with the tracker's current
+// sync hash key. Without a key, the hashes are unkeyed and tracked in memory
+// only: they are never persisted in status, where they could be used to brute
+// force a low-entropy secret offline.
+func (g *syncGuard) withSecretBearingPayload() *syncGuard {
+	if g == nil {
+		return nil
+	}
+	g.secretBearing = true
+	keys := g.tracker.syncHashKeys()
+	if keys.current == nil {
+		g.hasher = syncHasher{}
+		g.previousHasher = nil
+		g.persistable = false
+		return g
+	}
+	g.hasher = syncHasher{key: keys.current}
+	g.previousHasher = nil
+	if keys.previous != nil {
+		g.previousHasher = &syncHasher{key: keys.previous}
+	}
+	g.persistable = true
+	return g
 }
 
 // notSent reports whether the guarded update did not send the entity to Konnect.
@@ -461,46 +560,92 @@ func (g *syncGuard) invalidate() {
 	}
 }
 
+// knownRecord returns what is known about the guarded entity and the hasher
+// its hashes were computed with: the in-memory record when present, otherwise
+// the record persisted in status.
+func (g *syncGuard) knownRecord() (entitySyncRecord, syncHasher, bool) {
+	if rec, ok := g.tracker.record(g.uid); ok {
+		// Hashes computed with another key cannot be compared with the
+		// current ones.
+		if rec.keyID != g.hasher.keyID() {
+			return entitySyncRecord{}, syncHasher{}, false
+		}
+		return rec, g.hasher, true
+	}
+	return g.recordFromStatus()
+}
+
 // recordFromStatus returns the persisted sync state as an in-memory record with
 // a zero checkedAt, so the first reconcile after a restart verifies the entity
-// with a GET instead of trusting it.
+// with a GET instead of trusting it. It also returns the hasher that computed
+// the persisted hashes.
 //
 // Missing hashes and hashes from another scheme are unverified: they produce no
-// record, so the entity is sent to Konnect and recorded again.
-func (g *syncGuard) recordFromStatus() (entitySyncRecord, bool) {
-	if g == nil || g.persisted == nil || g.persisted.HashVersion != SyncHashVersion {
-		return entitySyncRecord{}, false
+// record, so the entity is sent to Konnect and recorded again. This includes
+// unkeyed hashes of a secret-bearing entity, and keyed hashes computed with a
+// key that is neither the current nor the previous one.
+func (g *syncGuard) recordFromStatus() (entitySyncRecord, syncHasher, bool) {
+	if g == nil || g.persisted == nil || g.persisted.HashVersion != SyncHashVersion || !g.persistable {
+		return entitySyncRecord{}, syncHasher{}, false
 	}
-	payloadHash, payloadOK := parseHash(g.persisted.PayloadHash)
-	reprHash, reprOK := parseHash(g.persisted.RepresentationHash)
-	if !payloadOK || !reprOK {
-		return entitySyncRecord{}, false
+	payloadHash, payloadKeyed, payloadOK := parseHash(g.persisted.PayloadHash)
+	reprHash, reprKeyed, reprOK := parseHash(g.persisted.RepresentationHash)
+	if !payloadOK || !reprOK || payloadKeyed != reprKeyed || payloadKeyed != g.secretBearing {
+		return entitySyncRecord{}, syncHasher{}, false
 	}
+
+	var hasher syncHasher
+	switch keyID := g.persisted.KeyID; {
+	case !payloadKeyed:
+		if keyID != "" {
+			return entitySyncRecord{}, syncHasher{}, false
+		}
+		hasher = syncHasher{}
+	case keyID != "" && keyID == g.hasher.keyID():
+		hasher = g.hasher
+	case keyID != "" && g.previousHasher != nil && keyID == g.previousHasher.keyID():
+		hasher = *g.previousHasher
+	default:
+		return entitySyncRecord{}, syncHasher{}, false
+	}
+
 	return entitySyncRecord{
 		payloadHash: payloadHash,
 		reprHash:    reprHash,
 		hasReprHash: true,
-	}, true
+		keyID:       hasher.keyID(),
+	}, hasher, true
 }
 
-// pendingStatus returns the status representation of the record produced by a
-// real PUT, or nil when the update did not send the entity to Konnect.
+// pendingStatusWrite reports whether the update produced a record that must
+// replace status.sync with pendingStatus. It is true after a real PUT, and
+// after a GET verification of hashes persisted with the previous key.
+func (g *syncGuard) pendingStatusWrite() bool {
+	return g != nil && g.pending != nil
+}
+
+// pendingStatus returns the status representation of the pending record. It
+// returns nil when there is no pending record, or when the record must not be
+// persisted: status.sync is then cleared so it never holds hashes that do not
+// describe the last write.
 func (g *syncGuard) pendingStatus() *configurationv1alpha1.SyncStatus {
-	if g == nil || g.pending == nil {
+	if g == nil || g.pending == nil || !g.persistable {
 		return nil
 	}
+	keyed := g.pending.keyID != ""
 	status := &configurationv1alpha1.SyncStatus{
-		PayloadHash: g.pending.payloadHash.String(),
+		PayloadHash: g.pending.payloadHash.format(keyed),
 		HashVersion: SyncHashVersion,
+		KeyID:       g.pending.keyID,
 	}
 	if g.pending.hasReprHash {
-		status.RepresentationHash = g.pending.reprHash.String()
+		status.RepresentationHash = g.pending.reprHash.format(keyed)
 	}
 	return status
 }
 
-// pendingRecord returns the in-memory record produced by a real PUT. It must be
-// committed only after the status carrying the same record is persisted.
+// pendingRecord returns the pending in-memory record. It must be committed
+// only after the status carrying the same record is persisted.
 func (g *syncGuard) pendingRecord() (entitySyncRecord, bool) {
 	if g == nil || g.pending == nil {
 		return entitySyncRecord{}, false
@@ -525,7 +670,7 @@ func upsertUnlessInSync[E any](
 	}
 
 	t := g.tracker
-	payloadHash, err := entityPayloadHash(g.controlPlaneID, konnectID, payload)
+	payloadHash, err := entityPayloadHash(g.hasher, g.scope, konnectID, payload)
 	if err != nil {
 		t.Forget(g.uid)
 		_, err := upsert(ctx)
@@ -534,15 +679,21 @@ func upsertUnlessInSync[E any](
 
 	// Fetching the config version before sending ensures a baseline exists before
 	// the first write, so that the write is attributed to the operator.
-	changedAt, versionOK := t.lastExternalChange(ctx, g.sdk, g.controlPlaneID)
+	changedAt, versionOK := t.lastExternalChange(ctx, g.source, g.scope)
 
-	rec, ok := t.record(g.uid)
-	if !ok {
-		rec, ok = g.recordFromStatus()
+	rec, verifyHasher, ok := g.knownRecord()
+	// Hashes persisted with the previous key are compared with hashes computed
+	// with the same key, then rewritten with the current key.
+	migrating := ok && verifyHasher.keyID() != g.hasher.keyID()
+	comparedPayloadHash := payloadHash
+	if migrating {
+		if comparedPayloadHash, err = entityPayloadHash(verifyHasher, g.scope, konnectID, payload); err != nil {
+			ok = false
+		}
 	}
-	if g.periodic && versionOK && ok && rec.payloadHash == payloadHash {
+	if g.periodic && versionOK && ok && rec.payloadHash == comparedPayloadHash {
 		logger := ctrllog.FromContext(ctx)
-		if !t.driftCheckDue(g.uid, rec) && changedAt.Before(rec.checkedAt) {
+		if !migrating && !t.driftCheckDue(g.uid, rec) && changedAt.Before(rec.checkedAt) {
 			log.Debug(logger, "entity unchanged and no external change in Konnect, skipping update")
 			g.outcome = syncOutcomeSkipped
 			return nil
@@ -552,17 +703,31 @@ func upsertUnlessInSync[E any](
 
 		ent, err := get(ctx)
 		if err == nil && ent != nil {
-			reprHash, err := representationHash(ent)
+			reprHash, err := representationHash(verifyHasher, ent)
 			if err == nil && reprHash == rec.reprHash {
-				log.Debug(logger, "entity unchanged in Konnect, skipping update")
-				t.store(g.uid, entitySyncRecord{
+				verified := entitySyncRecord{
 					payloadHash: payloadHash,
 					reprHash:    reprHash,
 					hasReprHash: true,
 					checkedAt:   checkedAt,
-				})
-				g.outcome = syncOutcomeVerified
-				return nil
+					keyID:       g.hasher.keyID(),
+				}
+				if migrating {
+					// The entity is verified with the previous key. Rewrite its
+					// hashes with the current key without sending it: this is an
+					// explicit verification update persisted in status.
+					if verified.reprHash, err = representationHash(g.hasher, ent); err == nil {
+						log.Debug(logger, "entity unchanged in Konnect, rewriting its sync hashes with the current key")
+						g.pending = &verified
+						g.outcome = syncOutcomeVerified
+						return nil
+					}
+				} else {
+					log.Debug(logger, "entity unchanged in Konnect, skipping update")
+					t.store(g.uid, verified)
+					g.outcome = syncOutcomeVerified
+					return nil
+				}
 			}
 		}
 		log.Debug(logger, "entity changed in Konnect or failed to get it, updating it")
@@ -574,8 +739,8 @@ func upsertUnlessInSync[E any](
 		t.Forget(g.uid)
 		return err
 	}
-	rec = entitySyncRecord{payloadHash: payloadHash, checkedAt: sentAt}
-	if reprHash, err := representationHash(ent); err == nil {
+	rec = entitySyncRecord{payloadHash: payloadHash, checkedAt: sentAt, keyID: g.hasher.keyID()}
+	if reprHash, err := representationHash(g.hasher, ent); err == nil {
 		rec.reprHash = reprHash
 		rec.hasReprHash = true
 	}
@@ -586,68 +751,11 @@ func upsertUnlessInSync[E any](
 	return nil
 }
 
-func hashJSON(v any) (hash, error) {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return hash{}, err
-	}
-	return sha256.Sum256(b), nil
-}
-
-// entityPayloadHash hashes the desired Konnect request together with the control
-// plane and entity identifiers so changes to either invalidate the cached hash.
-func entityPayloadHash(controlPlaneID, konnectID string, payload any) (hash, error) {
-	return hashJSON(struct {
-		ControlPlaneID string `json:"control_plane_id"`
-		ID             string `json:"id"`
-		Payload        any    `json:"payload"`
-	}{controlPlaneID, konnectID, payload})
-}
-
-// representationHash hashes the Konnect representation of an entity, ignoring the fields that Konnect
-// changes without the entity changing.
-func representationHash(v any) (hash, error) {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return hash{}, err
-	}
-	var m any
-	if err := json.Unmarshal(b, &m); err != nil {
-		return hash{}, err
-	}
-	return hashJSON(canonicalizeRepresentation(m))
-}
-
-// canonicalizeRepresentation makes a Konnect representation stable across
-// equivalent responses: object keys are sorted by encoding/json, and fields
-// Konnect changes without the entity changing are removed recursively.
-func canonicalizeRepresentation(v any) any {
-	switch value := v.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(value))
-		for k, child := range value {
-			if isVolatileRepresentationField(k) {
-				continue
-			}
-			out[k] = canonicalizeRepresentation(child)
-		}
-		return out
-	case []any:
-		out := make([]any, len(value))
-		for i, child := range value {
-			out[i] = canonicalizeRepresentation(child)
-		}
-		return out
-	default:
-		return value
-	}
-}
-
-func isVolatileRepresentationField(key string) bool {
-	switch key {
-	case "created_at", "updated_at":
-		return true
-	default:
-		return false
-	}
+// syncPayloadWithAssociations is the payload of a guarded update of an entity
+// whose associations, such as consumer group membership, are reconciled
+// separately from the entity: their resolved state is part of the payload so
+// that the entity is sent again when they change.
+type syncPayloadWithAssociations struct {
+	Request      any            `json:"request"`
+	Associations map[string]any `json:"associations"`
 }
