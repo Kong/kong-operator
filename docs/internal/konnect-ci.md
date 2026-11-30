@@ -25,8 +25,9 @@ stay enabled, as do all on-prem tests.
 
 ## Not covered
 
-The release workflow and the manual conformance-report workflow still use the
-real Konnect environment. They are not part of PR checks and are left unchanged.
+The release workflow, the manual conformance-report workflow, and the
+Falco-analyzed E2E workflow still use the real Konnect environment. They are
+not part of PR checks and are left unchanged.
 
 ## Re-enabling
 

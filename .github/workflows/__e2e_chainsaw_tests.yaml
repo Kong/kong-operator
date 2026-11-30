@@ -56,6 +56,10 @@ jobs:
     outputs:
       suites: ${{ steps.suites.outputs.suites }}
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
       - id: suites
         env:
           KONNECT_TESTS_ENABLED: ${{ vars.KONNECT_TESTS_ENABLED }}
@@ -68,15 +72,16 @@ jobs:
             # with the gateway=onprem selector, gwadmin, conversion-webhook) and
             # the on-prem gateway tests keep running.
             suites="$(jq -c 'map(select(
-              (.suite as $suite
-               | ["konnect", "konnect-private", "hybridgateway", "aigateway", "eventgateway"] | index($suite) | not)
-              and (.suite != "eventgateway-cross-namespace-konnect")
+              .suite as $suite
+              | ["konnect", "konnect-private", "hybridgateway", "aigateway", "eventgateway", "eventgateway-cross-namespace-konnect"]
+              | index($suite) | not
             ))' <<< "$suites")"
           fi
           echo "suites=$suites" >> "$GITHUB_OUTPUT"
 
   e2e-tests-chainsaw:
     needs: prepare-matrix
+    if: ${{ needs.prepare-matrix.outputs.suites != '[]' }}
     timeout-minutes: ${{ fromJSON(vars.GHA_EXTENDED_TIMEOUT_MINUTES || 30) }}
     runs-on: ubuntu-latest
     name: ${{ matrix.suite }}${{ matrix.ip_family && format(' {0}', matrix.ip_family) || '' }} - ${{ inputs.node_image_version }}
@@ -241,8 +246,10 @@ jobs:
     - name: run chainsaw e2e tests
       id: chainsaw-tests
       env:
-        KONNECT_TOKEN: ${{ secrets.KONG_TEST_KONNECT_ACCESS_TOKEN }}
-        KONNECT_SERVER_URL: us.api.konghq.tech
+        # Keep Konnect credentials empty while Konnect is disabled so no test
+        # can accidentally call the real environment.
+        KONNECT_TOKEN: ${{ vars.KONNECT_TESTS_ENABLED == 'true' && secrets.KONG_TEST_KONNECT_ACCESS_TOKEN || '' }}
+        KONNECT_SERVER_URL: ${{ vars.KONNECT_TESTS_ENABLED == 'true' && 'us.api.konghq.tech' || '' }}
         TEST_ID: ${{ env.TEST_ID }}
         AIGW_DP_IMAGE: ${{ inputs.aigw-dp-image }}
         CHAINSAW_TEST_DIR: test/e2e/chainsaw/${{ matrix.dir || matrix.suite }}
