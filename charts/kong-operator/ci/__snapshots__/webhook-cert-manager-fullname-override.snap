@@ -771,6 +771,12 @@ spec:
                                 - Disabled
                                 type: string
                             type: object
+                          principalsCache:
+                            properties:
+                              pepper:
+                                maxLength: 253
+                                type: string
+                            type: object
                           realm:
                             maxLength: 253
                             type: string
@@ -796,7 +802,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         maxLength: 256
@@ -1705,6 +1711,12 @@ spec:
                                   type: string
                                 type: array
                             type: object
+                          principalsCache:
+                            properties:
+                              pepper:
+                                maxLength: 253
+                                type: string
+                            type: object
                           proofOfPossessionAuthMethodsValidation:
                             enum:
                             - Enabled
@@ -2556,7 +2568,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         maxLength: 256
@@ -28104,6 +28116,9 @@ spec:
                                     outputCost:
                                       minimum: 0
                                       type: number
+                                    upstreamBaseURL:
+                                      maxLength: 253
+                                      type: string
                                     upstreamURL:
                                       maxLength: 253
                                       type: string
@@ -33121,6 +33136,9 @@ spec:
                                     outputCost:
                                       minimum: 0
                                       type: number
+                                    upstreamBaseURL:
+                                      maxLength: 253
+                                      type: string
                                     upstreamURL:
                                       maxLength: 253
                                       type: string
