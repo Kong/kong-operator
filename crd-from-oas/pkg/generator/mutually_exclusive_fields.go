@@ -47,7 +47,10 @@ func (g *Generator) mutuallyExclusiveFieldsRules(
 				if prop.Required && !prop.Nullable {
 					continue
 				}
-				optional[jsonTagForProperty(prop)] = struct{}{}
+				// Schema struct fields are emitted with jsonName (see
+				// writeSchemaTypeField), without the "Ref" suffix that
+				// jsonTagForProperty adds for entity-level reference fields.
+				optional[jsonName(prop.Name)] = struct{}{}
 			}
 		}
 		hasAll := true

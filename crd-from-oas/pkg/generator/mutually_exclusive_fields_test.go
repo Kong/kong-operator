@@ -144,3 +144,32 @@ func TestValidateMutuallyExclusiveFields_OnlyReferencedSchemas(t *testing.T) {
 	err := g.validateMutuallyExclusiveFields(map[string]bool{"TargetBetaConfig": true}, parsed)
 	require.Error(t, err)
 }
+
+func TestGenerateSchemaTypes_MutuallyExclusiveFieldsUsesEmittedTag(t *testing.T) {
+	// A *_id uuid property is a reference. Its entity-level tag gets a "Ref"
+	// suffix, but a schema struct field is emitted as jsonName(name).
+	g := NewGenerator(Config{
+		APIVersion: "v1alpha1",
+		MutuallyExclusiveFields: []config.MutuallyExclusiveFieldsConfig{{
+			Schemas: []string{"PeerConfig"},
+			Fields:  []string{"peerID", "other"},
+		}},
+	})
+	parsed := &parser.ParsedSpec{
+		Schemas: map[string]*parser.Schema{
+			"PeerConfig": {
+				Name: "PeerConfig",
+				Properties: []*parser.Property{
+					{Name: "peer_id", Type: "string", IsReference: true},
+					{Name: "other", Type: "string"},
+				},
+			},
+		},
+	}
+
+	content := g.generateSchemaTypes(allSchemaRefs(parsed), parsed, nil)
+
+	assert.Contains(t, content, "// +kubebuilder:validation:AtMostOneOf=peerID;other\ntype PeerConfig struct {")
+	assert.Contains(t, content, `json:"peerID,omitempty"`)
+	require.NoError(t, g.validateMutuallyExclusiveFields(allSchemaRefs(parsed), parsed))
+}
