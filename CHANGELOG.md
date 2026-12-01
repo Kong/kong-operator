@@ -92,6 +92,14 @@
   renamed to `AIGatewayAuthStrategyKeyAuthConfig*` and
   `AIGatewayAuthStrategyOpenIDConnectConfig*`.
   [#6787](https://github.com/Kong/kong-operator/pull/6787)
+- A `Gateway` with a `TCP`, `TLS` or `UDP` listener on a port below 1024, or on
+  8000, 8100, 8443 or 8444, and another stream listener on the Kong port the
+  first one now maps to (`16384 + port`, or 17408 to 17411) keeps only one of
+  them: the one its DataPlane already maps to that Kong port, otherwise the
+  first in `spec.listeners`. The other one is refused with `Accepted=False`,
+  `PortUnavailable` and stops receiving traffic.
+  Move one of the two listeners to another port before upgrading.
+  [#6847](https://github.com/Kong/kong-operator/issues/6847)
 
 ### Added
 
@@ -148,6 +156,16 @@
   `--konnect-sync-hash-key-secret`, created on first start, and can be rotated
   without a PUT of every entity by moving it to the `previousKey` data key.
   [#6833](https://github.com/Kong/kong-operator/pull/6833)
+- A `TCP`, `TLS` or `UDP` `Gateway` listener on a port below 1024, or on a port
+  Kong itself uses (8000, 8100, 8443, 8444), now gets a Kong port computed from
+  its listener port alone: `16384 + port` below 1024, and 17408 to 17411 for
+  Kong's own ports. These listeners move once to their new Kong port on
+  upgrade, which rolls the DataPlane Pods once; the Service port is unchanged.
+  `KONG_PORT_MAPS` is now ordered by Kong port, so a Gateway whose listener
+  port order differs from its Kong port order also rolls its Pods once.
+  A stream listener on a port from 16385 to 17411 that another listener already
+  maps to is refused with `Accepted=False`, `PortUnavailable`.
+  [#6847](https://github.com/Kong/kong-operator/issues/6847)
 
 ### Fixes
 
