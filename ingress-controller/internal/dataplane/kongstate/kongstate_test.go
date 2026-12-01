@@ -33,12 +33,12 @@ import (
 	configurationv1beta1 "github.com/kong/kong-operator/v2/api/configuration/v1beta1"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/annotations"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/failures"
-	"github.com/kong/kong-operator/v2/ingress-controller/internal/gatewayapi"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/labels"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/store"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util/rels"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/versions"
+	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 )
 
 var kongConsumerTypeMeta = metav1.TypeMeta{
@@ -1544,6 +1544,73 @@ func TestKongState_BuildPluginsCollisions(t *testing.T) {
 	}
 }
 
+func TestKongState_dropPluginsWithUnsupportedCondition(t *testing.T) {
+	condition := `http.path.startsWith("/api")`
+	plugin := func(cond *string) Plugin {
+		p := Plugin{
+			Name: new("correlation-id"),
+			K8sParent: &configurationv1.KongPlugin{
+				APIVersion: configurationv1.GroupVersion.String(),
+				Kind:       "KongPlugin",
+				Name:       "plugin", Namespace: "default",
+			},
+
+			Condition: cond}
+		return p
+	}
+
+	testCases := []struct {
+		name             string
+		kongVersion      semver.Version
+		plugins          []Plugin
+		expectedPlugins  []Plugin
+		expectedFailures int
+	}{
+		{
+			name:            "gateway supports condition",
+			kongVersion:     versions.KongPluginConditionCutoff,
+			plugins:         []Plugin{plugin(new(condition))},
+			expectedPlugins: []Plugin{plugin(new(condition))},
+		},
+		{
+			name:             "gateway below cutoff drops the plugin",
+			kongVersion:      semver.Version{Major: 3, Minor: 13, Patch: 5},
+			plugins:          []Plugin{plugin(new(condition))},
+			expectedPlugins:  []Plugin{},
+			expectedFailures: 1,
+		},
+		{
+			name:             "plugin attached to several entities is reported once",
+			kongVersion:      semver.Version{Major: 3, Minor: 13, Patch: 5},
+			plugins:          []Plugin{plugin(new(condition)), plugin(new(condition)), plugin(new(condition))},
+			expectedPlugins:  []Plugin{},
+			expectedFailures: 1,
+		},
+		{
+			name:            "plugin without condition on a gateway below cutoff is kept",
+			kongVersion:     semver.Version{Major: 3, Minor: 13, Patch: 5},
+			plugins:         []Plugin{plugin(nil)},
+			expectedPlugins: []Plugin{plugin(nil)},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			failuresCollector := failures.NewResourceFailuresCollector(logr.Discard())
+			ks := KongState{Plugins: tc.plugins}
+
+			ks.dropPluginsWithUnsupportedCondition(failuresCollector, tc.kongVersion)
+
+			require.Equal(t, tc.expectedPlugins, ks.Plugins)
+			resourceFailures := failuresCollector.PopResourceFailures()
+			require.Len(t, resourceFailures, tc.expectedFailures)
+			if tc.expectedFailures > 0 {
+				require.Contains(t, resourceFailures[0].Message(), versions.KongPluginConditionCutoff.String())
+			}
+		})
+	}
+}
+
 func TestKongState_FillUpstreamOverrides(t *testing.T) {
 	const (
 		kongIngressName        = "kongIngress"
@@ -2013,7 +2080,7 @@ func TestIsRemotePluginReferenceAllowed(t *testing.T) {
 		referrer        client.Object
 		pluginNamespace string
 		pluginName      string
-		referenceGrants []*gatewayapi.ReferenceGrant
+		referenceGrants []*gwtypes.ReferenceGrant
 		shouldAllow     bool
 	}{
 		{
@@ -2036,21 +2103,21 @@ func TestIsRemotePluginReferenceAllowed(t *testing.T) {
 			},
 			pluginNamespace: "bar",
 			pluginName:      "plugin-bar",
-			referenceGrants: []*gatewayapi.ReferenceGrant{
+			referenceGrants: []*gwtypes.ReferenceGrant{
 				{
 					Namespace: "bar", // same namespace as plugin
 					Name:      "grant-1",
-					Spec: gatewayapi.ReferenceGrantSpec{
-						From: []gatewayapi.ReferenceGrantFrom{
+					Spec: gwtypes.ReferenceGrantSpec{
+						From: []gwtypes.ReferenceGrantFrom{
 							{
-								Kind:      gatewayapi.Kind("Service"),
+								Kind:      gwtypes.Kind("Service"),
 								Namespace: "foo",
 							},
 						},
-						To: []gatewayapi.ReferenceGrantTo{
+						To: []gwtypes.ReferenceGrantTo{
 							{
-								Group: gatewayapi.Group(configurationv1.GroupVersion.Group),
-								Kind:  gatewayapi.Kind("KongPlugin"),
+								Group: gwtypes.Group(configurationv1.GroupVersion.Group),
+								Kind:  gwtypes.Kind("KongPlugin"),
 							},
 						},
 					},
@@ -2067,21 +2134,21 @@ func TestIsRemotePluginReferenceAllowed(t *testing.T) {
 			},
 			pluginNamespace: "bar",
 			pluginName:      "plugin-bar",
-			referenceGrants: []*gatewayapi.ReferenceGrant{
+			referenceGrants: []*gwtypes.ReferenceGrant{
 				{
 					Namespace: "foo", // Not same namespace as plugin
 					Name:      "grant-1",
-					Spec: gatewayapi.ReferenceGrantSpec{
-						From: []gatewayapi.ReferenceGrantFrom{
+					Spec: gwtypes.ReferenceGrantSpec{
+						From: []gwtypes.ReferenceGrantFrom{
 							{
-								Kind:      gatewayapi.Kind("Service"),
+								Kind:      gwtypes.Kind("Service"),
 								Namespace: "foo",
 							},
 						},
-						To: []gatewayapi.ReferenceGrantTo{
+						To: []gwtypes.ReferenceGrantTo{
 							{
-								Group: gatewayapi.Group(configurationv1.GroupVersion.Group),
-								Kind:  gatewayapi.Kind("KongPlugin"),
+								Group: gwtypes.Group(configurationv1.GroupVersion.Group),
+								Kind:  gwtypes.Kind("KongPlugin"),
 							},
 						},
 					},

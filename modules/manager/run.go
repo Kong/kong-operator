@@ -52,6 +52,7 @@ import (
 	"github.com/kong/kong-operator/v2/ingress-controller/pkg/validation"
 	validationconsts "github.com/kong/kong-operator/v2/ingress-controller/pkg/validation/consts"
 	"github.com/kong/kong-operator/v2/internal/telemetry"
+	"github.com/kong/kong-operator/v2/internal/utils/pki"
 	"github.com/kong/kong-operator/v2/internal/webhook/conversion"
 	"github.com/kong/kong-operator/v2/modules/diagnostics"
 	mgrconfig "github.com/kong/kong-operator/v2/modules/manager/config"
@@ -142,7 +143,15 @@ type Config struct {
 	AIGatewayControllerEnabled              bool
 	KongPluginInstallationControllerEnabled bool
 	KonnectSyncPeriod                       time.Duration
-	KonnectRequestTimeout                   time.Duration
+	// KonnectSyncHashKeySecretName is the name of the Secret, in
+	// ControllerNamespace, holding the key used to compute keyed HMAC-SHA256
+	// sync hashes of secret-bearing Konnect entities.
+	KonnectSyncHashKeySecretName string
+	// KonnectSyncHashKeys are the keys read from the KonnectSyncHashKeySecretName
+	// Secret at startup. They are not configured by a flag. When nil, the sync
+	// state of secret-bearing Konnect entities is tracked in memory only.
+	KonnectSyncHashKeys   *ops.SyncHashKeys
+	KonnectRequestTimeout time.Duration
 	// KonnectListPageSize is the page size requested when listing Konnect
 	// entities page by page, e.g. to find an entity by its Kubernetes UID.
 	// 0 means consts.DefaultKonnectListPageSize.
@@ -245,6 +254,7 @@ func DefaultConfig() Config {
 		ValidatingWebhookEnabled:            true,
 		ValidatingWebhookCertDir:            validationconsts.DefaultAdmissionWebhookCertDir,
 		KonnectSyncPeriod:                   consts.DefaultKonnectSyncPeriod,
+		KonnectSyncHashKeySecretName:        consts.DefaultKonnectSyncHashKeySecretName,
 		KonnectRequestTimeout:               consts.DefaultKonnectRequestTimeout,
 		KonnectListPageSize:                 consts.DefaultKonnectListPageSize,
 		KonnectServerURLDomains:             konnectserver.DefaultDomains,
@@ -442,6 +452,10 @@ func Run(
 	}
 	k8sresources.SetUserIDAssignedByPlatform(userIDAssignedByPlatform)
 
+	if cfg.KonnectControllersEnabled {
+		cfg.KonnectSyncHashKeys = loadKonnectSyncHashKeys(ctx, setupLog, mgr, cfg)
+	}
+
 	controllers, err := setupControllers(mgr, &cfg, cpInstancesMgr, ssaProvider)
 	if err != nil {
 		setupLog.Error(err, "failed setting up controllers")
@@ -504,22 +518,34 @@ func Run(
 		}
 	}
 
-	setupLog.Info("starting manager")
-	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
-		return fmt.Errorf("problem running manager: %w", err)
+	// Helm and cert-manager create the cluster CA Secret before the operator
+	// starts. OLM cannot, so the operator bootstraps it. Do this before the
+	// manager starts: certificate issuance and metrics scraping need the CA,
+	// and the manager's client cannot be used before Start because of the
+	// read-your-own-writes cache semantics.
+	caClient, err := client.New(mgr.GetConfig(), client.Options{
+		Scheme: mgr.GetScheme(),
+		Mapper: mgr.GetRESTMapper(),
+	})
+	if err != nil {
+		return fmt.Errorf("failed creating client for cluster CA Secret bootstrap: %w", err)
 	}
-
-	// Do it after the manager is started to ensure the cache is started and objects can be read.
-	if err := checkExistenceOfCertificateAuthoritySecret(
+	if err := EnsureClusterCASecret(
 		ctx,
 		setupLog,
-		mgr.GetClient(),
+		caClient,
 		client.ObjectKey{
 			Namespace: cfg.ClusterCASecretNamespace,
 			Name:      cfg.ClusterCASecretName,
 		},
+		cfg.SecretLabelSelector,
 	); err != nil {
-		return fmt.Errorf("failed checking existence of cluster CA certificate: %w", err)
+		return fmt.Errorf("failed ensuring cluster CA certificate: %w", err)
+	}
+
+	setupLog.Info("starting manager")
+	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
+		return fmt.Errorf("problem running manager: %w", err)
 	}
 
 	return nil
@@ -586,29 +612,111 @@ func warnIfLegacyDevelopmentModeEnabled(log logr.Logger) {
 	}
 }
 
-func checkExistenceOfCertificateAuthoritySecret(
-	ctx context.Context, log logr.Logger, c client.Client, certObjectKey client.ObjectKey,
+// loadKonnectSyncHashKeys reads, or creates, the keys used to compute keyed
+// HMAC-SHA256 hashes of secret-bearing Konnect entities persisted in their
+// status. It runs before the controllers start, so that the first reconcile
+// after a restart can verify persisted hashes instead of sending every entity.
+//
+// A failure does not prevent the operator from starting: the sync state of
+// secret-bearing entities is then tracked in memory only, so they are sent to
+// Konnect once after every restart.
+func loadKonnectSyncHashKeys(ctx context.Context, log logr.Logger, mgr manager.Manager, cfg Config) *ops.SyncHashKeys {
+	// The manager's client cannot be used before Start because of the
+	// read-your-own-writes cache semantics.
+	cl, err := client.New(mgr.GetConfig(), client.Options{
+		Scheme: mgr.GetScheme(),
+		Mapper: mgr.GetRESTMapper(),
+	})
+	if err == nil {
+		var keys ops.SyncHashKeys
+		keys, err = EnsureKonnectSyncHashKeys(ctx, log, cl, client.ObjectKey{
+			Namespace: cfg.ControllerNamespace,
+			Name:      cfg.KonnectSyncHashKeySecretName,
+		}, cfg.SecretLabelSelector)
+		if err == nil {
+			return &keys
+		}
+	}
+	log.Error(err, "Konnect sync hash key unavailable: the sync state of secret-bearing Konnect entities "+
+		"is not persisted in their status, so they are sent to Konnect once after every restart",
+		"namespace", cfg.ControllerNamespace, "name", cfg.KonnectSyncHashKeySecretName,
+	)
+	return nil
+}
+
+// clusterCACommonName is the common name of the cluster CA certificate. It
+// matches the one Helm's genCA and the cert-manager Certificate use.
+const clusterCACommonName = "Kong Operator CA"
+
+// EnsureClusterCASecret ensures that a valid cluster CA Secret exists at key.
+//
+// Helm and cert-manager create the Secret before the operator starts. OLM does
+// not, so the operator creates it on first start. An existing Secret is never
+// overwritten: rotating the CA would invalidate every certificate already
+// issued from it. The created Secret carries secretLabelSelector so the
+// operator's Secret cache, which filters on that label, can see it; an empty
+// selector leaves the Secret unlabelled, as the cache then has no filter.
+func EnsureClusterCASecret(
+	ctx context.Context,
+	log logr.Logger,
+	c client.Client,
+	key client.ObjectKey,
+	secretLabelSelector string,
 ) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Second*30)
 	defer cancel()
 
-	var (
-		ca corev1.Secret
-	)
-
-	if err := c.Get(ctx, certObjectKey, &ca); err != nil {
-		if apierrors.IsNotFound(err) {
-			return fmt.Errorf("cluster CA certificate not found")
+	var ca corev1.Secret
+	if err := c.Get(ctx, key, &ca); err != nil {
+		if !apierrors.IsNotFound(err) {
+			return fmt.Errorf("failed getting cluster CA certificate Secret %s: %w", key, err)
 		}
 
-		return err
+		certPEM, keyPEM, err := pki.GenerateCA(clusterCACommonName, time.Now(), consts.DefaultCertTTL)
+		if err != nil {
+			return fmt.Errorf("failed generating cluster CA certificate: %w", err)
+		}
+		var labels map[string]string
+		if secretLabelSelector != "" {
+			labels = map[string]string{
+				secretLabelSelector: mgrconfig.LabelValueForSelectorInternal,
+			}
+		}
+		ca = corev1.Secret{
+			Name:      key.Name,
+			Namespace: key.Namespace,
+			Labels:    labels,
+			Type:      corev1.SecretTypeTLS,
+			Data: map[string][]byte{
+				corev1.TLSCertKey:       certPEM,
+				corev1.TLSPrivateKeyKey: keyPEM,
+			},
+		}
+		if err := c.Create(ctx, &ca); err != nil {
+			if !apierrors.IsAlreadyExists(err) {
+				return fmt.Errorf("failed creating cluster CA certificate Secret %s: %w", key, err)
+			}
+			// Another replica created the Secret between our Get and Create.
+			// Read it back and validate it instead of overwriting it.
+			if err := c.Get(ctx, key, &ca); err != nil {
+				return fmt.Errorf("failed getting concurrently created cluster CA certificate Secret %s: %w", key, err)
+			}
+			return validateClusterCASecret(log, key, &ca)
+		}
+
+		log.Info("created cluster CA certificate", "namespace", key.Namespace, "name", key.Name)
+		return nil
 	}
 
-	if !secrets.IsTLSSecretValid(&ca) {
-		return fmt.Errorf("cluster CA certificate in %s is invalid", certObjectKey)
+	return validateClusterCASecret(log, key, &ca)
+}
+
+func validateClusterCASecret(log logr.Logger, key client.ObjectKey, ca *corev1.Secret) error {
+	if !secrets.IsTLSSecretValid(ca) {
+		return fmt.Errorf("cluster CA certificate in %s is invalid", key)
 	}
 
-	log.Info("found cluster CA certificate", "namespace", certObjectKey.Namespace, "name", certObjectKey.Name)
+	log.Info("found cluster CA certificate", "namespace", key.Namespace, "name", key.Name)
 	return nil
 }
 

@@ -35,6 +35,7 @@ KongClusterPlugin is the Schema for the kongclusterplugins API.
 | `run_on` _string_ | RunOn configures the plugin to run on the first or the second or both nodes in case of a service mesh deployment. |
 | `protocols` _[][KongProtocol](#configuration-konghq-com-v1-types-kongprotocol)_ | Protocols configures plugin to run on requests received on specific protocols. |
 | `ordering` _*github.com/kong/go-kong/kong.PluginOrdering_ | Ordering overrides the normal plugin execution order. It's only available on Kong Enterprise. `<phase>` is a request processing phase (for example, `access` or `body_filter`) and `<plugin>` is the name of the plugin that will run before or after the KongPlugin. For example, a KongPlugin with `plugin: rate-limiting` and `before.access: ["key-auth"]` will create a rate limiting plugin that limits requests _before_ they are authenticated. |
+| `condition` _string_ | Condition is an expression evaluated for every request right before the plugin's `access` phase. When it evaluates to false, the plugin is skipped for that request. When it evaluates to true or is unset, the plugin runs as usual. Requires Kong Gateway 3.14 or later. Kong Gateway 3.15 and later use CEL syntax. Kong Gateway 3.14 shipped the field as a beta using ATC syntax, which is not compatible with CEL: 3.14 expressions must be rewritten when upgrading to 3.15. |
 | `instance_name` _string_ | InstanceName is an optional custom name to identify an instance of the plugin. This is useful when running the same plugin in multiple contexts, for example, on multiple services. |
 | `tags` _[Tags](#common-konghq-com-v1alpha1-types-tags)_ | Tags is an optional set of strings associated with the Target for grouping and filtering. |
 | `status` _[KongClusterPluginStatus](#configuration-konghq-com-v1-types-kongclusterpluginstatus)_ | Status represents the current status of the KongClusterPlugin resource. |
@@ -79,6 +80,7 @@ KongPlugin is the Schema for the kongplugins API.
 | `run_on` _string_ | RunOn configures the plugin to run on the first or the second or both nodes in case of a service mesh deployment. |
 | `protocols` _[][KongProtocol](#configuration-konghq-com-v1-types-kongprotocol)_ | Protocols configures plugin to run on requests received on specific protocols. |
 | `ordering` _*github.com/kong/go-kong/kong.PluginOrdering_ | Ordering overrides the normal plugin execution order. It's only available on Kong Enterprise. `<phase>` is a request processing phase (for example, `access` or `body_filter`) and `<plugin>` is the name of the plugin that will run before or after the KongPlugin. For example, a KongPlugin with `plugin: rate-limiting` and `before.access: ["key-auth"]` will create a rate limiting plugin that limits requests _before_ they are authenticated. |
+| `condition` _string_ | Condition is an expression evaluated for every request right before the plugin's `access` phase. When it evaluates to false, the plugin is skipped for that request. When it evaluates to true or is unset, the plugin runs as usual. Requires Kong Gateway 3.14 or later. Kong Gateway 3.15 and later use CEL syntax. Kong Gateway 3.14 shipped the field as a beta using ATC syntax, which is not compatible with CEL: 3.14 expressions must be rewritten when upgrading to 3.15. |
 | `instance_name` _string_ | InstanceName is an optional custom name to identify an instance of the plugin. This is useful when running the same plugin in multiple contexts, for example, on multiple services. |
 | `tags` _[Tags](#common-konghq-com-v1alpha1-types-tags)_ | Tags is an optional set of strings associated with the Target for grouping and filtering. |
 | `status` _[KongPluginStatus](#configuration-konghq-com-v1-types-kongpluginstatus)_ | Status represents the current status of the KongPlugin resource. |
@@ -166,6 +168,7 @@ KongConsumerStatus represents the current status of the KongConsumer resource.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneRef](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneref)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the current conditions of the KongConsumer.<br /><br />Known condition types are:<br /><br />* "Programmed" |
 
 _Appears in:_
@@ -4628,7 +4631,7 @@ EventGatewayVirtualClusterConsumePolicyChainAPISpec defines the API spec fields 
 
 | Field | Description |
 | --- | --- |
-| `policies` _[][EventGatewayVirtualClusterConsumePolicyRef](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyref)_ | Policies lists distinct EventGatewayVirtualClusterConsumePolicy references in execution order. The same declared order applies on-prem: the operator rebuilds the ordered consume-policy list of the gw-admin configuration from it. The parent virtual cluster and every policy must be in the same namespace as this chain. An omitted or empty namespace defaults to this chain's namespace; an explicit namespace must be the same, regardless of KongReferenceGrant permissions. Each policy must belong to the referenced EventGatewayVirtualCluster. List every consume policy exactly once, including roots and nested children. A root schemaValidation parent must precede its immediately contiguous children. Root groups may move and sibling children may reorder within their group. Deeper nesting is not supported. Ordering never changes parentPolicyRef. Existing parent requirements remain: decryptFields, maskFields and transcode require a schemaValidation parent; modifyHeaders and skipRecord may reference one. No other consume policy type accepts parentPolicyRef. An explicit empty list is valid only when the parent has no consume policies; it does not clear an existing chain, on-prem included. Omitted and null lists are invalid. When a policy is created or deleted, update this list to match the complete remote set. |
+| `policies` _[][EventGatewayVirtualClusterConsumePolicyRef](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyref)_ | Policies lists distinct EventGatewayVirtualClusterConsumePolicy references in execution order. The same declared order applies on-prem: the operator rebuilds the ordered consume-policy list of the gw-admin configuration from it. Each policy must belong to the referenced EventGatewayVirtualCluster. Namespace defaults to this chain's namespace; a policy in another namespace needs a KongReferenceGrant in its namespace. List every consume policy exactly once, including roots and nested children. A root schemaValidation parent must precede its immediately contiguous children. Root groups may move and sibling children may reorder within their group. Deeper nesting is not supported. Ordering never changes parentPolicyRef. Existing parent requirements remain: decryptFields, maskFields and transcode require a schemaValidation parent; modifyHeaders and skipRecord may reference one. No other consume policy type accepts parentPolicyRef. An explicit empty list is valid only when the parent has no consume policies; it does not clear an existing chain, on-prem included. Omitted and null lists are invalid. When a policy is created or deleted, update this list to match the complete remote set. |
 
 _Appears in:_
 
@@ -4948,7 +4951,7 @@ EventGatewayVirtualClusterProducePolicyChainAPISpec defines the API spec fields 
 
 | Field | Description |
 | --- | --- |
-| `policies` _[][EventGatewayVirtualClusterProducePolicyRef](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyref)_ | Policies lists distinct EventGatewayVirtualClusterProducePolicy references in execution order. The same declared order applies on-prem: the operator rebuilds the ordered produce-policy list of the gw-admin configuration from it. The parent virtual cluster and every policy must be in the same namespace as this chain. Namespace defaults to this chain's namespace and may be set explicitly to that same namespace; cross-namespace references are not supported. Each policy must belong to the referenced EventGatewayVirtualCluster. List every produce policy exactly once, including roots and nested children. A parent must precede its children, and each parent's group must remain contiguous. Root groups may move and sibling children may reorder within their group. Ordering does not change parentPolicyRef or move children between parents. An explicit empty list is valid only when the parent has no produce policies; it does not clear an existing chain, on-prem included. Omitted and null lists are invalid. When a policy is created or deleted, update this list to match the complete remote set. |
+| `policies` _[][EventGatewayVirtualClusterProducePolicyRef](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyref)_ | Policies lists distinct EventGatewayVirtualClusterProducePolicy references in execution order. The same declared order applies on-prem: the operator rebuilds the ordered produce-policy list of the gw-admin configuration from it. Each policy must belong to the referenced EventGatewayVirtualCluster. Namespace defaults to this chain's namespace; a policy in another namespace needs a KongReferenceGrant in its namespace. List every produce policy exactly once, including roots and nested children. A parent must precede its children, and each parent's group must remain contiguous. Root groups may move and sibling children may reorder within their group. Ordering does not change parentPolicyRef or move children between parents. An explicit empty list is valid only when the parent has no produce policies; it does not clear an existing chain, on-prem included. Omitted and null lists are invalid. When a policy is created or deleted, update this list to match the complete remote set. |
 
 _Appears in:_
 
@@ -5544,6 +5547,7 @@ KongCACertificateStatus defines the observed state of KongCACertificate.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneRef](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneref)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -5623,6 +5627,7 @@ KongCertificateStatus defines the observed state of KongCertificate.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneRef](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneref)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -5673,6 +5678,7 @@ KongCredentialACLStatus represents the current status of the ACL credential reso
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndConsumerRefs](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandconsumerrefs)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -5723,6 +5729,7 @@ KongCredentialAPIKeyStatus represents the current status of the API Key credenti
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndConsumerRefs](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandconsumerrefs)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -5775,6 +5782,7 @@ KongCredentialBasicAuthStatus represents the current status of the BasicAuth cre
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndConsumerRefs](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandconsumerrefs)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -5829,6 +5837,7 @@ KongCredentialHMACStatus represents the current status of the HMAC credential re
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndConsumerRefs](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandconsumerrefs)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -5887,6 +5896,7 @@ KongCredentialJWTStatus represents the current status of the JWT credential reso
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndConsumerRefs](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandconsumerrefs)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -6039,6 +6049,7 @@ KongKeySetStatus defines the status for a KongKeySet.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneRef](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneref)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -6077,6 +6088,7 @@ KongKeyStatus defines the status for a KongKey.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndKeySetRef](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandkeysetref)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -6169,6 +6181,7 @@ KongPluginBindingStatus represents the current status of the KongBinding resourc
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneRef](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneref)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -6288,6 +6301,7 @@ KongRouteStatus represents the current status of the Kong Route resource.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndServiceRefs](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandservicerefs)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -6338,6 +6352,7 @@ KongSNIStatus defines the status for a KongSNI.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndCertificateRefs](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandcertificaterefs)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -6418,6 +6433,7 @@ KongServiceStatus represents the current status of the Kong Service resource.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndCertificateAndCACertificatesRefs](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandcertificateandcacertificatesrefs)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -6433,7 +6449,7 @@ KongTargetAPISpec are the attributes of the Kong Target itself.
 
 | Field | Description |
 | --- | --- |
-| `target` _string_ | Target is the target address of the upstream. |
+| `target` _string_ | Target is the target address of the upstream. An IP address is valid unless the KongService sets spec.tls_verify; then the host must match the server certificate's CN or SAN, so use the service FQDN. |
 | `weight` _int_ | Weight is the weight this target gets within the upstream loadbalancer. |
 | `tags` _[Tags](#common-konghq-com-v1alpha1-types-tags)_ | Tags is an optional set of strings associated with the Target for grouping and filtering. |
 
@@ -6450,7 +6466,7 @@ KongTargetSpec defines the spec of KongTarget.
 
 | Field | Description |
 | --- | --- |
-| `target` _string_ | Target is the target address of the upstream. |
+| `target` _string_ | Target is the target address of the upstream. An IP address is valid unless the KongService sets spec.tls_verify; then the host must match the server certificate's CN or SAN, so use the service FQDN. |
 | `weight` _int_ | Weight is the weight this target gets within the upstream loadbalancer. |
 | `tags` _[Tags](#common-konghq-com-v1alpha1-types-tags)_ | Tags is an optional set of strings associated with the Target for grouping and filtering. |
 | `upstreamRef` _[NamespacedRef](#common-konghq-com-v1alpha1-types-namespacedref)_ | UpstreamRef is a reference to a KongUpstream this KongTarget is attached to. |
@@ -6470,6 +6486,7 @@ KongTargetStatus defines the observed state of KongTarget.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndUpstreamRefs](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandupstreamrefs)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -6558,6 +6575,7 @@ KongUpstreamStatus represents the current status of the Kong Upstream resource.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneAndCertificateRefs](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneandcertificaterefs)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the status of the Konnect entity. |
 
 _Appears in:_
@@ -7147,6 +7165,46 @@ ServiceRef is a reference to a KongService.
 _Appears in:_
 
 - [KongRouteSpec](#configuration-konghq-com-v1alpha1-types-kongroutespec)
+
+#### SyncStatus
+
+
+SyncStatus contains the internal synchronization state of a Kong Gateway
+configuration entity managed in Konnect.<br /><br />It lets the operator skip periodic PUT requests for entities that did not
+change, also across operator restarts and leader changes. The values are
+internal implementation details: do not rely on them, and do not edit them.<br /><br />If the CRD schema installed in the cluster predates this field, Kubernetes
+prunes it from the status. The operator then falls back to the in-memory
+tracker: it sends one PUT per entity after a restart instead of one PUT per
+sync period, and it does not retry the pruned status write on every reconcile.
+
+
+
+| Field | Description |
+| --- | --- |
+| `payloadHash` _string_ | PayloadHash is the canonical hash of the payload the operator last sent to Konnect for this entity.<br /><br />It is an unkeyed SHA-256 digest (sha256:), or a keyed HMAC-SHA256 digest (hmac-sha256:) for entities that can carry data read from Secrets. |
+| `representationHash` _string_ | RepresentationHash is the canonical hash of the entity representation the operator last received from Konnect.<br /><br />It is an unkeyed SHA-256 digest (sha256:), or a keyed HMAC-SHA256 digest (hmac-sha256:) for entities that can carry data read from Secrets. |
+| `hashVersion` _string_ | HashVersion identifies the hashing scheme used to compute PayloadHash and RepresentationHash. A change of hash version makes the stored hashes unverifiable, so the entity is sent to Konnect once more. |
+| `keyID` _string_ | KeyID identifies the operator-managed key used to compute keyed HMAC-SHA256 hashes. It is derived from the key and does not reveal it. It is empty for unkeyed SHA-256 hashes. |
+
+_Appears in:_
+
+- [KongCACertificateStatus](#configuration-konghq-com-v1alpha1-types-kongcacertificatestatus)
+- [KongCertificateStatus](#configuration-konghq-com-v1alpha1-types-kongcertificatestatus)
+- [KongConsumerGroupStatus](#configuration-konghq-com-v1beta1-types-kongconsumergroupstatus)
+- [KongConsumerStatus](#configuration-konghq-com-v1-types-kongconsumerstatus)
+- [KongCredentialACLStatus](#configuration-konghq-com-v1alpha1-types-kongcredentialaclstatus)
+- [KongCredentialAPIKeyStatus](#configuration-konghq-com-v1alpha1-types-kongcredentialapikeystatus)
+- [KongCredentialBasicAuthStatus](#configuration-konghq-com-v1alpha1-types-kongcredentialbasicauthstatus)
+- [KongCredentialHMACStatus](#configuration-konghq-com-v1alpha1-types-kongcredentialhmacstatus)
+- [KongCredentialJWTStatus](#configuration-konghq-com-v1alpha1-types-kongcredentialjwtstatus)
+- [KongKeySetStatus](#configuration-konghq-com-v1alpha1-types-kongkeysetstatus)
+- [KongKeyStatus](#configuration-konghq-com-v1alpha1-types-kongkeystatus)
+- [KongPluginBindingStatus](#configuration-konghq-com-v1alpha1-types-kongpluginbindingstatus)
+- [KongRouteStatus](#configuration-konghq-com-v1alpha1-types-kongroutestatus)
+- [KongSNIStatus](#configuration-konghq-com-v1alpha1-types-kongsnistatus)
+- [KongServiceStatus](#configuration-konghq-com-v1alpha1-types-kongservicestatus)
+- [KongTargetStatus](#configuration-konghq-com-v1alpha1-types-kongtargetstatus)
+- [KongUpstreamStatus](#configuration-konghq-com-v1alpha1-types-kongupstreamstatus)
 
 #### TLSCertificate
 
@@ -7800,6 +7858,7 @@ KongConsumerGroupStatus represents the current status of the KongConsumerGroup r
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneRef](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneref)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the current conditions of the KongConsumerGroup.<br /><br />Known condition types are:<br /><br />* "Programmed" |
 
 _Appears in:_

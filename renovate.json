@@ -8,8 +8,7 @@
     "release/2.1.x",
     "release/2.2.x",
     "release/2.3.x",
-    "release/2.4.0-rapid.2.x",
-    "release/2.4.0-rapid.3.x"
+    "release/2.4.x"
   ],
   "ignorePaths": [],
   "enabledManagers": [
@@ -158,6 +157,17 @@
       "matchStrings": [
         "#\\s+renovate:\\s+datasource=(?<datasource>.*?)\\s+depName=(?<depName>.*?)\\s+(packageName=(?<packageName>.*)\\s+)?(registryUrl=(?<registryUrl>.*)\\s+)?versioning=(?<versioning>.*?)\\n.+'(?<currentValue>.*?)'"
       ]
+    },
+    {
+      "description": "Match container images pinned by digest in .github/workflows/*.yaml. The dockerfile and github-actions managers do not read a run: script, so without this the digests never move.",
+      "customType": "regex",
+      "fileMatch": [
+        "\\.github/workflows/.*\\.ya?ml$"
+      ],
+      "matchStrings": [
+        "(?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
@@ -261,6 +271,14 @@
       "description": "Disable updates of the root module in submodules (e.g. crd-from-oas/go.mod)",
       "matchManagers": ["gomod"],
       "matchDepNames": ["/^github\\.com\\/kong\\/kong-operator/"],
+      "enabled": false
+    },
+    {
+      "description": "Disable sdk-konnect-go require bumps on the default branch: go.mod replaces it with sdk-konnect-go-internal, which Renovate bumps through the replace directive",
+      "matchManagers": ["gomod"],
+      "matchDepTypes": ["require"],
+      "matchPackageNames": ["github.com/Kong/sdk-konnect-go", "github.com/kong/sdk-konnect-go"],
+      "matchBaseBranches": ["$default"],
       "enabled": false
     },
     {

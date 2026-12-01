@@ -1,9 +1,11 @@
 package ops
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
@@ -72,6 +74,7 @@ func updateConsumer(
 	sdk sdkkonnectgo.ConsumersSDK,
 	cgSDK sdkkonnectgo.ConsumerGroupsSDK,
 	cl client.Client,
+	g *syncGuard,
 	consumer *configurationv1.KongConsumer,
 ) error {
 	cpID := consumer.GetControlPlaneID()
@@ -80,19 +83,39 @@ func updateConsumer(
 	}
 	id := consumer.GetKonnectStatus().GetKonnectID()
 
-	_, err := sdk.UpsertConsumer(ctx,
-		sdkkonnectops.UpsertConsumerRequest{
-			ControlPlaneID: cpID,
-			ConsumerID:     id,
-			Consumer:       kongConsumerToSDKConsumerInput(consumer),
+	req := sdkkonnectops.UpsertConsumerRequest{
+		ControlPlaneID: cpID,
+		ConsumerID:     id,
+		Consumer:       kongConsumerToSDKConsumerInput(consumer),
+	}
+	// Consumer group assignments are not part of the consumer entity, so they are
+	// included in the payload to send the consumer again when they change.
+	groupIDs, invalidGroups, err := resolveConsumerGroupsKonnectIDs(ctx, consumer, cl)
+	if err != nil {
+		g = nil
+	}
+	payload := newConsumerSyncPayload(req, groupIDs, invalidGroups)
+
+	err = upsertUnlessInSync(ctx, g, id, payload,
+		func(ctx context.Context) (*sdkkonnectcomp.Consumer, error) {
+			resp, err := sdk.GetConsumer(ctx, sdkkonnectops.GetConsumerRequest{ControlPlaneID: cpID, ConsumerID: id})
+			return resp.GetConsumer(), err
+		},
+		func(ctx context.Context) (*sdkkonnectcomp.Consumer, error) {
+			resp, err := sdk.UpsertConsumer(ctx, req)
+			return resp.GetConsumer(), err
 		},
 	)
 
 	if errWrap := wrapErrIfKonnectOpFailed(err, UpdateOp, consumer); errWrap != nil {
 		return errWrap
 	}
+	if g.skipped() {
+		return nil
+	}
 
 	if err = handleConsumerGroupAssignments(ctx, consumer, cl, sdk, cgSDK, cpID); err != nil {
+		g.invalidate()
 		return KonnectEntityCreatedButRelationsFailedError{
 			KonnectID: id,
 			Reason:    kcfgkonnect.FailedToAttachConsumerToConsumerGroupReason,
@@ -252,8 +275,37 @@ func populateConsumerGroupRefsValidCondition(invalidConsumerGroups []invalidCons
 }
 
 type invalidConsumerGroupRef struct {
-	Name   string
-	Reason string
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
+}
+
+type consumerSyncPayload struct {
+	Request       sdkkonnectops.UpsertConsumerRequest `json:"request"`
+	GroupIDs      []string                            `json:"group_ids,omitempty"`
+	InvalidGroups []invalidConsumerGroupRef           `json:"invalid_groups,omitempty"`
+}
+
+func newConsumerSyncPayload(
+	req sdkkonnectops.UpsertConsumerRequest,
+	groupIDs []string,
+	invalidGroups []invalidConsumerGroupRef,
+) consumerSyncPayload {
+	sortedGroupIDs := slices.Clone(groupIDs)
+	slices.Sort(sortedGroupIDs)
+
+	sortedInvalid := slices.Clone(invalidGroups)
+	slices.SortFunc(sortedInvalid, func(a, b invalidConsumerGroupRef) int {
+		if c := cmp.Compare(a.Name, b.Name); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.Reason, b.Reason)
+	})
+
+	return consumerSyncPayload{
+		Request:       req,
+		GroupIDs:      sortedGroupIDs,
+		InvalidGroups: sortedInvalid,
+	}
 }
 
 // resolveConsumerGroupsKonnectIDs resolves the Konnect IDs of the ConsumerGroups referenced by the KongConsumer. It
@@ -361,7 +413,7 @@ func adoptConsumer(
 	case commonv1alpha1.AdoptModeOverride:
 		consumerCopy := consumer.DeepCopy()
 		consumerCopy.SetKonnectID(konnectID)
-		if err = updateConsumer(ctx, sdk, cgSDK, cl, consumerCopy); err != nil {
+		if err = updateConsumer(ctx, sdk, cgSDK, cl, nil, consumerCopy); err != nil {
 			return err
 		}
 	case commonv1alpha1.AdoptModeMatch:
