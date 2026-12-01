@@ -162,6 +162,11 @@
   periodic Konnect sync. They now ignore updates of generated Kong entities
   in which only the `lastTransitionTime` of a condition changed.
   [#6885](https://github.com/Kong/kong-operator/pull/6885)
+- Hybrid Gateway route controllers now reconcile routes affected by an
+  `EndpointSlice` change before other queued routes. Backend endpoint changes
+  thus reach Konnect targets without waiting for the queue to drain. To
+  turn this off, set `--enable-hybrid-gateway-endpointslice-priority=false`.
+  [#6884](https://github.com/Kong/kong-operator/issues/6884)
 - Event Gateway CRDs refuse the lists Konnect and gw-admin refuse: an empty
   list where an item is required (e.g. `bootstrapServers: []` or ACL
   `rules: []`), more items than allowed, and items outside the enum, pattern

@@ -100,6 +100,8 @@ type HybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjectPt
 	// ReferenceGrantVersion is the ReferenceGrant API GroupVersion (v1 or v1beta1)
 	// served by the cluster. It's done this way to be able to support GWAPI < v1.5.
 	referenceGrantVersion schema.GroupVersion
+	// endpointSlicePriority gives a higher queue priority to routes enqueued by EndpointSlice events.
+	endpointSlicePriority bool
 }
 
 // NewHybridGatewayReconciler creates a new instance of GatewayAPIHybridReconciler for the specified
@@ -110,6 +112,7 @@ func NewHybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjec
 	clusterDomain string,
 	typeConverter k8smanagedfields.TypeConverter,
 	referenceGrantVersion schema.GroupVersion,
+	endpointSlicePriority bool,
 ) *HybridGatewayReconciler[t, tPtr] {
 	return &HybridGatewayReconciler[t, tPtr]{
 		Client:                mgr.GetClient(),
@@ -118,6 +121,7 @@ func NewHybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjec
 		clusterDomain:         clusterDomain,
 		typeConverter:         typeConverter,
 		referenceGrantVersion: referenceGrantVersion,
+		endpointSlicePriority: endpointSlicePriority,
 	}
 }
 

@@ -96,7 +96,10 @@ type Config struct {
 	EnforceConfig            bool
 	ClusterDomain            string
 	FQDNModeEnabled          bool
-	EmitKubernetesEvents     bool
+	// HybridEndpointSlicePriorityEnabled gives a higher queue priority to
+	// Hybrid Gateway routes enqueued by EndpointSlice events.
+	HybridEndpointSlicePriorityEnabled bool
+	EmitKubernetesEvents               bool
 
 	// ReadYourOwnWritesConsistencyEnabled makes reads through the cached client
 	// wait for the cache to observe the operator's own preceding writes.
