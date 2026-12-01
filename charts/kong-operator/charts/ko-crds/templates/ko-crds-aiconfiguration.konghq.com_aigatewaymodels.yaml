@@ -4608,6 +4608,9 @@ spec:
                                     outputCost:
                                       minimum: 0
                                       type: number
+                                    upstreamBaseURL:
+                                      maxLength: 253
+                                      type: string
                                     upstreamURL:
                                       maxLength: 253
                                       type: string
@@ -9637,6 +9640,9 @@ spec:
                                     outputCost:
                                       minimum: 0
                                       type: number
+                                    upstreamBaseURL:
+                                      maxLength: 253
+                                      type: string
                                     upstreamURL:
                                       maxLength: 253
                                       type: string

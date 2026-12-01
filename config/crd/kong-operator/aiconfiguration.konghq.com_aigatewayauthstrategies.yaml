@@ -227,6 +227,19 @@ spec:
                                 - Disabled
                                 type: string
                             type: object
+                          principalsCache:
+                            description: |-
+                              Shared Redis cache for Kong Identity principal lookups.
+
+                              **Requires a minimum runtime version of `2.4`**.
+                            properties:
+                              pepper:
+                                description: |-
+                                  The secret key for the HMAC-SHA256 that names the entries in the shared
+                                  principal cache.
+                                maxLength: 253
+                                type: string
+                            type: object
                           realm:
                             description: |-
                               When authentication fails the plugin sends `WWW-Authenticate` header with
@@ -245,13 +258,11 @@ spec:
                         type: object
                       datastores:
                         description: |-
-                          The Token Vault Datastore holding this entity's credential storage: the
-                          directory credentials
-                          are written to, and the encryption keys that seal them.
-                          Required when `token_vault` is set
-                          (on an auth strategy, when its credential manager is enabled), and the
-                          referenced Datastore
-                          must have type `token-vault`. Only one Datastore can be referenced.
+                          The Datastores this auth strategy references.
+                          At most one datastore of each supported type
+                          can be specified (`token-vault` or `redis-ee`).
+                          A `token-vault` Datastore holds the credential
+                          storage and is required when `token_vault` is set.
 
                           **Requires a minimum runtime version of `2.3`**.
                         items:
@@ -278,7 +289,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         description: The display name for this auth strategy instance.
@@ -1819,6 +1830,19 @@ spec:
                                   type: string
                                 type: array
                             type: object
+                          principalsCache:
+                            description: |-
+                              Shared Redis cache for Kong Identity principal lookups.
+
+                              **Requires a minimum runtime version of `2.4`**.
+                            properties:
+                              pepper:
+                                description: |-
+                                  The secret key for the HMAC-SHA256 that names the entries in the shared
+                                  principal cache.
+                                maxLength: 253
+                                type: string
+                            type: object
                           proofOfPossessionAuthMethodsValidation:
                             description: |-
                               If set to true, only the auth_methods that are compatible with Proof of
@@ -3326,13 +3350,11 @@ spec:
                         type: object
                       datastores:
                         description: |-
-                          The Token Vault Datastore holding this entity's credential storage: the
-                          directory credentials
-                          are written to, and the encryption keys that seal them.
-                          Required when `token_vault` is set
-                          (on an auth strategy, when its credential manager is enabled), and the
-                          referenced Datastore
-                          must have type `token-vault`. Only one Datastore can be referenced.
+                          The Datastores this auth strategy references.
+                          At most one datastore of each supported type
+                          can be specified (`token-vault` or `redis-ee`).
+                          A `token-vault` Datastore holds the credential
+                          storage and is required when `token_vault` is set.
 
                           **Requires a minimum runtime version of `2.3`**.
                         items:
@@ -3359,7 +3381,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         description: The display name for this auth strategy instance.

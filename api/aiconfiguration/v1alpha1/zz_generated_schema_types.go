@@ -229,18 +229,16 @@ type AIGatewayAuthStrategyKeyAuth struct {
 	//
 	// +optional
 	Config AIGatewayAuthStrategyKeyAuthConfig `json:"config,omitzero"`
-	// The Token Vault Datastore holding this entity's credential storage: the
-	// directory credentials
-	// are written to, and the encryption keys that seal them.
-	// Required when `token_vault` is set
-	// (on an auth strategy, when its credential manager is enabled), and the
-	// referenced Datastore
-	// must have type `token-vault`. Only one Datastore can be referenced.
+	// The Datastores this auth strategy references.
+	// At most one datastore of each supported type
+	// can be specified (`token-vault` or `redis-ee`).
+	// A `token-vault` Datastore holds the credential
+	// storage and is required when `token_vault` is set.
 	//
 	// **Requires a minimum runtime version of `2.3`**.
 	//
 	// +optional
-	// +kubebuilder:validation:MaxItems=1
+	// +kubebuilder:validation:MaxItems=2
 	Datastores []AIGatewayDatastoreNamespacedRef `json:"datastores,omitempty"`
 	// The display name for this auth strategy instance.
 	//
@@ -325,6 +323,12 @@ type AIGatewayAuthStrategyKeyAuthConfig struct {
 	//
 	// +optional
 	Principals AIGatewayAuthStrategyKeyAuthConfigPrincipals `json:"principals,omitzero"`
+	// Shared Redis cache for Kong Identity principal lookups.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	PrincipalsCache AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache `json:"principalsCache,omitzero"`
 	// When authentication fails the plugin sends `WWW-Authenticate` header with
 	// `realm` attribute value.
 	//
@@ -378,6 +382,20 @@ type AIGatewayAuthStrategyKeyAuthConfigPrincipals struct {
 	ErrorOnMiss string `json:"errorOnMiss,omitzero"`
 }
 
+// AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache Shared Redis cache for Kong
+// Identity principal lookups.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache struct {
+	// The secret key for the HMAC-SHA256 that names the entries in the shared
+	// principal cache.
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Pepper string `json:"pepper,omitzero"`
+}
+
 // AIGatewayAuthStrategyOpenIDConnect Configuration for an auth strategy.
 type AIGatewayAuthStrategyOpenIDConnect struct {
 	// Configuration for the OpenID Connect auth strategy.
@@ -385,18 +403,16 @@ type AIGatewayAuthStrategyOpenIDConnect struct {
 	//
 	// +optional
 	Config AIGatewayAuthStrategyOpenIDConnectConfig `json:"config,omitzero"`
-	// The Token Vault Datastore holding this entity's credential storage: the
-	// directory credentials
-	// are written to, and the encryption keys that seal them.
-	// Required when `token_vault` is set
-	// (on an auth strategy, when its credential manager is enabled), and the
-	// referenced Datastore
-	// must have type `token-vault`. Only one Datastore can be referenced.
+	// The Datastores this auth strategy references.
+	// At most one datastore of each supported type
+	// can be specified (`token-vault` or `redis-ee`).
+	// A `token-vault` Datastore holds the credential
+	// storage and is required when `token_vault` is set.
 	//
 	// **Requires a minimum runtime version of `2.3`**.
 	//
 	// +optional
-	// +kubebuilder:validation:MaxItems=1
+	// +kubebuilder:validation:MaxItems=2
 	Datastores []AIGatewayDatastoreNamespacedRef `json:"datastores,omitempty"`
 	// The display name for this auth strategy instance.
 	//
@@ -1186,6 +1202,12 @@ type AIGatewayAuthStrategyOpenIDConnectConfig struct {
 	//
 	// +optional
 	Principals AIGatewayAuthStrategyOpenIDConnectConfigPrincipals `json:"principals,omitzero"`
+	// Shared Redis cache for Kong Identity principal lookups.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	PrincipalsCache AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache `json:"principalsCache,omitzero"`
 	// If set to true, only the auth_methods that are compatible with Proof of
 	// Possession (PoP) can be configured when PoP is enabled.
 	// If set to false, all auth_methods will be configurable and PoP checks will
@@ -2316,6 +2338,20 @@ type AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsJit struct {
 	//
 	// +optional
 	Claims []string `json:"claims,omitempty"`
+}
+
+// AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache Shared Redis cache
+// for Kong Identity principal lookups.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache struct {
+	// The secret key for the HMAC-SHA256 that names the entries in the shared
+	// principal cache.
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Pepper string `json:"pepper,omitzero"`
 }
 
 // AIGatewayAuthStrategyOpenIDConnectConfigProtectedResourceMetadata When
@@ -17537,6 +17573,15 @@ type AIGatewayTargetTypesafeConfig struct {
 	// +optional
 	// +kubebuilder:validation:Minimum=0
 	OutputCost float64 `json:"outputCost,omitzero"`
+	// Base URL used instead of the default Typesafe endpoint.
+	// The gateway appends the forwarded request path to this base URL.
+	// Mutually exclusive with `upstream_url`.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	UpstreamBaseURL string `json:"upstreamBaseURL,omitzero"`
 	// The upstream URL for the model endpoint.
 	//
 	// +optional

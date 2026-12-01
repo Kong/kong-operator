@@ -597,7 +597,7 @@ AIGatewayAuthStrategyKeyAuth Configuration for an auth strategy.
 | Field | Description |
 | --- | --- |
 | `config` _[AIGatewayAuthStrategyKeyAuthConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfig)_ | Configuration for the key-auth auth strategy. |
-| `datastores` _[][AIGatewayDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastorenamespacedref)_ | The Token Vault Datastore holding this entity's credential storage: the directory credentials are written to, and the encryption keys that seal them. Required when `token_vault` is set (on an auth strategy, when its credential manager is enabled), and the referenced Datastore must have type `token-vault`. Only one Datastore can be referenced.<br /><br />**Requires a minimum runtime version of `2.3`**. |
+| `datastores` _[][AIGatewayDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastorenamespacedref)_ | The Datastores this auth strategy references. At most one datastore of each supported type can be specified (`token-vault` or `redis-ee`). A `token-vault` Datastore holds the credential storage and is required when `token_vault` is set.<br /><br />**Requires a minimum runtime version of `2.3`**. |
 | `displayName` _string_ | The display name for this auth strategy instance. |
 | `labels` _[PublicLabels](#aiconfiguration-konghq-com-v1alpha1-types-publiclabels)_ | Public labels store information about an entity that can be used for filtering a list of objects.<br /><br />Public labels are intended to store **PUBLIC** metadata.<br /><br />Keys must be of length 1-63 characters, and cannot start with "kong", "konnect", "mesh", "kic", or "_". |
 | `managedBy` _[ManagedBy](#aiconfiguration-konghq-com-v1alpha1-types-managedby)_ | Stores information about what manages this entity, such as the tool or system responsible for its lifecycle (for example, `terraform`).<br /><br />Keys must be 1–63 characters long, start and end with an alphanumeric character, and may contain dashes (`-`), underscores (`_`), and dots (`.`). Values must be 1–127 characters long and must not be empty. Keys and values must not contain spaces or control characters. |
@@ -624,6 +624,7 @@ strategy.
 | `keyInQuery` _string_ | If enabled (default), the plugin reads the query parameter in the request and tries to find the key in it. |
 | `keyNames` _[]string_ | Describes an array of parameter names where the plugin will look for a key. The key names may only contain [a-z], [A-Z], [0-9], [_] underscore, and [-] hyphen. |
 | `principals` _[AIGatewayAuthStrategyKeyAuthConfigPrincipals](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigprincipals)_ |  |
+| `principalsCache` _[AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigprincipalscache)_ | Shared Redis cache for Kong Identity principal lookups.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `realm` _string_ | When authentication fails the plugin sends `WWW-Authenticate` header with `realm` attribute value. |
 | `runOnPreflight` _string_ | A boolean value that indicates whether the plugin should run (and try to authenticate) on `OPTIONS` preflight requests. If set to `false`, then `OPTIONS` requests are always allowed. |
 
@@ -665,6 +666,22 @@ _Appears in:_
 
 - [AIGatewayAuthStrategyKeyAuthConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfig)
 
+#### AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache
+
+
+AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache Shared Redis cache for Kong
+Identity principal lookups.<br /><br />**Requires a minimum runtime version of `2.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `pepper` _string_ | The secret key for the HMAC-SHA256 that names the entries in the shared principal cache. |
+
+_Appears in:_
+
+- [AIGatewayAuthStrategyKeyAuthConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfig)
+
 #### AIGatewayAuthStrategyOpenIDConnect
 
 
@@ -675,7 +692,7 @@ AIGatewayAuthStrategyOpenIDConnect Configuration for an auth strategy.
 | Field | Description |
 | --- | --- |
 | `config` _[AIGatewayAuthStrategyOpenIDConnectConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnectconfig)_ | Configuration for the OpenID Connect auth strategy. |
-| `datastores` _[][AIGatewayDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastorenamespacedref)_ | The Token Vault Datastore holding this entity's credential storage: the directory credentials are written to, and the encryption keys that seal them. Required when `token_vault` is set (on an auth strategy, when its credential manager is enabled), and the referenced Datastore must have type `token-vault`. Only one Datastore can be referenced.<br /><br />**Requires a minimum runtime version of `2.3`**. |
+| `datastores` _[][AIGatewayDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastorenamespacedref)_ | The Datastores this auth strategy references. At most one datastore of each supported type can be specified (`token-vault` or `redis-ee`). A `token-vault` Datastore holds the credential storage and is required when `token_vault` is set.<br /><br />**Requires a minimum runtime version of `2.3`**. |
 | `displayName` _string_ | The display name for this auth strategy instance. |
 | `labels` _[PublicLabels](#aiconfiguration-konghq-com-v1alpha1-types-publiclabels)_ | Public labels store information about an entity that can be used for filtering a list of objects.<br /><br />Public labels are intended to store **PUBLIC** metadata.<br /><br />Keys must be of length 1-63 characters, and cannot start with "kong", "konnect", "mesh", "kic", or "_". |
 | `managedBy` _[ManagedBy](#aiconfiguration-konghq-com-v1alpha1-types-managedby)_ | Stores information about what manages this entity, such as the tool or system responsible for its lifecycle (for example, `terraform`).<br /><br />Keys must be 1–63 characters long, start and end with an alphanumeric character, and may contain dashes (`-`), underscores (`_`), and dots (`.`). Values must be 1–127 characters long and must not be empty. Keys and values must not contain spaces or control characters. |
@@ -824,6 +841,7 @@ auth strategy.
 | `passwordParamType` _[]string_ | Where to look for the username and password: - `header`: search the HTTP headers - `query`: search the URL's query string - `body`: search the HTTP request body. |
 | `preserveQueryArgs` _string_ | With this parameter, you can preserve request query arguments even when doing authorization code flow. |
 | `principals` _[AIGatewayAuthStrategyOpenIDConnectConfigPrincipals](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnectconfigprincipals)_ | Configuration for Kong Identity principal hydration after token verification. |
+| `principalsCache` _[AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnectconfigprincipalscache)_ | Shared Redis cache for Kong Identity principal lookups.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `proofOfPossessionAuthMethodsValidation` _string_ | If set to true, only the auth_methods that are compatible with Proof of Possession (PoP) can be configured when PoP is enabled. If set to false, all auth_methods will be configurable and PoP checks will be silently skipped for those auth_methods that are not compatible with PoP. |
 | `proofOfPossessionDpop` _string_ | Enable Demonstrating Proof-of-Possession (DPoP). If set to strict, all request are verified despite the presence of the DPoP key claim (cnf.jkt). If set to optional, only tokens bound with DPoP's key are verified with the proof. |
 | `proofOfPossessionMtls` _string_ | Enable mtls proof of possession. If set to strict, all tokens (from supported auth_methods: bearer, introspection, and session granted with bearer or introspection) are verified, if set to optional, only tokens that contain the certificate hash claim are verified. If the verification fails, the request will be rejected with 401. |
@@ -1113,6 +1131,22 @@ Identity principal hydration after token verification.
 | `matchConsumerGroups` _string_ | If Consumer Groups are attached to the matched Principal in Kong Identity, load them, overriding consumer_groups_claim. |
 | `principalBy` _string_ | Custom identity name for a type=custom Kong Identity lookup. When absent and principal_claim is set, an OIDC lookup is performed using principal_claim as the claim name instead of 'sub'. |
 | `principalClaim` _[]string_ | Token claim to use for the Kong Identity lookup. If multiple values are set, it means the claim is inside a nested object of the token payload. When principal_by is also set, performs a custom identity lookup (type=custom). When set alone, performs an OIDC lookup using this claim name instead of the default 'sub'. |
+
+_Appears in:_
+
+- [AIGatewayAuthStrategyOpenIDConnectConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnectconfig)
+
+#### AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache
+
+
+AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache Shared Redis cache
+for Kong Identity principal lookups.<br /><br />**Requires a minimum runtime version of `2.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `pepper` _string_ | The secret key for the HMAC-SHA256 that names the entries in the shared principal cache. |
 
 _Appears in:_
 
@@ -8133,6 +8167,7 @@ AIGatewayTargetTypesafeConfig Typesafe-specific configuration for a model.<br />
 | --- | --- |
 | `inputCost` _float64_ | Cost per 1M input tokens for billing and cost tracking. |
 | `outputCost` _float64_ | Cost per 1M output tokens for billing and cost tracking. |
+| `upstreamBaseURL` _string_ | Base URL used instead of the default Typesafe endpoint. The gateway appends the forwarded request path to this base URL. Mutually exclusive with `upstream_url`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `upstreamURL` _string_ | The upstream URL for the model endpoint. |
 
 _Appears in:_
@@ -18275,9 +18310,10 @@ sync period, and it does not retry the pruned status write on every reconcile.
 
 | Field | Description |
 | --- | --- |
-| `payloadHash` _string_ | PayloadHash is the canonical hash of the payload the operator last sent to Konnect for this entity. |
-| `representationHash` _string_ | RepresentationHash is the canonical hash of the entity representation the operator last received from Konnect. |
+| `payloadHash` _string_ | PayloadHash is the canonical hash of the payload the operator last sent to Konnect for this entity.<br /><br />It is an unkeyed SHA-256 digest (sha256:), or a keyed HMAC-SHA256 digest (hmac-sha256:) for entities that can carry data read from Secrets. |
+| `representationHash` _string_ | RepresentationHash is the canonical hash of the entity representation the operator last received from Konnect.<br /><br />It is an unkeyed SHA-256 digest (sha256:), or a keyed HMAC-SHA256 digest (hmac-sha256:) for entities that can carry data read from Secrets. |
 | `hashVersion` _string_ | HashVersion identifies the hashing scheme used to compute PayloadHash and RepresentationHash. A change of hash version makes the stored hashes unverifiable, so the entity is sent to Konnect once more. |
+| `keyID` _string_ | KeyID identifies the operator-managed key used to compute keyed HMAC-SHA256 hashes. It is derived from the key and does not reveal it. It is empty for unkeyed SHA-256 hashes. |
 
 _Appears in:_
 
