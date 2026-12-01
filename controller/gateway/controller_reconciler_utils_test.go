@@ -5243,6 +5243,41 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 			},
 		},
 		{
+			// Same protocol on purpose: a check keyed on protocol instead of port
+			// would still pass the HTTP/HTTPS case above, but not this one.
+			name: "two HTTPS listeners sharing a hostname on different ports are both accepted",
+			listeners: []gwtypes.Listener{
+				{
+					Name:          "https",
+					Protocol:      gatewayv1.HTTPSProtocolType,
+					Port:          443,
+					Hostname:      new(gatewayv1.Hostname("example.com")),
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+				{
+					Name:          "https-alt",
+					Protocol:      gatewayv1.HTTPSProtocolType,
+					Port:          8443,
+					Hostname:      new(gatewayv1.Hostname("example.com")),
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+			},
+			expected: []expectedCond{
+				{
+					acceptedStatus:   metav1.ConditionTrue,
+					acceptedReason:   gatewayv1.ListenerReasonAccepted,
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+				{
+					acceptedStatus:   metav1.ConditionTrue,
+					acceptedReason:   gatewayv1.ListenerReasonAccepted,
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+			},
+		},
+		{
 			name: "two TLS listeners on one port with overlapping hostnames and different modes are conflicted",
 			listeners: []gwtypes.Listener{
 				{
