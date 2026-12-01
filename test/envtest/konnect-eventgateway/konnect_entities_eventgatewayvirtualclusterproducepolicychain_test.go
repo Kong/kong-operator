@@ -149,15 +149,29 @@ spec:
 	before := len(remote.writes())
 	require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(parent), parent))
 	original := parent.Spec.APISpec.DeepCopy()
-	parent.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig = root.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.DeepCopy()
-	require.NoError(t, cl.Update(ctx, parent))
+	// The type of a policy Konnect holds can't change: the policy is created
+	// again with the other type.
+	recreateParent := func(apiSpec *configurationv1alpha1.EventGatewayVirtualClusterProducePolicyAPISpec) {
+		t.Helper()
+		require.NoError(t, cl.Delete(ctx, parent))
+		require.EventuallyWithT(t, func(ct *assert.CollectT) {
+			assert.True(ct, apierrors.IsNotFound(cl.Get(ctx, client.ObjectKeyFromObject(parent), parent)))
+		}, consts.WaitTime, consts.TickTime)
+		parent = &configurationv1alpha1.EventGatewayVirtualClusterProducePolicy{Spec: *root.Spec.DeepCopy()}
+		parent.SetName("parent")
+		parent.SetNamespace(ns.Name)
+		parent.Spec.APISpec = *apiSpec
+		require.NoError(t, cl.Create(ctx, parent))
+	}
+	modifyHeaders := original.DeepCopy()
+	modifyHeaders.EventGatewayVirtualClusterProducePolicyConfig = root.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.DeepCopy()
+	recreateParent(modifyHeaders)
 	waitForProduceChainCondition(t, cl, chain, "KonnectReferencesResolved", metav1.ConditionFalse, "ReferenceNotProgrammed")
 	programPolicy(parent, "parent-id")
 	waitForProduceChainCondition(t, cl, chain, "KonnectReferencesResolved", metav1.ConditionFalse, "ReferenceInvalid")
 	require.Contains(t, meta.FindStatusCondition(chain.Status.Conditions, "KonnectReferencesResolved").Message, "root schemaValidation")
 	assertNoChainWrites(t, remote, before)
-	parent.Spec.APISpec = *original
-	require.NoError(t, cl.Update(ctx, parent))
+	recreateParent(original)
 	programPolicy(parent, "parent-id")
 	waitForProduceChainCondition(t, cl, chain, "Programmed", metav1.ConditionTrue, "Programmed")
 	assertNoChainWrites(t, remote, before)

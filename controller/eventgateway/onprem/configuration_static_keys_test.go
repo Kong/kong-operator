@@ -99,7 +99,7 @@ spec:
     name: key
     value: {type: secretRef, secretRef: {name: key-secret, key: key}}
 `)
-	secret := &corev1.Secret{Name: "key-secret", Namespace: ns, Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2")}}
+	secret := &corev1.Secret{Name: "key-secret", Namespace: ns, Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")}}
 	encrypt := fromYAML[configurationv1alpha1.EventGatewayVirtualClusterProducePolicy](t, created, `
 metadata: {name: encrypt}
 spec:
@@ -186,7 +186,7 @@ func TestBuildConfigurationStaticKeyRecreated(t *testing.T) {
 	// Its value changed: the id stays, as it tells nothing of the value.
 	changed := secret.DeepCopy()
 	changed.ResourceVersion = ""
-	changed.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw")}
+	changed.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")}
 	require.NoError(t, cl.Create(t.Context(), changed))
 	fourth := build(third.built)
 	assert.Equal(t, id, fourth.entities.StaticKeys[0].Id)
@@ -214,14 +214,7 @@ func TestBuildConfigurationStaticKeyValueChanged(t *testing.T) {
 		secret.Data = map[string][]byte{"key": []byte(value)}
 		require.NoError(t, cl.Update(t.Context(), secret))
 	}
-	excluded := func(cfg configuration) map[string]excludedEntity {
-		out := map[string]excludedEntity{}
-		for _, e := range cfg.excluded {
-			out[reflect.TypeOf(e.obj).Elem().Name()+" "+e.obj.GetName()] = e
-		}
-		return out
-	}
-	const pushedValue = "c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2"
+	const pushedValue = "c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE="
 
 	cfg, k := build()
 	require.Empty(t, cfg.excluded)
@@ -254,10 +247,10 @@ func TestBuildConfigurationStaticKeyValueChanged(t *testing.T) {
 	})
 
 	t.Run("changed, it stops the push", func(t *testing.T) {
-		setValue("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw")
+		setValue("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")
 		defer setValue(pushedValue)
 		cfg, k := build()
-		out := excluded(cfg)
+		out := excludedEntities(cfg)
 		require.Contains(t, out, "EventGatewayStaticKey key")
 		assert.True(t, out["EventGatewayStaticKey key"].blocks, "left out, gw-admin would drop the key")
 		assert.Equal(t, "its value "+keyValueChanged, out["EventGatewayStaticKey key"].message)
@@ -290,7 +283,7 @@ func TestBuildConfigurationStaticKeyValueChanged(t *testing.T) {
 	})
 
 	t.Run("created again with another value, it is sent", func(t *testing.T) {
-		setValue("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw")
+		setValue("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")
 		_, k := build()
 		require.NoError(t, cl.Delete(t.Context(), k))
 		recreated := key.DeepCopy()
@@ -317,14 +310,7 @@ func TestBuildConfigurationStaticKeyValueChangedBeingDeleted(t *testing.T) {
 	deleted.Finalizers = []string{FinalizerInUse}
 	deleted.DeletionTimestamp = &metav1.Time{Time: time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)}
 	changed := secret.DeepCopy()
-	changed.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw")}
-	excluded := func(cfg configuration) map[string]excludedEntity {
-		out := map[string]excludedEntity{}
-		for _, e := range cfg.excluded {
-			out[reflect.TypeOf(e.obj).Elem().Name()+" "+e.obj.GetName()] = e
-		}
-		return out
-	}
+	changed.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")}
 
 	for name, objs := range map[string][]client.Object{
 		// The encrypt policy deleted: only the backend and virtual clusters.
@@ -334,7 +320,7 @@ func TestBuildConfigurationStaticKeyValueChangedBeingDeleted(t *testing.T) {
 		t.Run(name+", the push goes on", func(t *testing.T) {
 			cfg, err := buildConfiguration(t.Context(), newFakeClient(t, objs...), gateway, "", nil)
 			require.NoError(t, err)
-			assert.Empty(t, excluded(cfg))
+			assert.Empty(t, excludedEntities(cfg))
 			require.NoError(t, cfg.blocked())
 			require.Len(t, cfg.entities.StaticKeys, 1)
 			hash, cond := keyInputsStatus(deleted, deleted.GetCreateInputsHash(), cfg.keyInputs[deleted.UID], cfg.keyInputs[deleted.UID].hash)
@@ -358,7 +344,7 @@ func TestBuildConfigurationStaticKeyHashNotCachedYet(t *testing.T) {
 
 	// The cache shows the key without its fingerprint, and the new value.
 	changed := secret.DeepCopy()
-	changed.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw")}
+	changed.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")}
 	var recorded sync.Map
 	recorded.Store(client.ObjectKeyFromObject(key), recordedKeyHash{uid: key.UID, hash: pushed})
 	cfg, err = buildConfigurationWith(t.Context(), newFakeClient(t, append(objects, key, changed)...), gateway, "", nil, nil, &recorded)
@@ -510,7 +496,7 @@ func TestStaticKeyFingerprintIsOfItsValue(t *testing.T) {
 	assert.Equal(t, pushed, fingerprint(inline), "the same value inline")
 
 	other := inline.DeepCopy()
-	other.Spec.APISpec.Value.Value = new("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw")
+	other.Spec.APISpec.Value.Value = new("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")
 	assert.NotEqual(t, pushed, fingerprint(other))
 }
 
@@ -600,7 +586,7 @@ func TestKeptPushRecordsKeyValuePushed(t *testing.T) {
 	// The Secret is back with another value: it is detected as changed.
 	back := secret.DeepCopy()
 	back.ResourceVersion = ""
-	back.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw")}
+	back.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")}
 	require.NoError(t, f.cl.Create(t.Context(), back))
 	_, err = f.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
 	require.NoError(t, err)
@@ -659,7 +645,7 @@ func TestBlockedPushRecordsKeyValuePushed(t *testing.T) {
 				require.NoError(t, f.cl.Create(t.Context(), obj))
 			}
 			rotated := read(t, f.cl, secret)
-			rotated.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw")}
+			rotated.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")}
 			require.NoError(t, f.cl.Update(t.Context(), rotated))
 			_, err = f.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
 			require.NoError(t, err)
@@ -726,7 +712,7 @@ func TestInvalidChainWithNothingToPushRecordsNoKey(t *testing.T) {
 // once the operator is back, whatever it reads then, unless it is another
 // object of the same name, e.g. one deleted and created again.
 func TestOperatorRestartKeepsHeldKeyValue(t *testing.T) {
-	const rotated = "b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw"
+	const rotated = "b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU="
 	// pushedThenRestarted pushes the key, drops the fingerprint written for
 	// it, and returns the fixture and a reconciler starting afresh.
 	pushedThenRestarted := func(t *testing.T) (*pushFixture, *Reconciler, *configurationv1alpha1.EventGatewayStaticKey, *corev1.Secret) {
@@ -967,4 +953,107 @@ spec:
 	}, ids)
 	assert.NotEqual(t, ids["key"], ids["other-key"])
 	assert.Equal(t, ids["other-key"], encryptionKeyID(t, cfg), "the policy references the key of the namespace it names")
+}
+
+func TestIsStaticKeyValue(t *testing.T) {
+	b64 := "c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE="
+	for value, want := range map[string]bool{
+		b64:                                true,
+		b64[:20] + "\r\n" + b64[20:]:       true,
+		b64 + "\n":                         true,
+		"!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!": true,
+		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.": true,
+		"":                                 false,
+		"aGVsbG8=":                         false,
+		b64[:43]:                           false,
+		b64 + " ":                          false,
+		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": false,
+		"!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!":  false,
+	} {
+		assert.Equal(t, want, isStaticKeyValue(value), "%q", value)
+	}
+}
+
+// TestBuildConfigurationStaticKeyValueNotAKey checks a static key whose
+// Secret holds a value keg can't take as a key: it isn't sent and stops the
+// push, so that keg keeps the configuration it runs, which it would otherwise
+// refuse whole, unless it is being deleted and was pushed: it is then sent as
+// it was pushed, so that its deletion isn't held.
+func TestBuildConfigurationStaticKeyValueNotAKey(t *testing.T) {
+	const notAKey = "aGVsbG8="
+	setValue := func(t *testing.T, cl client.Client, secret *corev1.Secret, value string) {
+		t.Helper()
+		require.NoError(t, cl.Get(t.Context(), client.ObjectKeyFromObject(secret), secret))
+		secret.Data = map[string][]byte{"key": []byte(value)}
+		require.NoError(t, cl.Update(t.Context(), secret))
+	}
+
+	t.Run("never pushed", func(t *testing.T) {
+		gateway, key, secret, objects := staticKeyObjects(t)
+		secret.Data = map[string][]byte{"key": []byte(notAKey)}
+		cl := newFakeClient(t, append(objects, key, secret)...)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		require.NoError(t, err)
+		out := excludedEntities(cfg)
+		require.Contains(t, out, "EventGatewayStaticKey key")
+		assert.Equal(t, staticKeyValueInvalid, out["EventGatewayStaticKey key"].message)
+		assert.Equal(t, eventgatewayv1alpha1.OnPremEntityInvalidReason, out["EventGatewayStaticKey key"].reason)
+		assert.Contains(t, out, "EventGatewayVirtualClusterProducePolicy encrypt")
+		assert.Empty(t, cfg.entities.StaticKeys)
+		assert.Error(t, cfg.blocked())
+	})
+
+	t.Run("pushed with a key, then its Secret changed", func(t *testing.T) {
+		gateway, key, secret, objects := staticKeyObjects(t)
+		cl := newFakeClient(t, append(objects, key, secret)...)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		require.NoError(t, err)
+		require.Empty(t, cfg.excluded)
+		var k configurationv1alpha1.EventGatewayStaticKey
+		require.NoError(t, cl.Get(t.Context(), client.ObjectKeyFromObject(key), &k))
+		k.SetCreateInputsHash(cfg.keyInputs[k.UID].hash)
+		require.NoError(t, cl.Status().Update(t.Context(), &k))
+
+		setValue(t, cl, secret, notAKey)
+		cfg, err = buildConfiguration(t.Context(), cl, gateway, "", cfg.built)
+		require.NoError(t, err)
+		out := excludedEntities(cfg)
+		require.Contains(t, out, "EventGatewayStaticKey key")
+		assert.Equal(t, staticKeyValueInvalid, out["EventGatewayStaticKey key"].message)
+		assert.Error(t, cfg.blocked())
+	})
+
+	t.Run("deleted once its Secret changed", func(t *testing.T) {
+		gateway, key, secret, objects := staticKeyObjects(t)
+		key.Finalizers = []string{FinalizerInUse}
+		cl := newFakeClient(t, append(objects, key, secret)...)
+		pushed, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		require.NoError(t, err)
+		require.Empty(t, pushed.excluded)
+		require.Len(t, pushed.entities.StaticKeys, 1)
+		var k configurationv1alpha1.EventGatewayStaticKey
+		require.NoError(t, cl.Get(t.Context(), client.ObjectKeyFromObject(key), &k))
+		k.SetCreateInputsHash(pushed.keyInputs[k.UID].hash)
+		require.NoError(t, cl.Status().Update(t.Context(), &k))
+
+		setValue(t, cl, secret, notAKey)
+		require.NoError(t, cl.Delete(t.Context(), &k))
+
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", pushed.built)
+		require.NoError(t, err)
+		assert.Empty(t, excludedEntities(cfg))
+		require.NoError(t, cfg.blocked())
+		// Sent as it was pushed, not with the value keg can't take.
+		assert.Equal(t, pushed.entities.StaticKeys, cfg.entities.StaticKeys)
+	})
+}
+
+// excludedEntities returns, by kind and name, the objects left out of the
+// configuration.
+func excludedEntities(cfg configuration) map[string]excludedEntity {
+	out := map[string]excludedEntity{}
+	for _, e := range cfg.excluded {
+		out[reflect.TypeOf(e.obj).Elem().Name()+" "+e.obj.GetName()] = e
+	}
+	return out
 }

@@ -281,7 +281,7 @@ spec:
 }
 
 func (f schemaRegistryFixture) keySecret() *corev1.Secret {
-	return &corev1.Secret{Name: "key-secret", Namespace: ns, Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2")}}
+	return &corev1.Secret{Name: "key-secret", Namespace: ns, Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")}}
 }
 
 func (f schemaRegistryFixture) encrypt(name, key string, minutes int) *configurationv1alpha1.EventGatewayVirtualClusterProducePolicy {

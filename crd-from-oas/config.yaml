@@ -1973,10 +1973,16 @@ apiGroupVersions:
           spec:
             apiSpec:
               value:
+                _validations:
+                  # What Konnect takes: the value is decoded as base64, line
+                  # breaks ignored, or taken as it is when it isn't base64,
+                  # and must be 32 bytes.
+                  - '+kubebuilder:validation:XValidation:rule="!has(self.value) || self.value.replace(''\\r'', '''').replace(''\\n'', '''').matches(''^[A-Za-z0-9+/]{43}=$'') || (!self.value.replace(''\\r'', '''').replace(''\\n'', '''').matches(''^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$'') && size(bytes(self.value)) == 32)",message="an inline value must be a 256-bit key: the base64 of 32 bytes, or 32 bytes that aren''t base64"'
                 # The OpenAPI description says plain text values are encrypted
                 # and never returned: that holds in Konnect, not for the CR.
                 _description: |-
-                  Value is the static key's secret value: a base64-encoded 256-bit key.
+                  Value is the static key's secret value: a 256-bit key, as the base64
+                  of 32 bytes, or 32 bytes that aren't base64.
                   It is read only when the static key is created in Konnect: changing
                   it afterwards (or the Secret it comes from) doesn't update the key, as
                   Konnect static keys can't be updated. To rotate a key, create a new
@@ -2020,6 +2026,11 @@ apiGroupVersions:
                   # the OAS. TODO: drop once they declare it, see
                   # https://github.com/Kong/platform-api/issues/3703.
                   - '+kubebuilder:validation:Pattern=`^[\p{L}\p{N}][\p{L}\p{N} _\-\.:/+'']*[\p{L}\p{N}]$`'
+              addresses:
+                _validations:
+                  # As the OAS describes it: neither Konnect nor gw-admin
+                  # checks it, and keg can't bind another address next to it.
+                  - '+kubebuilder:validation:XValidation:rule="!self.exists(a, a == ''0.0.0.0'' || a == ''::'') || size(self) == 1",message="0.0.0.0 or :: must be the only address"'
               ports:
                 _validations:
                   # controller-gen can't bound an integer-or-string item, so
@@ -2066,6 +2077,8 @@ apiGroupVersions:
             # finalizer removed.
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayListenerRef) || self.spec.eventGatewayListenerRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayListenerRef) && oldSelf.value().spec.eventGatewayListenerRef == self.spec.eventGatewayListenerRef)",message="spec.eventGatewayListenerRef must use namespacedRef",fieldPath=".spec.eventGatewayListenerRef",optionalOldSelf=true'
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayListenerRef == oldSelf.spec.eventGatewayListenerRef\",message=\"spec.eventGatewayListenerRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayListenerRef\""
+            # Konnect refuses a change of the type of a policy it holds.
+            - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)\",message=\"spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead\",fieldPath=\".spec.apiSpec.type\""
         references:
           # References an EventGatewayTLSTrustBundle in the cluster. It resolves
           # to the Konnect ID, which is how Konnect binds the bundle, so renaming
@@ -2324,6 +2337,8 @@ apiGroupVersions:
             # e.g. one attached to an OnPremEventGateway, which would orphan it in
             # Konnect.
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef\",message=\"spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayVirtualClusterRef\""
+            # Konnect refuses a change of the type of a policy it holds.
+            - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)\",message=\"spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead\",fieldPath=\".spec.apiSpec.type\""
             - '+kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.parentPolicyRef) ? has(oldSelf.spec.apiSpec) && has(oldSelf.spec.apiSpec.parentPolicyRef) && self.spec.apiSpec.parentPolicyRef == oldSelf.spec.apiSpec.parentPolicyRef : !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.parentPolicyRef))",message="parentPolicyRef is immutable once the policy has been created in Konnect",fieldPath=".spec.apiSpec.parentPolicyRef"'
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.apiSpec) || !has(self.spec.apiSpec.type) || !(self.spec.apiSpec.type in [''encryptFields'', ''maskFields'', ''transcode'']) || has(self.spec.apiSpec.parentPolicyRef) || (oldSelf.hasValue() && has(oldSelf.value().spec.apiSpec) && has(oldSelf.value().spec.apiSpec.type) && oldSelf.value().spec.apiSpec.type == self.spec.apiSpec.type && !has(oldSelf.value().spec.apiSpec.parentPolicyRef))",message="parentPolicyRef is required for encryptFields, maskFields and transcode",fieldPath=".spec.apiSpec.parentPolicyRef",optionalOldSelf=true'
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.apiSpec) || !has(self.spec.apiSpec.parentPolicyRef) || (has(self.spec.apiSpec.type) && self.spec.apiSpec.type in [''encryptFields'', ''modifyHeaders'', ''maskFields'', ''transcode''])",message="parentPolicyRef is only supported for encryptFields, modifyHeaders, maskFields and transcode",fieldPath=".spec.apiSpec.parentPolicyRef"'
@@ -2479,6 +2494,8 @@ apiGroupVersions:
             # e.g. one attached to an OnPremEventGateway, which would orphan it in
             # Konnect.
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef\",message=\"spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayVirtualClusterRef\""
+            # Konnect refuses a change of the type of a policy it holds.
+            - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)\",message=\"spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead\",fieldPath=\".spec.apiSpec.type\""
             - '+kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.parentPolicyRef) ? has(oldSelf.spec.apiSpec) && has(oldSelf.spec.apiSpec.parentPolicyRef) && self.spec.apiSpec.parentPolicyRef == oldSelf.spec.apiSpec.parentPolicyRef : !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.parentPolicyRef))",message="parentPolicyRef is immutable once the policy has been created in Konnect",fieldPath=".spec.apiSpec.parentPolicyRef"'
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.apiSpec) || !has(self.spec.apiSpec.type) || !(self.spec.apiSpec.type in [''decryptFields'', ''maskFields'', ''transcode'']) || has(self.spec.apiSpec.parentPolicyRef) || (oldSelf.hasValue() && has(oldSelf.value().spec.apiSpec) && has(oldSelf.value().spec.apiSpec.type) && oldSelf.value().spec.apiSpec.type == self.spec.apiSpec.type && !has(oldSelf.value().spec.apiSpec.parentPolicyRef))",message="parentPolicyRef is required for decryptFields, maskFields and transcode",fieldPath=".spec.apiSpec.parentPolicyRef",optionalOldSelf=true'
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.apiSpec) || !has(self.spec.apiSpec.parentPolicyRef) || (has(self.spec.apiSpec.type) && self.spec.apiSpec.type in [''decryptFields'', ''modifyHeaders'', ''skipRecord'', ''maskFields'', ''transcode''])",message="parentPolicyRef is only supported for decryptFields, modifyHeaders, skipRecord, maskFields and transcode",fieldPath=".spec.apiSpec.parentPolicyRef"'
@@ -2571,6 +2588,8 @@ apiGroupVersions:
             # finalizer removed.
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayVirtualClusterRef) || self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayVirtualClusterRef) && oldSelf.value().spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef)",message="spec.eventGatewayVirtualClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayVirtualClusterRef",optionalOldSelf=true'
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef\",message=\"spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayVirtualClusterRef\""
+            # Konnect refuses a change of the type of a policy it holds.
+            - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)\",message=\"spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead\",fieldPath=\".spec.apiSpec.type\""
         ops:
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayVirtualClusterPoliciesSDK

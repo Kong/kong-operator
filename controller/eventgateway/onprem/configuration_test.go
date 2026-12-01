@@ -420,7 +420,7 @@ spec:
     name: key
     value: {type: secretRef, secretRef: {name: key-secret, key: key}}
 `)
-	keySecret := &corev1.Secret{Name: "key-secret", Namespace: ns, Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2")}}
+	keySecret := &corev1.Secret{Name: "key-secret", Namespace: ns, Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")}}
 	// The same name as registry, created later: left out.
 	duplicateRegistry := fromYAML[configurationv1alpha1.EventGatewaySchemaRegistry](t, created.Add(time.Minute), `
 metadata: {name: duplicate-registry}
