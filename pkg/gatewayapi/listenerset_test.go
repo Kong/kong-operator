@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 )
@@ -62,4 +63,173 @@ func TestSortListenerSetsByPrecedence(t *testing.T) {
 	t.Run("empty input", func(t *testing.T) {
 		assert.Empty(t, SortListenerSetsByPrecedence(nil))
 	})
+}
+
+func TestListenerSetTargetsGateway(t *testing.T) {
+	gw := func(namespace, name string) *gatewayv1.Gateway {
+		return &gatewayv1.Gateway{Namespace: namespace, Name: name}
+	}
+	ls := func(namespace string, ref gatewayv1.ParentGatewayReference) *gatewayv1.ListenerSet {
+		return &gatewayv1.ListenerSet{
+			Namespace: namespace,
+			Name:      "ls",
+			Spec:      gatewayv1.ListenerSetSpec{ParentRef: ref},
+		}
+	}
+
+	t.Run("namespace defaults to the namespace of the ListenerSet", func(t *testing.T) {
+		set := ls("infra", gatewayv1.ParentGatewayReference{Name: "gw"})
+		assert.True(t, ListenerSetTargetsGateway(set, gw("infra", "gw")))
+		assert.False(t, ListenerSetTargetsGateway(set, gw("other", "gw")))
+	})
+
+	t.Run("explicit namespace", func(t *testing.T) {
+		set := ls("team-a", gatewayv1.ParentGatewayReference{
+			Name:      "gw",
+			Namespace: new(gatewayv1.Namespace("infra")),
+		})
+		assert.True(t, ListenerSetTargetsGateway(set, gw("infra", "gw")))
+		assert.False(t, ListenerSetTargetsGateway(set, gw("team-a", "gw")))
+	})
+
+	t.Run("different name", func(t *testing.T) {
+		set := ls("infra", gatewayv1.ParentGatewayReference{Name: "other"})
+		assert.False(t, ListenerSetTargetsGateway(set, gw("infra", "gw")))
+	})
+
+	t.Run("explicit Gateway group and kind", func(t *testing.T) {
+		set := ls("infra", gatewayv1.ParentGatewayReference{
+			Group: new(gatewayv1.Group(gatewayv1.GroupName)),
+			Kind:  new(gatewayv1.Kind("Gateway")),
+			Name:  "gw",
+		})
+		assert.True(t, ListenerSetTargetsGateway(set, gw("infra", "gw")))
+	})
+
+	t.Run("kind other than Gateway", func(t *testing.T) {
+		set := ls("infra", gatewayv1.ParentGatewayReference{
+			Kind: new(gatewayv1.Kind("ListenerSet")),
+			Name: "gw",
+		})
+		assert.False(t, ListenerSetTargetsGateway(set, gw("infra", "gw")))
+	})
+
+	t.Run("group other than gateway.networking.k8s.io", func(t *testing.T) {
+		set := ls("infra", gatewayv1.ParentGatewayReference{
+			Group: new(gatewayv1.Group("example.com")),
+			Name:  "gw",
+		})
+		assert.False(t, ListenerSetTargetsGateway(set, gw("infra", "gw")))
+	})
+}
+
+func gatewayWithAllowedListeners(namespace string, allowed *gatewayv1.AllowedListeners) *gatewayv1.Gateway {
+	return &gatewayv1.Gateway{
+		Namespace: namespace,
+		Name:      "gw",
+		Spec:      gatewayv1.GatewaySpec{AllowedListeners: allowed},
+	}
+}
+
+func allowedListenersFrom(from gatewayv1.FromNamespaces, selector *metav1.LabelSelector) *gatewayv1.AllowedListeners {
+	return &gatewayv1.AllowedListeners{
+		Namespaces: &gatewayv1.ListenerNamespaces{From: new(from), Selector: selector},
+	}
+}
+
+func TestListenerSetNamespacesFrom(t *testing.T) {
+	testCases := []struct {
+		name    string
+		allowed *gatewayv1.AllowedListeners
+		want    gatewayv1.FromNamespaces
+	}{
+		{name: "no allowedListeners", allowed: nil, want: gatewayv1.NamespacesFromNone},
+		{name: "no namespaces", allowed: &gatewayv1.AllowedListeners{}, want: gatewayv1.NamespacesFromNone},
+		{
+			name:    "no from",
+			allowed: &gatewayv1.AllowedListeners{Namespaces: &gatewayv1.ListenerNamespaces{}},
+			want:    gatewayv1.NamespacesFromNone,
+		},
+		{name: "None", allowed: allowedListenersFrom(gatewayv1.NamespacesFromNone, nil), want: gatewayv1.NamespacesFromNone},
+		{name: "Same", allowed: allowedListenersFrom(gatewayv1.NamespacesFromSame, nil), want: gatewayv1.NamespacesFromSame},
+		{name: "All", allowed: allowedListenersFrom(gatewayv1.NamespacesFromAll, nil), want: gatewayv1.NamespacesFromAll},
+		{
+			name:    "Selector",
+			allowed: allowedListenersFrom(gatewayv1.NamespacesFromSelector, &metav1.LabelSelector{}),
+			want:    gatewayv1.NamespacesFromSelector,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, ListenerSetNamespacesFrom(gatewayWithAllowedListeners("infra", tc.allowed)))
+		})
+	}
+}
+
+func TestListenerSetNamespaceAllowed(t *testing.T) {
+	tenant := map[string]string{"tenant": "yes"}
+	tenantSelector := &metav1.LabelSelector{MatchLabels: map[string]string{"tenant": "yes"}}
+
+	testCases := []struct {
+		name      string
+		allowed   *gatewayv1.AllowedListeners
+		namespace string
+		nsLabels  map[string]string
+		want      bool
+		wantErr   bool
+	}{
+		{name: "no allowedListeners", allowed: nil, namespace: "infra", want: false},
+		{name: "None, same namespace", allowed: allowedListenersFrom(gatewayv1.NamespacesFromNone, nil), namespace: "infra", want: false},
+		{name: "Same, same namespace", allowed: allowedListenersFrom(gatewayv1.NamespacesFromSame, nil), namespace: "infra", want: true},
+		{name: "Same, other namespace", allowed: allowedListenersFrom(gatewayv1.NamespacesFromSame, nil), namespace: "team-a", want: false},
+		{name: "All", allowed: allowedListenersFrom(gatewayv1.NamespacesFromAll, nil), namespace: "team-a", want: true},
+		{
+			name:      "Selector, matching labels",
+			allowed:   allowedListenersFrom(gatewayv1.NamespacesFromSelector, tenantSelector),
+			namespace: "team-b",
+			nsLabels:  tenant,
+			want:      true,
+		},
+		{
+			name:      "Selector, labels not matching",
+			allowed:   allowedListenersFrom(gatewayv1.NamespacesFromSelector, tenantSelector),
+			namespace: "team-a",
+			nsLabels:  map[string]string{"tenant": "no"},
+			want:      false,
+		},
+		{
+			name:      "Selector, no labels",
+			allowed:   allowedListenersFrom(gatewayv1.NamespacesFromSelector, tenantSelector),
+			namespace: "team-a",
+			want:      false,
+		},
+		{
+			name:      "Selector without a selector",
+			allowed:   allowedListenersFrom(gatewayv1.NamespacesFromSelector, nil),
+			namespace: "team-b",
+			nsLabels:  tenant,
+			want:      false,
+		},
+		{
+			name: "malformed selector",
+			allowed: allowedListenersFrom(gatewayv1.NamespacesFromSelector, &metav1.LabelSelector{
+				MatchExpressions: []metav1.LabelSelectorRequirement{{Key: "x", Operator: "Bogus"}},
+			}),
+			namespace: "team-b",
+			nsLabels:  tenant,
+			want:      false,
+			wantErr:   true,
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ListenerSetNamespaceAllowed(gatewayWithAllowedListeners("infra", tc.allowed), tc.namespace, tc.nsLabels)
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }

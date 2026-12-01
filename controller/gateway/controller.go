@@ -93,6 +93,10 @@ type Reconciler struct {
 	// installedRouteKinds holds the route kinds whose CRDs exist at startup.
 	// The watches use the same set, so a CRD installed later needs an operator restart.
 	installedRouteKinds routeKindSet
+
+	// listenerSetInstalled is true when the cluster serves the ListenerSet CRD at startup.
+	// A CRD installed later needs an operator restart.
+	listenerSetInstalled bool
 }
 
 // provisionDataPlaneFailRequeueAfter is the time duration after which we retry provisioning
@@ -181,6 +185,20 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 	r.installedRouteKinds, err = detectInstalledRouteKinds(r.RESTMapper())
 	if err != nil {
 		return err
+	}
+
+	// Detect whether the cluster serves the ListenerSet CRD: the Gateway lists the
+	// ListenerSets attached to it only when it does. ListenerSets are not watched.
+	r.listenerSetInstalled, err = k8sutils.CRDExists(r.RESTMapper(), schema.GroupVersionResource{
+		Group:    gatewayv1.GroupVersion.Group,
+		Version:  "v1",
+		Resource: "listenersets",
+	})
+	if err != nil {
+		return fmt.Errorf("failed to check if ListenerSet CRD exists: %w", err)
+	}
+	if !r.listenerSetInstalled {
+		log.Info(mgr.GetLogger(), "ListenerSet CRD not found in cluster, ListenerSets are ignored")
 	}
 
 	// Add TLSRoute watch only if TLSRoute CRD is present in the cluster.
