@@ -213,6 +213,13 @@
   `AIGatewayMCPServer` and `AIGatewayModel` is now sent to Konnect and on-prem
   AI Gateways. Before, the operator dropped it, and the 8 MiB default applied.
   [#6788](https://github.com/Kong/kong-operator/pull/6788)
+- Reconciles no longer fail with `expected objects with types from the same
+  schema` when a CRD the operator manages changes while it compares an object
+  with its desired state, for example at startup or during a CRD upgrade. This
+  affected the `DataPlane` `Deployment`, `Service` and status, hybrid gateway
+  Kong entities, gw-admin, MCP servers, and the status of `OnPremEventGateway`s
+  and `OnPremAIGateway`s.
+  [#6895](https://github.com/Kong/kong-operator/pull/6895)
 
 ## [v2.4.0]
 
