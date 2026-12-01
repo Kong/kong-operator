@@ -1428,28 +1428,9 @@ func (g *gatewayConditionsAndListenersAwareT) setConflicted() {
 			if i == j {
 				continue
 			}
-			// If two listeners specify the same port and different protocols, they have a protocol conflict,
-			// and the conflicted condition must be updated accordingly.
-			if l.Port == l2.Port && l.Protocol != l2.Protocol {
+			if reason, ok := listenersConflictReason(l, l2); ok {
 				conflictedCondition.Status = metav1.ConditionTrue
-				conflictedCondition.Reason = string(gatewayv1.ListenerReasonProtocolConflict)
-				break
-			}
-			// TODO: support multiple TLS listeners sharing the same port (e.g. via SNI).
-			// Tracked in https://github.com/Kong/kong-operator/issues/3511.
-			// Until then, a TLS listener that shares its port with any other listener is conflicted.
-			if l.Port == l2.Port && l.Protocol == gatewayv1.TLSProtocolType {
-				conflictedCondition.Status = metav1.ConditionTrue
-				conflictedCondition.Reason = string(gatewayv1.ListenerReasonProtocolConflict)
-				break
-			}
-			// If two listeners specify the same port and the same hostname, they have a hostname
-			// conflict, and the conflicted condition must be updated accordingly. The protocol is
-			// equal here, since a different protocol on the same port is a protocol conflict above.
-			// Equal hostnames on different ports are distinct listeners.
-			if l.Port == l2.Port && l.Hostname != nil && l2.Hostname != nil && *l.Hostname == *l2.Hostname {
-				conflictedCondition.Status = metav1.ConditionTrue
-				conflictedCondition.Reason = string(gatewayv1.ListenerReasonHostnameConflict)
+				conflictedCondition.Reason = string(reason)
 				break
 			}
 		}
