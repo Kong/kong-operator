@@ -158,7 +158,7 @@ spec:`+onPremEventGatewayParentRef("gateway")+`
 	gwAdmin.provision(ctx)
 	require.NoError(t, cl.Create(ctx, &corev1.Secret{
 		Name: "key-secret", Namespace: ns.Name,
-		Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2")},
+		Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")},
 	}))
 	gateway := objectFromYAML[eventgatewayv1alpha1.OnPremEventGateway](t, ns.Name, `
 metadata: {name: gateway}
@@ -184,7 +184,7 @@ spec:
 	// Its value changed, the key stops the push.
 	secret := &corev1.Secret{}
 	require.NoError(t, cl.Get(ctx, client.ObjectKey{Namespace: ns.Name, Name: "key-secret"}, secret))
-	secret.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw")}
+	secret.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")}
 	require.NoError(t, cl.Update(ctx, secret))
 	require.EventuallyWithT(t, func(ct *assert.CollectT) {
 		if assert.NoError(ct, cl.Get(ctx, keyName, key)) {

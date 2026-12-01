@@ -955,10 +955,12 @@ type converted[E any] struct {
 // references. It leaves the object out, with the reason, when its UID is not a
 // version 4 UUID, it references an object or reads a Secret of another
 // namespace no KongReferenceGrant allows, or it can't be converted, unless
-// only a Secret it reads is gone or lacks the key
-// read: its entity is then the one of the last configuration built for the
-// gateway. It returns false for an object left out, and an error when what it
-// references can't be read, other than an object that doesn't exist.
+// only a Secret it reads is gone or lacks the key read: its entity is then the
+// one of the last configuration built for the gateway. One being deleted whose
+// value can't be sent (see sentAsPushedWhenDeletedError) is sent as it was in
+// the last configuration sent. It returns false for an object left out, and an
+// error when what it references can't be read, other than an object that
+// doesn't exist.
 func convertObject[PT entityObject, E any](
 	ctx context.Context, c *configuration, cl client.Client, obj PT, kind string,
 	request func(context.Context, client.Client, PT) (any, error), adjust func(map[string]any) error,
@@ -1034,6 +1036,9 @@ func convertObject[PT entityObject, E any](
 		if reader.readAll(obj, refs) {
 			setSecretRefValid("")
 		}
+		if _, ok := errors.AsType[sentAsPushedWhenDeletedError](err); ok && keepBeingDeleted(c, obj, id, adjust, &conv) {
+			return conv, true, nil
+		}
 		c.exclude(conv.status, eventgatewayv1alpha1.OnPremEntityInvalidReason, err.Error())
 		return conv, false, nil
 	}
@@ -1055,6 +1060,11 @@ func convertObject[PT entityObject, E any](
 	conv.status.kept = true
 	return conv, true, nil
 }
+
+// sentAsPushedWhenDeletedError is the error of an object that can't be sent as it
+// reads now, which is sent as it was in the last configuration sent while it
+// is being deleted (see keepBeingDeleted).
+type sentAsPushedWhenDeletedError struct{ error }
 
 // keepBeingDeleted sets conv to the entity of an object being deleted, which
 // FinalizerInUse holds for the policies of the last configuration sent, as it

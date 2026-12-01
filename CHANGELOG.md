@@ -212,6 +212,13 @@
   schemas, expressions such as conditions or `principalMapping`, CA bundles
   and inline sensitive values are no longer capped at 253 or 4096 characters.
   [#6863](https://github.com/Kong/kong-operator/pull/6863)
+- Event Gateway CRDs refuse an inline static key that isn't a 256-bit key,
+  which Konnect refuses and keg fails its whole configuration on, a change of
+  the type of a policy once it has been created in Konnect, which Konnect
+  refuses, and `0.0.0.0` or `::` next to other listener addresses. An
+  `OnPremEventGateway` no longer pushes a static key from a Secret that isn't
+  a 256-bit key: the key reports it, and stops the push.
+  [#TODO](https://github.com/Kong/kong-operator/pull/TODO)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that

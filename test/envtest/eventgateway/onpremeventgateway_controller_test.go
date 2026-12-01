@@ -259,7 +259,7 @@ metadata: {name: static-key}
 spec:`+onPremEventGatewayParentRef(gatewayA.Name)+`
   apiSpec:
     name: static-key
-    value: {type: inline, value: key-value}
+    value: {type: inline, value: Y2hhaW5zYXctc3RhdGljLWtleS0zMi1ieXRlcy1vayE=}
 `),
 			objectFromYAML[configurationv1alpha1.EventGatewayDataPlaneCertificate](t, ns.Name, `
 metadata: {name: dataplane-certificate}
