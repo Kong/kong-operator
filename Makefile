@@ -388,7 +388,7 @@ API_DIR ?= api
 #   make generate && make manifests && make test.charts.golden.update
 # into a single command: make generate
 # Note: manifests is placed near the end to preserve the prior ordering (docs are generated from CRDs first).
-generate: generate.api generate.api-from-oas generate.crds generate.crd-kustomize generate.k8sio-gomod-replace generate.apitypes-funcs generate.docs generate.controllers-aigw generate.chainsaw-eventgateway-cross-namespace manifests test.charts.golden.update generate.cli-arguments-docs test.kongintegration.golden.update
+generate: generate.api generate.api-from-oas generate.crds generate.crd-kustomize generate.k8sio-gomod-replace generate.apitypes-funcs generate.docs generate.controllers-aigw generate.chainsaw-eventgateway-cross-namespace manifests generate.csv-manifests test.charts.golden.update generate.cli-arguments-docs test.kongintegration.golden.update
 
 .PHONY: generate.crds
 generate.crds: controller-gen ## Generate WebhookConfiguration and CustomResourceDefinition objects.
@@ -457,6 +457,9 @@ generate.csv-manifests:
 
 .PHONY: bundle
 bundle: operator-sdk kustomize generate.csv-manifests
+	@# operator-sdk does not remove files of an earlier run, so a removed CRD
+	@# would stay in the bundle.
+	rm -rf bundle/manifests bundle/metadata bundle.Dockerfile
 	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone config/manifests | \
 		$(OPERATOR_SDK) generate bundle --output-dir bundle --package $(BUNDLE_PACKAGE) \
 			--channels $(BUNDLE_CHANNELS) --default-channel $(BUNDLE_DEFAULT_CHANNEL) --version $(BUNDLE_VERSION)
@@ -470,9 +473,9 @@ bundle: operator-sdk kustomize generate.csv-manifests
 	@# relatedImages is built in one call that restores the base entries and
 	@# appends the operator entry from OPERATOR_IMAGE. Restoring it afterwards
 	@# would put the base placeholder back and lose the pin. createdAt is set by
-	@# the generator, so it must not land in the committed output. The yq writes
-	@# leave the assigned subtrees in flow style, so the CSV is re-rendered in
-	@# block style at the end to keep the committed copy reviewable.
+	@# the generator, so it is removed to make the output reproducible. The yq
+	@# writes leave the assigned subtrees in flow style, so the CSV is
+	@# re-rendered in block style at the end to keep it readable.
 	BASE_CSV=config/manifests/bases/$(BUNDLE_PACKAGE).clusterserviceversion.yaml; \
 	CSV=bundle/manifests/$(BUNDLE_PACKAGE).clusterserviceversion.yaml; \
 	RELATED=$$($(YQ) -o json -I=0 '.spec.relatedImages' $$BASE_CSV); \
@@ -506,20 +509,13 @@ bundle: operator-sdk kustomize generate.csv-manifests
 		printf 'LABEL com.redhat.openshift.versions=%s\n' "$(OPENSHIFT_VERSIONS)" >> bundle.Dockerfile
 	./hack/verify-bundle.sh
 
-# Regenerates the bundle with the values of the committed copy and fails if the
-# result differs. The release workflow pins the operator image and picks the
-# channels, so these come from the committed bundle and not from the defaults.
+# The bundle is not committed. This makes sure that the committed inputs still
+# give a bundle that passes hack/verify-bundle.sh and operator-sdk validation.
+# The operator image is a tag here: only the release pins it.
 .PHONY: verify.bundle
-verify.bundle: verify.repo
-	CSV=bundle/manifests/$(BUNDLE_PACKAGE).clusterserviceversion.yaml; \
-	ANNOTATIONS=bundle/metadata/annotations.yaml; \
-	$(MAKE) bundle ALLOW_UNPINNED_IMAGES=true \
-		BUNDLE_VERSION="$$($(YQ) -r '.spec.version' $$CSV)" \
-		OPERATOR_IMAGE="$$($(YQ) -r '.metadata.annotations.containerImage' $$CSV)" \
-		BUNDLE_CHANNELS="$$($(YQ) -r '.annotations["operators.operatorframework.io.bundle.channels.v1"]' $$ANNOTATIONS)" \
-		BUNDLE_DEFAULT_CHANNEL="$$($(YQ) -r '.annotations["operators.operatorframework.io.bundle.channel.default.v1"]' $$ANNOTATIONS)" \
-		OPENSHIFT_VERSIONS="$$($(YQ) -r '.annotations["com.redhat.openshift.versions"]' $$ANNOTATIONS)"
-	@$(PROJECT_DIR)/scripts/verify-diff.sh $(PROJECT_DIR) $(PROJECT_DIR)/bundle
+verify.bundle:
+	$(MAKE) bundle ALLOW_UNPINNED_IMAGES=true
+	$(MAKE) bundle.validate
 
 .PHONY: bundle.validate
 bundle.validate: operator-sdk
