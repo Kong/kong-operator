@@ -209,6 +209,10 @@ const (
 	// DefaultMaxConcurrentReconcilesGateway is the default max concurrent
 	// reconciles for the Gateway controllers.
 	DefaultMaxConcurrentReconcilesGateway = uint(1)
+
+	// DefaultMaxConcurrentReconcilesHybridRoute is the default max concurrent
+	// reconciles for each Hybrid Gateway route controller.
+	DefaultMaxConcurrentReconcilesHybridRoute = uint(1)
 )
 
 const (

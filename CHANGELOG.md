@@ -95,6 +95,10 @@
 
 ### Added
 
+- Added the `--max-concurrent-reconciles-hybrid-route-controller` flag. It
+  sets the number of workers for each Hybrid Gateway route controller. The
+  default is 1.
+  [#6884](https://github.com/Kong/kong-operator/issues/6884)
 - Added the `condition` field to `KongPlugin` and `KongClusterPlugin`. It sets the
   plugin's `condition`, an expression Kong Gateway evaluates for each request
   right before the plugin's `access` phase, skipping the plugin when it is false.
