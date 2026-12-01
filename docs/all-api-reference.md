@@ -20429,6 +20429,26 @@ _Appears in:_
 
 
 
+#### KongPluginInstallationDelivery
+
+_Underlying type:_ `string`
+
+KongPluginInstallationDelivery specifies how the plugin image is delivered to the DataPlane.
+
+
+
+
+_Appears in:_
+
+- [KongPluginInstallationSpec](#gateway-operator-konghq-com-v1alpha1-types-kongplugininstallationspec)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `ConfigMap` | KongPluginInstallationDeliveryConfigMap means Kong Operator pulls the<br />image, checks that it contains handler.lua and schema.lua, stores them in<br />a ConfigMap, and mounts that ConfigMap at /opt/kong/plugins/<name>.<br /> |
+| `ImageVolume` | KongPluginInstallationDeliveryImageVolume means the DataPlane mounts the<br />image directly as a read-only Kubernetes image volume at the same path.<br />The kubelet pulls the image with the DataPlane pod's credentials, so Kong<br />Operator never fetches or stores the plugin, and the image may contain any<br />files and exceed the 1 MiB ConfigMap limit.<br /> |
+
 #### KongPluginInstallationSpec
 
 
@@ -20439,7 +20459,8 @@ KongPluginInstallationSpec provides the information necessary to retrieve and in
 | Field | Description |
 | --- | --- |
 | `image` _string_ | The image is an OCI image URL for a packaged custom Kong plugin. |
-| `imagePullSecretRef` _*sigs.k8s.io/gateway-api/apis/v1.SecretObjectReference_ | ImagePullSecretRef is a reference to a Kubernetes Secret containing credentials necessary to pull the OCI image in Image. It must follow the format in https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry. It is optional. If the image is public, omit this field. |
+| `imagePullSecretRef` _*sigs.k8s.io/gateway-api/apis/v1.SecretObjectReference_ | ImagePullSecretRef is a reference to a Kubernetes Secret containing credentials necessary to pull the OCI image in Image. It must follow the format in https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry. It is optional. If the image is public, omit this field.<br /><br />With Delivery set to ConfigMap, Kong Operator reads the Secret itself. If namespace is not set, it defaults to the KongPluginInstallation's namespace; a Secret in another namespace requires a ReferenceGrant.<br /><br />It must not be set with Delivery set to ImageVolume. The kubelet then pulls the image with the credentials of the DataPlane's pod: its imagePullSecrets (set through the DataPlane's podTemplateSpec), its ServiceAccount, or the node's credentials. |
+| `delivery` _[KongPluginInstallationDelivery](#gateway-operator-konghq-com-v1alpha1-types-kongplugininstallationdelivery)_ | Delivery specifies how the plugin image is delivered to the DataPlane.<br /><br />ConfigMap: Kong Operator pulls the image, validates that it contains only handler.lua and schema.lua, stores them in a ConfigMap, and mounts it. ImageVolume: the kubelet mounts the image as a read-only image volume at /opt/kong/plugins/<name>; any file layout and size are allowed. It needs image volume support in the cluster, on by default from Kubernetes 1.35, and in the container runtime.<br /><br />Changing the delivery on an existing KongPluginInstallation is supported in both directions and rolls the DataPlane pods. |
 
 _Appears in:_
 
@@ -20455,7 +20476,7 @@ KongPluginInstallationStatus defines the observed state of KongPluginInstallatio
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the current conditions of this KongPluginInstallation. |
-| `underlyingConfigMapName` _string_ | UnderlyingConfigMapName is the name of the ConfigMap that contains the plugin's content. It is set when the plugin is successfully fetched and unpacked. |
+| `underlyingConfigMapName` _string_ | UnderlyingConfigMapName is the name of the ConfigMap that contains the plugin's content. It is set when the plugin is successfully fetched and unpacked, which only happens with Delivery set to ConfigMap. It is not set with Delivery set to ImageVolume. |
 
 _Appears in:_
 
