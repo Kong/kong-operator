@@ -5278,6 +5278,8 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 			},
 		},
 		{
+			// Conflicted today by the blanket #3511 rule (any TLS listener sharing a port).
+			// Kept as a guard: once SNI sharing lands, this case must stay conflicted.
 			name: "two TLS listeners on one port with overlapping hostnames and different modes are conflicted",
 			listeners: []gwtypes.Listener{
 				{
@@ -5313,6 +5315,9 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 			},
 		},
 		{
+			// Conflicted today by the blanket #3511 rule (any TLS listener sharing a port).
+			// Kept as a guard: once SNI sharing lands, a listener without hostname overlaps
+			// every name, so this case must stay conflicted.
 			name: "a TLS listener without hostname next to one of the other mode on the same port are conflicted",
 			listeners: []gwtypes.Listener{
 				{
