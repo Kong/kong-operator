@@ -77,9 +77,10 @@ missing="$("$YQ" -r '.spec.webhookdefinitions[] | select(
 
 # No CRD in the bundle may carry a conversion webhook section: OLM adds it
 # from the CSV webhookdefinitions.
-conv_crds="$(grep -l "conversion:" "$BUNDLE_DIR"/manifests/*.yaml 2>/dev/null || true)"
-for f in $conv_crds; do
-	fail "$f carries a spec.conversion section; OLM derives it from webhookdefinitions"
+for f in "$BUNDLE_DIR"/manifests/*.yaml; do
+	[ "$("$YQ" '.kind' "$f" 2>/dev/null || true)" = "CustomResourceDefinition" ] || continue
+	[ "$("$YQ" '.spec.conversion // "" | length' "$f")" = "0" ] ||
+		fail "$f carries a spec.conversion section; OLM derives it from webhookdefinitions"
 done
 
 # The bundle strips schema descriptions to stay under the size limit. The

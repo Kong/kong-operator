@@ -23,7 +23,7 @@ if ! command -v "$YQ" >/dev/null 2>&1; then
 fi
 
 # Owned CRD entries: name, kind, storage version, kind as display name, and
-# the first line of the CRD root description.
+# the first line of the root description of the storage version.
 owned=""
 empty_descriptions=0
 # C collation: the entry order must not depend on the locale, or the committed
@@ -36,7 +36,7 @@ while IFS= read -r crd; do
 			"name": .metadata.name,
 			"version": ([.spec.versions[] | select(.storage == true) | .name][0]),
 			"displayName": .spec.names.kind,
-			"description": ((.spec.versions[0].schema.openAPIV3Schema.description // "") | split("\n")[0])
+			"description": (([.spec.versions[] | select(.storage == true)][0].schema.openAPIV3Schema.description // "") | split("\n")[0])
 		}' "$crd")"
 	owned="${owned:+$owned,}$obj"
 	if [ "$("$YQ" -r '.description | length' <<< "$obj")" -eq 0 ]; then

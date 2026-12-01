@@ -352,7 +352,7 @@ lint.markdownlint: download.markdownlint-cli2
 lint.all: lint lint.charts lint.actions lint.markdownlint
 
 .PHONY: verify
-verify: verify.go-fix verify.manifests verify.generators verify.crd-breaking-changes
+verify: verify.go-fix verify.manifests verify.generators verify.crd-breaking-changes verify.bundle
 
 .PHONY: verify.diff
 verify.diff:
@@ -439,7 +439,10 @@ BUNDLE_DEFAULT_CHANNEL ?= stable
 # Red Hat requires the bundle to declare the OpenShift versions it supports.
 # A single version means that version and every later one.
 OPENSHIFT_VERSIONS ?= v4.21
-BUNDLE_IMAGE ?= docker.io/kong/kong-operator-bundle:$(BUNDLE_VERSION)
+# Red Hat builds the published bundle image from the certified-operators
+# submission, so the bundle image is for tests only. bundle.push requires an
+# explicit BUNDLE_IMAGE in a registry that you own.
+BUNDLE_IMAGE ?= kong-operator-bundle:$(BUNDLE_VERSION)
 # The operator image the bundle references. On releases this must be the
 # digest-pinned published -redhat image, which the release workflow passes in.
 # On PRs and local runs a tag is acceptable, with ALLOW_UNPINNED_IMAGES=true to
@@ -503,6 +506,21 @@ bundle: operator-sdk kustomize generate.csv-manifests
 		printf 'LABEL com.redhat.openshift.versions=%s\n' "$(OPENSHIFT_VERSIONS)" >> bundle.Dockerfile
 	./hack/verify-bundle.sh
 
+# Regenerates the bundle with the values of the committed copy and fails if the
+# result differs. The release workflow pins the operator image and picks the
+# channels, so these come from the committed bundle and not from the defaults.
+.PHONY: verify.bundle
+verify.bundle: verify.repo
+	CSV=bundle/manifests/$(BUNDLE_PACKAGE).clusterserviceversion.yaml; \
+	ANNOTATIONS=bundle/metadata/annotations.yaml; \
+	$(MAKE) bundle ALLOW_UNPINNED_IMAGES=true \
+		BUNDLE_VERSION="$$($(YQ) -r '.spec.version' $$CSV)" \
+		OPERATOR_IMAGE="$$($(YQ) -r '.metadata.annotations.containerImage' $$CSV)" \
+		BUNDLE_CHANNELS="$$($(YQ) -r '.annotations["operators.operatorframework.io.bundle.channels.v1"]' $$ANNOTATIONS)" \
+		BUNDLE_DEFAULT_CHANNEL="$$($(YQ) -r '.annotations["operators.operatorframework.io.bundle.channel.default.v1"]' $$ANNOTATIONS)" \
+		OPENSHIFT_VERSIONS="$$($(YQ) -r '.annotations["com.redhat.openshift.versions"]' $$ANNOTATIONS)"
+	@$(PROJECT_DIR)/scripts/verify-diff.sh $(PROJECT_DIR) $(PROJECT_DIR)/bundle
+
 .PHONY: bundle.validate
 bundle.validate: operator-sdk
 	$(OPERATOR_SDK) bundle validate ./bundle
@@ -515,6 +533,7 @@ bundle.build: bundle
 
 .PHONY: bundle.push
 bundle.push: bundle.build
+	$(if $(filter file,$(origin BUNDLE_IMAGE)),$(error Set BUNDLE_IMAGE to a test registry that you own, for example BUNDLE_IMAGE=quay.io/USERNAME/kong-operator-bundle:$(BUNDLE_VERSION)))
 	docker push $(BUNDLE_IMAGE)
 
 # Test-only catalog image: Red Hat builds the real catalogs for the
