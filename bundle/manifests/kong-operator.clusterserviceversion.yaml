@@ -14,7 +14,7 @@ metadata:
     features.operators.openshift.io/proxy-aware: "false"
     features.operators.openshift.io/single-node: "true"
     features.operators.openshift.io/tls-capable: "true"
-    operators.openshift.io/valid-subscription: Kong Enterprise
+    operators.openshift.io/valid-subscription: '["Kong Enterprise"]'
     operators.operatorframework.io/builder: operator-sdk-v1.42.3
     operators.operatorframework.io/project_layout: go.kubebuilder.io/v4
     repository: https://github.com/kong/kong-operator

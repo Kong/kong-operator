@@ -122,4 +122,8 @@ for f in disconnected fips-compliant ha iam-provider proxy-aware single-node tls
 		fail "features.operators.openshift.io/$f annotation missing"
 done
 
+# The OpenShift console reads valid-subscription as a JSON array of strings.
+"$YQ" -e '.metadata.annotations["operators.openshift.io/valid-subscription"] | fromjson | (type == "!!seq" and length > 0)' "$CSV" >/dev/null 2>&1 ||
+	fail "operators.openshift.io/valid-subscription must be a JSON array string, for example '[\"Kong Enterprise\"]'"
+
 echo "verify-bundle: OK"
