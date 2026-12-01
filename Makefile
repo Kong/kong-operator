@@ -432,7 +432,10 @@ generate.lint-fix: golangci-lint
 # operator-sdk generate bundle is known to make (see the certification spec).
 BUNDLE_PACKAGE ?= kong-operator
 BUNDLE_VERSION ?= $(VERSION)
-BUNDLE_CHANNELS ?= candidate
+# GA releases go to stable and fast, rapid releases go to fast only. A
+# Subscription stays on its channel, so stable is the default for new installs.
+BUNDLE_CHANNELS ?= stable,fast
+BUNDLE_DEFAULT_CHANNEL ?= stable
 # Red Hat requires the bundle to declare the OpenShift versions it supports.
 # A single version means that version and every later one.
 OPENSHIFT_VERSIONS ?= v4.21
@@ -453,7 +456,7 @@ generate.csv-manifests:
 bundle: operator-sdk kustomize generate.csv-manifests
 	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone config/manifests | \
 		$(OPERATOR_SDK) generate bundle --output-dir bundle --package $(BUNDLE_PACKAGE) \
-			--channels $(BUNDLE_CHANNELS) --default-channel $(BUNDLE_CHANNELS) --version $(BUNDLE_VERSION)
+			--channels $(BUNDLE_CHANNELS) --default-channel $(BUNDLE_DEFAULT_CHANNEL) --version $(BUNDLE_VERSION)
 	@# operator-sdk's known bundle-generation mistakes (observed during the
 	@# certification prototyping): it drops webhookdefinitions and
 	@# alm-examples, replaces spec.relatedImages with entries derived from the

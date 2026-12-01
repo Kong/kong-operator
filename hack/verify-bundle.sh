@@ -122,6 +122,23 @@ for f in disconnected fips-compliant ha iam-provider proxy-aware single-node tls
 		fail "features.operators.openshift.io/$f annotation missing"
 done
 
+# The default channel must be one of the bundle channels, and only the
+# channel names that Red Hat accepts are allowed.
+ANNOTATIONS="$BUNDLE_DIR/metadata/annotations.yaml"
+channels="$("$YQ" -r '.annotations["operators.operatorframework.io.bundle.channels.v1"] // ""' "$ANNOTATIONS")"
+default_channel="$("$YQ" -r '.annotations["operators.operatorframework.io.bundle.channel.default.v1"] // ""' "$ANNOTATIONS")"
+[ -n "$channels" ] || fail "operators.operatorframework.io.bundle.channels.v1 missing from $ANNOTATIONS"
+for c in ${channels//,/ }; do
+	case "$c" in
+	stable | fast | candidate) ;;
+	*) fail "channel $c is not one of stable, fast or candidate" ;;
+	esac
+done
+case ",$channels," in
+*",$default_channel,"*) ;;
+*) fail "default channel '$default_channel' is not in the bundle channels ($channels)" ;;
+esac
+
 # The OpenShift console reads valid-subscription as a JSON array of strings.
 "$YQ" -e '.metadata.annotations["operators.openshift.io/valid-subscription"] | fromjson | (type == "!!seq" and length > 0)' "$CSV" >/dev/null 2>&1 ||
 	fail "operators.openshift.io/valid-subscription must be a JSON array string, for example '[\"Kong Enterprise\"]'"
