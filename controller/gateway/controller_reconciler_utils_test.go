@@ -5067,6 +5067,7 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 	type expectedCond struct {
 		acceptedStatus   metav1.ConditionStatus
 		acceptedReason   gatewayv1.ListenerConditionReason
+		acceptedMessage  string
 		conflictedStatus metav1.ConditionStatus
 		conflictedReason gatewayv1.ListenerConditionReason
 	}
@@ -5078,9 +5079,10 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 	}
 
 	testCases := []struct {
-		name      string
-		listeners []gwtypes.Listener
-		expected  []expectedCond
+		name            string
+		listeners       []gwtypes.Listener
+		portUnavailable map[gatewayv1.SectionName]string
+		expected        []expectedCond
 	}{
 		{
 			name: "single listener with supported protocol is accepted",
@@ -5360,6 +5362,39 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 			},
 		},
 		{
+			name: "listener refused by the Kong port reservation",
+			listeners: []gwtypes.Listener{
+				{
+					Name:          "tcp-80",
+					Protocol:      gatewayv1.TCPProtocolType,
+					Port:          80,
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+				{
+					Name:          "tcp-16464",
+					Protocol:      gatewayv1.TCPProtocolType,
+					Port:          16464,
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+			},
+			portUnavailable: map[gatewayv1.SectionName]string{"tcp-16464": "m"},
+			expected: []expectedCond{
+				{
+					acceptedStatus:   metav1.ConditionTrue,
+					acceptedReason:   gatewayv1.ListenerReasonAccepted,
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+				{
+					acceptedStatus:   metav1.ConditionFalse,
+					acceptedReason:   gatewayv1.ListenerReasonPortUnavailable,
+					acceptedMessage:  "m",
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+			},
+		},
+		{
 			name: "two distinct listeners are both accepted and not conflicted",
 			listeners: []gwtypes.Listener{
 				{
@@ -5417,7 +5452,7 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 			// Mirror the reconcile order in controller.go.
 			gwAware.initListenersStatus()
 			gwAware.setConflicted()
-			require.NoError(t, gwAware.setAcceptedAndAttachedRoutes(t.Context(), cl, nil))
+			require.NoError(t, gwAware.setAcceptedAndAttachedRoutes(t.Context(), cl, nil, tc.portUnavailable))
 
 			require.Len(t, gw.Status.Listeners, len(tc.expected))
 			for i, want := range tc.expected {
@@ -5431,6 +5466,8 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 					"listener %d (%s): Accepted status", i, gw.Status.Listeners[i].Name)
 				assert.Equal(t, string(want.acceptedReason), accepted.Reason,
 					"listener %d (%s): Accepted reason", i, gw.Status.Listeners[i].Name)
+				assert.Equal(t, want.acceptedMessage, accepted.Message,
+					"listener %d (%s): Accepted message", i, gw.Status.Listeners[i].Name)
 
 				conflicted, ok := k8sutils.GetCondition(
 					kcfgconsts.ConditionType(gatewayv1.ListenerConditionConflicted), ls,
@@ -5493,6 +5530,45 @@ func TestInitListenersStatusPreservesExistingStatuses(t *testing.T) {
 	https := gw.Status.Listeners[1]
 	assert.Equal(t, gatewayv1.SectionName("https"), https.Name)
 	assert.Empty(t, https.Conditions, "new listener must start with no conditions")
+}
+
+func TestSetListenersStatus_PortUnavailable(t *testing.T) {
+	for _, tc := range []struct {
+		reason         gatewayv1.ListenerConditionReason
+		wantProgrammed metav1.ConditionStatus
+		wantReason     gatewayv1.ListenerConditionReason
+		wantMessage    string
+	}{
+		{gatewayv1.ListenerReasonPortUnavailable, metav1.ConditionFalse, gatewayv1.ListenerReasonInvalid, "Listener is not accepted: its port is unavailable."},
+		{gatewayv1.ListenerReasonProtocolConflict, metav1.ConditionTrue, gatewayv1.ListenerReasonProgrammed, ""},
+		{gatewayv1.ListenerReasonUnsupportedProtocol, metav1.ConditionTrue, gatewayv1.ListenerReasonProgrammed, ""},
+	} {
+		t.Run(string(tc.reason), func(t *testing.T) {
+			gw := &gwtypes.Gateway{
+				Status: gatewayv1.GatewayStatus{
+					Listeners: []gatewayv1.ListenerStatus{{
+						Name: "tcp",
+						Conditions: []metav1.Condition{
+							{Type: string(gatewayv1.ListenerConditionAccepted), Status: metav1.ConditionFalse, Reason: string(tc.reason)},
+							{Type: string(gatewayv1.ListenerConditionResolvedRefs), Status: metav1.ConditionTrue, Reason: string(gatewayv1.ListenerReasonResolvedRefs)},
+						},
+					}},
+				},
+			}
+
+			gwAware := gatewayConditionsAndListenersAware(gw)
+			gwAware.setListenersStatus(metav1.ConditionTrue)
+
+			programmed, ok := k8sutils.GetCondition(
+				kcfgconsts.ConditionType(gatewayv1.ListenerConditionProgrammed),
+				listenerConditionsAware(&gw.Status.Listeners[0]),
+			)
+			require.True(t, ok)
+			assert.Equal(t, tc.wantProgrammed, programmed.Status)
+			assert.Equal(t, string(tc.wantReason), programmed.Reason)
+			assert.Equal(t, tc.wantMessage, programmed.Message)
+		})
+	}
 }
 
 func TestSetListenersProgrammedPending(t *testing.T) {

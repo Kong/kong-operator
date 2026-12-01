@@ -312,7 +312,20 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	log.Trace(logger, "resource is supported that it gets marked as accepted")
 	gwConditionAware.initListenersStatus()
 	gwConditionAware.setConflicted()
-	if err = gwConditionAware.setAcceptedAndAttachedRoutes(ctx, r.Client, r.installedRouteKinds); err != nil {
+	// The effective listener list reads the Conflicted conditions that setConflicted()
+	// has just computed. It is built once and also drives DataPlane provisioning below.
+	sets, err := r.listAttachedListenerSets(ctx, gateway)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	inUse, err := r.kongPortsInUse(ctx, gateway)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	effective := buildEffectiveListeners(gateway, sets, inUse)
+	if err = gwConditionAware.setAcceptedAndAttachedRoutes(
+		ctx, r.Client, r.installedRouteKinds, portUnavailableGatewayListeners(effective),
+	); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -448,9 +461,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	// Provision dataplane creates a dataplane and adds the DataPlaneReady=True
 	// condition to the Gateway status if the dataplane is ready. If not ready
 	// the status DataPlaneReady=False will be set instead.
-	// TODO: pass the attached ListenerSets and the Kong ports of the current DataPlane.
-	// https://github.com/Kong/kong-operator/issues/6847
-	dataplane, provisionErr := r.provisionDataPlane(ctx, logger, gateway, gatewayConfig, konnectExtension, buildEffectiveListeners(gateway, nil, nil))
+	dataplane, provisionErr := r.provisionDataPlane(ctx, logger, gateway, gatewayConfig, konnectExtension, effective)
 	// Use the same admin API decision as the DataPlane controller.
 	var adminAPIDisabled bool
 	if provisionErr == nil && dataplane != nil {

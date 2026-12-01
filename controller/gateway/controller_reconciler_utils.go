@@ -1107,8 +1107,11 @@ func (g *gatewayConditionsAndListenersAwareT) initListenersStatus() {
 
 // setAcceptedAndAttachedRoutes sets the listeners and gateway Accepted condition according to the Gateway API specification.
 // It also sets the AttachedRoutes field in the listener status.
+// portUnavailable holds the message of each listener that the Kong port reservation
+// refused, keyed by listener name (see portUnavailableGatewayListeners). Those listeners
+// get Accepted=False with reason PortUnavailable.
 func (g *gatewayConditionsAndListenersAwareT) setAcceptedAndAttachedRoutes(
-	ctx context.Context, c client.Client, installedRouteKinds routeKindSet,
+	ctx context.Context, c client.Client, installedRouteKinds routeKindSet, portUnavailable map[gatewayv1.SectionName]string,
 ) error {
 	for i, listener := range g.Spec.Listeners {
 		acceptedCondition := metav1.Condition{
@@ -1133,6 +1136,14 @@ func (g *gatewayConditionsAndListenersAwareT) setAcceptedAndAttachedRoutes(
 		); ok && conflicted.Status == metav1.ConditionTrue {
 			acceptedCondition.Status = metav1.ConditionFalse
 			acceptedCondition.Reason = conflicted.Reason
+		}
+		// A listener refused by the Kong port reservation is not accepted either.
+		// Only the Accepted condition carries PortUnavailable: Conflicted stays as
+		// setConflicted() computed it.
+		if msg, refused := portUnavailable[listener.Name]; refused {
+			acceptedCondition.Status = metav1.ConditionFalse
+			acceptedCondition.Reason = string(gatewayv1.ListenerReasonPortUnavailable)
+			acceptedCondition.Message = msg
 		}
 		// SetCondition keeps the stored condition (including LastTransitionTime)
 		// when nothing changed, instead of re-timestamping on every reconcile.
@@ -1477,8 +1488,14 @@ func (g *gatewayConditionsAndListenersAwareT) setListenersStatus(status metav1.C
 			LastTransitionTime: metav1.Now(),
 		}
 		listenerStatus := listenerConditionsAware(listener)
-		rCond, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionResolvedRefs), listenerStatus)
-		if ok && rCond.Status == metav1.ConditionFalse {
+		accepted, hasAccepted := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionAccepted), listenerStatus)
+		resolved, hasResolved := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionResolvedRefs), listenerStatus)
+		switch {
+		case hasAccepted && accepted.Status == metav1.ConditionFalse && accepted.Reason == string(gatewayv1.ListenerReasonPortUnavailable):
+			programmedCondition.Status = metav1.ConditionFalse
+			programmedCondition.Reason = string(gatewayv1.ListenerReasonInvalid)
+			programmedCondition.Message = "Listener is not accepted: its port is unavailable."
+		case hasResolved && resolved.Status == metav1.ConditionFalse:
 			programmedCondition.Status = metav1.ConditionFalse
 			programmedCondition.Reason = string(gatewayv1.ListenerReasonPending)
 			programmedCondition.Message = "Listener references are not resolved yet."
