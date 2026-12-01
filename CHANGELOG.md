@@ -135,6 +135,19 @@
   operator verifies unchanged entities with a GET instead of sending one PUT
   per entity, while keeping the in-memory tracker as the fast path.
   [#6768](https://github.com/Kong/kong-operator/pull/6768)
+- Konnect: AI Gateway entities are no longer sent to Konnect on every sync
+  period. Like Kong Gateway entities, they are sent only when their desired
+  state, including the consumer group membership of `AIGatewayConsumer`s,
+  changes, or when the AI Gateway expected config version shows a change made
+  outside the operator.
+  [#6841](https://github.com/Kong/kong-operator/pull/6841)
+- Konnect: the sync state persisted in the status of `KongPluginBinding`s and
+  `KongCertificate`s, whose payload can carry data read from `Secret`s, uses
+  keyed HMAC-SHA256 hashes, so the status cannot be used to guess that data.
+  The key is stored in an operator-managed `Secret` named by
+  `--konnect-sync-hash-key-secret`, created on first start, and can be rotated
+  without a PUT of every entity by moving it to the `previousKey` data key.
+  [#6833](https://github.com/Kong/kong-operator/pull/6833)
 
 ### Fixes
 
@@ -160,6 +173,11 @@
   already received its configuration and license, instead of one still
   waiting for its first sync.
   [#6808](https://github.com/Kong/kong-operator/pull/6808)
+- Deleting a Konnect entity whose `controlPlaneRef` was never resolved, for
+  example one that references a Control Plane Group or a Control Plane that was
+  never programmed, no longer hangs on the `gateway.konghq.com/konnect-cleanup`
+  finalizer.
+  [#6755](https://github.com/Kong/kong-operator/pull/6755)
 - The operator now creates the configured cluster CA `Secret` before the
   manager starts when the `Secret` is missing. This enables certificate issuance
   and metrics scraping for installations such as OLM that cannot create the

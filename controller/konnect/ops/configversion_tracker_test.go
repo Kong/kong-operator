@@ -673,48 +673,55 @@ func TestConfigVersionTrackerConsumerGroupAssignments(t *testing.T) {
 }
 
 func TestRepresentationHash(t *testing.T) {
-	a, err := representationHash(&sdkkonnectcomp.Service{
+	a, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{
 		ID: new("id"), Host: "example.com", CreatedAt: new(int64(1)), UpdatedAt: new(int64(1)),
 	})
 	require.NoError(t, err)
-	b, err := representationHash(&sdkkonnectcomp.Service{
+	b, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{
 		ID: new("id"), Host: "example.com", CreatedAt: new(int64(2)), UpdatedAt: new(int64(2)),
 	})
 	require.NoError(t, err)
 	assert.Equal(t, a, b, "timestamps must be ignored")
 
-	c, err := representationHash(&sdkkonnectcomp.Service{ID: new("id"), Host: "other.example.com"})
+	c, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{ID: new("id"), Host: "other.example.com"})
 	require.NoError(t, err)
 	assert.NotEqual(t, a, c)
 
-	d, err := representationHash(map[string]any{"b": 1, "a": map[string]any{"y": 1, "x": 2}})
+	d, err := representationHash(syncHasher{}, map[string]any{"b": 1, "a": map[string]any{"y": 1, "x": 2}})
 	require.NoError(t, err)
-	e, err := representationHash(map[string]any{"a": map[string]any{"x": 2, "y": 1}, "b": 1})
+	e, err := representationHash(syncHasher{}, map[string]any{"a": map[string]any{"x": 2, "y": 1}, "b": 1})
 	require.NoError(t, err)
 	assert.Equal(t, d, e, "key order must be ignored")
 
-	f, err := representationHash(map[string]any{
+	f, err := representationHash(syncHasher{}, map[string]any{
 		"a": map[string]any{"created_at": 1, "updated_at": 2, "value": "x"},
 	})
 	require.NoError(t, err)
-	g, err := representationHash(map[string]any{
+	g, err := representationHash(syncHasher{}, map[string]any{
 		"a": map[string]any{"value": "x"},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, f, g, "volatile fields must be ignored recursively")
+	assert.NotEqual(t, f, g, "nested fields named like volatile fields are user data and must be kept")
 }
 
 func TestSyncHashEncoding(t *testing.T) {
-	h, err := hashJSON("payload")
+	h, err := entityPayloadHash(syncHasher{}, testCPID, "entity-id", "payload")
 	require.NoError(t, err)
 	assert.Regexp(t, `^sha256:[0-9a-f]{64}$`, h.String())
 
-	parsed, ok := parseHash(h.String())
+	parsed, keyed, ok := parseHash(h.String())
 	require.True(t, ok)
+	assert.False(t, keyed)
 	assert.Equal(t, h, parsed)
 
-	for _, invalid := range []string{"", "sha256:", "sha256:zz", "md5:abcd"} {
-		_, ok := parseHash(invalid)
+	assert.Regexp(t, `^hmac-sha256:[0-9a-f]{64}$`, h.format(true))
+	parsed, keyed, ok = parseHash(h.format(true))
+	require.True(t, ok)
+	assert.True(t, keyed)
+	assert.Equal(t, h, parsed)
+
+	for _, invalid := range []string{"", "sha256:", "sha256:zz", "md5:abcd", "hmac-sha256:", "hmac-sha256:zz", "HMAC-SHA256:" + h.String()[7:]} {
+		_, _, ok := parseHash(invalid)
 		assert.False(t, ok, "hash %q must be rejected", invalid)
 	}
 }
@@ -757,7 +764,7 @@ func TestConfigVersionTrackerStatusMismatchSends(t *testing.T) {
 		{
 			name: "payload hash mismatch",
 			mutate: func(s *configurationv1alpha1.SyncStatus) {
-				h, err := hashJSON("other")
+				h, err := entityPayloadHash(syncHasher{}, testCPID, "entity-id", "other")
 				require.NoError(t, err)
 				s.PayloadHash = h.String()
 			},
@@ -892,4 +899,59 @@ func TestUpdateSkipsPeriodicUpdateInSyncWithKonnect(t *testing.T) {
 	require.NoError(t, err)
 	_, upserts = services.calls()
 	assert.Equal(t, 1, upserts, "generation change must be sent")
+}
+
+func TestConfigVersionTrackerHashVersionMigration(t *testing.T) {
+	version := newFakeConfigVersion(t)
+	services := newFakeKonnectServices(t)
+	svc := newTestKongService()
+
+	// Seed status with a valid-looking digest produced by a previous hash scheme.
+	// Even if the raw digest bytes match, a mismatched hashVersion must never be
+	// compared directly against the current scheme; it must trigger a one-time
+	// re-sync that rewrites status.sync with the current SyncHashVersion.
+	initialTracker, _ := newTestConfigVersionTracker()
+	g := initialTracker.guard(version.sdk, svc.GetUID(), testCPID, true, nil)
+	require.NoError(t, updateService(t.Context(), services.sdk, g, svc))
+	oldStatus := g.pendingStatus()
+	require.NotNil(t, oldStatus)
+	oldStatus.HashVersion = "v0"
+	svc.SetSyncStatus(oldStatus)
+	services.calls()
+
+	// Step 1: After upgrading to the current SyncHashVersion, the entity is sent
+	// once without GET-verifying against the incompatible v0 hashes.
+	upgraded, _ := newTestConfigVersionTracker()
+	g = upgraded.guard(version.sdk, svc.GetUID(), testCPID, true, svc.GetSyncStatus())
+	require.NoError(t, updateService(t.Context(), services.sdk, g, svc))
+	assert.Equal(t, syncOutcomeSent, g.outcome)
+	gets, upserts := services.calls()
+	assert.Equal(t, 0, gets, "mismatched hashVersion must not compare against old representation hash")
+	assert.Equal(t, 1, upserts, "mismatched hashVersion must perform one-time re-sync PUT")
+
+	migratedStatus := g.pendingStatus()
+	require.NotNil(t, migratedStatus)
+	assert.Equal(t, SyncHashVersion, migratedStatus.HashVersion)
+	svc.SetSyncStatus(migratedStatus)
+	rec, ok := g.pendingRecord()
+	require.True(t, ok)
+	upgraded.store(svc.GetUID(), rec)
+
+	// Step 2: Subsequent periodic reconciles in the same process skip both GET and PUT.
+	g = upgraded.guard(version.sdk, svc.GetUID(), testCPID, true, svc.GetSyncStatus())
+	require.NoError(t, updateService(t.Context(), services.sdk, g, svc))
+	assert.Equal(t, syncOutcomeSkipped, g.outcome)
+	gets, upserts = services.calls()
+	assert.Equal(t, 0, gets)
+	assert.Equal(t, 0, upserts)
+
+	// Step 3: After another restart with the migrated SyncStatus, the entity is
+	// verified with a GET and not PUT again.
+	restarted, _ := newTestConfigVersionTracker()
+	g = restarted.guard(version.sdk, svc.GetUID(), testCPID, true, svc.GetSyncStatus())
+	require.NoError(t, updateService(t.Context(), services.sdk, g, svc))
+	assert.Equal(t, syncOutcomeVerified, g.outcome)
+	gets, upserts = services.calls()
+	assert.Equal(t, 1, gets)
+	assert.Equal(t, 0, upserts)
 }
