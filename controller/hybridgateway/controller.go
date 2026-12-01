@@ -3,6 +3,7 @@ package hybridgateway
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"time"
 
 	"github.com/go-logr/logr"
@@ -11,6 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8smanagedfields "k8s.io/apimachinery/pkg/util/managedfields"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
@@ -134,26 +136,45 @@ func (r *HybridGatewayReconciler[t, tPtr]) SetupWithManager(ctx context.Context,
 		return err
 	}
 
-	builder := ctrl.NewControllerManagedBy(mgr).For(obj)
+	b := ctrl.NewControllerManagedBy(mgr).For(obj)
 
 	// Add filtering predicates if applicable.
 	if predicateFuncs, err := watch.FilterBy(ctx, r.Client, obj); err != nil {
 		return err
 	} else if predicateFuncs != nil {
-		builder = builder.WithEventFilter(*predicateFuncs)
+		b = b.WithEventFilter(*predicateFuncs)
 	}
 
+	ignoreConditionTimestampOnly := builder.WithPredicates(watch.IgnoreConditionTimestampOnlyUpdates())
+
 	// Add watches for owned resources.
-	for _, owned := range watch.Owns(obj) {
-		builder = builder.Owns(owned)
+	owned := watch.Owns(obj)
+	for _, o := range owned {
+		b = b.Owns(o, ignoreConditionTimestampOnly)
 	}
 
 	// Add watches for other resources.
 	for _, w := range watch.Watches(obj, r.Client, r.referenceGrantVersion) {
-		builder = builder.Watches(w.Object, handler.EnqueueRequestsFromMapFunc(w.MapFunc))
+		var opts []builder.WatchesOption
+		// Owned kinds are also watched here to map them through the hybrid-routes annotation.
+		if isOwnedKind(w.Object, owned) {
+			opts = append(opts, ignoreConditionTimestampOnly)
+		}
+		b = b.Watches(w.Object, handler.EnqueueRequestsFromMapFunc(w.MapFunc), opts...)
 	}
 
-	return builder.Complete(reconcile.AsReconciler[tPtr](r.Client, r))
+	return b.Complete(reconcile.AsReconciler[tPtr](r.Client, r))
+}
+
+// isOwnedKind reports whether obj has the same Go type as one of the owned objects.
+func isOwnedKind(obj client.Object, owned []client.Object) bool {
+	objType := reflect.TypeOf(obj)
+	for _, o := range owned {
+		if reflect.TypeOf(o) == objType {
+			return true
+		}
+	}
+	return false
 }
 
 // Reconcile reconciles the state of a custom resource by fetching the object,
