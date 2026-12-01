@@ -1,0 +1,256 @@
+package gateway
+
+import (
+	"fmt"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
+
+	kcfgconsts "github.com/kong/kong-operator/v2/api/common/consts"
+	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	"github.com/kong/kong-operator/v2/pkg/consts"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
+	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
+)
+
+// listenerOrigin is the object that defines a listener. The zero value is the Gateway.
+type listenerOrigin struct {
+	// ListenerSet is the ListenerSet that defines the listener. It is empty for a
+	// listener of the Gateway.
+	ListenerSet types.NamespacedName
+}
+
+// IsGateway returns true when the listener is defined by the Gateway itself.
+func (o listenerOrigin) IsGateway() bool {
+	return o.ListenerSet == types.NamespacedName{}
+}
+
+// effectiveListener is an entry of the effective listener list: the listeners of the
+// Gateway followed by the listeners of its attached ListenerSets in precedence order.
+type effectiveListener struct {
+	// Origin is the object that defines the listener.
+	Origin listenerOrigin
+	// Listener is the listener. A ListenerSet entry is converted to a Gateway listener.
+	Listener gatewayv1.Listener
+	// Accepted is true when the listener is accepted and contributes ports.
+	Accepted bool
+	// Reason is the reason why the listener is not accepted. It is empty when Accepted is true.
+	Reason gatewayv1.ListenerConditionReason
+	// Message explains the reason. It is set for PortUnavailable.
+	Message string
+}
+
+// kongPort returns the port that Kong listens on for the listener: 8000 for HTTP,
+// 8443 for HTTPS, and the port from kongStreamPort for any other protocol.
+func (l effectiveListener) kongPort() int {
+	switch l.Listener.Protocol {
+	case gatewayv1.HTTPProtocolType:
+		return consts.DataPlaneProxyPort
+	case gatewayv1.HTTPSProtocolType:
+		return consts.DataPlaneProxySSLPort
+	default:
+		return kongStreamPort(int(l.Listener.Port))
+	}
+}
+
+// rendersPorts returns true when the listener contributes ports to the DataPlane.
+// Gateway listeners that are conflicted or use an unsupported protocol keep contributing
+// ports as before ListenerSet support; a listener refused by the Kong port reservation
+// never does. A ListenerSet listener contributes ports only when it is accepted.
+func (l effectiveListener) rendersPorts() bool {
+	return l.Accepted || (l.Origin.IsGateway() && l.Reason != gatewayv1.ListenerReasonPortUnavailable)
+}
+
+// buildEffectiveListeners returns the effective listener list of the Gateway: its own
+// listeners in spec order, followed by the listeners of the given ListenerSets in
+// precedence order (see gatewayapipkg.SortListenerSetsByPrecedence). It decides for each
+// entry whether it is accepted:
+//   - a Gateway listener is accepted when its protocol is supported and its Conflicted
+//     condition in gw.Status.Listeners is not True. A listener without a status entry is
+//     treated as not conflicted;
+//   - a ListenerSet listener is initially accepted when its protocol is supported and it does not
+//     conflict with another listener of the same set;
+//   - stream listeners that win their listener-port mapping contend for the same
+//     Kong port, and listeners on non-holder ports are refused with PortUnavailable
+//     (see reserveKongPorts);
+//   - ListenerSet listeners that conflict with an accepted listener of an earlier
+//     object are refused (see crossObjectConflictReason).
+//
+// kongPortsInUse maps listener ports to the Kong ports that the current DataPlane uses.
+// The function is pure and deterministic: the result does not depend on the order of sets.
+func buildEffectiveListeners(
+	gw *gwtypes.Gateway, sets []gatewayv1.ListenerSet, kongPortsInUse map[int]int,
+) []effectiveListener {
+	supported := supportedRoutesByProtocol()
+	isSupported := func(p gatewayv1.ProtocolType) bool {
+		_, ok := supported[p]
+		return ok
+	}
+
+	out := make([]effectiveListener, 0, len(gw.Spec.Listeners))
+	for _, l := range gw.Spec.Listeners {
+		e := effectiveListener{Listener: l, Accepted: true}
+		// Same precedence as the Gateway listener Accepted condition: a conflict
+		// reason replaces UnsupportedProtocol.
+		if !isSupported(l.Protocol) {
+			e.Accepted = false
+			e.Reason = gatewayv1.ListenerReasonUnsupportedProtocol
+		}
+		if reason, conflicted := gatewayListenerConflictedReason(gw, l.Name); conflicted {
+			e.Accepted = false
+			e.Reason = reason
+		}
+		out = append(out, e)
+	}
+
+	for _, ls := range gatewayapipkg.SortListenerSetsByPrecedence(sets) {
+		origin := listenerOrigin{ListenerSet: types.NamespacedName{Namespace: ls.Namespace, Name: ls.Name}}
+		entries := make([]effectiveListener, 0, len(ls.Spec.Listeners))
+		for _, entry := range ls.Spec.Listeners {
+			e := effectiveListener{Origin: origin, Listener: gatewayv1.Listener(entry), Accepted: true}
+			if !isSupported(e.Listener.Protocol) {
+				e.Accepted = false
+				e.Reason = gatewayv1.ListenerReasonUnsupportedProtocol
+			}
+			entries = append(entries, e)
+		}
+		// Conflicts inside the set: like the Gateway's own listeners, every listener of
+		// the set takes part, and both listeners of a conflicting pair lose.
+		for i := range entries {
+			for j := range entries {
+				if i == j {
+					continue
+				}
+				if reason, ok := listenersConflictReason(entries[i].Listener, entries[j].Listener); ok {
+					entries[i].Accepted = false
+					entries[i].Reason = reason
+					break
+				}
+			}
+		}
+		out = append(out, entries...)
+	}
+
+	// Reserve first so refused listeners cannot block later objects. A cross-object
+	// conflict already has an earlier accepted listener on the same port, so it
+	// cannot change the holder chosen by the reservation.
+	reserveKongPorts(out, kongPortsInUse)
+	for i := len(gw.Spec.Listeners); i < len(out); i++ {
+		entry := &out[i]
+		if !entry.Accepted {
+			continue
+		}
+		for _, prev := range out[:i] {
+			if prev.Origin == entry.Origin || !prev.Accepted {
+				continue
+			}
+			if reason, ok := crossObjectConflictReason(entry.Listener, prev.Listener); ok {
+				entry.Accepted = false
+				entry.Reason = reason
+				break
+			}
+		}
+	}
+	return out
+}
+
+// gatewayListenerConflictedReason returns the reason of the Conflicted condition of the
+// Gateway listener with the given name when that condition is True. A listener without
+// a status entry, or without a Conflicted condition, is not conflicted.
+func gatewayListenerConflictedReason(gw *gwtypes.Gateway, name gatewayv1.SectionName) (gatewayv1.ListenerConditionReason, bool) {
+	for i := range gw.Status.Listeners {
+		if gw.Status.Listeners[i].Name != name {
+			continue
+		}
+		cond, ok := k8sutils.GetCondition(
+			kcfgconsts.ConditionType(gatewayv1.ListenerConditionConflicted),
+			listenerConditionsAware(&gw.Status.Listeners[i]),
+		)
+		if ok && cond.Status == metav1.ConditionTrue {
+			return gatewayv1.ListenerConditionReason(cond.Reason), true
+		}
+		return "", false
+	}
+	return "", false
+}
+
+// reserveKongPorts refuses the stream listeners that contend for a Kong port held by a
+// listener on another listener port. The contenders are the TCP, TLS and UDP entries
+// that render ports and win their listener-port mapping. For each Kong port with
+// contenders on more than one listener port, the holder is the first contender
+// (in list order) whose listener port kongPortsInUse already maps to that Kong port,
+// or else the first contender. Every contender on another listener port is refused
+// with PortUnavailable.
+func reserveKongPorts(ls []effectiveListener, kongPortsInUse map[int]int) {
+	// Contenders are decided before any entry is refused.
+	var kongPorts []int
+	contenders := map[int][]int{} // Kong port -> indexes into ls, in list order
+	portMap := map[gatewayv1.PortNumber]int{}
+	supported := supportedRoutesByProtocol()
+	for i, l := range ls {
+		if _, ok := supported[l.Listener.Protocol]; !ok || !l.rendersPorts() {
+			continue
+		}
+		// As in KONG_PORT_MAPS, the first rendering entry decides the mapping.
+		port := l.Listener.Port
+		kp := l.kongPort()
+		if _, ok := portMap[port]; !ok {
+			portMap[port] = kp
+		}
+		if portMap[port] != kp || !isStreamProtocol(l.Listener.Protocol) {
+			continue
+		}
+		if _, ok := contenders[kp]; !ok {
+			kongPorts = append(kongPorts, kp)
+		}
+		contenders[kp] = append(contenders[kp], i)
+	}
+
+	for _, kp := range kongPorts {
+		group := contenders[kp]
+		holder := group[0]
+		for _, i := range group {
+			if kongPortsInUse[int(ls[i].Listener.Port)] == kp {
+				holder = i
+				break
+			}
+		}
+		holderPort := ls[holder].Listener.Port
+		for _, i := range group {
+			port := ls[i].Listener.Port
+			if port == holderPort {
+				continue
+			}
+			ls[i].Accepted = false
+			ls[i].Reason = gatewayv1.ListenerReasonPortUnavailable
+			ls[i].Message = fmt.Sprintf(
+				"Port %d maps to Kong port %d, which the listener on port %d already uses. %s",
+				port, kp, holderPort, kongStreamPortReservationMessage,
+			)
+		}
+	}
+}
+
+// isStreamProtocol returns true for the protocols that Kong serves with a stream listener.
+func isStreamProtocol(p gatewayv1.ProtocolType) bool {
+	switch p {
+	case gatewayv1.TCPProtocolType, gatewayv1.TLSProtocolType, gatewayv1.UDPProtocolType:
+		return true
+	default:
+		return false
+	}
+}
+
+// portUnavailableGatewayListeners returns the PortUnavailable message of each Gateway
+// listener that the Kong port reservation refused, keyed by listener name. ListenerSet
+// listeners are never included.
+func portUnavailableGatewayListeners(ls []effectiveListener) map[gatewayv1.SectionName]string {
+	out := map[gatewayv1.SectionName]string{}
+	for _, l := range ls {
+		if l.Origin.IsGateway() && l.Reason == gatewayv1.ListenerReasonPortUnavailable {
+			out[l.Listener.Name] = l.Message
+		}
+	}
+	return out
+}
