@@ -5177,7 +5177,7 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 			},
 		},
 		{
-			name: "two listeners sharing a hostname are conflicted and not accepted",
+			name: "two listeners sharing a port and a hostname are conflicted and not accepted",
 			listeners: []gwtypes.Listener{
 				{
 					Name:          "http-a",
@@ -5189,7 +5189,7 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 				{
 					Name:          "http-b",
 					Protocol:      gatewayv1.HTTPProtocolType,
-					Port:          81,
+					Port:          80,
 					Hostname:      new(gatewayv1.Hostname("example.com")),
 					AllowedRoutes: allowedRoutesFromSame,
 				},
@@ -5206,6 +5206,108 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 					acceptedReason:   gatewayv1.ListenerReasonHostnameConflict,
 					conflictedStatus: metav1.ConditionTrue,
 					conflictedReason: gatewayv1.ListenerReasonHostnameConflict,
+				},
+			},
+		},
+		{
+			name: "HTTP and HTTPS listeners sharing a hostname on different ports are both accepted",
+			listeners: []gwtypes.Listener{
+				{
+					Name:          "http",
+					Protocol:      gatewayv1.HTTPProtocolType,
+					Port:          80,
+					Hostname:      new(gatewayv1.Hostname("example.com")),
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+				{
+					Name:          "https",
+					Protocol:      gatewayv1.HTTPSProtocolType,
+					Port:          443,
+					Hostname:      new(gatewayv1.Hostname("example.com")),
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+			},
+			expected: []expectedCond{
+				{
+					acceptedStatus:   metav1.ConditionTrue,
+					acceptedReason:   gatewayv1.ListenerReasonAccepted,
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+				{
+					acceptedStatus:   metav1.ConditionTrue,
+					acceptedReason:   gatewayv1.ListenerReasonAccepted,
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+			},
+		},
+		{
+			name: "two TLS listeners on one port with overlapping hostnames and different modes are conflicted",
+			listeners: []gwtypes.Listener{
+				{
+					Name:          "tls-terminate",
+					Protocol:      gatewayv1.TLSProtocolType,
+					Port:          443,
+					Hostname:      new(gatewayv1.Hostname("*.example.com")),
+					TLS:           &gatewayv1.ListenerTLSConfig{Mode: new(gatewayv1.TLSModeTerminate)},
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+				{
+					Name:          "tls-passthrough",
+					Protocol:      gatewayv1.TLSProtocolType,
+					Port:          443,
+					Hostname:      new(gatewayv1.Hostname("a.example.com")),
+					TLS:           &gatewayv1.ListenerTLSConfig{Mode: new(gatewayv1.TLSModePassthrough)},
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+			},
+			expected: []expectedCond{
+				{
+					acceptedStatus:   metav1.ConditionFalse,
+					acceptedReason:   gatewayv1.ListenerReasonProtocolConflict,
+					conflictedStatus: metav1.ConditionTrue,
+					conflictedReason: gatewayv1.ListenerReasonProtocolConflict,
+				},
+				{
+					acceptedStatus:   metav1.ConditionFalse,
+					acceptedReason:   gatewayv1.ListenerReasonProtocolConflict,
+					conflictedStatus: metav1.ConditionTrue,
+					conflictedReason: gatewayv1.ListenerReasonProtocolConflict,
+				},
+			},
+		},
+		{
+			name: "a TLS listener without hostname next to one of the other mode on the same port are conflicted",
+			listeners: []gwtypes.Listener{
+				{
+					Name:          "tls-terminate",
+					Protocol:      gatewayv1.TLSProtocolType,
+					Port:          443,
+					TLS:           &gatewayv1.ListenerTLSConfig{Mode: new(gatewayv1.TLSModeTerminate)},
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+				{
+					Name:          "tls-passthrough",
+					Protocol:      gatewayv1.TLSProtocolType,
+					Port:          443,
+					Hostname:      new(gatewayv1.Hostname("a.example.com")),
+					TLS:           &gatewayv1.ListenerTLSConfig{Mode: new(gatewayv1.TLSModePassthrough)},
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+			},
+			expected: []expectedCond{
+				{
+					acceptedStatus:   metav1.ConditionFalse,
+					acceptedReason:   gatewayv1.ListenerReasonProtocolConflict,
+					conflictedStatus: metav1.ConditionTrue,
+					conflictedReason: gatewayv1.ListenerReasonProtocolConflict,
+				},
+				{
+					acceptedStatus:   metav1.ConditionFalse,
+					acceptedReason:   gatewayv1.ListenerReasonProtocolConflict,
+					conflictedStatus: metav1.ConditionTrue,
+					conflictedReason: gatewayv1.ListenerReasonProtocolConflict,
 				},
 			},
 		},

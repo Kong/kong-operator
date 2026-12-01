@@ -151,6 +151,12 @@
 
 ### Fixes
 
+- `Gateway` listeners with the same hostname on different ports, such as
+  `HTTP` on 80 and `HTTPS` on 443, are no longer reported as
+  `Conflicted=True`, `HostnameConflict`, and are now `Accepted=True`. A
+  hostname conflict now needs the same port and protocol, as the Gateway API
+  defines indistinct listeners.
+  [#6846](https://github.com/Kong/kong-operator/issues/6846)
 - Event Gateway CRDs refuse the lists Konnect and gw-admin refuse: an empty
   list where an item is required (e.g. `bootstrapServers: []` or ACL
   `rules: []`), more items than allowed, and items outside the enum, pattern
