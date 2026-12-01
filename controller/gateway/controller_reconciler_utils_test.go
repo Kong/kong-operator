@@ -743,17 +743,17 @@ func TestSetDataPlaneDeploymentListenPorts(t *testing.T) {
 			expectedEnvs: []corev1.EnvVar{
 				{
 					Name:  "KONG_PORT_MAPS",
-					Value: "80:8000,7443:7443,8443:16384", // Should assign the first port in the assigned port interval
+					Value: "7443:7443,80:8000,8443:17410",
 				},
 				{
 					Name:  "KONG_STREAM_LISTEN",
-					Value: "0.0.0.0:7443 ssl reuseport,[::]:7443 ssl reuseport,0.0.0.0:16384 ssl reuseport,[::]:16384 ssl reuseport",
+					Value: "0.0.0.0:7443 ssl reuseport,[::]:7443 ssl reuseport,0.0.0.0:17410 ssl reuseport,[::]:17410 ssl reuseport",
 				},
 			},
 			expectedPortMap: map[int]int{
 				80:   8000,
 				7443: 7443,
-				8443: 16384,
+				8443: 17410,
 			},
 		},
 		{
@@ -773,16 +773,16 @@ func TestSetDataPlaneDeploymentListenPorts(t *testing.T) {
 			expectedEnvs: []corev1.EnvVar{
 				{
 					Name:  "KONG_PORT_MAPS",
-					Value: "80:8000,445:16384", // Should assign the first port in the assigned port interval
+					Value: "80:8000,445:16829",
 				},
 				{
 					Name:  "KONG_STREAM_LISTEN",
-					Value: "0.0.0.0:16384 ssl reuseport,[::]:16384 ssl reuseport",
+					Value: "0.0.0.0:16829 ssl reuseport,[::]:16829 ssl reuseport",
 				},
 			},
 			expectedPortMap: map[int]int{
 				80:  8000,
-				445: 16384,
+				445: 16829,
 			},
 		},
 		{
@@ -797,21 +797,21 @@ func TestSetDataPlaneDeploymentListenPorts(t *testing.T) {
 			existingEnv: []corev1.EnvVar{
 				{
 					Name:  "KONG_STREAM_LISTEN",
-					Value: "[::]:16384 ssl reuseport",
+					Value: "[::]:16829 ssl reuseport",
 				},
 			},
 			expectedEnvs: []corev1.EnvVar{
 				{
 					Name:  "KONG_PORT_MAPS",
-					Value: "445:16384",
+					Value: "445:16829",
 				},
 				{
 					Name:  "KONG_STREAM_LISTEN",
-					Value: "[::]:16384 ssl reuseport",
+					Value: "[::]:16829 ssl reuseport",
 				},
 			},
 			expectedPortMap: map[int]int{
-				445: 16384,
+				445: 16829,
 			},
 		},
 		{
@@ -1013,15 +1013,15 @@ func TestSetDataPlaneDeploymentListenPorts(t *testing.T) {
 			expectedEnvs: []corev1.EnvVar{
 				{
 					Name:  "KONG_PORT_MAPS",
-					Value: "80:16384",
+					Value: "80:16464",
 				},
 				{
 					Name:  "KONG_STREAM_LISTEN",
-					Value: "0.0.0.0:16384 reuseport,[::]:16384 reuseport",
+					Value: "0.0.0.0:16464 reuseport,[::]:16464 reuseport",
 				},
 			},
 			expectedPortMap: map[int]int{
-				80: 16384,
+				80: 16464,
 			},
 		},
 		{
@@ -1074,7 +1074,7 @@ func TestSetDataPlaneDeploymentListenPorts(t *testing.T) {
 					},
 				},
 			}
-			portMap, err := setDataPlaneDeploymentListenPorts(&opts, tc.listeners, ipfamily.Dual)
+			portMap, err := setDataPlaneDeploymentListenPorts(&opts, gatewayListenersAsEffective(tc.listeners...), ipfamily.Dual)
 			if tc.expectedError != nil {
 				require.EqualError(t, tc.expectedError, err.Error())
 				return
@@ -1141,7 +1141,7 @@ func TestSetDataPlaneDeploymentListenPorts_IPFamily(t *testing.T) {
 		t.Run(tt.family.String(), func(t *testing.T) {
 			opts := newOpts("")
 
-			_, err := setDataPlaneDeploymentListenPorts(&opts, listeners, tt.family)
+			_, err := setDataPlaneDeploymentListenPorts(&opts, gatewayListenersAsEffective(listeners...), tt.family)
 			require.NoError(t, err)
 
 			container := k8sutils.GetPodContainerByName(&opts.Deployment.PodTemplateSpec.Spec, consts.DataPlaneProxyContainerName)
@@ -1154,7 +1154,7 @@ func TestSetDataPlaneDeploymentListenPorts_IPFamily(t *testing.T) {
 		for _, family := range []ipfamily.IPFamily{ipfamily.Auto, "unknown"} {
 			opts := newOpts("")
 
-			_, err := setDataPlaneDeploymentListenPorts(&opts, listeners, family)
+			_, err := setDataPlaneDeploymentListenPorts(&opts, gatewayListenersAsEffective(listeners...), family)
 			require.Error(t, err, "family %q should not silently fall back to IPv4", family)
 		}
 	})
@@ -1171,7 +1171,7 @@ func TestSetDataPlaneDeploymentListenPorts_IPFamily(t *testing.T) {
 			t.Run(tt.family.String(), func(t *testing.T) {
 				opts := newOpts(":8899 ssl")
 
-				_, err := setDataPlaneDeploymentListenPorts(&opts, listeners, tt.family)
+				_, err := setDataPlaneDeploymentListenPorts(&opts, gatewayListenersAsEffective(listeners...), tt.family)
 				require.NoError(t, err)
 
 				container := k8sutils.GetPodContainerByName(&opts.Deployment.PodTemplateSpec.Spec, consts.DataPlaneProxyContainerName)
@@ -1328,12 +1328,20 @@ func TestSetDataPlaneIngressServicePorts(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := setDataPlaneIngressServicePorts(&operatorv1beta1.DataPlaneOptions{}, tc.listeners, tc.listenersOptions, tc.portMap)
-			if tc.expectedError == nil {
-				require.NoError(t, err)
-			} else {
+			opts := &operatorv1beta1.DataPlaneOptions{}
+			err := setDataPlaneIngressServicePorts(opts, gatewayListenersAsEffective(tc.listeners...), tc.listenersOptions, tc.portMap)
+			if tc.expectedError != nil {
 				require.EqualError(t, err, tc.expectedError.Error())
+				return
 			}
+			require.NoError(t, err)
+			if tc.expectedPorts == nil {
+				require.Nil(t, opts.Network.Services, "no ingress Service options expected")
+				return
+			}
+			require.NotNil(t, opts.Network.Services)
+			require.NotNil(t, opts.Network.Services.Ingress)
+			require.Equal(t, tc.expectedPorts, opts.Network.Services.Ingress.Ports)
 		})
 	}
 }
@@ -4783,7 +4791,7 @@ func TestGatewayManagedLabelOnCreatedResources(t *testing.T) {
 	emptyGatewayConfig := &GatewayConfiguration{}
 
 	t.Run("DataPlane carries gateway-name label", func(t *testing.T) {
-		dp, err := reconciler.createDataPlane(ctx, gateway, emptyGatewayConfig, nil)
+		dp, err := reconciler.createDataPlane(ctx, gateway, emptyGatewayConfig, nil, buildEffectiveListeners(gateway, nil, nil))
 		require.NoError(t, err)
 		require.Equal(t, gwName, dp.Labels[consts.GatewayNameLabel],
 			"DataPlane object must carry the GEP-1762 gateway-name label")

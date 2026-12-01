@@ -153,6 +153,9 @@ const (
 	DataPlaneStatusPort = 8100
 
 	// DataPlaneAssignedPortStart is the port to assign when desired port is already occupied for other usage.
+	//
+	// Deprecated: DataPlaneAssignedPortStart is no longer used. The Kong port of a stream
+	// listener is derived from the listener port (see DataPlanePrivilegedPortOffset).
 	DataPlaneAssignedPortStart = 16384
 
 	// DataPlanePrivilegedPortOffset is added to a privileged listener port (below 1024)

@@ -45,7 +45,7 @@ func TestSetDataPlaneOptionsForListeners_UnchangedForGatewayListeners(t *testing
 		ls []gatewayv1.Listener,
 		listenersOpts []operatorv2beta1.GatewayConfigurationListenerOptions,
 	) error {
-		return setDataPlaneOptionsForListeners(opts, ls, listenersOpts, ipfamily.Dual)
+		return setDataPlaneOptionsForListeners(opts, gatewayListenersAsEffective(ls...), listenersOpts, ipfamily.Dual)
 	}
 
 	testCases := []struct {

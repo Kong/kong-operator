@@ -430,7 +430,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	// Provision dataplane creates a dataplane and adds the DataPlaneReady=True
 	// condition to the Gateway status if the dataplane is ready. If not ready
 	// the status DataPlaneReady=False will be set instead.
-	dataplane, provisionErr := r.provisionDataPlane(ctx, logger, gateway, gatewayConfig, konnectExtension)
+	// TODO: pass the attached ListenerSets and the Kong ports of the current DataPlane.
+	// https://github.com/Kong/kong-operator/issues/6847
+	dataplane, provisionErr := r.provisionDataPlane(ctx, logger, gateway, gatewayConfig, konnectExtension, buildEffectiveListeners(gateway, nil, nil))
 	// Use the same admin API decision as the DataPlane controller.
 	var adminAPIDisabled bool
 	if provisionErr == nil && dataplane != nil {
@@ -679,6 +681,7 @@ func (r *Reconciler) provisionDataPlane(
 	gateway *gwtypes.Gateway,
 	gatewayConfig *GatewayConfiguration,
 	konnectExtension *konnectv1alpha2.KonnectExtension,
+	listeners []effectiveListener,
 ) (*operatorv1beta1.DataPlane, error) {
 	logger = logger.WithName("dataplaneProvisioning")
 
@@ -712,7 +715,7 @@ func (r *Reconciler) provisionDataPlane(
 		return nil, err
 	}
 	if count == 0 {
-		dataplane, err := r.createDataPlane(ctx, gateway, gatewayConfig, konnectExtension)
+		dataplane, err := r.createDataPlane(ctx, gateway, gatewayConfig, konnectExtension, listeners)
 		if err != nil {
 			errWrap := fmt.Errorf("dataplane creation failed - error: %w", err)
 			k8sutils.SetCondition(
@@ -745,7 +748,7 @@ func (r *Reconciler) provisionDataPlane(
 	// so it cannot be overridden by spec.infrastructure).
 	setGatewayNameLabelInDataPlane(expectedDataPlaneOptions, gateway.Name)
 
-	err = setDataPlaneOptionsForListeners(expectedDataPlaneOptions, gateway.Spec.Listeners, gatewayConfig.Spec.ListenersOptions, r.DataPlaneIPFamily)
+	err = setDataPlaneOptionsForListeners(expectedDataPlaneOptions, listeners, gatewayConfig.Spec.ListenersOptions, r.DataPlaneIPFamily)
 	if err != nil {
 		errWrap := fmt.Errorf("dataplane creation failed - error: %w", err)
 		k8sutils.SetCondition(

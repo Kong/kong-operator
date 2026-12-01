@@ -11,6 +11,7 @@ import (
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	"github.com/kong/kong-operator/v2/pkg/ipfamily"
 )
 
 // gatewayWithListeners returns a Gateway with the given listeners and the listener
@@ -260,6 +261,86 @@ func TestBuildEffectiveListeners_KongPortReservation(t *testing.T) {
 		assert.True(t, g.Accepted)
 		assert.Equal(t, 16464, g.kongPort())
 	})
+}
+
+func TestBuildEffectiveListeners_ConflictedGatewayListenersContendForKongPorts(t *testing.T) {
+	gw := gatewayWithListeners(
+		gwListener("tls", gatewayv1.TLSProtocolType, 80),
+		gwListener("tcp", gatewayv1.TCPProtocolType, 80),
+	)
+	sets := []gatewayv1.ListenerSet{
+		listenerSet("ns", "s", effectiveListenersT0, setEntry("tcp", gatewayv1.TCPProtocolType, 16464)),
+	}
+	got := buildEffectiveListeners(gw, sets, nil)
+
+	for _, name := range []string{"tls", "tcp"} {
+		l := findEffectiveListener(t, got, listenerOrigin{}, name)
+		assert.False(t, l.Accepted, name)
+		assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, l.Reason, name)
+		assert.True(t, l.rendersPorts(), name)
+	}
+	s := findEffectiveListener(t, got, setOrigin("ns", "s"), "tcp")
+	assert.False(t, s.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonPortUnavailable, s.Reason)
+
+	opts := newProxyOnlyDataPlaneOptions()
+	require.NoError(t, setDataPlaneOptionsForListeners(opts, got, nil, ipfamily.IPv4))
+	portMaps, ok := proxyEnv(t, opts, "KONG_PORT_MAPS")
+	require.True(t, ok)
+	assert.NotContains(t, portMapKeys(portMaps), "16464", portMaps)
+	// TCP and TLS share one socket type: the first entry (TLS) gives the only listen.
+	streamListen, ok := proxyEnv(t, opts, "KONG_STREAM_LISTEN")
+	require.True(t, ok)
+	assert.Equal(t, "0.0.0.0:16464 ssl reuseport", streamListen)
+}
+
+func TestBuildEffectiveListeners_OnlyWinningStreamMappingsReserveKongPorts(t *testing.T) {
+	gw := gatewayWithListeners(
+		gwListener("http", gatewayv1.HTTPProtocolType, 80),
+		gwListener("tcp", gatewayv1.TCPProtocolType, 80),
+	)
+	sets := []gatewayv1.ListenerSet{
+		listenerSet("ns", "s", effectiveListenersT0, setEntry("tcp", gatewayv1.TCPProtocolType, 16464)),
+	}
+	got := buildEffectiveListeners(gw, sets, nil)
+
+	for _, name := range []string{"http", "tcp"} {
+		l := findEffectiveListener(t, got, listenerOrigin{}, name)
+		assert.False(t, l.Accepted, name)
+		assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, l.Reason, name)
+		assert.True(t, l.rendersPorts(), name)
+	}
+	s := findEffectiveListener(t, got, setOrigin("ns", "s"), "tcp")
+	assert.True(t, s.Accepted)
+	assert.Empty(t, s.Reason)
+
+	opts := newProxyOnlyDataPlaneOptions()
+	require.NoError(t, setDataPlaneOptionsForListeners(opts, got, nil, ipfamily.IPv4))
+	portMaps, _ := proxyEnv(t, opts, "KONG_PORT_MAPS")
+	assert.Equal(t, "80:8000,16464:16464", portMaps)
+}
+
+func TestBuildEffectiveListeners_PortUnavailableDoesNotBlockLaterSets(t *testing.T) {
+	sets := []gatewayv1.ListenerSet{
+		listenerSet("ns", "a", effectiveListenersT0, setEntry("tcp", gatewayv1.TCPProtocolType, 389)),
+		listenerSet("ns", "b", effectiveListenersT0.Add(time.Minute), setEntry("tcp", gatewayv1.TCPProtocolType, 16773)),
+		listenerSet("ns", "c", effectiveListenersT0.Add(2*time.Minute), setEntry("http", gatewayv1.HTTPProtocolType, 16773)),
+	}
+	got := buildEffectiveListeners(gatewayWithListeners(), sets, nil)
+
+	a := findEffectiveListener(t, got, setOrigin("ns", "a"), "tcp")
+	assert.True(t, a.Accepted)
+	b := findEffectiveListener(t, got, setOrigin("ns", "b"), "tcp")
+	assert.False(t, b.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonPortUnavailable, b.Reason)
+	c := findEffectiveListener(t, got, setOrigin("ns", "c"), "http")
+	assert.True(t, c.Accepted)
+	assert.Empty(t, c.Reason)
+
+	opts := newProxyOnlyDataPlaneOptions()
+	require.NoError(t, setDataPlaneOptionsForListeners(opts, got, nil, ipfamily.IPv4))
+	portMaps, _ := proxyEnv(t, opts, "KONG_PORT_MAPS")
+	assert.Equal(t, "16773:8000,389:16773", portMaps)
 }
 
 func TestEffectiveListenerKongPort(t *testing.T) {
