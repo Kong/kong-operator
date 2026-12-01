@@ -31,6 +31,7 @@ import (
 // +kubebuilder:subresource:status
 // +kubebuilder:resource:shortName=kpi,categories=kong
 // +kubebuilder:subresource:status
+// +kubebuilder:printcolumn:name="Delivery",description="How the plugin is delivered to the DataPlane",type=string,JSONPath=`.spec.delivery`
 // +kubebuilder:printcolumn:name="Accepted",description="The Resource is accepted",type=string,JSONPath=`.status.conditions[?(@.type=='Accepted')].status`
 // +kong:channels=kong-operator
 type KongPluginInstallation struct {
@@ -51,7 +52,28 @@ type KongPluginInstallationList struct {
 	Items []KongPluginInstallation `json:"items"`
 }
 
+// KongPluginInstallationDelivery specifies how the plugin image is delivered to the DataPlane.
+//
+// +kubebuilder:validation:Enum=ConfigMap;ImageVolume
+type KongPluginInstallationDelivery string
+
+const (
+	// KongPluginInstallationDeliveryConfigMap means Kong Operator pulls the
+	// image, checks that it contains handler.lua and schema.lua, stores them in
+	// a ConfigMap, and mounts that ConfigMap at /opt/kong/plugins/<name>.
+	KongPluginInstallationDeliveryConfigMap KongPluginInstallationDelivery = "ConfigMap"
+
+	// KongPluginInstallationDeliveryImageVolume means the DataPlane mounts the
+	// image directly as a read-only Kubernetes image volume at the same path.
+	// The kubelet pulls the image with the DataPlane pod's credentials, so Kong
+	// Operator never fetches or stores the plugin, and the image may contain any
+	// files and exceed the 1 MiB ConfigMap limit.
+	KongPluginInstallationDeliveryImageVolume KongPluginInstallationDelivery = "ImageVolume"
+)
+
 // KongPluginInstallationSpec provides the information necessary to retrieve and install a Kong custom plugin.
+//
+// +kubebuilder:validation:XValidation:rule="!has(self.delivery) || self.delivery != 'ImageVolume' || !has(self.imagePullSecretRef)",fieldPath=".imagePullSecretRef",message="imagePullSecretRef must not be set when delivery is ImageVolume: the kubelet pulls the image with the DataPlane pod's credentials (podTemplateSpec.spec.imagePullSecrets, its ServiceAccount, or the node's credentials)"
 type KongPluginInstallationSpec struct {
 	// The image is an OCI image URL for a packaged custom Kong plugin.
 	//
@@ -62,8 +84,31 @@ type KongPluginInstallationSpec struct {
 	// in Image. It must follow the format in https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry.
 	// It is optional. If the image is public, omit this field.
 	//
+	// With Delivery set to ConfigMap, Kong Operator reads the Secret itself. If namespace is not set, it defaults
+	// to the KongPluginInstallation's namespace; a Secret in another namespace requires a ReferenceGrant.
+	//
+	// It must not be set with Delivery set to ImageVolume. The kubelet then pulls the image with the credentials
+	// of the DataPlane's pod: its imagePullSecrets (set through the DataPlane's podTemplateSpec), its
+	// ServiceAccount, or the node's credentials.
+	//
 	// +optional
 	ImagePullSecretRef *gatewayv1.SecretObjectReference `json:"imagePullSecretRef,omitempty"`
+
+	// Delivery specifies how the plugin image is delivered to the DataPlane.
+	//
+	// ConfigMap: Kong Operator pulls the image, validates that it contains only
+	// handler.lua and schema.lua, stores them in a ConfigMap, and mounts it.
+	// ImageVolume: the kubelet mounts the image as a read-only image volume at
+	// /opt/kong/plugins/<name>; any file layout and size are allowed. It needs
+	// image volume support in the cluster, on by default from Kubernetes 1.35,
+	// and in the container runtime.
+	//
+	// Changing the delivery on an existing KongPluginInstallation is supported
+	// in both directions and rolls the DataPlane pods.
+	//
+	// +optional
+	// +kubebuilder:default=ConfigMap
+	Delivery KongPluginInstallationDelivery `json:"delivery,omitempty"`
 }
 
 // KongPluginInstallationStatus defines the observed state of KongPluginInstallation.
@@ -76,7 +121,8 @@ type KongPluginInstallationStatus struct {
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 
 	// UnderlyingConfigMapName is the name of the ConfigMap that contains the plugin's content.
-	// It is set when the plugin is successfully fetched and unpacked.
+	// It is set when the plugin is successfully fetched and unpacked, which only happens with
+	// Delivery set to ConfigMap. It is not set with Delivery set to ImageVolume.
 	//
 	// +optional
 	UnderlyingConfigMapName string `json:"underlyingConfigMapName,omitempty"`
@@ -93,15 +139,21 @@ type KongPluginInstallationConditionType string
 type KongPluginInstallationConditionReason string
 
 const (
-	// KongPluginInstallationConditionStatusAccepted indicates whether the controller has fetched the plugin image
-	// and made it available for use as a specific custom Kong Plugin.
+	// KongPluginInstallationConditionStatusAccepted indicates whether the KongPluginInstallation can be
+	// used by DataPlanes, i.e. whether its plugin is available to them.
+	//
+	// With Delivery set to ConfigMap, Kong Operator fetches and unpacks the image itself and stores the
+	// plugin in a ConfigMap. With Delivery set to ImageVolume, Kong Operator does not fetch the image: the
+	// condition becomes True as soon as the KongPluginInstallation is reconciled, and the kubelet pulls the
+	// image when the DataPlane's pods start.
 	//
 	// It is a positive-polarity summary condition, and so should always be
 	// present on the resource with ObservedGeneration set.
 	//
 	// It should be set to Unknown if the controller performs updates to the
 	// status before it has all the information it needs to be able to determine
-	// if the condition is true (e.g. haven't started the download yet).
+	// if the condition is true (e.g. with Delivery set to ConfigMap, the image
+	// download hasn't started yet).
 	//
 	// Possible reasons for this condition to be "True" are:
 	//
@@ -109,28 +161,32 @@ const (
 	//
 	// Possible reasons for this condition to be "False" are:
 	//
-	// * "Pending"
-	// * "Failed"
+	// * "Pending" (only with Delivery set to ConfigMap)
+	// * "Failed" (only with Delivery set to ConfigMap)
 	//
 	// Possible reasons for this condition to be "Unknown" are:
 	//
-	// * "Pending".
+	// * "Pending" (only with Delivery set to ConfigMap).
 	//
 	KongPluginInstallationConditionStatusAccepted KongPluginInstallationConditionType = "Accepted"
 
-	// KongPluginInstallationReasonReady indicates that the controller has downloaded the plugin
-	// and can install it on a DataPlane or Gateway.
+	// KongPluginInstallationReasonReady indicates that the plugin is available for use by DataPlanes or
+	// Gateways. With Delivery set to ConfigMap this means the image has been downloaded and unpacked.
+	// With Delivery set to ImageVolume there was nothing to fetch: the image is left to the kubelet, which
+	// pulls it when the DataPlane's pods start.
 	KongPluginInstallationReasonReady KongPluginInstallationConditionReason = "Ready"
 
-	// KongPluginInstallationReasonFailed is used with the "Accepted" condition type when
-	// the KongPluginInstallation can't be fetched e.g. image can't be fetched due to lack
-	// of permissions or the image doesn't exist. It's a state that can't be recovered without
-	// manual intervention.
+	// KongPluginInstallationReasonFailed is used with the "Accepted" condition type when the
+	// KongPluginInstallation can't be used, e.g. with Delivery set to ConfigMap the image can't be
+	// fetched due to lack of permissions or the image doesn't exist. It's a state that can't be
+	// recovered without manual intervention. With Delivery set to ImageVolume there is nothing to
+	// fetch, so this reason is not expected.
 	// More details can be obtained from the condition's message.
 	KongPluginInstallationReasonFailed KongPluginInstallationConditionReason = "Failed"
 
 	// KongPluginInstallationReasonPending is used with the "Accepted" condition type when the requested
 	// controller has started processing the KongPluginInstallation, but it hasn't finished yet, e.g.
-	// fetching and unpacking the image is in progress.
+	// fetching and unpacking the image is in progress. It is only used with Delivery set to ConfigMap:
+	// with Delivery set to ImageVolume there is nothing to fetch, so the condition is True right away.
 	KongPluginInstallationReasonPending KongPluginInstallationConditionReason = "Pending"
 )
