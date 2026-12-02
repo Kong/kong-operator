@@ -34,23 +34,38 @@ deploy_images="$("$YQ" -r '.spec.install.spec.deployments[].spec.template.spec.c
 [ "$deploy_images" = "$operator_image" ] ||
 	fail "install strategy container images ($(echo "$deploy_images" | tr '\n' ' ')) do not match the relatedImages operator image ($operator_image)"
 
-# Related images other than the operator are pinned on every build. Only the
-# operator image may be a tag, and only for PR and local builds.
-other_images="$("$YQ" -r '.spec.relatedImages[] | select(.name != "operator") | .image' "$CSV")"
-unpinned="$([ -n "$other_images" ] && echo "$other_images" | grep -Ev '@sha256:[0-9a-f]{64}$' || true)"
-[ -z "$unpinned" ] ||
-	fail "these relatedImages entries are not pinned by digest: $(echo "$unpinned" | tr '\n' ' ')"
-
+# ALLOW_UNPINNED_IMAGES relaxes the operator image only: PR and local builds
+# have no pushed operator image, so they reference it by tag. Every other
+# image is in the committed inputs and must be pinned on every build, or the
+# release job fails after it has pushed the images.
 if [ "${ALLOW_UNPINNED_IMAGES:-false}" = "true" ]; then
 	echo "verify-bundle: WARNING: the operator image is not pinned by digest: $operator_image" >&2
 else
 	echo "$operator_image" | grep -Eq '@sha256:[0-9a-f]{64}$' ||
 		fail "the operator image must be pinned by digest: $operator_image (set ALLOW_UNPINNED_IMAGES=true for PR and local builds)"
-	for img in $("$YQ" -r '.. | select(type == "!!str") | select(test("^docker://|^registry|^quay.io|^ghcr.io|^docker.io")) | select(test("@sha256:") | not)' "$CSV" 2>/dev/null); do
-		[ -z "$img" ] && continue
-		fail "unpinned image reference found in the bundle: $img"
-	done
 fi
+
+# The image fields, whatever the registry: a reference such as
+# kong/kong-gateway:3.10 has no registry prefix. Any other string that starts
+# with a registry name is also an image reference.
+images="$("$YQ" -r '
+	(.spec.relatedImages[].image),
+	(.spec.install.spec.deployments[].spec.template.spec | ((.containers // []) + (.initContainers // []))[] |
+		(.image, ((.env // [])[] | select(.name | test("^RELATED_IMAGE_")) | .value))),
+	(.. | select(type == "!!str") | select(test("^(docker://|registry|quay\\.io/|ghcr\\.io/|docker\\.io/)")))
+	' "$CSV" | sort -u)"
+unpinned="$(echo "$images" | grep -vxF -e "$operator_image" | grep -Ev '@sha256:[0-9a-f]{64}$' || true)"
+[ -z "$unpinned" ] ||
+	fail "these image references are not pinned by digest: $(echo "$unpinned" | tr '\n' ' ')"
+
+# The install strategy and spec.relatedImages hold separate copies of each
+# RELATED_IMAGE_* image. make bundle takes spec.relatedImages from the CSV
+# base, so a digest change in config/olm must also go there.
+related="$("$YQ" -r '.spec.relatedImages[].image' "$CSV")"
+for img in $("$YQ" -r '.spec.install.spec.deployments[].spec.template.spec.containers[] | (.env // [])[] | select(.name | test("^RELATED_IMAGE_")) | .value' "$CSV"); do
+	echo "$related" | grep -qxF -e "$img" ||
+		fail "$img is set in a RELATED_IMAGE_* variable but is not in spec.relatedImages; update the CSV base"
+done
 
 # operator-sdk drops webhookdefinitions silently, and make bundle restores
 # them from the CSV base. scripts/generate-csv-manifests.sh generates the base
