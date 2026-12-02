@@ -756,6 +756,12 @@ spec:
                                 - Disabled
                                 type: string
                             type: object
+                          principalsCache:
+                            properties:
+                              pepper:
+                                maxLength: 253
+                                type: string
+                            type: object
                           realm:
                             maxLength: 253
                             type: string
@@ -781,7 +787,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         maxLength: 256
@@ -1690,6 +1696,12 @@ spec:
                                   type: string
                                 type: array
                             type: object
+                          principalsCache:
+                            properties:
+                              pepper:
+                                maxLength: 253
+                                type: string
+                            type: object
                           proofOfPossessionAuthMethodsValidation:
                             enum:
                             - Enabled
@@ -2541,7 +2553,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         maxLength: 256
@@ -28089,6 +28101,9 @@ spec:
                                     outputCost:
                                       minimum: 0
                                       type: number
+                                    upstreamBaseURL:
+                                      maxLength: 253
+                                      type: string
                                     upstreamURL:
                                       maxLength: 253
                                       type: string
@@ -33106,6 +33121,9 @@ spec:
                                     outputCost:
                                       minimum: 0
                                       type: number
+                                    upstreamBaseURL:
+                                      maxLength: 253
+                                      type: string
                                     upstreamURL:
                                       maxLength: 253
                                       type: string
@@ -47137,11 +47155,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -47411,11 +47432,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -47844,11 +47868,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -48068,11 +48095,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -48262,11 +48292,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -48450,11 +48483,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -48641,11 +48677,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -48833,11 +48872,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -49043,11 +49085,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -49637,11 +49682,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -49853,11 +49901,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -50321,11 +50372,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -50949,11 +51003,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -51242,11 +51299,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -51440,11 +51500,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -51647,11 +51710,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object
@@ -52410,11 +52476,14 @@ spec:
                   hashVersion:
                     maxLength: 16
                     type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
                   payloadHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                   representationHash:
-                    pattern: ^sha256:[0-9a-f]{64}$
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
                 type: object
             type: object

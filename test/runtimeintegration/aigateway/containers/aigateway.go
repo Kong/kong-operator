@@ -183,8 +183,8 @@ func (a AIGateway) StatusURL(ctx context.Context, t *testing.T) string {
 
 // aigwImageUnderTest returns the AI Gateway image to be used for the contract
 // tests. If both TEST_AIGW_IMAGE and TEST_AIGW_TAG are set, it returns the
-// image and tag they specify. Otherwise it returns kong/kong-ai-gateway with
-// the version pinned in test/test_dependencies.yaml.
+// image and tag they specify. Otherwise it uses the image and tag pinned in
+// test/test_dependencies.yaml.
 func aigwImageUnderTest(t *testing.T) string {
 	t.Helper()
 
@@ -193,7 +193,9 @@ func aigwImageUnderTest(t *testing.T) string {
 		return fmt.Sprintf("%s:%s", image, tag)
 	}
 
-	aigwTag, err := testenv.GetDependencyVersion("kongintegration.aigw-dp")
+	image, err := testenv.GetDependencyVersion("kongintegration.aigw-dp.image")
 	require.NoError(t, err)
-	return "kong/kong-ai-gateway:" + aigwTag
+	tag, err = testenv.GetDependencyVersion("kongintegration.aigw-dp.tag")
+	require.NoError(t, err)
+	return fmt.Sprintf("%s:%s", image, tag)
 }
