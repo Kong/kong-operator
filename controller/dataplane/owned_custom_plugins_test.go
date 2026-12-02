@@ -9,6 +9,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 
+	operatorv1alpha1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1alpha1"
 	"github.com/kong/kong-operator/v2/pkg/consts"
 )
 
@@ -33,6 +34,7 @@ func TestOptWithCustomPlugin(t *testing.T) {
 					ConfigMapNN: types.NamespacedName{
 						Name: "configmap1",
 					},
+					Delivery:   operatorv1alpha1.KongPluginInstallationDeliveryConfigMap,
 					Generation: 1,
 				},
 			},
@@ -72,6 +74,7 @@ func TestOptWithCustomPlugin(t *testing.T) {
 					ConfigMapNN: types.NamespacedName{
 						Name: "configmap1",
 					},
+					Delivery:   operatorv1alpha1.KongPluginInstallationDeliveryConfigMap,
 					Generation: 1,
 				},
 				{
@@ -79,6 +82,7 @@ func TestOptWithCustomPlugin(t *testing.T) {
 					ConfigMapNN: types.NamespacedName{
 						Name: "configmap2",
 					},
+					Delivery:   operatorv1alpha1.KongPluginInstallationDeliveryConfigMap,
 					Generation: 2,
 				},
 			},
@@ -118,6 +122,45 @@ func TestOptWithCustomPlugin(t *testing.T) {
 			},
 			expectedAnnotations: map[string]string{
 				consts.AnnotationKongPluginInstallationGenerationInternal: "plugin1:1,plugin2:2",
+			},
+		},
+		{
+			name: "imagevolume custom plugin",
+			customPlugins: []customPlugin{
+				{
+					Name:       "plugin1",
+					Delivery:   operatorv1alpha1.KongPluginInstallationDeliveryImageVolume,
+					Reference:  "image",
+					Generation: 1,
+				},
+			},
+			expectedEnv: []corev1.EnvVar{
+				{
+					Name:  "KONG_PLUGINS",
+					Value: "bundled,plugin1",
+				},
+				{
+					Name:  "KONG_LUA_PACKAGE_PATH",
+					Value: "/opt/?.lua;;",
+				},
+			},
+			expectedVolumes: []corev1.Volume{
+				{
+					Name: "plugin1",
+					Image: &corev1.ImageVolumeSource{
+						PullPolicy: corev1.PullAlways,
+						Reference:  "image",
+					},
+				},
+			},
+			expectedVolumeMounts: []corev1.VolumeMount{
+				{
+					Name:      "plugin1",
+					MountPath: "/opt/kong/plugins/plugin1",
+				},
+			},
+			expectedAnnotations: map[string]string{
+				consts.AnnotationKongPluginInstallationGenerationInternal: "plugin1:1",
 			},
 		},
 	}

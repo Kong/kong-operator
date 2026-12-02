@@ -246,6 +246,16 @@ func (r *Reconciler) Reconcile(ctx context.Context, dataplane *operatorv1beta1.D
 	if requeue {
 		return ctrl.Result{Requeue: true}, nil
 	}
+
+	kpisImageVolumeForDeployment, requeue, err := ensureMappedImageVolumeToKongPluginInstallationForDataPlane(ctx, logger, r.Client, dataplane)
+	if err != nil {
+		return ctrl.Result{}, fmt.Errorf("cannot ensure KongPluginInstallation for DataPlane: %w", err)
+	}
+	if requeue {
+		return ctrl.Result{Requeue: true}, nil
+	}
+
+	kpisForDeployment = append(kpisForDeployment, kpisImageVolumeForDeployment...)
 	deploymentOpts = append(deploymentOpts, withCustomPlugins(kpisForDeployment...))
 
 	deploymentBuilder := NewDeploymentBuilder(logger.WithName("deployment_builder"), r.Client).
