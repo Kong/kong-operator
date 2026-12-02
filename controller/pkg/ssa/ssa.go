@@ -98,12 +98,33 @@ func gvToPathKey(gv schema.GroupVersion) string {
 	return "apis/" + gv.Group + "/" + gv.Version
 }
 
+// snapshotter is a TypeConverter whose schema can change between calls, such
+// as *TypeConverterProvider, which a Rebuild swaps to a new converter.
+type snapshotter interface {
+	Snapshot() managedfields.TypeConverter
+}
+
+var _ snapshotter = (*TypeConverterProvider)(nil)
+
+// pinTypeConverter returns a converter whose schema does not change between
+// calls. structured-merge-diff compares and merges only values converted with
+// the same schema object, and a converter that changes between two conversions
+// fails the comparison with "expected objects with types from the same schema".
+func pinTypeConverter(tc managedfields.TypeConverter) managedfields.TypeConverter {
+	if s, ok := tc.(snapshotter); ok {
+		return s.Snapshot()
+	}
+	return tc
+}
+
 // MergeObjects merges userOverlay into base using structured-merge-diff.
 // User-provided values in userOverlay win on conflicts; the base supplies
 // default values for fields the user has not specified. Returns an
 // *unstructured.Unstructured so the caller can use the result directly with
 // ApplyIfChanged or convert it to a typed struct.
 func MergeObjects(tc managedfields.TypeConverter, base, userOverlay runtime.Object) (*unstructured.Unstructured, error) {
+	tc = pinTypeConverter(tc)
+
 	baseTyped, err := tc.ObjectToTyped(base)
 	if err != nil {
 		return nil, fmt.Errorf("failed to convert base to TypedValue: %w", err)
@@ -170,6 +191,7 @@ func ApplyIfChanged(
 		return op.Noop, err
 	}
 
+	tc = pinTypeConverter(tc)
 	existingTyped, err := tc.ObjectToTyped(existing)
 	if err != nil {
 		return op.Noop, fmt.Errorf("failed to convert existing object to TypedValue: %w", err)
@@ -297,6 +319,7 @@ func ApplyStatusIfChanged(
 		}}
 	}
 
+	tc = pinTypeConverter(tc)
 	existingTyped, err := tc.ObjectToTyped(statusOnlyObj(existingStatus))
 	if err != nil {
 		return op.Noop, fmt.Errorf("failed to convert existing status to TypedValue: %w", err)
