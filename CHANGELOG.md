@@ -163,9 +163,12 @@
   upgrade, which rolls the DataPlane Pods once; the Service port is unchanged.
   `KONG_PORT_MAPS` is now ordered by Kong port, so a Gateway whose listener
   port order differs from its Kong port order also rolls its Pods once.
-  A stream listener on a port from 16385 to 17411 that another listener already
-  maps to is refused with `Accepted=False`, `PortUnavailable`.
-  [#6847](https://github.com/Kong/kong-operator/issues/6847)
+  A stream listener on a `Gateway` listener port from 16385 to 17411 that
+  another listener already maps to is refused with `Accepted=False`,
+  `PortUnavailable`. A `ListenerSet` listener refused the same way gets no
+  status entry, so the refusal is silent until ListenerSets get status.
+  [#6847](https://github.com/Kong/kong-operator/issues/6847),
+  [#6848](https://github.com/Kong/kong-operator/issues/6848)
 
 ### Fixes
 

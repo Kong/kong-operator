@@ -243,8 +243,8 @@ func isStreamProtocol(p gatewayv1.ProtocolType) bool {
 }
 
 // portUnavailableGatewayListeners returns the PortUnavailable message of each Gateway
-// listener that the Kong port reservation refused, keyed by listener name. ListenerSet
-// listeners are never included.
+// listener that the Kong port reservation refused, keyed by listener name.
+// TODO: https://github.com/Kong/kong-operator/issues/6848 - include ListenerSet refusals once sets have status.
 func portUnavailableGatewayListeners(ls []effectiveListener) map[gatewayv1.SectionName]string {
 	out := map[gatewayv1.SectionName]string{}
 	for _, l := range ls {
