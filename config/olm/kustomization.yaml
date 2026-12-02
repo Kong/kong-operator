@@ -4,10 +4,17 @@
 # no cert-manager resources, and OLM provisions the webhook certificates and
 # the webhook Service from the CSV webhookdefinitions.
 resources:
-- ../crd/kong-operator
+- crd
 - ../rbac
 - ../manager/manager.yaml
 patches:
+# The same metrics settings as config/default: the bundle carries the
+# controller-manager-metrics-service from config/rbac, which targets the
+# https port that this patch adds.
+- path: ../default/manager_metrics_access_filter_rbac_patch.yaml
+  target:
+    kind: Deployment
+    name: controller-manager
 - path: manager_olm_patch.yaml
   target:
     kind: Deployment

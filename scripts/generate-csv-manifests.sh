@@ -11,16 +11,31 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CRD_DIR="$PROJECT_DIR/config/crd/kong-operator"
+# The bundle carries only a subset of the CRDs. The CSV must own exactly that
+# subset: OLM does not install a CSV that owns a CRD the bundle does not carry.
+OLM_CRD_DIR="$PROJECT_DIR/config/olm/crd"
 SAMPLES_DIR="$PROJECT_DIR/config/samples"
+ALL_CRD_DIR="$PROJECT_DIR/config/crd/kong-operator"
+VALIDATING_WEBHOOKS="$PROJECT_DIR/config/default/validating_webhook/manifests.yaml"
+CONVERSION_PATCHES="$PROJECT_DIR/config/crd/patches/zz_generated_conversion_webhook.yaml"
 CSV="$PROJECT_DIR/config/manifests/bases/kong-operator.clusterserviceversion.yaml"
 
 YQ=${YQ:-yq}
+KUSTOMIZE=${KUSTOMIZE:-kustomize}
 
-if ! command -v "$YQ" >/dev/null 2>&1; then
-	echo "yq (mikefarah v4) is required. Install it or run 'make tools'." >&2
-	exit 1
-fi
+for tool in "$YQ" "$KUSTOMIZE"; do
+	if ! command -v "$tool" >/dev/null 2>&1; then
+		echo "$tool is required. Install it or run 'make tools'." >&2
+		exit 1
+	fi
+done
+
+# One file per CRD, named <group>_<plural>.yaml like config/crd, so that the
+# entry order stays the same as before the subset.
+CRD_DIR="$(mktemp -d)"
+trap 'rm -rf "$CRD_DIR"' EXIT
+"$KUSTOMIZE" build "$OLM_CRD_DIR" |
+	(cd "$CRD_DIR" && "$YQ" -s '.spec.group + "_" + .spec.names.plural' 'select(.kind == "CustomResourceDefinition")')
 
 # Owned CRD entries: name, kind, storage version, kind as display name, and
 # the first line of the root description of the storage version.
@@ -29,7 +44,6 @@ empty_descriptions=0
 # C collation: the entry order must not depend on the locale, or the committed
 # CSV base differs between macOS and the Linux CI runners.
 while IFS= read -r crd; do
-	[ "$(basename "$crd")" = "kustomization.yaml" ] && continue
 	obj="$("$YQ" -o json -I=0 '
 		{
 			"kind": .spec.names.kind,
@@ -42,7 +56,7 @@ while IFS= read -r crd; do
 	if [ "$("$YQ" -r '.description | length' <<< "$obj")" -eq 0 ]; then
 		empty_descriptions=$((empty_descriptions + 1))
 	fi
-done < <(printf '%s\n' "$CRD_DIR"/*.yaml | LC_ALL=C sort)
+done < <(printf '%s\n' "$CRD_DIR"/*.yml | LC_ALL=C sort)
 if [ "$empty_descriptions" -gt 0 ]; then
 	echo "WARNING: $empty_descriptions owned CRDs have an empty description." >&2
 fi
@@ -52,6 +66,11 @@ owned_json="[$owned]"
 # declares it. Feature-gated samples are excluded.
 examples=""
 missing_kinds=""
+# A sample that also mentions a kind the bundle does not carry (for example
+# OnPremAIGateway) does not work on an OLM install, so it is not an example.
+not_carried="$(comm -23 \
+	<("$YQ" -r '.spec.names.kind' "$ALL_CRD_DIR"/*_*.yaml | grep -vx -- --- | LC_ALL=C sort -u) \
+	<("$YQ" -r '.[].kind' <<< "$owned_json" | LC_ALL=C sort -u) | paste -sd '|' -)"
 while IFS= read -r kind; do
 	export kind
 	sample=""
@@ -62,7 +81,8 @@ while IFS= read -r kind; do
 	# collation so the chosen one does not depend on the locale or the
 	# directory order: en_US and C order "-" and "_" differently.
 	while IFS= read -r candidate; do
-		if grep -q "^kind: $kind\$" "$candidate" 2>/dev/null; then
+		if grep -q "^kind: $kind\$" "$candidate" 2>/dev/null &&
+			{ [ -z "$not_carried" ] || ! grep -qwE -e "$not_carried" "$candidate"; }; then
 			sample="$candidate"
 			break
 		fi
@@ -88,6 +108,37 @@ fi
 EXAMPLES="[$examples]" "$YQ" -i '.metadata.annotations.alm-examples = strenv(EXAMPLES)' "$CSV"
 OWNED="$owned_json" \
 	"$YQ" -i '.spec.customresourcedefinitions.owned = (strenv(OWNED) | fromjson)' "$CSV"
+
+# Webhook definitions, from the same sources as the kustomize and Helm
+# installs, so that a new webhook rule or conversion CRD also gets to OLM. OLM
+# creates the <deploymentName>-service Service and sends containerPort to
+# targetPort on the pod: 9443 is the controller-runtime conversion webhook
+# server, 5443 is the validating admission server.
+conversion_crds="$("$YQ" ea -o json -I=0 \
+	'[select(.kind == "CustomResourceDefinition" and .spec.conversion.strategy == "Webhook") | .metadata.name] | unique' \
+	"$CONVERSION_PATCHES")"
+# A merge, not assignments: an assignment on a .webhooks[] element returns the
+# whole document in yq, not the element.
+validating="$("$YQ" ea -o json -I=0 '[select(.kind == "ValidatingWebhookConfiguration") | .webhooks[] |
+	{
+		"generateName": .name,
+		"type": "ValidatingAdmissionWebhook",
+		"deploymentName": "controller-manager",
+		"containerPort": 5443,
+		"targetPort": 5443,
+		"webhookPath": .clientConfig.service.path
+	} * (del(.clientConfig) | del(.name))]' "$VALIDATING_WEBHOOKS")"
+CONVERSION_CRDS="$conversion_crds" VALIDATING="$validating" "$YQ" -i '(.spec.webhookdefinitions = ([{
+		"type": "ConversionWebhook",
+		"generateName": "conversion.gateway-operator.konghq.com",
+		"deploymentName": "controller-manager",
+		"containerPort": 443,
+		"targetPort": 9443,
+		"webhookPath": "/convert",
+		"admissionReviewVersions": ["v1"],
+		"sideEffects": "None",
+		"conversionCRDs": (strenv(CONVERSION_CRDS) | fromjson)
+	}] + (strenv(VALIDATING) | fromjson))) | sort_keys(.spec.webhookdefinitions[])' "$CSV"
 
 # Re-render once at the end: the assignment above writes the owned list in
 # flow style (one huge line); a final pass normalizes it to block style so

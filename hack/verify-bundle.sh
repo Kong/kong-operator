@@ -11,6 +11,7 @@ set -euo pipefail
 BUNDLE_DIR="${1:-bundle}"
 CSV="$BUNDLE_DIR/manifests/kong-operator.clusterserviceversion.yaml"
 YQ=${YQ:-yq}
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 fail() {
 	echo "verify-bundle: FAIL: $1" >&2
@@ -51,12 +52,18 @@ else
 	done
 fi
 
-# All webhook definitions must be present: the conversion webhook with the
-# three conversion CRDs, and the four validating webhooks.
-[ "$("$YQ" '.spec.webhookdefinitions | length' "$CSV")" = "5" ] ||
-	fail "expected 5 webhookdefinitions; operator-sdk drops them silently"
-[ "$("$YQ" '[.spec.webhookdefinitions[] | select(.type == "ConversionWebhook")][0].conversionCRDs | length' "$CSV")" = "3" ] ||
-	fail "the conversion webhookdefinition must list the 3 conversion CRDs"
+# operator-sdk drops webhookdefinitions silently, and make bundle restores
+# them from the CSV base. scripts/generate-csv-manifests.sh generates the base
+# entries from the validating webhook manifest and the conversion patches.
+BASE_CSV="$REPO_DIR/config/manifests/bases/kong-operator.clusterserviceversion.yaml"
+if [ -f "$BASE_CSV" ]; then
+	[ "$("$YQ" -o json -I=0 '.spec.webhookdefinitions' "$CSV")" = "$("$YQ" -o json -I=0 '.spec.webhookdefinitions' "$BASE_CSV")" ] ||
+		fail "the webhookdefinitions differ from the CSV base; operator-sdk drops them silently"
+fi
+[ "$("$YQ" '[.spec.webhookdefinitions[] | select(.type == "ConversionWebhook")] | length' "$CSV")" = "1" ] ||
+	fail "expected 1 ConversionWebhook webhookdefinition"
+[ "$("$YQ" '[.spec.webhookdefinitions[] | select(.type == "ValidatingAdmissionWebhook")] | length' "$CSV")" -gt 0 ] ||
+	fail "expected ValidatingAdmissionWebhook webhookdefinitions"
 
 # The API server rejects a CSV without the fields that the OLM schema
 # requires. Without containerPort and targetPort, OLM sends the traffic to
@@ -75,18 +82,50 @@ missing="$("$YQ" -r '.spec.webhookdefinitions[] | select(
 [ "$("$YQ" '[.spec.webhookdefinitions[] | select(.type == "ValidatingAdmissionWebhook") | .targetPort] | unique | .[]' "$CSV")" = "5443" ] ||
 	fail "the validating webhookdefinitions must target port 5443"
 
-# No CRD in the bundle may carry a conversion webhook section: OLM adds it
-# from the CSV webhookdefinitions.
+# The CSV must own exactly the CRDs that the bundle carries. OLM does not
+# install a CSV that owns a CRD the bundle does not carry.
+bundle_crds="$(for f in "$BUNDLE_DIR"/manifests/*.yaml; do
+	"$YQ" 'select(.kind == "CustomResourceDefinition") | .metadata.name' "$f"
+done | sort)"
+owned_crds="$("$YQ" -r '.spec.customresourcedefinitions.owned[].name' "$CSV" | sort -u)"
+[ "$bundle_crds" = "$owned_crds" ] ||
+	fail "the CSV owned CRDs do not match the bundle CRDs: $(diff <(echo "$owned_crds") <(echo "$bundle_crds") | grep '^[<>]' | tr '\n' ' ')"
+
+# OLM copies the olm.gvk properties of the bundle into each InstallPlan step,
+# so the InstallPlan grows with steps x gvks. Above the etcd object limit of
+# 1.5 MiB, OLM cannot write the InstallPlan and the install stops. The estimate
+# uses the escaped size of each gvk property (117 bytes plus the names), about
+# 500 bytes of other data per step, and 5 steps that OLM adds for the
+# ServiceAccount and the RBAC. It was calibrated against a failed install with
+# 90 CRDs. The 1 MiB limit leaves a margin for the estimate error.
+steps=$(($(find "$BUNDLE_DIR/manifests" -name '*.yaml' | wc -l) + 5))
+# shellcheck disable=SC2016 # $g and $k are yq variables.
+gvk_bytes="$(for f in "$BUNDLE_DIR"/manifests/*.yaml; do
+	"$YQ" 'select(.kind == "CustomResourceDefinition") | .spec.group as $g | .spec.names.kind as $k | .spec.versions[] | (117 + ($g | length) + ($k | length) + (.name | length))' "$f"
+done | awk '{s += $1} END {print s + 0}')"
+installplan_bytes=$((steps * (512 + gvk_bytes)))
+[ "$installplan_bytes" -le 1048576 ] ||
+	fail "the estimated InstallPlan size is $installplan_bytes bytes, more than 1 MiB; remove CRDs from the bundle in config/olm/crd"
+echo "verify-bundle: estimated InstallPlan size: $installplan_bytes bytes"
+
+# No CRD in the bundle may configure a conversion webhook: OLM adds it from
+# the CSV webhookdefinitions. strategy None is the default and is allowed.
 for f in "$BUNDLE_DIR"/manifests/*.yaml; do
 	[ "$("$YQ" '.kind' "$f" 2>/dev/null || true)" = "CustomResourceDefinition" ] || continue
-	[ "$("$YQ" '.spec.conversion // "" | length' "$f")" = "0" ] ||
-		fail "$f carries a spec.conversion section; OLM derives it from webhookdefinitions"
+	[ "$("$YQ" '((.spec.conversion.strategy // "None") == "None") and (.spec.conversion.webhook == null)' "$f")" = "true" ] ||
+		fail "$f configures a conversion webhook; OLM derives it from webhookdefinitions"
+done
+
+# OLM sets the conversion webhook only on CRDs that the bundle carries.
+for crd in $("$YQ" -r '.spec.webhookdefinitions[] | select(.type == "ConversionWebhook") | .conversionCRDs[]' "$CSV"); do
+	echo "$bundle_crds" | grep -qx "$crd" ||
+		fail "the conversion CRD $crd is not in the bundle; keep it in config/olm/crd"
 done
 
 # The bundle strips schema descriptions to stay under the size limit. The
 # stripper must not remove a schema property that is itself named description,
 # which would drop a real field from the bundled CRD: compare with config/crd.
-SRC_CRD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/config/crd/kong-operator"
+SRC_CRD_DIR="$REPO_DIR/config/crd/kong-operator"
 properties_query='[.. | select(tag == "!!map") | select(has("properties")) | select(.properties | type == "!!map") | .properties | keys[]] | unique[]'
 if [ -d "$SRC_CRD_DIR" ]; then
 	for f in "$BUNDLE_DIR"/manifests/*.yaml; do

@@ -443,6 +443,9 @@ OPENSHIFT_VERSIONS ?= v4.21
 # submission, so the bundle image is for tests only. bundle.push requires an
 # explicit BUNDLE_IMAGE in a registry that you own.
 BUNDLE_IMAGE ?= kong-operator-bundle:$(BUNDLE_VERSION)
+# The test catalog image that lists BUNDLE_IMAGE. catalog.push requires an
+# explicit CATALOG_IMAGE, for the same reason.
+CATALOG_IMAGE ?= kong-operator-catalog:$(BUNDLE_VERSION)
 # The operator image the bundle references. On releases this must be the
 # digest-pinned published -redhat image, which the release workflow passes in.
 # On PRs and local runs a tag is acceptable, with ALLOW_UNPINNED_IMAGES=true to
@@ -452,8 +455,8 @@ OPERATOR_IMAGE ?= docker.io/kong/kong-operator:$(BUNDLE_VERSION)-redhat
 ALLOW_UNPINNED_IMAGES ?= false
 
 .PHONY: generate.csv-manifests
-generate.csv-manifests:
-	bash scripts/generate-csv-manifests.sh
+generate.csv-manifests: kustomize
+	KUSTOMIZE=$(KUSTOMIZE) bash scripts/generate-csv-manifests.sh
 
 .PHONY: bundle
 bundle: operator-sdk kustomize generate.csv-manifests
@@ -493,7 +496,7 @@ bundle: operator-sdk kustomize generate.csv-manifests
 		'.spec.customresourcedefinitions.owned = (strenv(OWNED) | fromjson)' $$CSV; \
 	$(YQ) -i 'del(.metadata.annotations.createdAt)' $$CSV; \
 	$(YQ) -i -P '.' $$CSV
-	# The 90 CRDs and their generated schema descriptions exceed the 1 MB
+	# The bundled CRDs and their generated schema descriptions exceed the 1 MB
 	# compressed bundle size limit; the descriptions are most of the weight.
 	# Strip them from the bundled CRDs only: the CRDs in config/crd keep
 	# them, and the CSV descriptions cover the OperatorHub UI.
@@ -507,7 +510,7 @@ bundle: operator-sdk kustomize generate.csv-manifests
 	$(YQ) -i '.annotations["com.redhat.openshift.versions"] = "$(OPENSHIFT_VERSIONS)"' bundle/metadata/annotations.yaml
 	@grep -q "com.redhat.openshift.versions" bundle.Dockerfile || \
 		printf 'LABEL com.redhat.openshift.versions=%s\n' "$(OPENSHIFT_VERSIONS)" >> bundle.Dockerfile
-	./hack/verify-bundle.sh
+	ALLOW_UNPINNED_IMAGES=$(ALLOW_UNPINNED_IMAGES) ./hack/verify-bundle.sh
 
 # The bundle is not committed. This makes sure that the committed inputs still
 # give a bundle that passes hack/verify-bundle.sh and operator-sdk validation.
@@ -523,23 +526,62 @@ bundle.validate: operator-sdk
 	$(OPERATOR_SDK) bundle validate ./bundle --select-optional suite=operatorframework
 	$(OPERATOR_SDK) bundle validate ./bundle --select-optional name=good-practices
 
+# The bundle image is for tests only, so a tag is accepted for the operator
+# image. Set OPERATOR_IMAGE to an image that the test cluster can pull.
 .PHONY: bundle.build
+bundle.build: ALLOW_UNPINNED_IMAGES = true
 bundle.build: bundle
 	docker build -f bundle.Dockerfile -t $(BUNDLE_IMAGE) .
 
-.PHONY: bundle.push
-bundle.push: bundle.build
+# The checks are prerequisites, so that they fail before the slow build steps.
+.PHONY: bundle.check-image
+bundle.check-image:
 	$(if $(filter file,$(origin BUNDLE_IMAGE)),$(error Set BUNDLE_IMAGE to a test registry that you own, for example BUNDLE_IMAGE=quay.io/USERNAME/kong-operator-bundle:$(BUNDLE_VERSION)))
+	@:
+
+.PHONY: catalog.check-image
+catalog.check-image:
+	$(if $(filter file,$(origin CATALOG_IMAGE)),$(error Set CATALOG_IMAGE to a test registry that you own, for example CATALOG_IMAGE=quay.io/USERNAME/kong-operator-catalog:$(BUNDLE_VERSION)))
+	@:
+
+.PHONY: bundle.push
+bundle.push: bundle.check-image bundle.build
 	docker push $(BUNDLE_IMAGE)
 
 # Test-only catalog image: Red Hat builds the real catalogs for the
-# certified-operators submissions. This is for local OpenShift validation.
+# certified-operators submissions. This is for manual OpenShift validation.
 .PHONY: catalog.build
 catalog.build: opm bundle.push
-	rm -rf catalog-test
+	rm -rf catalog-test catalog-test.Dockerfile catalog-test.yaml.tmp
 	mkdir -p catalog-test
-	$(OPM) render $(BUNDLE_IMAGE) --output yaml > catalog-test/catalog.yaml
-	$(OPM) generate dockerfile catalog-test
+	$(OPM) init $(BUNDLE_PACKAGE) --default-channel=$(BUNDLE_DEFAULT_CHANNEL) --output yaml > catalog-test/catalog.yaml
+	$(OPM) render ./bundle --output yaml | \
+		BUNDLE_IMAGE="$(BUNDLE_IMAGE)" $(YQ) 'select(.schema == "olm.bundle") |= (.image = strenv(BUNDLE_IMAGE))' >> catalog-test/catalog.yaml
+	BUNDLE_NAME="$$($(YQ) 'select(.schema == "olm.bundle") | .name' catalog-test/catalog.yaml)"; \
+	for channel in $$(echo "$(BUNDLE_CHANNELS)" | tr ',' ' '); do \
+		printf -- '---\nschema: olm.channel\npackage: %s\nname: %s\nentries:\n- name: %s\n' \
+			"$(BUNDLE_PACKAGE)" "$$channel" "$$BUNDLE_NAME" >> catalog-test/catalog.yaml; \
+	done
+	$(OPM) render catalog-test --migrate-level=bundle-object-to-csv-metadata --output yaml > catalog-test.yaml.tmp
+	mv catalog-test.yaml.tmp catalog-test/catalog.yaml
+	@! grep -q "olm.bundle.object" catalog-test/catalog.yaml || \
+		{ echo "catalog-test/catalog.yaml still carries olm.bundle.object"; exit 1; }
+	$(OPM) validate catalog-test
+	$(OPM) generate dockerfile catalog-test --base-image quay.io/operator-framework/opm:v$(OPM_VERSION)
+	docker build -f catalog-test.Dockerfile -t $(CATALOG_IMAGE) .
+
+.PHONY: catalog.push
+catalog.push: catalog.check-image catalog.build
+	docker push $(CATALOG_IMAGE)
+
+# Installs the operator through OLM from CATALOG_IMAGE on the cluster of the
+# current kubeconfig context and checks its webhooks. Run make catalog.push
+# first. Set PREFLIGHT to a preflight binary to also run preflight check operator.
+.PHONY: test.olm
+test.olm: catalog.check-image
+	CATALOG_IMAGE="$(CATALOG_IMAGE)" BUNDLE_IMAGE="$(BUNDLE_IMAGE)" \
+		PACKAGE="$(BUNDLE_PACKAGE)" CHANNEL="$(BUNDLE_DEFAULT_CHANNEL)" \
+		./hack/olm-validate.sh
 
 # this will generate the custom typed clients needed for end-users implementing logic in Go to use our API types.
 .PHONY: generate.clientsets
