@@ -439,8 +439,12 @@ func TestHandlePluginsWithMultipleValidators(t *testing.T) {
 	var (
 		accepts         = KongFakeValidator{Result: true}
 		rejects         = KongFakeValidator{Message: "rejected by ready gateway"}
-		rejectsNotReady = KongFakeValidator{Message: "rejected by not ready gateway", NotReady: true}
 		fails           = KongFakeValidator{Error: errors.New("admin API unreachable")}
+		acceptsNotReady = KongFakeValidator{Result: true, NotReady: true}
+		rejectsNotReady = KongFakeValidator{Message: "rejected by not ready gateway", NotReady: true}
+		// Without an Admin API client, a real validator accepts every plugin without checking it.
+		noClient         = KongFakeValidator{Result: true, NoAdminAPIClient: true}
+		noClientNotReady = KongFakeValidator{Result: true, NoAdminAPIClient: true, NotReady: true}
 	)
 
 	testCases := []struct {
@@ -469,6 +473,39 @@ func TestHandlePluginsWithMultipleValidators(t *testing.T) {
 			validators:    map[string]KongValidator{"a": rejectsNotReady, "b": rejects, "c": rejectsNotReady},
 			expectAllowed: false,
 			expectMessage: "rejected by ready gateway",
+		},
+		{
+			name:          "a ready gateway rejects and a not ready one accepts",
+			validators:    map[string]KongValidator{"a": rejects, "b": acceptsNotReady},
+			expectAllowed: false,
+			expectMessage: "rejected by ready gateway",
+		},
+		{
+			name:          "a ready gateway rejects and gateways without an Admin API client accept",
+			validators:    map[string]KongValidator{"a": rejects, "b": noClient, "c": noClientNotReady},
+			expectAllowed: false,
+			expectMessage: "rejected by ready gateway",
+		},
+		{
+			name:          "only not ready gateways, one accepts",
+			validators:    map[string]KongValidator{"a": rejectsNotReady, "b": acceptsNotReady, "c": noClient},
+			expectAllowed: true,
+		},
+		{
+			name:          "only not ready gateways, all reject",
+			validators:    map[string]KongValidator{"a": rejectsNotReady, "b": noClient, "c": noClientNotReady},
+			expectAllowed: false,
+			expectMessage: "rejected by not ready gateway",
+		},
+		{
+			name:          "no gateway has an Admin API client",
+			validators:    map[string]KongValidator{"a": noClient, "b": noClientNotReady},
+			expectAllowed: true,
+		},
+		{
+			name:        "a ready gateway fails and a not ready one accepts",
+			validators:  map[string]KongValidator{"a": fails, "b": acceptsNotReady},
+			expectError: true,
 		},
 		{
 			name:          "a gateway rejects and another fails",
@@ -553,17 +590,37 @@ func TestHandleSecretReferredByPluginValidOnOneGateway(t *testing.T) {
 		Operation: admissionv1.Update,
 	}
 
-	h := &RequestHandler{
-		validators: map[string]KongValidator{
-			"a": KongFakeValidator{ReferenceIndexers: indexers, Message: "unknown plugin"},
-			"b": KongFakeValidator{ReferenceIndexers: indexers, Result: true},
-		},
-		Logger: logger,
-	}
-	// Map iteration order is random, so validate several times.
-	for range 50 {
-		got, err := h.handleSecret(t.Context(), request, NewResponseBuilder(""))
-		require.NoError(t, err)
-		require.True(t, got.Allowed)
-	}
+	t.Run("valid on one ready gateway", func(t *testing.T) {
+		h := &RequestHandler{
+			validators: map[string]KongValidator{
+				"a": KongFakeValidator{ReferenceIndexers: indexers, Message: "unknown plugin"},
+				"b": KongFakeValidator{ReferenceIndexers: indexers, Result: true},
+			},
+			Logger: logger,
+		}
+		// Map iteration order is random, so validate several times.
+		for range 50 {
+			got, err := h.handleSecret(t.Context(), request, NewResponseBuilder(""))
+			require.NoError(t, err)
+			require.True(t, got.Allowed)
+		}
+	})
+
+	t.Run("not ready gateway accepting does not override a ready one rejecting", func(t *testing.T) {
+		h := &RequestHandler{
+			validators: map[string]KongValidator{
+				"a": KongFakeValidator{ReferenceIndexers: indexers, Message: "unknown plugin"},
+				"b": KongFakeValidator{ReferenceIndexers: indexers, Result: true, NotReady: true},
+				"c": KongFakeValidator{ReferenceIndexers: indexers, Result: true, NoAdminAPIClient: true},
+			},
+			Logger: logger,
+		}
+		// Map iteration order is random, so validate several times.
+		for range 50 {
+			got, err := h.handleSecret(t.Context(), request, NewResponseBuilder(""))
+			require.NoError(t, err)
+			require.False(t, got.Allowed)
+			require.Contains(t, got.Result.Message, "unknown plugin")
+		}
+	})
 }

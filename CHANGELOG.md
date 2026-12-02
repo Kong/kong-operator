@@ -183,6 +183,8 @@
   any of the Kong Gateways accepts it. Before, it validated against one
   Gateway picked at random and could reject a plugin meant for another
   Gateway, for example a custom plugin installed on only one of them.
+  Gateways that are still starting, or have no running data plane, are only
+  used when no ready Gateway can validate.
   [#6893](https://github.com/Kong/kong-operator/pull/6893)
 - The operator now creates the configured cluster CA `Secret` before the
   manager starts when the `Secret` is missing. This enables certificate issuance

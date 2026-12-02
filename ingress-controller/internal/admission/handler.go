@@ -86,9 +86,24 @@ func (h *RequestHandler) pickValidator(matches func(KongValidator) bool) (KongVa
 	return validators[0], true
 }
 
-// allValidators returns every registered validator, ready validators first.
-func (h *RequestHandler) allValidators() []KongValidator {
-	return h.matchingValidators(func(KongValidator) bool { return true })
+// pluginValidators returns the validators to validate KongPlugins and KongClusterPlugins with, see
+// validateWithAny. A validator that cannot reach a Kong Admin API accepts every plugin without checking
+// it, so it is left out. Of the rest, only the ready validators are returned when there are any: a Kong
+// Gateway that has not received its first configuration has no license yet and can fail or wrongly
+// reject validation calls. The not ready ones are returned only when no ready validator can validate.
+func (h *RequestHandler) pluginValidators() []KongValidator {
+	var ready, notReady []KongValidator
+	for _, v := range h.matchingValidators(KongValidator.CanValidate) {
+		if v.IsReady() {
+			ready = append(ready, v)
+		} else {
+			notReady = append(notReady, v)
+		}
+	}
+	if len(ready) > 0 {
+		return ready
+	}
+	return notReady
 }
 
 // validateWithAny runs validate with each validator in order and accepts the object as soon as one
@@ -97,8 +112,7 @@ func (h *RequestHandler) allValidators() []KongValidator {
 // that one Gateway rejects can be valid for another one that actually uses it.
 //
 // With no validators, the object is accepted. If no validator accepts it, the message of the first
-// rejection is returned (validators are expected in matchingValidators order, so it comes from a ready
-// validator when one rejected). If every validator failed with an error, the errors are returned.
+// rejection is returned. If every validator failed with an error, the errors are returned.
 func validateWithAny(
 	validators []KongValidator,
 	validate func(KongValidator) (bool, string, error),
@@ -430,7 +444,7 @@ func (h *RequestHandler) handleKongPlugin(
 		return nil, err
 	}
 
-	ok, message, err := validateWithAny(h.allValidators(), func(v KongValidator) (bool, string, error) {
+	ok, message, err := validateWithAny(h.pluginValidators(), func(v KongValidator) (bool, string, error) {
 		return v.ValidatePlugin(ctx, plugin, nil)
 	})
 	if err != nil {
@@ -451,7 +465,7 @@ func (h *RequestHandler) handleKongClusterPlugin(
 		return nil, err
 	}
 
-	ok, message, err := validateWithAny(h.allValidators(), func(v KongValidator) (bool, string, error) {
+	ok, message, err := validateWithAny(h.pluginValidators(), func(v KongValidator) (bool, string, error) {
 		return v.ValidateClusterPlugin(ctx, plugin, nil)
 	})
 	if err != nil {
@@ -528,7 +542,7 @@ func (h *RequestHandler) checkReferrersOfSecret(ctx context.Context, secret *cor
 		return false, 0, "", fmt.Errorf("failed to list referrers of secret: %w", err)
 	}
 
-	validators := h.allValidators()
+	validators := h.pluginValidators()
 	overrideSecrets := []*corev1.Secret{secret}
 	count := 0
 	for _, obj := range referrers {
