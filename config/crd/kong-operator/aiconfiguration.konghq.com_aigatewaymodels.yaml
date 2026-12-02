@@ -7684,6 +7684,15 @@ spec:
                                         and cost tracking.
                                       minimum: 0
                                       type: number
+                                    upstreamBaseURL:
+                                      description: |-
+                                        Base URL used instead of the default Typesafe endpoint.
+                                        The gateway appends the forwarded request path to this base URL.
+                                        Mutually exclusive with `upstream_url`.
+
+                                        **Requires a minimum runtime version of `2.4`**.
+                                      maxLength: 253
+                                      type: string
                                     upstreamURL:
                                       description: The upstream URL for the model
                                         endpoint.
@@ -16086,6 +16095,15 @@ spec:
                                         and cost tracking.
                                       minimum: 0
                                       type: number
+                                    upstreamBaseURL:
+                                      description: |-
+                                        Base URL used instead of the default Typesafe endpoint.
+                                        The gateway appends the forwarded request path to this base URL.
+                                        Mutually exclusive with `upstream_url`.
+
+                                        **Requires a minimum runtime version of `2.4`**.
+                                      maxLength: 253
+                                      type: string
                                     upstreamURL:
                                       description: The upstream URL for the model
                                         endpoint.
