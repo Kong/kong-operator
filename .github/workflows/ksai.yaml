@@ -9,7 +9,7 @@ on:  # yamllint disable-line rule:truthy
 jobs:
   ksai:
     name: run
-    uses: Kong/ksai-public/.github/workflows/ksai.yml@b4ebc0ffff01f35558a86feb4872cf40e8aa240d # v5.2.0
+    uses: Kong/ksai-public/.github/workflows/ksai.yml@9aace1ed92a070fbbd1eae6bb8c7a25ee0855f2a # v5.2.1
     permissions:
       contents: read   # checked out by every command; a push uses the token CP mints
       id-token: write  # mint the GitHub OIDC token for the Kong gateway
