@@ -28,8 +28,7 @@ spec:
 
     On OpenShift it runs under the restricted-v2 security context constraint
     and is installed through OperatorHub. Note that the Kong Gateway image it
-    deploys by default is the certified Enterprise build, which requires a
-    licence.
+    deploys by default is the Enterprise build, which requires a license.
 
     ## Features that are not in this installation
 

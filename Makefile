@@ -434,8 +434,16 @@ BUNDLE_PACKAGE ?= kong-operator
 BUNDLE_VERSION ?= $(VERSION)
 # GA releases go to stable and fast, rapid releases go to fast only. A
 # Subscription stays on its channel, so stable is the default for new installs.
+# A rapid bundle must also set fast as its default channel, because the default
+# channel must be one of its channels. The catalog must set the package default
+# to stable, or a rapid release changes it.
+ifneq ($(findstring -rapid.,$(BUNDLE_VERSION)),)
+BUNDLE_CHANNELS ?= fast
+BUNDLE_DEFAULT_CHANNEL ?= fast
+else
 BUNDLE_CHANNELS ?= stable,fast
 BUNDLE_DEFAULT_CHANNEL ?= stable
+endif
 # Red Hat requires the bundle to declare the OpenShift versions it supports.
 # A single version means that version and every later one.
 OPENSHIFT_VERSIONS ?= v4.21
