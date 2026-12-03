@@ -34,7 +34,6 @@ import (
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/sendconfig"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/translator"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/diagnostics"
-	"github.com/kong/kong-operator/v2/ingress-controller/internal/gatewayapi"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/k8s"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/konnect"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/konnect/nodes"
@@ -48,6 +47,7 @@ import (
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/versions"
 	managercfg "github.com/kong/kong-operator/v2/ingress-controller/pkg/manager/config"
 	adminapidiscovery "github.com/kong/kong-operator/v2/internal/adminapi"
+	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/modules/manager/metadata"
 )
 
@@ -103,7 +103,7 @@ func New(
 		"Starting controller manager for ControlPlane", "instanceID", instanceID.String(), "ingressClassName", c.IngressClassName,
 	)
 
-	gateway.SetControllerName(gatewayapi.GatewayController(c.GatewayAPIControllerName))
+	gateway.SetControllerName(gwtypes.GatewayController(c.GatewayAPIControllerName))
 
 	setupLog.Info("Getting the Kubernetes client configuration")
 	if c.KubeRestConfig != nil {
@@ -292,11 +292,10 @@ func New(
 		return nil, err
 	}
 
-	// For admission validator, a client has to see all namespaces to allow validation.
-	// See dispatchValidationNoMatcher(), which returns the first found validator, because
-	// it can't decide robustly which one has cache with a namespace that is needed to
-	// validate against e.g. for handleHTTPRoute where in the chain function
-	// ensureHTTPRouteIsManagedByController(...), is called which fetches Gateway resource.
+	// For admission validator, a client has to see all namespaces to allow validation:
+	// pickValidator can hand the object to any instance, and validation reads objects in
+	// other namespaces, e.g. handleHTTPRoute -> ensureHTTPRouteIsManagedByController()
+	// reads the Gateway a route's parentRef points to.
 	setupLog.Info("Registering admission validator")
 	allNamespacesClient, err := newManagerClient(
 		mgr.GetConfig(),
@@ -316,6 +315,7 @@ func New(
 		translatorFeatureFlags,
 		storer,
 		referenceIndexers,
+		synchronizer.IsReady,
 	)
 
 	setupLog.Info("Starting enabled Controllers")

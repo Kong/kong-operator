@@ -150,6 +150,8 @@ func (r *Runner) Run(
 			SkipGetForUIDEntities:      skipGetForUIDEntities,
 			ManualGetForUIDEntities:    manualGetForUIDEntities,
 			Categories:                 agvConfig.Categories,
+			Validation:                 agvConfig.Validation,
+			MutuallyExclusiveFields:    agvConfig.MutuallyExclusiveFields,
 			References:                 agvConfig.ReferencesConfig(pathToEntityName),
 			Associations:               agvConfig.AssociationsConfig(pathToEntityName),
 			SourceConfig:               agvConfig.SourceConfigs(pathToEntityName),

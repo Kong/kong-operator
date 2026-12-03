@@ -164,7 +164,7 @@ func TestAIGatewayMCPServer_ToAIGWMCPServer(t *testing.T) {
 						Logging: AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigLogging{
 							Payloads: "Disabled",
 						},
-						MaxRequestBodySize: 1024,
+						MaxRequestBodySize: new(1024),
 						CaCertificates:     []AIGatewayCACertificateRef{{Name: "ai-gw-ca-cert"}},
 						Certificates:       []AIGatewayCertificateRef{{Name: "ai-gw-cert"}},
 					},
@@ -369,6 +369,56 @@ access:
     discovery_endpoint: /.well-known/oauth-authorization-server
     authorization_servers: [https://auth.example.com]
     scopes_supported: [repo]
+`,
+		},
+		{
+			name: "conversion-listener: targets replace url, balancer flattens to algorithm and hash_on_header",
+			obj: newMCPServer(&AIGatewayMCPServerConfig{
+				Type: AIGatewayMCPServerConfigTypeConversionListener,
+				ConversionListener: &AIGatewayMCPServerConversionListener{
+					Name:        "flights-targets",
+					DisplayName: "Flights Targets MCP",
+					Config: AIGatewayMCPServerConversionListenerConfig{
+						Targets: []AIGatewayUpstreamTarget{
+							{Address: "mcp-one:8080", Weight: new(100)},
+							{Address: "mcp-two:8080", Failover: new("Enabled")},
+						},
+						Balancer: &AIGatewayMCPServerConversionListenerConfigBalancer{
+							Algorithm:         AIGatewayMCPServerConversionListenerConfigBalancerTypeConsistentHashing,
+							ConsistentHashing: &AIGatewayUpstreamBalancerConsistentHashingConfig{HashOnHeader: "x-user-id"},
+						},
+						Protocol: "https",
+						Path:     "/mcp",
+						Route:    AIGatewayMCPServerRouteWithMatcher{Paths: []string{"/mcp-targets"}},
+					},
+					Tools: []AIGatewayMCPConversionTool{{
+						Name:        "search_flights",
+						Description: "Search available flights",
+						Method:      "GET",
+					}},
+				},
+			}),
+			want: `
+type: conversion-listener
+name: flights-targets
+display_name: Flights Targets MCP
+config:
+  targets:
+  - address: mcp-one:8080
+    weight: 100
+  - address: mcp-two:8080
+    failover: true
+  balancer:
+    algorithm: consistent-hashing
+    hash_on_header: x-user-id
+  protocol: https
+  path: /mcp
+  route:
+    paths: [/mcp-targets]
+tools:
+- name: search_flights
+  description: Search available flights
+  method: GET
 `,
 		},
 		{
@@ -617,7 +667,7 @@ func TestAIGatewayMCPServer_ToAIGWMCPServer_StrictRoundTrip(t *testing.T) {
 							Logging: AIGatewayMCPServerConversionListenerConfigLogging{
 								Audits: "Enabled",
 							},
-							MaxRequestBodySize: 1024,
+							MaxRequestBodySize: new(1024),
 							Server: AIGatewayMCPServerServerConfigBase{
 								ForwardClientHeaders: "Disabled",
 								Session: AIGatewayMCPServerServerConfigBaseSession{
@@ -629,9 +679,9 @@ func TestAIGatewayMCPServer_ToAIGWMCPServer_StrictRoundTrip(t *testing.T) {
 							Cache: AIGatewayMCPServerConversionListenerConfigCache{
 								Discover: AIGatewayMCPServerCacheHint{CacheScope: "private", TtlMs: 1000},
 							},
-							Upstream: AIGatewayUpstreamConfig{
-								Auth: &AIGatewayUpstreamConfigAuth{
-									Type:                     AIGatewayUpstreamConfigAuthTypeAIGatewayUpstreamAuthAWS,
+							Upstream: AIGatewayMCPServerUpstreamConfig{
+								Auth: &AIGatewayMCPServerUpstreamConfigAuth{
+									Type:                     AIGatewayMCPServerUpstreamConfigAuthTypeAIGatewayUpstreamAuthAWS,
 									AIGatewayUpstreamAuthAWS: &AIGatewayUpstreamAuthAWS{Region: "us-east-1"},
 								},
 							},

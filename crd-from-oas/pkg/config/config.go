@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"go/token"
 	"os"
+	"path"
 	"sort"
 	"strings"
 
@@ -31,7 +32,69 @@ type APIGroupVersionConfig struct {
 	// the marker.
 	Categories []string `yaml:"categories,omitempty"`
 
+	// Validation opts into OAS validations not emitted by default.
+	Validation ValidationConfig `yaml:"validation,omitempty"`
+
+	// MutuallyExclusiveFields emits +kubebuilder:validation:AtMostOneOf on
+	// generated schema struct types, for exclusivity rules that the OAS states
+	// only in prose (e.g. in a property description).
+	MutuallyExclusiveFields []MutuallyExclusiveFieldsConfig `yaml:"mutuallyExclusiveFields,omitempty"`
+
 	Types []*TypeConfig `yaml:"types"`
+}
+
+// MutuallyExclusiveFieldsConfig declares a set of fields of which at most one
+// may be set, on every generated schema struct type matched by Schemas.
+type MutuallyExclusiveFieldsConfig struct {
+	// Schemas are generated Go type names or path.Match globs
+	// (e.g. "AIGatewayTarget*Config"). A matched schema receives the marker
+	// only if it has all Fields and none of them is required. Generation fails
+	// if no schema qualifies.
+	Schemas []string `yaml:"schemas"`
+	// Fields are the generated JSON tag names (e.g. "upstreamURL") of which at
+	// most one may be set.
+	Fields []string `yaml:"fields"`
+}
+
+func (c MutuallyExclusiveFieldsConfig) validate() error {
+	if len(c.Schemas) == 0 {
+		return fmt.Errorf("schemas is required")
+	}
+	for _, pattern := range c.Schemas {
+		if pattern == "" {
+			return fmt.Errorf("schemas: empty pattern")
+		}
+		if _, err := path.Match(pattern, ""); err != nil {
+			return fmt.Errorf("schemas: invalid pattern %q: %w", pattern, err)
+		}
+	}
+	if len(c.Fields) < 2 {
+		return fmt.Errorf("fields: at least 2 fields are required, got %d", len(c.Fields))
+	}
+	seen := make(map[string]struct{}, len(c.Fields))
+	for _, field := range c.Fields {
+		if field == "" {
+			return fmt.Errorf("fields: empty field name")
+		}
+		if _, dup := seen[field]; dup {
+			return fmt.Errorf("fields: duplicate field %q", field)
+		}
+		seen[field] = struct{}{}
+	}
+	return nil
+}
+
+// ValidationConfig selects OAS validations emitted on top of the default ones.
+type ValidationConfig struct {
+	// ArrayConstraints emits minItems, item constraints, and the enum and
+	// item counts of named types.
+	ArrayConstraints bool `yaml:"arrayConstraints,omitempty"`
+	// UnicodePatterns emits x-unicode-pattern as the pattern of a string that
+	// has no plain one.
+	UnicodePatterns bool `yaml:"unicodePatterns,omitempty"`
+	// InlineSensitiveValueLength emits the minLength of a sensitive value as a
+	// rule on its inline form; a Secret's value can't be checked at admission.
+	InlineSensitiveValueLength bool `yaml:"inlineSensitiveValueLength,omitempty"`
 }
 
 // CommonTypesConfig holds configuration for common types that can be shared
@@ -296,6 +359,9 @@ type TypeConfig struct {
 	OpsResponseStatusFields []ResponseStatusFieldConfig `yaml:"-"`
 	// OpsTrackCreateInputs records a fingerprint of create-only entity inputs.
 	OpsTrackCreateInputs bool `yaml:"-"`
+	// OpsSkipUnchangedUpdates makes the generated update skip periodic updates
+	// of entities that did not change, like Kong Gateway entities do.
+	OpsSkipUnchangedUpdates bool `yaml:"-"`
 	// DataSources lists field paths whose values can be provided either inline
 	// or sourced from a Kubernetes Secret or ConfigMap. Each entry causes the
 	// OAS-derived field at Path to become a union struct supporting inline and
@@ -665,6 +731,11 @@ type ResponseStatusSubField struct {
 type typeOpsYAML struct {
 	// TrackCreateInputs generates status and helpers for detecting create-input drift.
 	TrackCreateInputs bool `yaml:"trackCreateInputs,omitempty"`
+	// SkipUnchangedUpdates makes the generated update skip periodic updates of
+	// entities whose update request did not change and that did not change in
+	// Konnect. Konnect changes are detected through the expected config version
+	// of the parent, so only children of a KonnectAIGateway support it.
+	SkipUnchangedUpdates bool `yaml:"skipUnchangedUpdates,omitempty"`
 	// RequireClient indicates that generated ops for this entity need a
 	// controller-runtime client to fetch cluster data such as Secrets.
 	RequireClient bool `yaml:"requireClient,omitempty"`
@@ -743,6 +814,7 @@ func (tc *TypeConfig) UnmarshalYAML(value *yaml.Node) error {
 		tc.OpsSDK = raw.Ops.SDK
 		tc.OpsResponseStatusFields = raw.Ops.ResponseStatusFields
 		tc.OpsTrackCreateInputs = raw.Ops.TrackCreateInputs
+		tc.OpsSkipUnchangedUpdates = raw.Ops.SkipUnchangedUpdates
 	}
 
 	return nil
@@ -752,6 +824,9 @@ func (tc *TypeConfig) UnmarshalYAML(value *yaml.Node) error {
 type EntityOpsConfig struct {
 	// TrackCreateInputs enables fingerprints for create-only entities.
 	TrackCreateInputs bool
+	// SkipUnchangedUpdates makes the generated update skip periodic updates of
+	// unchanged entities through the Konnect sync guard.
+	SkipUnchangedUpdates bool
 	// Ops maps operation names (e.g. "create", "update") to their SDK type configs.
 	Ops map[string]*OpConfig
 	// RequireClient indicates that generated ops need a controller-runtime client
@@ -908,6 +983,7 @@ func (c *APIGroupVersionConfig) OpsConfig(pathToEntityName map[string]string) ma
 			SDK:                         tc.OpsSDK,
 			ResponseStatusFields:        tc.OpsResponseStatusFields,
 			TrackCreateInputs:           tc.OpsTrackCreateInputs,
+			SkipUnchangedUpdates:        tc.OpsSkipUnchangedUpdates,
 		}
 	}
 	return result
@@ -1005,6 +1081,12 @@ func (c *APIGroupVersionConfig) validate() error {
 	for _, tc := range c.Types {
 		if err := tc.validate(); err != nil {
 			return fmt.Errorf("type %q: %w", tc.Path, err)
+		}
+	}
+
+	for i, mef := range c.MutuallyExclusiveFields {
+		if err := mef.validate(); err != nil {
+			return fmt.Errorf("mutuallyExclusiveFields[%d]: %w", i, err)
 		}
 	}
 
@@ -1269,6 +1351,11 @@ type FieldConfig struct {
 	// field's Go type. Use it for optional collections whose explicitly empty
 	// value must reach the API instead of being dropped by `omitempty`.
 	OmitZero bool `yaml:"_omitZero,omitempty"`
+	// AllowZero emits an optional scalar (string, integer or number) field as
+	// a pointer with `json:",omitempty"`. Use it when the zero value means
+	// something to the API, e.g. "0 for unlimited": a plain value with
+	// `omitzero` can't tell an explicit zero from an unset field and drops it.
+	AllowZero bool `yaml:"_allowZero,omitempty"`
 	// Fields maps child field names to their own FieldConfig, allowing
 	// multi-segment CEL paths that traverse referenced schema types.
 	Fields map[string]*FieldConfig `yaml:",inline"`

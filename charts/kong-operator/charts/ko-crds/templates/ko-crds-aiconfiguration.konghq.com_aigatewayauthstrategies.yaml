@@ -97,9 +97,6 @@ spec:
                     properties:
                       config:
                         properties:
-                          anonymous:
-                            maxLength: 253
-                            type: string
                           hideCredentials:
                             enum:
                             - Enabled
@@ -142,6 +139,7 @@ spec:
                             properties:
                               directory:
                                 maxLength: 253
+                                pattern: ^[a-zA-Z0-9_-]+$
                                 type: string
                               enabled:
                                 enum:
@@ -152,6 +150,12 @@ spec:
                                 enum:
                                 - Enabled
                                 - Disabled
+                                type: string
+                            type: object
+                          principalsCache:
+                            properties:
+                              pepper:
+                                maxLength: 253
                                 type: string
                             type: object
                           realm:
@@ -179,7 +183,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         maxLength: 256
@@ -967,6 +971,7 @@ spec:
                             - Disabled
                             type: string
                           leeway:
+                            minimum: 0
                             type: number
                           loginAction:
                             enum:
@@ -1052,6 +1057,7 @@ spec:
                             properties:
                               directory:
                                 maxLength: 253
+                                pattern: ^[a-zA-Z0-9_-]+$
                                 type: string
                               enabled:
                                 enum:
@@ -1093,6 +1099,12 @@ spec:
                                 items:
                                   type: string
                                 type: array
+                            type: object
+                          principalsCache:
+                            properties:
+                              pepper:
+                                maxLength: 253
+                                type: string
                             type: object
                           proofOfPossessionAuthMethodsValidation:
                             enum:
@@ -1594,6 +1606,7 @@ spec:
                             - Disabled
                             type: string
                           timeout:
+                            minimum: 0
                             type: number
                           tlsClientAuthCertID:
                             maxLength: 253
@@ -1950,7 +1963,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         maxLength: 256

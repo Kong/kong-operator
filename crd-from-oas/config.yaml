@@ -10,6 +10,13 @@ apiGroupVersions:
         import:
           path: github.com/kong/kong-operator/v2/api/common/v1alpha1
           alias: commonv1alpha1
+    mutuallyExclusiveFields:
+      # The OAS states this only in the upstream_base_url description.
+      # These rules sit under AIGatewayModel's targets array, which needs a
+      # MaxItems cap to keep the CEL cost within budget (see AIGatewayModel's
+      # cel config below).
+      - schemas: ["AIGatewayTarget*Config"]
+        fields: [upstreamURL, upstreamBaseURL]
     types:
       # AI Gateway APIs
       - path: /v1/ai-gateways/{gatewayId}/data-plane-certificates
@@ -77,6 +84,9 @@ apiGroupVersions:
                     # empty list must reach the request to clear that default.
                     _omitZero: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayAuthStrategiesSDK
             fieldName: AIGatewayAuthStrategies
@@ -96,6 +106,29 @@ apiGroupVersions:
 
       - path: /v1/ai-gateways/{gatewayId}/models
         name: AIGatewayModel
+        cel:
+          spec:
+            apiSpec:
+              api:
+                config:
+                  # 0 means unlimited, so an explicit 0 must reach the API.
+                  maxRequestBodySize:
+                    _allowZero: true
+                # The OAS sets no upper bound on targets. Without one, the
+                # Kubernetes CEL cost estimator assumes ~1M instances of every
+                # rule on a target's provider config (3 MiB request / 3-byte
+                # minimal object), so the AtMostOneOf rules from
+                # mutuallyExclusiveFields (22 providers x 2 variants) exceed
+                # the 100M per-CRD budget and the CRD fails to install.
+                # 64 targets is far above any realistic model configuration.
+                targets: &aigwModelTargetsMaxItems
+                  _validations:
+                    - "+kubebuilder:validation:MaxItems=64"
+              model:
+                config:
+                  maxRequestBodySize:
+                    _allowZero: true
+                targets: *aigwModelTargetsMaxItems
         dataSources:
           # Vector DB credentials and the proxy's basic-auth password. The
           # balancer config repeats under both union variants (api and model),
@@ -187,6 +220,9 @@ apiGroupVersions:
             resolvesTo: name
             reverseWatch: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayModelsSDK
             fieldName: AIGatewayModels
@@ -346,6 +382,9 @@ apiGroupVersions:
             resolvesTo: name
             reverseWatch: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayModelProvidersSDK
             fieldName: AIGatewayModelProviders
@@ -369,6 +408,23 @@ apiGroupVersions:
           spec:
             apiSpec:
               config:
+                # Targets replace url: exactly one of the two must be set, and
+                # the balancer, protocol and path fields are only valid with
+                # targets. Failover targets are not supported with the
+                # consistent-hashing algorithm.
+                _validations:
+                  - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
+                  - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
+                  - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                # An empty targets list must not reach the API; minItems is
+                # only enforced when the field is present, so an omitted
+                # targets (with url set) stays valid.
+                targets:
+                  _validations:
+                    - '+kubebuilder:validation:MinItems=1'
+                # 0 means unlimited, so an explicit 0 must reach the API.
+                maxRequestBodySize:
+                  _allowZero: true
                 # The OAS describes plain certificate names on the same AI
                 # Gateway; the CR takes in-cluster object references.
                 caCertificates:
@@ -422,6 +478,9 @@ apiGroupVersions:
             resolvesTo: name
             supportCrossNamespaceReference: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayAgentsSDK
             fieldName: AIGatewayAgents
@@ -454,6 +513,9 @@ apiGroupVersions:
             kinds: [AIGatewayPolicy]
             resolvesTo: name
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayConsumersSDK
             fieldName: AIGatewayConsumers
@@ -478,6 +540,9 @@ apiGroupVersions:
             kinds: [AIGatewayPolicy]
             resolvesTo: name
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayConsumerGroupsSDK
             fieldName: AIGatewayConsumerGroups
@@ -797,6 +862,9 @@ apiGroupVersions:
               # are only on the variants that proxy to an upstream.
               conversion-only:
                 config:
+                  # 0 means unlimited, so an explicit 0 must reach the API.
+                  maxRequestBodySize: &aigwAllowZero
+                    _allowZero: true
                   caCertificates:
                     _description: &aigwMCPCACertificateDescription |-
                       The CA certificates used to verify the TLS certificate of the
@@ -831,6 +899,21 @@ apiGroupVersions:
                       Note that `$ref` is not supported.
               conversion-listener:
                 config:
+                  # Targets replace url: exactly one of the two must be set, and
+                  # the balancer, protocol and path fields are only valid with
+                  # targets. Failover targets are not supported with the
+                  # consistent-hashing algorithm.
+                  _validations:
+                    - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
+                    - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
+                    - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                  # An empty targets list must not reach the API; minItems is
+                  # only enforced when the field is present, so an omitted
+                  # targets (with url set) stays valid.
+                  targets:
+                    _validations:
+                      - '+kubebuilder:validation:MinItems=1'
+                  maxRequestBodySize: *aigwAllowZero
                   caCertificates:
                     _description: *aigwMCPCACertificateDescription
                   certificates:
@@ -852,17 +935,47 @@ apiGroupVersions:
                       Note that `$ref` is not supported.
               passthrough-listener:
                 config:
+                  # Same url/targets rules as the conversion-listener config.
+                  _validations:
+                    - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
+                    - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
+                    - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                  # An empty targets list must not reach the API; minItems is
+                  # only enforced when the field is present, so an omitted
+                  # targets (with url set) stays valid.
+                  targets:
+                    _validations:
+                      - '+kubebuilder:validation:MinItems=1'
+                  maxRequestBodySize: *aigwAllowZero
                   caCertificates:
                     _description: *aigwMCPCACertificateDescription
                   certificates:
                     _description: *aigwMCPCertificateDescription
+              listener:
+                config:
+                  maxRequestBodySize: *aigwAllowZero
               upstream-server:
                 config:
+                  # Same url/targets rules as the conversion-listener config.
+                  _validations:
+                    - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
+                    - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
+                    - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                  # An empty targets list must not reach the API; minItems is
+                  # only enforced when the field is present, so an omitted
+                  # targets (with url set) stays valid.
+                  targets:
+                    _validations:
+                      - '+kubebuilder:validation:MinItems=1'
+                  maxRequestBodySize: *aigwAllowZero
                   caCertificates:
                     _description: *aigwMCPCACertificateDescription
                   certificates:
                     _description: *aigwMCPCertificateDescription
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayMCPServersSDK
             fieldName: AIGatewayMCPServers
@@ -948,6 +1061,9 @@ apiGroupVersions:
             resolvesTo: name
             reverseWatch: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayPoliciesSDK
             fieldName: AIGatewayPolicies
@@ -998,6 +1114,9 @@ apiGroupVersions:
                   _validations:
                     - "+kubebuilder:validation:XValidation:rule=\"self == oldSelf\",message=\"name is immutable\""
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayCustomPoliciesSDK
             fieldName: AIGatewayCustomPolicies
@@ -1027,6 +1146,9 @@ apiGroupVersions:
           - path: spec.apiSpec.cert
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayCACertificatesSDK
             fieldName: AIGatewayCACertificates
@@ -1056,6 +1178,9 @@ apiGroupVersions:
           - path: spec.apiSpec.keyAlt
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayCertificatesSDK
             fieldName: AIGatewayCertificates
@@ -1086,6 +1211,9 @@ apiGroupVersions:
             resolvesTo: name
             supportCrossNamespaceReference: true
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewaySNIsSDK
             fieldName: AIGatewaySNIs
@@ -1135,6 +1263,9 @@ apiGroupVersions:
           - path: spec.apiSpec.hcv.config.aws_iam.secretAccessKey
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayVaultsSDK
             fieldName: AIGatewayVaults
@@ -1206,6 +1337,9 @@ apiGroupVersions:
                   _validations:
                     - "+kubebuilder:validation:XValidation:rule=\"self == oldSelf\",message=\"name is immutable\""
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.AIGatewayDatastoresSDK
             fieldName: AIGatewayDatastores
@@ -1259,6 +1393,10 @@ apiGroupVersions:
   configuration.konghq.com/v1alpha1:
     categories:
       - kong
+    validation:
+      arrayConstraints: true
+      unicodePatterns: true
+      inlineSensitiveValueLength: true
     # Don't generate groupversion_info.go for this API group — it is hand-written.
     # zz_generated_groupversion_info.go (addKnownTypesGenerated) is still emitted.
     generateGroupVersionInfo: false
@@ -1277,6 +1415,19 @@ apiGroupVersions:
             # A stored object keeping its reference can still be updated, e.g. its
             # finalizer removed.
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.gatewayRef) || self.spec.gatewayRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.gatewayRef) && oldSelf.value().spec.gatewayRef == self.spec.gatewayRef)",message="spec.gatewayRef must use namespacedRef",fieldPath=".spec.gatewayRef",optionalOldSelf=true'
+          spec:
+            apiSpec:
+              name:
+                _validations:
+                  # Konnect's name rule, missing from the request schemas of
+                  # the OAS. TODO: drop once they declare it, see
+                  # https://github.com/Kong/platform-api/issues/3703.
+                  - '+kubebuilder:validation:Pattern=`^[\p{L}\p{N}][\p{L}\p{N} _\-\.:/+'']*[\p{L}\p{N}]$`'
+              certificate:
+                _validations:
+                  # Konnect refuses an empty certificate, which the OAS doesn't
+                  # declare.
+                  - '+kubebuilder:validation:XValidation:rule="!has(self.value) || self.value.size() >= 1",message="an inline value must not be empty"'
         dataSources:
           - path: spec.apiSpec.certificate
             type: Secret
@@ -1416,14 +1567,6 @@ apiGroupVersions:
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.spec.parentRef) || oldSelf.spec.parentRef.kind != 'OnPremEventGateway' || !has(oldSelf.status) || !has(oldSelf.status.createInputsHash) || !has(self.spec.parentRef) || self.spec.parentRef == oldSelf.spec.parentRef\",message=\"parentRef is immutable once the static key has been pushed: create a new EventGatewayStaticKey for the other gateway, or delete this one and create it again\",fieldPath=\".spec.parentRef\""
           spec:
             apiSpec:
-              name:
-                _validations:
-                  # Konnect's rule, which the OpenAPI spec doesn't declare
-                  # (checked against the API): letters (incl. non-ASCII) and
-                  # digits at both ends, spaces and _ . : / + ' - inside.
-                  # TODO: drop this once the OAS declares the pattern:
-                  # https://github.com/Kong/platform-api/issues/3703
-                  - '+kubebuilder:validation:Pattern=`^[\p{L}\p{N}][\p{L}\p{N} _.:/+''-]*[\p{L}\p{N}]$`'
               value:
                 # The OpenAPI description says plain text values are encrypted
                 # and never returned: that holds in Konnect, not for the CR.
@@ -1464,6 +1607,22 @@ apiGroupVersions:
             # A stored object keeping its reference can still be updated, e.g. its
             # finalizer removed.
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.gatewayRef) || self.spec.gatewayRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.gatewayRef) && oldSelf.value().spec.gatewayRef == self.spec.gatewayRef)",message="spec.gatewayRef must use namespacedRef",fieldPath=".spec.gatewayRef",optionalOldSelf=true'
+          spec:
+            apiSpec:
+              name:
+                _validations:
+                  # Konnect's name rule, missing from the request schemas of
+                  # the OAS. TODO: drop once they declare it, see
+                  # https://github.com/Kong/platform-api/issues/3703.
+                  - '+kubebuilder:validation:Pattern=`^[\p{L}\p{N}][\p{L}\p{N} _\-\.:/+'']*[\p{L}\p{N}]$`'
+              ports:
+                _validations:
+                  # controller-gen can't bound an integer-or-string item, so
+                  # the rule copies the OAS integer bounds. MaxItems is ours,
+                  # for the CEL cost budget. String ports aren't checked: a
+                  # pattern rule doesn't fit the budget.
+                  - "+kubebuilder:validation:MaxItems=64"
+                  - '+kubebuilder:validation:XValidation:rule="self.all(p, type(p) != int || (p >= 1 && p <= 65535))",message="an integer port must be between 1 and 65535"'
         ops:
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayListenersSDK
@@ -2071,6 +2230,9 @@ apiGroupVersions:
             fieldName: eventGatewayVirtualClusterRef
 
   konnect.konghq.com/v1alpha1:
+    # Only the KonnectEventGateway name has an x-unicode-pattern in this group.
+    validation:
+      unicodePatterns: true
     categories:
       - konnect
       - kong
@@ -2148,6 +2310,9 @@ apiGroupVersions:
           delete: {}
         reconciler: {}
       - path: /v3/portals/{portalId}/identity-providers
+        dataSources:
+          - path: spec.apiSpec.config.oidc.clientSecret
+            type: Secret
         ops:
           sdk:
             interface: github.com/Kong/sdk-konnect-go.PortalAuthSettingsSDK
@@ -2168,7 +2333,7 @@ apiGroupVersions:
                 - typeValue: oidc
                   variantField: OIDC
                   responseTypeValue: oidc
-                  responseVariantField: PortalOIDCIdentityProviderConfigOutput
+                  responseVariantField: PortalOIDCIdentityProviderConfig
                   matchFields:
                     - objectField: IssuerURL
                       responseField: GetIssuerURL()

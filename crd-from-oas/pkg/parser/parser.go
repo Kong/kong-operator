@@ -40,13 +40,16 @@ type Property struct {
 	// Validations
 	MinLength     *int64
 	MaxLength     *int64
+	MinItems      *int64
 	MaxItems      *int64
 	MaxProperties *int64
 	Minimum       *float64
 	Maximum       *float64
 	Pattern       string
-	Enum          []any
-	Default       any
+	// UnicodePattern is the x-unicode-pattern extension.
+	UnicodePattern string
+	Enum           []any
+	Default        any
 
 	// Reference info
 	RefName     string // If this is a $ref, the referenced schema name
@@ -79,6 +82,11 @@ type Schema struct {
 	OneOf        []*Property   // Root-level oneOf variants (for union type schemas)
 	AnyOf        []*Property   // Root-level anyOf variants (for union type schemas without discriminator)
 	Items        *Property     // For array-type schemas, the items type
+
+	// Constraints of the named schema itself.
+	Enum     []any  // For string schemas
+	MinItems *int64 // For array schemas
+	MaxItems *int64 // For array schemas
 
 	// Discriminator info from the OAS discriminator object.
 	Discriminator        string            // discriminator.propertyName (e.g. "type")
@@ -119,6 +127,12 @@ type Schema struct {
 	ListTags               []string // GET tags (used to derive SDK interface name)
 	ListPathParams         []string // ordered path params from the GET collection path (parent params only)
 	ListSuccessResponseRef string   // ref name of the 2xx success response for the list op (e.g. "ListBackendClustersResponse"); names the nested field on the SDK operations response wrapper
+
+	// GET operation hints for reading a single entity by ID.
+	GetOperationID        string   // GET operationId on the item path (e.g. "get-ai-gateway-consumer")
+	GetTags               []string // GET tags (used to derive SDK interface name)
+	GetPathParams         []string // ordered path params from the GET item path (e.g. ["gatewayId","consumerIdOrName"])
+	GetSuccessResponseRef string   // ref name of the 2xx success response for the get op; names the nested field on the SDK operations response wrapper
 }
 
 // ParsedSpec is the result of parsing an OpenAPI spec via ParsePaths.
@@ -266,6 +280,7 @@ func (p *Parser) parsePath(targetPath string) (string, *Schema, error) {
 		p.extractUpdateOp(targetPath, schema)
 		p.extractDeleteOp(targetPath, schema)
 		p.extractListOp(targetPath, schema)
+		p.extractGetOp(targetPath, schema)
 		return schemaName, schema, nil
 	}
 
@@ -410,6 +425,27 @@ func (p *Parser) extractListOp(targetPath string, schema *Schema) {
 	schema.ListTags = append([]string(nil), listOp.Tags...)
 	schema.ListPathParams = extractPathParams(targetPath)
 	schema.ListSuccessResponseRef = p.extractSuccessResponseRef(listOp.Responses)
+}
+
+// extractGetOp finds the GET operation that reads a single entity — on a
+// sibling path that extends targetPath with one `{<id>}` segment — and
+// populates the Get* fields of the schema.
+func (p *Parser) extractGetOp(targetPath string, schema *Schema) {
+	for pathKey, item := range p.doc.Paths.Map() {
+		if item.Get == nil || !strings.HasPrefix(pathKey, targetPath+"/") {
+			continue
+		}
+		rest := pathKey[len(targetPath)+1:]
+		// Must be a single {param} segment — no nested slashes.
+		if !strings.HasPrefix(rest, "{") || !strings.HasSuffix(rest, "}") || strings.Contains(rest, "/") {
+			continue
+		}
+		schema.GetOperationID = item.Get.OperationID
+		schema.GetTags = append([]string(nil), item.Get.Tags...)
+		schema.GetPathParams = extractPathParams(pathKey)
+		schema.GetSuccessResponseRef = p.extractSuccessResponseRef(item.Get.Responses)
+		return
+	}
 }
 
 // findListOperation returns the GET operation on targetPath (the collection
@@ -658,6 +694,13 @@ func (p *Parser) parseSchema(name string, schemaValue *openapi3.Schema) *Schema 
 	if schema.Type == "array" && schemaValue.Items != nil {
 		schema.Items = ParseProperty("items", schemaValue.Items, 0, p.visited)
 	}
+	if schema.Type == "array" {
+		schema.MinItems = minItems(schemaValue)
+		schema.MaxItems = maxItems(schemaValue)
+	}
+	if len(schemaValue.Enum) > 0 {
+		schema.Enum = schemaValue.Enum
+	}
 
 	// Handle additionalProperties (map value schema)
 	if schemaValue.AdditionalProperties.Schema != nil {
@@ -723,6 +766,31 @@ func (p *Parser) parseSchema(name string, schemaValue *openapi3.Schema) *Schema 
 	if len(schemaValue.AllOf) > 0 && len(schemaValue.OneOf) == 0 && len(schemaValue.AnyOf) == 0 &&
 		schemaValue.Discriminator == nil && len(schema.Properties) == 0 {
 		schema.Properties = flattenAllOfProperties(schemaValue, 0, p.visited)
+	}
+
+	// An allOf whose members refine a non-object base (e.g. a $ref to an array
+	// schema with a minItems sibling, as in CreateOIDCIdentityProviderScopes)
+	// constrains that base rather than composing an object: adopt the first
+	// member's concrete non-object type so the schema keeps it instead of
+	// degrading to map[string]string.
+	if len(schemaValue.AllOf) > 0 && schema.Type == "" && len(schema.Properties) == 0 &&
+		len(schema.OneOf) == 0 && len(schema.AnyOf) == 0 && schema.Discriminator == "" {
+		for _, member := range schemaValue.AllOf {
+			memberValue := member.Value
+			if memberValue == nil {
+				continue
+			}
+			memberType := getSchemaType(memberValue)
+			if memberType == "" || memberType == "object" {
+				continue
+			}
+			schema.Type = memberType
+			schema.Format = memberValue.Format
+			if memberType == "array" && memberValue.Items != nil {
+				schema.Items = ParseProperty("items", memberValue.Items, 0, p.visited)
+			}
+			break
+		}
 	}
 
 	// Handle allOf: merge properties from every entry that declares its own,

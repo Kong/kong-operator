@@ -26,10 +26,10 @@ import (
 	ctrlref "github.com/kong/kong-operator/v2/ingress-controller/internal/controllers/reference"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/kongstate"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/translator"
-	"github.com/kong/kong-operator/v2/ingress-controller/internal/gatewayapi"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/logging"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/store"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util"
+	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 )
 
 // KongValidator validates Kong entities.
@@ -41,13 +41,15 @@ type KongValidator interface {
 	ValidateVault(ctx context.Context, vault configurationv1alpha1.KongVault) (bool, string, error)
 	ValidateCustomEntity(ctx context.Context, entity configurationv1alpha1.KongCustomEntity) (bool, string, error)
 	ValidateCredential(ctx context.Context, secret corev1.Secret) (bool, string)
-	ValidateGateway(ctx context.Context, gateway gatewayapi.Gateway) (bool, string, error)
-	ValidateHTTPRoute(ctx context.Context, httproute gatewayapi.HTTPRoute) (bool, string, error)
+	ValidateGateway(ctx context.Context, gateway gwtypes.Gateway) (bool, string, error)
+	ValidateHTTPRoute(ctx context.Context, httproute gwtypes.HTTPRoute) (bool, string, error)
 	ValidateIngress(ctx context.Context, ingress netv1.Ingress) (bool, string, error)
 
 	IngressClassMatcher(obj *metav1.ObjectMeta) bool
 	IngressV1ClassMatcher(ing *netv1.Ingress) bool
 	GetReferenceIndexers() ctrlref.CacheIndexers
+	// IsReady reports whether the validator's Kong Gateway has received its first configuration.
+	IsReady() bool
 }
 
 // AdminAPIServicesProvider provides KongHTTPValidator with Kong Admin API services that are needed to perform
@@ -128,6 +130,7 @@ type KongHTTPValidator struct {
 
 	ingressClassMatcher   func(*metav1.ObjectMeta, string, annotations.ClassMatching) bool
 	ingressV1ClassMatcher func(*netv1.Ingress, annotations.ClassMatching) bool
+	isReady               func() bool
 }
 
 // NewKongHTTPValidator provides a new KongHTTPValidator object provided
@@ -143,6 +146,7 @@ func NewKongHTTPValidator(
 	translatorFeatures translator.FeatureFlags,
 	storer store.Storer,
 	referenceIndexer ctrlref.CacheIndexers,
+	isReady func() bool,
 ) KongHTTPValidator {
 	return KongHTTPValidator{
 		Logger:                   logger,
@@ -157,7 +161,15 @@ func NewKongHTTPValidator(
 
 		ingressClassMatcher:   annotations.IngressClassValidatorFuncFromObjectMeta(ingressClass),
 		ingressV1ClassMatcher: annotations.IngressClassValidatorFuncFromV1Ingress(ingressClass),
+		isReady:               isReady,
 	}
+}
+
+// IsReady reports whether the validator's Kong Gateway has received its first configuration.
+// Until then Kong has no license and rejects validation calls with 403. A validator without
+// a readiness check is always ready.
+func (validator KongHTTPValidator) IsReady() bool {
+	return validator.isReady == nil || validator.isReady()
 }
 
 func (validator KongHTTPValidator) IngressClassMatcher(om *metav1.ObjectMeta) bool {
@@ -448,10 +460,10 @@ func (validator KongHTTPValidator) ValidateClusterPlugin(
 }
 
 func (validator KongHTTPValidator) ValidateGateway(
-	ctx context.Context, gateway gatewayapi.Gateway,
+	ctx context.Context, gateway gwtypes.Gateway,
 ) (bool, string, error) {
 	// validate the gatewayclass reference
-	gwc := gatewayapi.GatewayClass{}
+	gwc := gwtypes.GatewayClass{}
 	if err := validator.ManagerClient.Get(ctx, client.ObjectKey{Name: string(gateway.Spec.GatewayClassName)}, &gwc); err != nil {
 		if apierrors.IsNotFound(err) {
 			return true, "", nil // not managed by this controller
@@ -469,7 +481,7 @@ func (validator KongHTTPValidator) ValidateGateway(
 }
 
 func (validator KongHTTPValidator) ValidateHTTPRoute(
-	ctx context.Context, httproute gatewayapi.HTTPRoute,
+	ctx context.Context, httproute gwtypes.HTTPRoute,
 ) (bool, string, error) {
 	var routeValidator routeValidator = noOpRoutesValidator{}
 	if routesSvc, ok := validator.AdminAPIServicesProvider.GetRoutesService(); ok {
