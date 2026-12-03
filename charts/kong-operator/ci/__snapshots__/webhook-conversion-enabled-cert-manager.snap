@@ -28180,6 +28180,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 vercel:
                                   properties:
                                     cacheReadCost:
@@ -33264,6 +33267,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 vercel:
                                   properties:
                                     cacheReadCost:

@@ -17602,6 +17602,8 @@ type AIGatewayTargetTogetheraiConfig struct {
 // AIGatewayTargetTypesafeConfig Typesafe-specific configuration for a model.
 //
 // **Requires a minimum runtime version of `2.2`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetTypesafeConfig struct {
 	// Cost per 1M input tokens for billing and cost tracking.
 	//
