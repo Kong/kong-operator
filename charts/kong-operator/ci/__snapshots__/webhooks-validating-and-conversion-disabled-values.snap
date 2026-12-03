@@ -446,6 +446,7 @@ spec:
                           required:
                           - address
                           type: object
+                        minItems: 1
                         type: array
                       upstream:
                         properties:
@@ -489,6 +490,13 @@ spec:
                         minLength: 1
                         type: string
                     type: object
+                    x-kubernetes-validations:
+                    - message: exactly one of url and targets must be set
+                      rule: has(self.url) != has(self.targets)
+                    - message: balancer, protocol, and path are only valid with targets
+                      rule: (!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)
+                    - message: failover targets are not supported with the consistent-hashing algorithm
+                      rule: '!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')'
                   displayName:
                     maxLength: 256
                     minLength: 1
@@ -6620,6 +6628,7 @@ spec:
                               required:
                               - address
                               type: object
+                            minItems: 1
                             type: array
                           upstream:
                             properties:
@@ -6665,6 +6674,13 @@ spec:
                         required:
                         - route
                         type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of url and targets must be set
+                          rule: has(self.url) != has(self.targets)
+                        - message: balancer, protocol, and path are only valid with targets
+                          rule: (!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)
+                        - message: failover targets are not supported with the consistent-hashing algorithm
+                          rule: '!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')'
                       datastores:
                         items:
                           properties:
@@ -10209,6 +10225,7 @@ spec:
                               required:
                               - address
                               type: object
+                            minItems: 1
                             type: array
                           upstream:
                             properties:
@@ -10254,6 +10271,13 @@ spec:
                         required:
                         - route
                         type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of url and targets must be set
+                          rule: has(self.url) != has(self.targets)
+                        - message: balancer, protocol, and path are only valid with targets
+                          rule: (!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)
+                        - message: failover targets are not supported with the consistent-hashing algorithm
+                          rule: '!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')'
                       datastores:
                         items:
                           properties:
@@ -11345,6 +11369,7 @@ spec:
                               required:
                               - address
                               type: object
+                            minItems: 1
                             type: array
                           toolsCacheTtlSeconds:
                             minimum: 0
@@ -11394,6 +11419,13 @@ spec:
                         - route
                         - toolsCacheTtlSeconds
                         type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of url and targets must be set
+                          rule: has(self.url) != has(self.targets)
+                        - message: balancer, protocol, and path are only valid with targets
+                          rule: (!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)
+                        - message: failover targets are not supported with the consistent-hashing algorithm
+                          rule: '!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')'
                       datastores:
                         items:
                           properties:
