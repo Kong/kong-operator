@@ -152,18 +152,12 @@ func ensureMappedImageVolumeToKongPluginInstallationForDataPlane(ctx context.Con
 			continue
 		}
 
-		var imagePullSecretName string
-		if kpi.Spec.ImagePullSecretRef != nil {
-			imagePullSecretName = string(kpi.Spec.ImagePullSecretRef.Name)
-		}
-
 		cps = append(cps, customPlugin{
-			Name:                kpi.Name,
-			ConfigMapNN:         types.NamespacedName{},
-			Delivery:            kpi.Spec.Delivery,
-			Reference:           kpi.Spec.Image,
-			ImagePullSecretName: imagePullSecretName,
-			Generation:          kpi.Generation,
+			Name:        kpi.Name,
+			ConfigMapNN: types.NamespacedName{},
+			Delivery:    kpi.Spec.Delivery,
+			Reference:   kpi.Spec.Image,
+			Generation:  kpi.Generation,
 		})
 	}
 
