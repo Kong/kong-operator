@@ -17,6 +17,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	kcfgconsts "github.com/kong/kong-operator/v2/api/common/consts"
@@ -357,15 +358,34 @@ spec:
 		}
 		require.Equal(t, 1, owned, "the client certificate Secret must be controlled by the data plane")
 
-		// The garbage collector deletes the certificate: its finalizer is
-		// released once gw-admin no longer trusts it.
+		// The garbage collector deletes the certificates the data plane
+		// controls: their finalizers are released once gw-admin no longer
+		// trusts them. A reconcile that still sees the deleted data plane may
+		// create its certificate again, under the same name and controlled
+		// by the same UID: the garbage collector deletes that one too.
+		controlled := map[types.UID]bool{certObj.UID: true}
 		require.NoError(t, cl.Delete(ctx, &certObj, client.PropagationPolicy(metav1.DeletePropagationBackground)))
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
-			err := cl.Get(ctx, client.ObjectKeyFromObject(&certObj), &configurationv1alpha1.EventGatewayDataPlaneCertificate{})
-			assert.True(ct, apierrors.IsNotFound(err), "the finalizer of the certificate must be released: %v", err)
+			certs := &configurationv1alpha1.EventGatewayDataPlaneCertificateList{}
+			if !assert.NoError(ct, cl.List(ctx, certs, client.InNamespace(ns.Name))) {
+				return
+			}
+			for i := range certs.Items {
+				c := &certs.Items[i]
+				if !metav1.IsControlledBy(c, deleted) {
+					continue
+				}
+				controlled[c.UID] = true
+				if c.DeletionTimestamp.IsZero() {
+					assert.NoError(ct, client.IgnoreNotFound(cl.Delete(ctx, c, client.PropagationPolicy(metav1.DeletePropagationBackground))))
+				}
+				assert.Failf(ct, "the finalizer of the certificate must be released", "%s (UID %s) still exists", c.Name, c.UID)
+			}
 			g, ok, _ := pod.state(gatewayID(ct, gateway))
 			if assert.True(ct, ok) {
-				assert.NotContains(ct, g.certificates, uuid.MustParse(string(certObj.UID)), "gw-admin must stop trusting the certificate")
+				for uid := range controlled {
+					assert.NotContains(ct, g.certificates, uuid.MustParse(string(uid)), "gw-admin must stop trusting the certificate")
+				}
 				assert.Len(ct, g.certificates, 1, "the certificate of the other data plane is kept")
 			}
 		}, waitTime, tickTime)
