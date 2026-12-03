@@ -3,7 +3,6 @@ package hybridgateway
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"time"
 
 	"github.com/go-logr/logr"
@@ -148,33 +147,17 @@ func (r *HybridGatewayReconciler[t, tPtr]) SetupWithManager(ctx context.Context,
 	ignoreConditionTimestampOnly := builder.WithPredicates(watch.IgnoreConditionTimestampOnlyUpdates())
 
 	// Add watches for owned resources.
-	owned := watch.Owns(obj)
-	for _, o := range owned {
+	for _, o := range watch.Owns(obj) {
 		b = b.Owns(o, ignoreConditionTimestampOnly)
 	}
 
-	// Add watches for other resources.
+	// Add watches for other resources. Generated entities that are not owned,
+	// such as client-certificate KongCertificates, are only watched here.
 	for _, w := range watch.Watches(obj, r.Client, r.referenceGrantVersion) {
-		var opts []builder.WatchesOption
-		// Owned kinds are also watched here to map them through the hybrid-routes annotation.
-		if isOwnedKind(w.Object, owned) {
-			opts = append(opts, ignoreConditionTimestampOnly)
-		}
-		b = b.Watches(w.Object, handler.EnqueueRequestsFromMapFunc(w.MapFunc), opts...)
+		b = b.Watches(w.Object, handler.EnqueueRequestsFromMapFunc(w.MapFunc), ignoreConditionTimestampOnly)
 	}
 
 	return b.Complete(reconcile.AsReconciler[tPtr](r.Client, r))
-}
-
-// isOwnedKind reports whether obj has the same Go type as one of the owned objects.
-func isOwnedKind(obj client.Object, owned []client.Object) bool {
-	objType := reflect.TypeOf(obj)
-	for _, o := range owned {
-		if reflect.TypeOf(o) == objType {
-			return true
-		}
-	}
-	return false
 }
 
 // Reconcile reconciles the state of a custom resource by fetching the object,
