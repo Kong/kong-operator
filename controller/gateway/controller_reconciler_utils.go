@@ -1443,9 +1443,11 @@ func (g *gatewayConditionsAndListenersAwareT) setConflicted() {
 				conflictedCondition.Reason = string(gatewayv1.ListenerReasonProtocolConflict)
 				break
 			}
-			// If two listeners specify the same hostname, they have a hostname conflict, and
-			// the conflicted condition must be updated accordingly.
-			if l.Hostname != nil && l2.Hostname != nil && *l.Hostname == *l2.Hostname {
+			// If two listeners specify the same port and the same hostname, they have a hostname
+			// conflict, and the conflicted condition must be updated accordingly. The protocol is
+			// equal here, since a different protocol on the same port is a protocol conflict above.
+			// Equal hostnames on different ports are distinct listeners.
+			if l.Port == l2.Port && l.Hostname != nil && l2.Hostname != nil && *l.Hostname == *l2.Hostname {
 				conflictedCondition.Status = metav1.ConditionTrue
 				conflictedCondition.Reason = string(gatewayv1.ListenerReasonHostnameConflict)
 				break
