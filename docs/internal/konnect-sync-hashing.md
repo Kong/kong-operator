@@ -45,16 +45,55 @@ Both desired payloads and Konnect representations go through JSON serialization 
 - **Arrays keep their order**: No array is reordered, at any depth. A different order means a different payload or representation:
   - Payloads are built deterministically, so equal desired states produce equal arrays. For example, `GenerateTagsForObject` sorts tags, and `consumerSyncPayload` sorts the resolved consumer group IDs and invalid references.
   - Representations are compared with representations only, and Konnect returns arrays in the same order on PUT and GET (see below).
-- **Volatile representation fields**: When hashing Konnect entity representations, the fields listed in `volatileRepresentationFields` (`created_at`, `updated_at`) are removed from the top-level object only.
+- **Volatile representation fields**: When hashing Konnect entity representations, the fields listed in `volatileRepresentationFields` (`created_at`) are removed from the top-level object only.
   - They are server-managed fields of the entity itself. `TestRepresentationTypesHaveTopLevelTimestampsOnly` checks that no guarded representation type has them below the top level.
   - A nested key with the same name is user data, for example a route header, a plugin `config` field, or a label, and is kept so that a change to it is detected.
   - A field missing from the list costs a PUT whenever the entity is verified with a GET, not a missed change.
+
+### Why `updated_at` Is Hashed
+
+`created_at` does not change after creation, so it carries no drift signal and is removed before hashing.
+`updated_at` is kept, even though it is also server-managed.
+
+Konnect does not return write-only secret fields of AI Gateway entities, neither in the update response nor in a GET.
+Measured against Konnect, these fields are affected:
+
+- `AIGatewayModelProvider`: `config.auth.headers[].value`
+- `AIGatewayCertificate`: `key`
+- `AIGatewayVault` (`conjur`): `config.api_key`
+- `AIGatewayDatastore` (`redis-ce`): `config.password`
+- `AIGatewayAuthStrategy` (`openid-connect`): `config.client_secret`
+
+Event Gateway `sasl_plain` backend cluster authentication has the same write-only `password` property.
+If `updated_at` were removed from the hash, a change to one of these fields in Konnect would be invisible to both the verification GET and the drift check: the GET response would be identical to the recorded update response, and the entity would never be sent again.
+Keeping `updated_at` makes such a change visible, because every write of the entity changes it.
+
+Measured against Konnect, for Kong Gateway, AI Gateway, and Event Gateway entities:
+
+- Every write of an entity changes its `updated_at`. Currently this includes a no-op update.
+- The update response and a following GET return the same `updated_at`, so an entity the operator just wrote stays in sync without another PUT.
+- Writes the operator makes to related entities do not change the `updated_at` of the entity, for example adding or removing a consumer group member (consumer and consumer group), a key-auth credential (consumer), a route or plugin of a service (service), a plugin of a consumer group (consumer group), a target (upstream), or a key in a key set (key set).
+  The same holds for AI Gateway consumer group membership and model writes, and for Event Gateway backend cluster, listener, and virtual cluster writes.
+
+Consequences:
+
+- Any write of the entity outside the operator that changes its `updated_at`, currently including a no-op one, causes one update. This is harmless.
+- A write outside the operator in the same second as an operator write of the same entity is not detected. Kong Gateway and AI Gateway timestamps have a precision of one second; Event Gateway timestamps have microseconds.
+- The rule applies uniformly to all guarded entity types. Plugin configs vary and there is no per-type check that Konnect returns every field, so a uniform rule is safer and simpler.
+
+The hash relies on two properties only: a write that changes the entity changes its `updated_at`, and the update response and a following GET return the same `updated_at`.
+It does not rely on how Konnect handles no-op updates.
+Konnect currently changes only `updated_at` on a no-op update of a Kong Gateway or AI Gateway entity, and does not change the expected config version.
+This is a server-side mitigation, not an API contract, and Konnect may remove it:
+
+- If a no-op update stops changing `updated_at`, a no-op write outside the operator no longer causes an update.
+- If a no-op update starts changing the expected config version, a no-op write outside the operator causes one verification GET, and the operator's own writes are still recognized by reading the version before and after each write.
 
 ### Verified Konnect PUT vs GET Behavior
 
 Empirical PUT vs GET checks against Konnect across all guarded entity types confirm:
 
-- After stripping `created_at` and `updated_at`, PUT and GET responses have identical canonical representations for all guarded entity types. No other field changes between them.
+- After stripping `created_at`, PUT and GET responses have identical canonical representations for all guarded entity types: `updated_at` is the same on both, and no other field changes between them.
 - Konnect normalizes some arrays on write, for example `protocols` sent as `["https","http"]` is stored as `["http","https"]`, and returns the normalized order on both PUT and GET.
   Other arrays, such as `tags` and `paths`, keep the request order on both. Hashes never compare a request with a response, so arrays need no sorting.
 - `KeyAuth.ttl` is a live server-side countdown when set (for example `3600` on PUT, `3598` on GET two seconds later).
@@ -168,7 +207,9 @@ Konnect AI Gateway entities (`aiconfiguration.konghq.com`) skip unchanged period
 - A Kong Gateway control plane, keyed by its ID, read with `GET /v2/control-planes/{id}/expected-config-version`.
 - An AI Gateway, keyed by `sdkops.AIGatewayWriteScope` (`ai-gateways/<id>`), read with `GET /v1/ai-gateways/{id}/expected-config-version`.
 
-A no-op write does not bump either version, and a change does. This was verified against Konnect for both scopes.
+A write that changes an entity changes the version of its scope.
+Konnect currently does not change it for a no-op write, and may not change it for a change of a field that is not sent to data planes, such as `description`.
+The operator relies on neither: it recognizes its own writes by reading the version before and after each write, and the drift check verifies each entity at least once per drift check period, which detects a change that does not change the version.
 The write observer transport reports writes to `/v2/control-planes/{id}` and `/v1/ai-gateways/{id}`, and the paths below them, to the matching scope. The operator's own writes are therefore not mistaken for external changes.
 
 ### Generated Guard

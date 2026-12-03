@@ -169,6 +169,12 @@
 
 ### Fixes
 
+- Konnect: changes made outside the operator to write-only secret fields of
+  AI Gateway entities, such as a model provider auth header value or a
+  certificate key, are now detected and reverted. Representation hashes now
+  include `updated_at`, which every Konnect write changes even when the secret
+  field itself is not returned by a GET.
+  [#6916](https://github.com/Kong/kong-operator/issues/6916)
 - `Gateway` listeners with the same hostname on different ports, such as
   `HTTP` on 80 and `HTTPS` on 443, are no longer reported as
   `Conflicted=True`, `HostnameConflict`, and are now `Accepted=True`. On

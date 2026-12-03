@@ -187,10 +187,18 @@ func decodeJSONValue(v any) (any, error) {
 // guarded representation type has such fields below the top level (see
 // TestRepresentationTypesHaveTopLevelTimestampsOnly).
 //
+// Only created_at is removed. updated_at is kept: Konnect does not return
+// write-only secret fields (for example AIGatewayModelProvider
+// config.auth.headers[].value or AIGatewayCertificate key) in an update
+// response or a GET, so an external change to one of those fields would
+// otherwise be invisible to both the verification GET and the drift check.
+// Every write of an entity changes updated_at, and the update response and a
+// following GET return the same value, so keeping it detects such changes at
+// the cost of one update after any external no-op write.
+//
 // Comparing the PUT and GET responses of every guarded entity type against
 // Konnect showed no other such field. A missing entry costs a PUT whenever the
 // entity is verified with a GET, not a missed change.
 var volatileRepresentationFields = []string{
 	"created_at",
-	"updated_at",
 }
