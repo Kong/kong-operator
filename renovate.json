@@ -341,8 +341,7 @@
       "matchDatasources": ["docker"],
       "matchDepNames": ["/ubi9\\/ubi-minimal/"],
       "matchBaseBranches": ["release/*"],
-      "enabled": true,
-      "minimumReleaseAge": "7 days"
+      "enabled": true
     },
     {
       "description": "On release branches, group every enabled update (Go module patches + golang toolchain/image) into a single PR so govulncheck sees all security fixes together. Must be the last rule so it overrides the family groups above on release branches.",
