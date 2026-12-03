@@ -152,6 +152,7 @@ func (r *Runner) Run(
 			Categories:                 agvConfig.Categories,
 			Validation:                 agvConfig.Validation,
 			MutuallyExclusiveFields:    agvConfig.MutuallyExclusiveFields,
+			SDKUnionDiscriminators:     agvConfig.SDKUnionDiscriminators,
 			References:                 agvConfig.ReferencesConfig(pathToEntityName),
 			Associations:               agvConfig.AssociationsConfig(pathToEntityName),
 			SourceConfig:               agvConfig.SourceConfigs(pathToEntityName),
