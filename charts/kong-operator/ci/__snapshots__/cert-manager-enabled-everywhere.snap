@@ -431,6 +431,7 @@ spec:
                           required:
                           - address
                           type: object
+                        minItems: 1
                         type: array
                       upstream:
                         properties:
@@ -474,6 +475,13 @@ spec:
                         minLength: 1
                         type: string
                     type: object
+                    x-kubernetes-validations:
+                    - message: exactly one of url and targets must be set
+                      rule: has(self.url) != has(self.targets)
+                    - message: balancer, protocol, and path are only valid with targets
+                      rule: (!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)
+                    - message: failover targets are not supported with the consistent-hashing algorithm
+                      rule: '!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')'
                   displayName:
                     maxLength: 256
                     minLength: 1
@@ -756,6 +764,12 @@ spec:
                                 - Disabled
                                 type: string
                             type: object
+                          principalsCache:
+                            properties:
+                              pepper:
+                                maxLength: 253
+                                type: string
+                            type: object
                           realm:
                             maxLength: 253
                             type: string
@@ -781,7 +795,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         maxLength: 256
@@ -1690,6 +1704,12 @@ spec:
                                   type: string
                                 type: array
                             type: object
+                          principalsCache:
+                            properties:
+                              pepper:
+                                maxLength: 253
+                                type: string
+                            type: object
                           proofOfPossessionAuthMethodsValidation:
                             enum:
                             - Enabled
@@ -2541,7 +2561,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         maxLength: 256
@@ -6593,6 +6613,7 @@ spec:
                               required:
                               - address
                               type: object
+                            minItems: 1
                             type: array
                           upstream:
                             properties:
@@ -6638,6 +6659,13 @@ spec:
                         required:
                         - route
                         type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of url and targets must be set
+                          rule: has(self.url) != has(self.targets)
+                        - message: balancer, protocol, and path are only valid with targets
+                          rule: (!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)
+                        - message: failover targets are not supported with the consistent-hashing algorithm
+                          rule: '!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')'
                       datastores:
                         items:
                           properties:
@@ -10182,6 +10210,7 @@ spec:
                               required:
                               - address
                               type: object
+                            minItems: 1
                             type: array
                           upstream:
                             properties:
@@ -10227,6 +10256,13 @@ spec:
                         required:
                         - route
                         type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of url and targets must be set
+                          rule: has(self.url) != has(self.targets)
+                        - message: balancer, protocol, and path are only valid with targets
+                          rule: (!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)
+                        - message: failover targets are not supported with the consistent-hashing algorithm
+                          rule: '!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')'
                       datastores:
                         items:
                           properties:
@@ -11318,6 +11354,7 @@ spec:
                               required:
                               - address
                               type: object
+                            minItems: 1
                             type: array
                           toolsCacheTtlSeconds:
                             minimum: 0
@@ -11367,6 +11404,13 @@ spec:
                         - route
                         - toolsCacheTtlSeconds
                         type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of url and targets must be set
+                          rule: has(self.url) != has(self.targets)
+                        - message: balancer, protocol, and path are only valid with targets
+                          rule: (!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)
+                        - message: failover targets are not supported with the consistent-hashing algorithm
+                          rule: '!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')'
                       datastores:
                         items:
                           properties:
@@ -25014,6 +25058,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 azure:
                                   properties:
                                     apiVersion:
@@ -25178,6 +25225,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 baseten:
                                   properties:
                                     cacheReadCost:
@@ -25330,6 +25380,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 bedrock:
                                   properties:
                                     batchBucketPrefix:
@@ -25508,6 +25561,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 cerebras:
                                   properties:
                                     cacheReadCost:
@@ -25660,6 +25716,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 cohere:
                                   properties:
                                     apiVersion:
@@ -25832,6 +25891,9 @@ spec:
                                       - Disabled
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 dashscope:
                                   properties:
                                     cacheReadCost:
@@ -25989,6 +26051,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 databricks:
                                   properties:
                                     cacheReadCost:
@@ -26147,6 +26212,9 @@ spec:
                                   required:
                                   - workspaceInstanceID
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 deepseek:
                                   properties:
                                     cacheReadCost:
@@ -26299,6 +26367,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 fireworks:
                                   properties:
                                     cacheReadCost:
@@ -26451,6 +26522,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 gemini:
                                   properties:
                                     cacheReadCost:
@@ -26622,6 +26696,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 huggingface:
                                   properties:
                                     cacheReadCost:
@@ -26784,6 +26861,9 @@ spec:
                                       - Disabled
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 kimi:
                                   properties:
                                     cacheReadCost:
@@ -26941,6 +27021,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 llama2:
                                   properties:
                                     cacheReadCost:
@@ -27257,6 +27340,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 mistral:
                                   properties:
                                     cacheReadCost:
@@ -27418,6 +27504,9 @@ spec:
                                   required:
                                   - format
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 ollama:
                                   properties:
                                     cacheReadCost:
@@ -27570,6 +27659,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 openai:
                                   properties:
                                     cacheReadCost:
@@ -27722,6 +27814,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 sagemaker:
                                   properties:
                                     aws:
@@ -27901,6 +27996,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 togetherai:
                                   properties:
                                     cacheReadCost:
@@ -28053,6 +28151,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 type:
                                   enum:
                                   - anthropic
@@ -28089,10 +28190,16 @@ spec:
                                     outputCost:
                                       minimum: 0
                                       type: number
+                                    upstreamBaseURL:
+                                      maxLength: 253
+                                      type: string
                                     upstreamURL:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 vercel:
                                   properties:
                                     cacheReadCost:
@@ -28245,6 +28352,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 vllm:
                                   properties:
                                     cacheReadCost:
@@ -28552,6 +28662,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                               required:
                               - type
                               type: object
@@ -28586,6 +28699,7 @@ spec:
                           - name
                           - provider
                           type: object
+                        maxItems: 64
                         type: array
                     required:
                     - capabilities
@@ -30031,6 +30145,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 azure:
                                   properties:
                                     apiVersion:
@@ -30195,6 +30312,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 baseten:
                                   properties:
                                     cacheReadCost:
@@ -30347,6 +30467,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 bedrock:
                                   properties:
                                     batchBucketPrefix:
@@ -30525,6 +30648,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 cerebras:
                                   properties:
                                     cacheReadCost:
@@ -30677,6 +30803,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 cohere:
                                   properties:
                                     apiVersion:
@@ -30849,6 +30978,9 @@ spec:
                                       - Disabled
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 dashscope:
                                   properties:
                                     cacheReadCost:
@@ -31006,6 +31138,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 databricks:
                                   properties:
                                     cacheReadCost:
@@ -31164,6 +31299,9 @@ spec:
                                   required:
                                   - workspaceInstanceID
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 deepseek:
                                   properties:
                                     cacheReadCost:
@@ -31316,6 +31454,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 fireworks:
                                   properties:
                                     cacheReadCost:
@@ -31468,6 +31609,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 gemini:
                                   properties:
                                     cacheReadCost:
@@ -31639,6 +31783,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 huggingface:
                                   properties:
                                     cacheReadCost:
@@ -31801,6 +31948,9 @@ spec:
                                       - Disabled
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 kimi:
                                   properties:
                                     cacheReadCost:
@@ -31958,6 +32108,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 llama2:
                                   properties:
                                     cacheReadCost:
@@ -32274,6 +32427,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 mistral:
                                   properties:
                                     cacheReadCost:
@@ -32435,6 +32591,9 @@ spec:
                                   required:
                                   - format
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 ollama:
                                   properties:
                                     cacheReadCost:
@@ -32587,6 +32746,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 openai:
                                   properties:
                                     cacheReadCost:
@@ -32739,6 +32901,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 sagemaker:
                                   properties:
                                     aws:
@@ -32918,6 +33083,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 togetherai:
                                   properties:
                                     cacheReadCost:
@@ -33070,6 +33238,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 type:
                                   enum:
                                   - anthropic
@@ -33106,10 +33277,16 @@ spec:
                                     outputCost:
                                       minimum: 0
                                       type: number
+                                    upstreamBaseURL:
+                                      maxLength: 253
+                                      type: string
                                     upstreamURL:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 vercel:
                                   properties:
                                     cacheReadCost:
@@ -33262,6 +33439,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 vllm:
                                   properties:
                                     cacheReadCost:
@@ -33569,6 +33749,9 @@ spec:
                                       maxLength: 253
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                               required:
                               - type
                               type: object
@@ -33603,6 +33786,7 @@ spec:
                           - name
                           - provider
                           type: object
+                        maxItems: 64
                         type: array
                     required:
                     - capabilities
