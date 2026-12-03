@@ -1701,10 +1701,6 @@ func setDataPlaneIngressServicePorts(
 		}
 	}
 
-	if len(listeners) == 0 {
-		return nil
-	}
-
 	if opts.Network.Services == nil {
 		opts.Network.Services = &operatorv1beta1.DataPlaneServices{}
 	}

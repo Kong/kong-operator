@@ -1192,9 +1192,6 @@ func TestSetDataPlaneIngressServicePorts(t *testing.T) {
 		expectedError    error
 	}{
 		{
-			name: "no listeners",
-		},
-		{
 			name: "only valid listeners",
 			listeners: []gwtypes.Listener{
 				{
