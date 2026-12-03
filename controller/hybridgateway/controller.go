@@ -14,7 +14,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"sigs.k8s.io/controller-runtime/pkg/handler"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
@@ -158,7 +157,7 @@ func (r *HybridGatewayReconciler[t, tPtr]) SetupWithManager(ctx context.Context,
 	// Add watches for other resources. Generated entities that are not owned,
 	// such as client-certificate KongCertificates, are only watched here.
 	for _, w := range watch.Watches(obj, r.Client, r.referenceGrantVersion) {
-		b = b.Watches(w.Object, handler.EnqueueRequestsFromMapFunc(w.MapFunc), ignoreConditionTimestampOnly)
+		b = b.Watches(w.Object, w.Handler(r.endpointSlicePriority), ignoreConditionTimestampOnly)
 	}
 
 	return b.Complete(reconcile.AsReconciler[tPtr](r.Client, r))
