@@ -89,6 +89,14 @@
 
 ### Fixes
 
+- `Gateway` listeners with the same hostname on different ports, such as
+  `HTTP` on 80 and `HTTPS` on 443, are no longer reported as
+  `Conflicted=True`, `HostnameConflict`, and are now `Accepted=True`. On
+  hybrid (Konnect) Gateways, routes attached to these listeners are now
+  accepted and programmed in Konnect. Listeners now conflict on hostname only
+  when they also share port and protocol, as the Gateway API specifies.
+  [#6846](https://github.com/Kong/kong-operator/issues/6846)
+  [#7178](https://github.com/Kong/kong-operator/pull/7178)
 - The operator now retries removing the `gateway-operator.konghq.com/wait-for-owner`
   finalizer from DataPlane-owned resources when the object was modified
   concurrently, instead of failing the reconcile with a conflict error.
