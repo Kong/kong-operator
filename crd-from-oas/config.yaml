@@ -396,9 +396,14 @@ apiGroupVersions:
                 # consistent-hashing algorithm.
                 _validations:
                   - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
-                  - '+kubebuilder:validation:XValidation:rule="!has(self.targets) || size(self.targets) > 0",message="targets must not be empty"'
                   - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
                   - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                # An empty targets list must not reach the API; minItems is
+                # only enforced when the field is present, so an omitted
+                # targets (with url set) stays valid.
+                targets:
+                  _validations:
+                    - '+kubebuilder:validation:MinItems=1'
                 # 0 means unlimited, so an explicit 0 must reach the API.
                 maxRequestBodySize:
                   _allowZero: true
@@ -882,9 +887,14 @@ apiGroupVersions:
                   # consistent-hashing algorithm.
                   _validations:
                     - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
-                    - '+kubebuilder:validation:XValidation:rule="!has(self.targets) || size(self.targets) > 0",message="targets must not be empty"'
                     - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
                     - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                  # An empty targets list must not reach the API; minItems is
+                  # only enforced when the field is present, so an omitted
+                  # targets (with url set) stays valid.
+                  targets:
+                    _validations:
+                      - '+kubebuilder:validation:MinItems=1'
                   maxRequestBodySize: *aigwAllowZero
                   caCertificates:
                     _description: *aigwMCPCACertificateDescription
@@ -910,9 +920,14 @@ apiGroupVersions:
                   # Same url/targets rules as the conversion-listener config.
                   _validations:
                     - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
-                    - '+kubebuilder:validation:XValidation:rule="!has(self.targets) || size(self.targets) > 0",message="targets must not be empty"'
                     - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
                     - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                  # An empty targets list must not reach the API; minItems is
+                  # only enforced when the field is present, so an omitted
+                  # targets (with url set) stays valid.
+                  targets:
+                    _validations:
+                      - '+kubebuilder:validation:MinItems=1'
                   maxRequestBodySize: *aigwAllowZero
                   caCertificates:
                     _description: *aigwMCPCACertificateDescription
@@ -926,9 +941,14 @@ apiGroupVersions:
                   # Same url/targets rules as the conversion-listener config.
                   _validations:
                     - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
-                    - '+kubebuilder:validation:XValidation:rule="!has(self.targets) || size(self.targets) > 0",message="targets must not be empty"'
                     - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
                     - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                  # An empty targets list must not reach the API; minItems is
+                  # only enforced when the field is present, so an omitted
+                  # targets (with url set) stays valid.
+                  targets:
+                    _validations:
+                      - '+kubebuilder:validation:MinItems=1'
                   maxRequestBodySize: *aigwAllowZero
                   caCertificates:
                     _description: *aigwMCPCACertificateDescription

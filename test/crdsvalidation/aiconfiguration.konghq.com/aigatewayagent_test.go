@@ -263,6 +263,6 @@ func TestAIGatewayAgent(t *testing.T) {
 			},
 		}}
 		err = cl.Create(t.Context(), rawAgent)
-		require.ErrorContains(t, err, "targets must not be empty")
+		require.ErrorContains(t, err, "should have at least 1 items")
 	})
 }

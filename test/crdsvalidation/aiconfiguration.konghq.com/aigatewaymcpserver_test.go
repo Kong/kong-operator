@@ -445,7 +445,7 @@ func TestAIGatewayMCPServer(t *testing.T) {
 
 		// The typed client drops an empty list (omitempty), so an explicit
 		// empty targets list only reaches the API from a raw object:
-		// exercise the non-empty rule there.
+		// exercise the minItems constraint there.
 		cl, err := client.New(cfg, client.Options{Scheme: scheme})
 		require.NoError(t, err)
 		mcpServer := &unstructured.Unstructured{Object: map[string]any{
@@ -476,7 +476,7 @@ func TestAIGatewayMCPServer(t *testing.T) {
 			},
 		}}
 		err = cl.Create(t.Context(), mcpServer)
-		require.ErrorContains(t, err, "targets must not be empty")
+		require.ErrorContains(t, err, "should have at least 1 items")
 	})
 
 	// Tool names must match ^[A-Za-z0-9._-]+$ and be at most 128 characters

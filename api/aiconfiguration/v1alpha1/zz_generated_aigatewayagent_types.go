@@ -66,7 +66,6 @@ type AIGatewayAgentAPISpec struct {
 	//
 	// +required
 	// +kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"
-	// +kubebuilder:validation:XValidation:rule="!has(self.targets) || size(self.targets) > 0",message="targets must not be empty"
 	// +kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"
 	// +kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != 'consistent-hashing' || !self.targets.exists(t, has(t.failover) && t.failover == 'Enabled')",message="failover targets are not supported with the consistent-hashing algorithm"
 	Config AIGatewayAgentConfig `json:"config,omitzero"`
@@ -232,6 +231,7 @@ type AIGatewayAgentConfig struct {
 	// **Requires a minimum runtime version of `2.4`**.
 	//
 	// +optional
+	// +kubebuilder:validation:MinItems=1
 	Targets []AIGatewayUpstreamTarget `json:"targets,omitempty"`
 	// Configuration applied when proxying to the upstream service, including
 	// authentication.
