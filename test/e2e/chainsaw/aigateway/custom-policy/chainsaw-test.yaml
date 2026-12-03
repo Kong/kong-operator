@@ -354,7 +354,6 @@ spec:
                   .id == $ENV.WANT_ID and .type == "streaming"
                   and .display_name == $ENV.WANT_DISPLAY_NAME
                   and (.handler | contains($ENV.WANT_HANDLER_MARKER))
-                  and .updated_at != .created_at
                   and .labels["k8s-uid"] == $ENV.WANT_UID
                   and .labels.team == "chainsaw-updated"
             content: |

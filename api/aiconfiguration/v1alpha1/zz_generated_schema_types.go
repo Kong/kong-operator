@@ -229,18 +229,16 @@ type AIGatewayAuthStrategyKeyAuth struct {
 	//
 	// +optional
 	Config AIGatewayAuthStrategyKeyAuthConfig `json:"config,omitzero"`
-	// The Token Vault Datastore holding this entity's credential storage: the
-	// directory credentials
-	// are written to, and the encryption keys that seal them.
-	// Required when `token_vault` is set
-	// (on an auth strategy, when its credential manager is enabled), and the
-	// referenced Datastore
-	// must have type `token-vault`. Only one Datastore can be referenced.
+	// The Datastores this auth strategy references.
+	// At most one datastore of each supported type
+	// can be specified (`token-vault` or `redis-ee`).
+	// A `token-vault` Datastore holds the credential
+	// storage and is required when `token_vault` is set.
 	//
 	// **Requires a minimum runtime version of `2.3`**.
 	//
 	// +optional
-	// +kubebuilder:validation:MaxItems=1
+	// +kubebuilder:validation:MaxItems=2
 	Datastores []AIGatewayDatastoreNamespacedRef `json:"datastores,omitempty"`
 	// The display name for this auth strategy instance.
 	//
@@ -325,6 +323,12 @@ type AIGatewayAuthStrategyKeyAuthConfig struct {
 	//
 	// +optional
 	Principals AIGatewayAuthStrategyKeyAuthConfigPrincipals `json:"principals,omitzero"`
+	// Shared Redis cache for Kong Identity principal lookups.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	PrincipalsCache AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache `json:"principalsCache,omitzero"`
 	// When authentication fails the plugin sends `WWW-Authenticate` header with
 	// `realm` attribute value.
 	//
@@ -378,6 +382,20 @@ type AIGatewayAuthStrategyKeyAuthConfigPrincipals struct {
 	ErrorOnMiss string `json:"errorOnMiss,omitzero"`
 }
 
+// AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache Shared Redis cache for Kong
+// Identity principal lookups.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache struct {
+	// The secret key for the HMAC-SHA256 that names the entries in the shared
+	// principal cache.
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Pepper string `json:"pepper,omitzero"`
+}
+
 // AIGatewayAuthStrategyOpenIDConnect Configuration for an auth strategy.
 type AIGatewayAuthStrategyOpenIDConnect struct {
 	// Configuration for the OpenID Connect auth strategy.
@@ -385,18 +403,16 @@ type AIGatewayAuthStrategyOpenIDConnect struct {
 	//
 	// +optional
 	Config AIGatewayAuthStrategyOpenIDConnectConfig `json:"config,omitzero"`
-	// The Token Vault Datastore holding this entity's credential storage: the
-	// directory credentials
-	// are written to, and the encryption keys that seal them.
-	// Required when `token_vault` is set
-	// (on an auth strategy, when its credential manager is enabled), and the
-	// referenced Datastore
-	// must have type `token-vault`. Only one Datastore can be referenced.
+	// The Datastores this auth strategy references.
+	// At most one datastore of each supported type
+	// can be specified (`token-vault` or `redis-ee`).
+	// A `token-vault` Datastore holds the credential
+	// storage and is required when `token_vault` is set.
 	//
 	// **Requires a minimum runtime version of `2.3`**.
 	//
 	// +optional
-	// +kubebuilder:validation:MaxItems=1
+	// +kubebuilder:validation:MaxItems=2
 	Datastores []AIGatewayDatastoreNamespacedRef `json:"datastores,omitempty"`
 	// The display name for this auth strategy instance.
 	//
@@ -1186,6 +1202,12 @@ type AIGatewayAuthStrategyOpenIDConnectConfig struct {
 	//
 	// +optional
 	Principals AIGatewayAuthStrategyOpenIDConnectConfigPrincipals `json:"principals,omitzero"`
+	// Shared Redis cache for Kong Identity principal lookups.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	PrincipalsCache AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache `json:"principalsCache,omitzero"`
 	// If set to true, only the auth_methods that are compatible with Proof of
 	// Possession (PoP) can be configured when PoP is enabled.
 	// If set to false, all auth_methods will be configurable and PoP checks will
@@ -2316,6 +2338,20 @@ type AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsJit struct {
 	//
 	// +optional
 	Claims []string `json:"claims,omitempty"`
+}
+
+// AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache Shared Redis cache
+// for Kong Identity principal lookups.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache struct {
+	// The secret key for the HMAC-SHA256 that names the entries in the shared
+	// principal cache.
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Pepper string `json:"pepper,omitzero"`
 }
 
 // AIGatewayAuthStrategyOpenIDConnectConfigProtectedResourceMetadata When
@@ -3593,6 +3629,9 @@ type AIGatewayMCPServerConversionListener struct {
 	// server.
 	//
 	// +required
+	// +kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"
+	// +kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"
+	// +kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != 'consistent-hashing' || !self.targets.exists(t, has(t.failover) && t.failover == 'Enabled')",message="failover targets are not supported with the consistent-hashing algorithm"
 	Config AIGatewayMCPServerConversionListenerConfig `json:"config,omitzero"`
 	// The Token Vault Datastore holding this entity's credential storage: the
 	// directory credentials
@@ -3787,6 +3826,7 @@ type AIGatewayMCPServerConversionListenerConfig struct {
 	// **Requires a minimum runtime version of `2.4`**.
 	//
 	// +optional
+	// +kubebuilder:validation:MinItems=1
 	Targets []AIGatewayUpstreamTarget `json:"targets,omitempty"`
 	// Configuration applied when proxying to the upstream service, including
 	// authentication.
@@ -5169,6 +5209,9 @@ type AIGatewayMCPServerPassthroughListener struct {
 	// Routing, logging, and server configuration for the MCP Server.
 	//
 	// +required
+	// +kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"
+	// +kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"
+	// +kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != 'consistent-hashing' || !self.targets.exists(t, has(t.failover) && t.failover == 'Enabled')",message="failover targets are not supported with the consistent-hashing algorithm"
 	Config AIGatewayMCPServerWithUpstreamConfig `json:"config,omitzero"`
 	// The Token Vault Datastore holding this entity's credential storage: the
 	// directory credentials
@@ -5770,6 +5813,9 @@ type AIGatewayMCPServerUpstreamServer struct {
 	// Routing, logging, and server configuration for the MCP Server.
 	//
 	// +required
+	// +kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"
+	// +kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"
+	// +kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != 'consistent-hashing' || !self.targets.exists(t, has(t.failover) && t.failover == 'Enabled')",message="failover targets are not supported with the consistent-hashing algorithm"
 	Config AIGatewayMCPServerUpstreamServerConfig `json:"config,omitzero"`
 	// The Token Vault Datastore holding this entity's credential storage: the
 	// directory credentials
@@ -5944,6 +5990,7 @@ type AIGatewayMCPServerUpstreamServerConfig struct {
 	// **Requires a minimum runtime version of `2.4`**.
 	//
 	// +optional
+	// +kubebuilder:validation:MinItems=1
 	Targets []AIGatewayUpstreamTarget `json:"targets,omitempty"`
 	// The time-to-live (TTL) for the upstream tools cache in seconds.
 	// Set to `0` to refresh on
@@ -6647,6 +6694,7 @@ type AIGatewayMCPServerWithUpstreamConfig struct {
 	// **Requires a minimum runtime version of `2.4`**.
 	//
 	// +optional
+	// +kubebuilder:validation:MinItems=1
 	Targets []AIGatewayUpstreamTarget `json:"targets,omitempty"`
 	// Configuration applied when proxying to the upstream service, including
 	// authentication.
@@ -7258,6 +7306,7 @@ type AIGatewayModelAPI struct {
 	// One or more backend models that this model entry routes to.
 	//
 	// +required
+	// +kubebuilder:validation:MaxItems=64
 	Targets []AIGatewayTarget `json:"targets,omitempty"`
 }
 
@@ -9458,6 +9507,7 @@ type AIGatewayModelModel struct {
 	// One or more backend models that this model entry routes to.
 	//
 	// +required
+	// +kubebuilder:validation:MaxItems=64
 	Targets []AIGatewayTarget `json:"targets,omitempty"`
 }
 
@@ -14389,6 +14439,8 @@ func (s *AIGatewayTarget) UnmarshalJSON(data []byte) error {
 }
 
 // AIGatewayTargetAnthropicConfig Anthropic-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetAnthropicConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -14507,6 +14559,8 @@ type AIGatewayTargetAnthropicConfig struct {
 }
 
 // AIGatewayTargetAzureConfig Azure-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetAzureConfig struct {
 	// The Azure OpenAI API version to use.
 	//
@@ -14656,6 +14710,8 @@ type AIGatewayTargetAzureConfig struct {
 // or use passthrough format.
 //
 // **Requires a minimum runtime version of `2.3`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetBasetenConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -14769,6 +14825,8 @@ type AIGatewayTargetBasetenConfig struct {
 }
 
 // AIGatewayTargetBedrockConfig AWS Bedrock-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetBedrockConfig struct {
 	// S3 bucket prefix for batch inference jobs.
 	//
@@ -14934,6 +14992,8 @@ type AIGatewayTargetBedrockConfig struct {
 }
 
 // AIGatewayTargetCerebrasConfig Cerebras-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetCerebrasConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -15047,6 +15107,8 @@ type AIGatewayTargetCerebrasConfig struct {
 }
 
 // AIGatewayTargetCohereConfig Cohere-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetCohereConfig struct {
 	// Cohere API version. `v1` uses the legacy `/v1/chat` endpoint; `v2` (default)
 	// uses `/v2/chat` and supports tool calling.
@@ -15787,6 +15849,8 @@ func (u *AIGatewayTargetConfig) UnmarshalJSON(data []byte) error {
 
 // AIGatewayTargetDashscopeConfig Alibaba DashScope-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetDashscopeConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -15906,6 +15970,8 @@ type AIGatewayTargetDashscopeConfig struct {
 
 // AIGatewayTargetDatabricksConfig Databricks-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetDatabricksConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16025,6 +16091,8 @@ type AIGatewayTargetDatabricksConfig struct {
 }
 
 // AIGatewayTargetDeepseekConfig Deepseek-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetDeepseekConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16154,6 +16222,8 @@ type AIGatewayTargetDeepseekConfig struct {
 // `max_tokens` truncation behavior, are returned as produced by Fireworks.
 //
 // **Requires a minimum runtime version of `2.4`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetFireworksConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16267,6 +16337,8 @@ type AIGatewayTargetFireworksConfig struct {
 }
 
 // AIGatewayTargetGeminiConfig Google Gemini-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetGeminiConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16385,6 +16457,8 @@ type AIGatewayTargetGeminiConfig struct {
 
 // AIGatewayTargetHuggingfaceConfig Hugging Face-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetHuggingfaceConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16509,6 +16583,8 @@ type AIGatewayTargetHuggingfaceConfig struct {
 
 // AIGatewayTargetKimiConfig Kimi (Moonshot AI)-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetKimiConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16774,6 +16850,8 @@ type AIGatewayTargetLlama2Config struct {
 // target (or the `vllm` provider); the `llama2` provider is deprecated.
 //
 // **Requires a minimum runtime version of `2.4`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetMetaConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16887,6 +16965,8 @@ type AIGatewayTargetMetaConfig struct {
 }
 
 // AIGatewayTargetMistralConfig Mistral-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetMistralConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17007,6 +17087,8 @@ type AIGatewayTargetMistralConfig struct {
 }
 
 // AIGatewayTargetOllamaConfig Ollama-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetOllamaConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17120,6 +17202,8 @@ type AIGatewayTargetOllamaConfig struct {
 }
 
 // AIGatewayTargetOpenaiConfig Openai-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetOpenaiConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17234,6 +17318,8 @@ type AIGatewayTargetOpenaiConfig struct {
 
 // AIGatewayTargetSagemakerConfig AWS SageMaker-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetSagemakerConfig struct {
 	//
 	//
@@ -17411,6 +17497,8 @@ type AIGatewayTargetSagemakerConfigTarget struct {
 // Override the base URL with `upstream_url`.
 //
 // **Requires a minimum runtime version of `2.4`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetTogetheraiConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17526,6 +17614,8 @@ type AIGatewayTargetTogetheraiConfig struct {
 // AIGatewayTargetTypesafeConfig Typesafe-specific configuration for a model.
 //
 // **Requires a minimum runtime version of `2.2`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetTypesafeConfig struct {
 	// Cost per 1M input tokens for billing and cost tracking.
 	//
@@ -17537,6 +17627,15 @@ type AIGatewayTargetTypesafeConfig struct {
 	// +optional
 	// +kubebuilder:validation:Minimum=0
 	OutputCost float64 `json:"outputCost,omitzero"`
+	// Base URL used instead of the default Typesafe endpoint.
+	// The gateway appends the forwarded request path to this base URL.
+	// Mutually exclusive with `upstream_url`.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	UpstreamBaseURL string `json:"upstreamBaseURL,omitzero"`
 	// The upstream URL for the model endpoint.
 	//
 	// +optional
@@ -17546,6 +17645,8 @@ type AIGatewayTargetTypesafeConfig struct {
 
 // AIGatewayTargetVercelConfig Vercel AI Gateway-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetVercelConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17773,6 +17874,8 @@ type AIGatewayTargetVllmConfig struct {
 }
 
 // AIGatewayTargetXaiConfig Xai-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetXaiConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
