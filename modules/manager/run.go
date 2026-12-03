@@ -266,6 +266,7 @@ func DefaultConfig() Config {
 		GWAdminCATTL:                        consts.GWAdminCATTL,
 		GWAdminCertTTL:                      consts.GWAdminLeafTTL,
 		ReadYourOwnWritesConsistencyEnabled: true,
+		HybridEndpointSlicePriorityEnabled:  true,
 	}
 }
 
