@@ -103,6 +103,11 @@
 
 ### Added
 
+- The listeners of the `ListenerSet`s attached to a `Gateway` now get a DataPlane
+  port and an ingress Service port, after the Gateway's own listeners. They use
+  the same Kong port rules, and a listener that collides with a Gateway listener
+  is refused with `Accepted=False` instead of serving the wrong traffic.
+  [#6910](https://github.com/Kong/kong-operator/pull/6910)
 - Added the `condition` field to `KongPlugin` and `KongClusterPlugin`. It sets the
   plugin's `condition`, an expression Kong Gateway evaluates for each request
   right before the plugin's `access` phase, skipping the plugin when it is false.
