@@ -36,6 +36,10 @@ func (r *Reconciler) listAttachedListenerSets(ctx context.Context, gw *gwtypes.G
 	attached := make([]gatewayv1.ListenerSet, 0, len(list.Items))
 	for i := range list.Items {
 		ls := &list.Items[i]
+		// A terminating set keeps its listeners in the list but no longer renders ports.
+		if !ls.DeletionTimestamp.IsZero() {
+			continue
+		}
 		if !gatewayapipkg.ListenerSetTargetsGateway(ls, gw) {
 			continue
 		}

@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -116,6 +117,37 @@ func TestListAttachedListenerSets(t *testing.T) {
 			assert.ElementsMatch(t, tc.want, listenerSetNames(got))
 		})
 	}
+}
+
+func TestListAttachedListenerSets_TerminatingSetIsSkipped(t *testing.T) {
+	dying := attachTestListenerSet("infra", "dying", "gw")
+	dying.DeletionTimestamp = new(metav1.NewTime(time.Now()))
+	dying.Finalizers = []string{"test/finalizer"}
+
+	gw := &gwtypes.Gateway{
+		Namespace: "infra",
+		Name:      "gw",
+		Spec: gatewayv1.GatewaySpec{
+			AllowedListeners: &gatewayv1.AllowedListeners{
+				Namespaces: &gatewayv1.ListenerNamespaces{From: new(gatewayv1.NamespacesFromSame)},
+			},
+		},
+	}
+	r := &Reconciler{
+		Client: fakectrlruntimeclient.NewClientBuilder().
+			WithScheme(managerscheme.Get()).
+			WithObjects([]controllerruntimeclient.Object{
+				attachTestNamespace("infra", nil),
+				attachTestListenerSet("infra", "live", "gw"),
+				dying,
+			}...).
+			Build(),
+		listenerSetInstalled: true,
+	}
+
+	got, err := r.listAttachedListenerSets(t.Context(), gw)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{"live"}, listenerSetNames(got))
 }
 
 func TestListAttachedListenerSets_NamespaceNotFound(t *testing.T) {
