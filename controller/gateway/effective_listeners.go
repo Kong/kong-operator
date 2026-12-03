@@ -74,8 +74,9 @@ func (l effectiveListener) rendersPorts() bool {
 //   - stream listeners that win their listener-port mapping contend for the same
 //     Kong port, and listeners on non-holder ports are refused with PortUnavailable
 //     (see reserveKongPorts);
-//   - ListenerSet listeners that conflict with an accepted listener of an earlier
-//     object are refused (see crossObjectConflictReason).
+//   - ListenerSet listeners that conflict with a listener of an earlier object that
+//     still renders ports are refused (see crossObjectConflictReason). A refused
+//     Gateway listener keeps its port, so it blocks the sets that collide with it;
 //
 // kongPortsInUse maps listener ports to the Kong ports that the current DataPlane uses.
 // The function is pure and deterministic: the result does not depend on the order of sets.
@@ -133,8 +134,9 @@ func buildEffectiveListeners(
 	}
 
 	// Reserve first so refused listeners cannot block later objects. A cross-object
-	// conflict already has an earlier accepted listener on the same port, so it
-	// cannot change the holder chosen by the reservation.
+	// conflict already has an earlier listener that renders ports on the same port,
+	// so it cannot change the holder chosen by the reservation. A refused Gateway
+	// listener still renders them, so it blocks the sets that collide with it.
 	reserveKongPorts(out, kongPortsInUse)
 	for i := len(gw.Spec.Listeners); i < len(out); i++ {
 		entry := &out[i]
@@ -142,7 +144,7 @@ func buildEffectiveListeners(
 			continue
 		}
 		for _, prev := range out[:i] {
-			if prev.Origin == entry.Origin || !prev.Accepted {
+			if prev.Origin == entry.Origin || !prev.rendersPorts() {
 				continue
 			}
 			if reason, ok := crossObjectConflictReason(entry.Listener, prev.Listener); ok {

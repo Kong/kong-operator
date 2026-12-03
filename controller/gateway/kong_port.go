@@ -20,24 +20,22 @@ var kongStreamPortReservationMessage = func() string {
 	maxPort := kongOwnPortRemapStart - 1
 	ports := make([]int, 0, len(defaults))
 	for _, port := range defaults {
-		maxPort = max(maxPort, kongOwnPortRemapStart+port.StreamPortOffset)
+		maxPort = max(maxPort, kongStreamPort(port.Port))
 		ports = append(ports, port.Port)
 	}
 	slices.Sort(ports)
 
 	message := fmt.Sprintf("Ports %d-%d are reserved for listener ports below %d",
 		consts.DataPlaneReservedKongPortMin, maxPort, privilegedPortLimit)
-	if len(ports) > 0 {
-		labels := make([]string, 0, len(ports))
-		for _, port := range ports {
-			labels = append(labels, strconv.Itoa(port))
-		}
-		if last := len(labels) - 1; last > 0 {
-			labels[last-1] += " and " + labels[last]
-			labels = labels[:last]
-		}
-		message += " and for ports " + strings.Join(labels, ", ")
+	labels := make([]string, 0, len(ports))
+	for _, port := range ports {
+		labels = append(labels, strconv.Itoa(port))
 	}
+	if last := len(labels) - 1; last > 0 {
+		labels[last-1] += " and " + labels[last]
+		labels = labels[:last]
+	}
+	message += " and for ports " + strings.Join(labels, ", ")
 	return message + ": choose another port."
 }()
 

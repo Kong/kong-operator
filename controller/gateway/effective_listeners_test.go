@@ -177,7 +177,7 @@ func TestBuildEffectiveListeners_SetListenerWithUnsupportedProtocol(t *testing.T
 	assert.False(t, l.rendersPorts())
 }
 
-func TestBuildEffectiveListeners_NotAcceptedGatewayListenerDoesNotBlockSets(t *testing.T) {
+func TestBuildEffectiveListeners_ConflictedGatewayListenerBlocksSets(t *testing.T) {
 	gw := gatewayWithListeners(
 		gwListener("https", gatewayv1.HTTPSProtocolType, 443, "x.example.com"),
 		gwListener("tcp-443", gatewayv1.TCPProtocolType, 443),
@@ -191,10 +191,13 @@ func TestBuildEffectiveListeners_NotAcceptedGatewayListenerDoesNotBlockSets(t *t
 		l := findEffectiveListener(t, got, listenerOrigin{}, name)
 		assert.False(t, l.Accepted, name)
 		assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, l.Reason, name)
+		// A refused Gateway listener keeps its port, so it blocks the sets on it.
+		assert.True(t, l.rendersPorts(), name)
 	}
 	s := findEffectiveListener(t, got, setOrigin("ns", "s"), "https")
-	assert.True(t, s.Accepted)
-	assert.Empty(t, s.Reason)
+	assert.False(t, s.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonHostnameConflict, s.Reason)
+	assert.False(t, s.rendersPorts())
 }
 
 func TestBuildEffectiveListeners_KongPortReservation(t *testing.T) {
@@ -318,6 +321,30 @@ func TestBuildEffectiveListeners_OnlyWinningStreamMappingsReserveKongPorts(t *te
 	require.NoError(t, setDataPlaneOptionsForListeners(opts, got, nil, ipfamily.IPv4))
 	portMaps, _ := proxyEnv(t, opts, "KONG_PORT_MAPS")
 	assert.Equal(t, "80:8000,16464:16464", portMaps)
+}
+
+func TestBuildEffectiveListeners_SetListenerOnConflictedGatewayPortIsRefused(t *testing.T) {
+	gw := gatewayWithListeners(
+		gwListener("http", gatewayv1.HTTPProtocolType, 80),
+		gwListener("tcp", gatewayv1.TCPProtocolType, 80),
+	)
+	sets := []gatewayv1.ListenerSet{
+		listenerSet("ns", "s", effectiveListenersT0, setEntry("tcp", gatewayv1.TCPProtocolType, 80)),
+	}
+	got := buildEffectiveListeners(gw, sets, nil)
+
+	// The refused Gateway listeners keep port 80, so the set listener cannot render it.
+	s := findEffectiveListener(t, got, setOrigin("ns", "s"), "tcp")
+	assert.False(t, s.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, s.Reason)
+	assert.False(t, s.rendersPorts())
+
+	opts := newProxyOnlyDataPlaneOptions()
+	require.NoError(t, setDataPlaneOptionsForListeners(opts, got, nil, ipfamily.IPv4))
+	portMaps, _ := proxyEnv(t, opts, "KONG_PORT_MAPS")
+	assert.Equal(t, "80:8000", portMaps)
+	_, ok := proxyEnv(t, opts, "KONG_STREAM_LISTEN")
+	assert.False(t, ok)
 }
 
 func TestBuildEffectiveListeners_PortUnavailableDoesNotBlockLaterSets(t *testing.T) {
