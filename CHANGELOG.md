@@ -75,6 +75,11 @@
 
 ### Breaking changes
 
+- `AIGatewayModel` `spec.apiSpec.api.targets` and `spec.apiSpec.model.targets`
+  hold at most 64 entries, which keeps the CRD's CEL validation within the
+  Kubernetes cost budget. Split a model with more targets into several models
+  before upgrading.
+  [#6861](https://github.com/Kong/kong-operator/pull/6861)
 - `PortalIdentityProviderRequest` `spec.apiSpec.config.oidc.clientSecret` is
   now required and is an object, not a string. Change
   `clientSecret: <secret>` to `clientSecret: {type: inline, value: <secret>}`,
@@ -114,6 +119,14 @@
   accepts both kinds in `spec.from`. A child policy's `parentPolicyRef` naming
   a parent of another namespace is matched by namespace and name.
   [#6746](https://github.com/Kong/kong-operator/pull/6746)
+- `AIGatewayAgent`s and `AIGatewayMCPServer`s can address their upstream with
+  `targets` (load-balanced upstream addresses) instead of `url`, on both
+  Konnect and on-prem gateways. With `targets`, the `balancer` (including
+  consistent hashing), `protocol` and `path` fields are also available, and
+  exactly one of `url` and `targets` must be set. Failover targets are not
+  supported with the `consistent-hashing` balancer. Requires AI Gateway 2.4
+  or later.
+  [#6869](https://github.com/Kong/kong-operator/pull/6869)
 
 ### Changed
 
@@ -151,6 +164,22 @@
 
 ### Fixes
 
+- `Gateway` listeners with the same hostname on different ports, such as
+  `HTTP` on 80 and `HTTPS` on 443, are no longer reported as
+  `Conflicted=True`, `HostnameConflict`, and are now `Accepted=True`. On
+  hybrid (Konnect) Gateways, routes attached to these listeners are now
+  accepted and programmed in Konnect. Listeners now conflict on hostname only
+  when they also share port and protocol, as the Gateway API specifies.
+  [#6846](https://github.com/Kong/kong-operator/issues/6846)
+- Hybrid Gateway route controllers no longer reconcile all routes after each
+  periodic Konnect sync. They now ignore updates of generated Kong entities
+  in which only the `lastTransitionTime` of a condition changed.
+  [#6885](https://github.com/Kong/kong-operator/pull/6885)
+- `AIGatewayModel` refuses a target that sets both `upstreamURL` and
+  `upstreamBaseURL`, which are mutually exclusive, instead of failing when it
+  is sent to Konnect. `llama2` and `vllm` targets, which require `upstreamURL`
+  and ignore `upstreamBaseURL`, are unaffected.
+  [#6861](https://github.com/Kong/kong-operator/pull/6861)
 - Event Gateway CRDs refuse the lists Konnect and gw-admin refuse: an empty
   list where an item is required (e.g. `bootstrapServers: []` or ACL
   `rules: []`), more items than allowed, and items outside the enum, pattern
@@ -213,6 +242,13 @@
   `AIGatewayMCPServer` and `AIGatewayModel` is now sent to Konnect and on-prem
   AI Gateways. Before, the operator dropped it, and the 8 MiB default applied.
   [#6788](https://github.com/Kong/kong-operator/pull/6788)
+- Reconciles no longer fail with `expected objects with types from the same
+  schema` when a CRD the operator manages changes while it compares an object
+  with its desired state, for example at startup or during a CRD upgrade. This
+  affected the `DataPlane` `Deployment`, `Service` and status, hybrid gateway
+  Kong entities, gw-admin, MCP servers, and the status of `OnPremEventGateway`s
+  and `OnPremAIGateway`s.
+  [#6895](https://github.com/Kong/kong-operator/pull/6895)
 
 ## [v2.4.0]
 
