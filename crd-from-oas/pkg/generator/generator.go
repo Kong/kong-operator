@@ -5430,7 +5430,13 @@ type GoPathSegment struct {
 type TemplateRefItemExtraField struct {
 	// GoName is the ref struct field name, e.g. "Purpose".
 	GoName string
-	// PayloadKey is the SDK payload key of the item property, e.g. "purpose".
+	// PayloadKey is the SDK payload key of the item property, e.g. "purpose":
+	// the raw OAS property name, which is the SDK json tag. It is not derived
+	// through sdkJSONKey like the other payload keys: those match keys already
+	// renamed camelCase->snake_case by the generated renameKeysToSDKExcept,
+	// while the injected item map is built after that rename and decoded into
+	// the SDK request as is, so a non-snake_case OAS name (e.g. "maxTokens")
+	// must be kept verbatim.
 	PayloadKey string
 	// Pointer is true when the ref struct field is a pointer: it is copied
 	// when non-nil, dereferenced.
