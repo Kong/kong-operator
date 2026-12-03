@@ -645,7 +645,7 @@ jobs:
       # per report named "<asset_prefix>-<kind>" — the same artifact contract sca uses, and what
       # the attest job turns into referrers on the image.
       - name: Scan the image
-        uses: Kong/public-shared-actions/security-actions/scan-docker-image@a92df3beb1e69e27d86be56346488f15fecaf0de # scan-docker-image@6.1.1
+        uses: Kong/public-shared-actions/security-actions/scan-docker-image@af5caba688c59709a23ab34a9346618e6413557e # scan-docker-image@6.1.1
         with:
           asset_prefix: image-linux-${{ matrix.arch }}${{ env.TAG_SUFFIX }}
           image: ${{ env.IMAGE }}
