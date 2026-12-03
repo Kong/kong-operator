@@ -158,6 +158,10 @@
   accepted and programmed in Konnect. Listeners now conflict on hostname only
   when they also share port and protocol, as the Gateway API specifies.
   [#6846](https://github.com/Kong/kong-operator/issues/6846)
+- Hybrid Gateway route controllers no longer reconcile all routes after each
+  periodic Konnect sync. They now ignore updates of generated Kong entities
+  in which only the `lastTransitionTime` of a condition changed.
+  [#6885](https://github.com/Kong/kong-operator/pull/6885)
 - Event Gateway CRDs refuse the lists Konnect and gw-admin refuse: an empty
   list where an item is required (e.g. `bootstrapServers: []` or ACL
   `rules: []`), more items than allowed, and items outside the enum, pattern
