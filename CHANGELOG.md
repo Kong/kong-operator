@@ -161,6 +161,11 @@
   `--konnect-sync-hash-key-secret`, created on first start, and can be rotated
   without a PUT of every entity by moving it to the `previousKey` data key.
   [#6833](https://github.com/Kong/kong-operator/pull/6833)
+- Konnect: `KongVault` now uses the control plane config version tracker and
+  persists sync state in `status.sync`, skipping periodic PUT requests for
+  unchanged vaults and verifying them with a GET across restarts or leader
+  changes.
+  [#6828](https://github.com/Kong/kong-operator/pull/6828)
 
 ### Fixes
 

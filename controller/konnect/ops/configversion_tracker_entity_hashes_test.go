@@ -18,7 +18,7 @@ import (
 )
 
 // TestEntitySyncHashesPerType pins the canonical payload and representation
-// SHA-256 golden hashes for every guarded Kong Gateway entity type (17 entity
+// SHA-256 golden hashes for every guarded Kong Gateway entity type (18 entity
 // types, including both JSON and expression Route variants), and the keyed
 // HMAC-SHA256 golden hashes of the secret-bearing ones.
 //
@@ -410,6 +410,37 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 			},
 			expectedPayloadHash: "sha256:e006d6f5c8b16f9dfd27b58974ae03833b4c97d0b8f290dcd20951712ea64f11",
 			expectedReprHash:    "sha256:7f14624f880414001f10dd7816d37ef4db75ab4a667e0cf7e07b9ed786263395",
+		},
+		{
+			name:   "vault",
+			entity: &configurationv1alpha1.KongVault{},
+			payload: func(marker string) any {
+				return sdkkonnectops.UpsertVaultRequest{
+					ControlPlaneID: controlPlaneID,
+					VaultID:        entityID,
+					Vault: sdkkonnectcomp.Vault{
+						Name:        "konnect",
+						Prefix:      "vault-prefix",
+						Description: new("vault-" + marker),
+						Config:      map[string]any{"config_store_id": parentID, "marker": marker},
+						Tags:        tags,
+					},
+				}
+			},
+			repr: func(marker string) any {
+				return &sdkkonnectcomp.Vault{
+					ID:          new(entityID),
+					Name:        "konnect",
+					Prefix:      "vault-prefix",
+					Description: new("vault-" + marker),
+					Config:      map[string]any{"config_store_id": parentID, "marker": marker},
+					Tags:        tags,
+					CreatedAt:   new(int64(1700000000)),
+					UpdatedAt:   new(int64(1700000100)),
+				}
+			},
+			expectedPayloadHash: "sha256:5e59726add805459e35487dee17f7f16bb3f2e2989a12ffcca640c979124cce9",
+			expectedReprHash:    "sha256:05249246b68a9b5a55c5b08b0871c8c32da2debd40785d7e65aae8e35c40dfd9",
 		},
 		{
 			name:   "ca-certificate",
@@ -1071,6 +1102,7 @@ var guardedRepresentationTypes = []any{
 	sdkkonnectcomp.Sni{},
 	sdkkonnectcomp.Target{},
 	sdkkonnectcomp.Upstream{},
+	sdkkonnectcomp.Vault{},
 	// AI Gateway entities guarded through ops.skipUnchangedUpdates.
 	sdkkonnectcomp.AIGatewayAgent{},
 	sdkkonnectcomp.AIGatewayAuthStrategy{},
