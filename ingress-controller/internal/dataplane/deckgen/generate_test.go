@@ -95,16 +95,16 @@ func TestToDeckContent(t *testing.T) {
 // stateWithManyPlugins returns a KongState with plugins attached to services, routes and globally.
 func stateWithManyPlugins() *kongstate.KongState {
 	plugin := func(name string) kong.Plugin {
-		return kong.Plugin{Name: kong.String(name)}
+		return kong.Plugin{Name: new(name)}
 	}
 	state := &kongstate.KongState{}
 	for i := range 5 {
 		state.Services = append(state.Services, kongstate.Service{
-			Name:    kong.String(fmt.Sprintf("svc-%d", i)),
+			Name:    new(fmt.Sprintf("svc-%d", i)),
 			Plugins: []kong.Plugin{plugin("plugin-a"), plugin("plugin-b")},
 			Routes: []kongstate.Route{
 				{
-					Name:    kong.String(fmt.Sprintf("route-%d", i)),
+					Name:    new(fmt.Sprintf("route-%d", i)),
 					Plugins: []kong.Plugin{plugin("plugin-c")},
 				},
 			},

@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kong/go-kong/kong"
 	"github.com/stretchr/testify/require"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/adminapi"
@@ -37,7 +36,7 @@ func TestKongClient_Update_UnresponsiveGateway(t *testing.T) {
 	// A plugin requires fetching its schema from the gateway's Admin API to fill in its defaults.
 	configBuilder.kongState = &kongstate.KongState{
 		Plugins: []kongstate.Plugin{
-			{Name: kong.String("key-auth")},
+			{Name: new("key-auth")},
 		},
 	}
 	updateStrategyResolver := mocks.NewUpdateStrategyResolver()
