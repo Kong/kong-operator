@@ -258,6 +258,7 @@
   Generating the configuration, translating `KongCustomEntity`s and fetching the
   last valid configuration from the gateways are also bounded, for each gateway,
   by `spec.dataplaneSync.timeout`.
+  [#6930](https://github.com/Kong/kong-operator/pull/6930)
 
 ## [v2.4.0]
 
