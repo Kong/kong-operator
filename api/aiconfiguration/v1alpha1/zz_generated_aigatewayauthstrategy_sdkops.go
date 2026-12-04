@@ -74,6 +74,47 @@ var AIGatewayAuthStrategySDKOpsBoolFields = []AIGatewayAuthStrategySDKOpsBoolFie
 		},
 	},
 	{
+		Label: "key-auth.config.principals_cache.redis.cloud_authentication.aws_is_serverless",
+		Path: []string{
+			"key-auth",
+			"config",
+			"principals_cache",
+			"redis",
+			"cloud_authentication",
+			"aws_is_serverless",
+		},
+	},
+	{
+		Label: "key-auth.config.principals_cache.redis.connection_is_proxied",
+		Path: []string{
+			"key-auth",
+			"config",
+			"principals_cache",
+			"redis",
+			"connection_is_proxied",
+		},
+	},
+	{
+		Label: "key-auth.config.principals_cache.redis.ssl",
+		Path: []string{
+			"key-auth",
+			"config",
+			"principals_cache",
+			"redis",
+			"ssl",
+		},
+	},
+	{
+		Label: "key-auth.config.principals_cache.redis.ssl_verify",
+		Path: []string{
+			"key-auth",
+			"config",
+			"principals_cache",
+			"redis",
+			"ssl_verify",
+		},
+	},
+	{
 		Label: "key-auth.config.run_on_preflight",
 		Path: []string{
 			"key-auth",
@@ -292,6 +333,16 @@ var AIGatewayAuthStrategySDKOpsBoolFields = []AIGatewayAuthStrategySDKOpsBoolFie
 			"openid-connect",
 			"config",
 			"preserve_query_args",
+		},
+	},
+	{
+		Label: "openid-connect.config.principals.actors.enabled",
+		Path: []string{
+			"openid-connect",
+			"config",
+			"principals",
+			"actors",
+			"enabled",
 		},
 	},
 	{
