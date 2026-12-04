@@ -149,6 +149,11 @@
   `spec.apiSpec.config.url`, and `PortalCustomization` gains
   `spec.apiSpec.theme.borderRadius`.
   [#6787](https://github.com/Kong/kong-operator/pull/6787)
+- Hybrid Gateway route controllers now reconcile routes affected by an
+  `EndpointSlice` change before other queued routes. Backend endpoint changes
+  thus reach Konnect targets without waiting for the queue to drain. To
+  turn this off, set `--enable-hybrid-gateway-endpointslice-priority=false`.
+  [#6886](https://github.com/Kong/kong-operator/pull/6886)
 - Konnect: Kong Gateway entities are no longer PUT to Konnect on every sync
   period. The operator sends a PUT only when the entity's desired state changes
   in Kubernetes, including referenced objects such as KongPlugins and Secrets.
