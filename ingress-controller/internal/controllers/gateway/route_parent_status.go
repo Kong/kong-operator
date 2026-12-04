@@ -187,6 +187,10 @@ func parentStatusesForRoute[routeT gwtypes.RouteT](
 			if !belongs {
 				continue
 			}
+		} else if !lookup.WatchesNamespace(parentRefNamespace(ps.ParentRef, route.GetNamespace())) {
+			// A set in a namespace the cache does not watch is not ours to
+			// prune: another instance may own its status entry.
+			continue
 		}
 		delete(parentStatuses, key)
 		statusChangesWereMade = true

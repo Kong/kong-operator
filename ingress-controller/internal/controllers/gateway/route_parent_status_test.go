@@ -11,8 +11,10 @@ import (
 	"github.com/samber/mo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -241,6 +243,20 @@ func TestGetParentStatuses(t *testing.T) {
 		}
 	})
 }
+
+// allNamespacesLookup is a ParentLookup that watches every namespace and
+// resolves no object. Tests that only exercise the namespace scope use it.
+type allNamespacesLookup struct{}
+
+func (allNamespacesLookup) Gateway(string, string) (*gwtypes.Gateway, error) { return nil, nil }
+
+func (allNamespacesLookup) ListenerSet(string, string) (*gwtypes.ListenerSet, error) {
+	return nil, nil
+}
+
+func (allNamespacesLookup) Namespace(string) (*corev1.Namespace, error) { return nil, nil }
+
+func (allNamespacesLookup) WatchesNamespace(string) bool { return true }
 
 func TestParentStatusesForRoute(t *testing.T) {
 	t.Run("HTTPRoute", func(t *testing.T) {
@@ -1102,7 +1118,7 @@ func TestParentStatusesForRoute_PrunesUnresolvedListenerSet(t *testing.T) {
 		},
 	}
 
-	got, changed, err := parentStatusesForRoute(route, route.Status.Parents, nil, controllers.OptionalNamespacedName{}, gatewayParent)
+	got, changed, err := parentStatusesForRoute(route, route.Status.Parents, allNamespacesLookup{}, controllers.OptionalNamespacedName{}, gatewayParent)
 	require.NoError(t, err)
 
 	assert.True(t, changed)
@@ -1181,7 +1197,7 @@ func TestParentStatusesForRoute_PrunesOnlySpecifiedGatewayListenerSet(t *testing
 			},
 		}
 	}
-	run := func(t *testing.T, gatewayNN controllers.OptionalNamespacedName, funcs interceptor.Funcs, objects ...client.Object) (map[string]*gwtypes.RouteParentStatus, bool, error) {
+	runWith := func(t *testing.T, watched sets.Set[string], gatewayNN controllers.OptionalNamespacedName, funcs interceptor.Funcs, objects ...client.Object) (map[string]*gwtypes.RouteParentStatus, bool, error) {
 		t.Helper()
 		cl := fakeclient.NewClientBuilder().
 			WithScheme(scheme.Scheme).
@@ -1189,7 +1205,11 @@ func TestParentStatusesForRoute_PrunesOnlySpecifiedGatewayListenerSet(t *testing
 			WithInterceptorFuncs(funcs).
 			Build()
 		route := newRoute()
-		return parentStatusesForRoute(route, route.Status.Parents, newClientParentLookup(t.Context(), cl), gatewayNN)
+		return parentStatusesForRoute(route, route.Status.Parents, newClientParentLookup(t.Context(), cl, watched), gatewayNN)
+	}
+	run := func(t *testing.T, gatewayNN controllers.OptionalNamespacedName, funcs interceptor.Funcs, objects ...client.Object) (map[string]*gwtypes.RouteParentStatus, bool, error) {
+		t.Helper()
+		return runWith(t, nil, gatewayNN, funcs, objects...)
 	}
 	ignoreLastTransitionTime := cmpopts.IgnoreFields(metav1.Condition{}, "LastTransitionTime")
 
@@ -1221,6 +1241,24 @@ func TestParentStatusesForRoute_PrunesOnlySpecifiedGatewayListenerSet(t *testing
 		require.NoError(t, err)
 		assert.True(t, changed)
 		assert.Empty(t, got)
+	})
+
+	t.Run("our entry for a set in an unwatched namespace is kept", func(t *testing.T) {
+		got, changed, err := runWith(t, sets.New("infra"), sharedGatewayNN, interceptor.Funcs{}, setTargeting("other"))
+		require.NoError(t, err)
+		assert.False(t, changed)
+		assert.Empty(t, cmp.Diff(map[string]*gwtypes.RouteParentStatus{
+			"ListenerSet/team-b/ls-b/": &setStatus,
+		}, got, ignoreLastTransitionTime))
+	})
+
+	t.Run("without a specified Gateway our entry for a set in an unwatched namespace is kept", func(t *testing.T) {
+		got, changed, err := runWith(t, sets.New("infra"), controllers.OptionalNamespacedName{}, interceptor.Funcs{}, setTargeting("other"))
+		require.NoError(t, err)
+		assert.False(t, changed)
+		assert.Empty(t, cmp.Diff(map[string]*gwtypes.RouteParentStatus{
+			"ListenerSet/team-b/ls-b/": &setStatus,
+		}, got, ignoreLastTransitionTime))
 	})
 
 	t.Run("a set lookup error is returned", func(t *testing.T) {

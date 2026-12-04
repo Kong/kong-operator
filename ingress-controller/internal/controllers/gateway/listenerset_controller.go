@@ -11,6 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -45,6 +46,10 @@ type ListenerSetReconciler struct {
 	// If GatewayNN is set,
 	// only ListenerSets attached to the specified Gateway are reconciled.
 	GatewayNN controllers.OptionalNamespacedName
+
+	// WatchedNamespaces is the set of namespaces the cache watches. Nil means
+	// every namespace is watched.
+	WatchedNamespaces sets.Set[string]
 }
 
 // SetupWithManager sets up the controller with the Manager.
@@ -95,7 +100,7 @@ func (r *ListenerSetReconciler) isListenerSetOfReconciledGateway(obj client.Obje
 	if r.GatewayNN.IsPresent() {
 		return r.GatewayNN.MatchesNN(gatewayNN)
 	}
-	return isGatewayReconciled(r.Client, r.Log, gatewayNN)
+	return isGatewayReconciled(r.Client, r.Log, r.WatchedNamespaces, gatewayNN)
 }
 
 // listListenerSetsForGateway enqueues the ListenerSets whose parentRef points
@@ -185,6 +190,11 @@ func (r *ListenerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 func (r *ListenerSetReconciler) isAttachedToReconciledGateway(ctx context.Context, ls *gwtypes.ListenerSet) (bool, error) {
 	gatewayNN, ok := gatewayapipkg.ListenerSetParentNN(ls)
 	if !ok || !r.GatewayNN.MatchesNN(gatewayNN) {
+		return false, nil
+	}
+	// The set may reference a Gateway in a namespace the cache does not watch:
+	// reading it would fail instead of reporting it as absent.
+	if !watchesNamespace(r.WatchedNamespaces, gatewayNN.Namespace) {
 		return false, nil
 	}
 	gateway, err := getOrNil(ctx, r.Client, gatewayNN, &gwtypes.Gateway{})

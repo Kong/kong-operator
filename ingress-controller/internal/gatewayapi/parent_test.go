@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/sets"
 
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 )
@@ -17,6 +18,11 @@ type fakeParentLookup struct {
 	gateways     map[string]*gwtypes.Gateway
 	listenerSets map[string]*gwtypes.ListenerSet
 	namespaces   map[string]*corev1.Namespace
+	watched      sets.Set[string] // nil means every namespace is watched.
+}
+
+func (f fakeParentLookup) WatchesNamespace(namespace string) bool {
+	return f.watched == nil || f.watched.Has(namespace)
 }
 
 func (f fakeParentLookup) Gateway(namespace, name string) (*gwtypes.Gateway, error) {
@@ -244,5 +250,20 @@ func TestResolveRouteParent(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, ok)
 		assert.Equal(t, ParentAttachmentRejected, parent.Attachment, "a missing namespace has no labels")
+	})
+
+	t.Run("a set whose Gateway namespace is not watched is absent", func(t *testing.T) {
+		gw := newGateway("infra", "shared", allowSame)
+		ls := newListenerSet("team-a", "a", "shared", metav1.ConditionTrue, 2)
+		ls.Spec.ParentRef.Namespace = new(gwtypes.Namespace("infra"))
+		ref := setRef
+		ref.Namespace = new(gwtypes.Namespace("team-a"))
+		lookup := newFakeParentLookup(gw, ls)
+		lookup.watched = sets.New("team-a")
+
+		parent, ok, err := ResolveRouteParent(lookup, "ns-r", ref, true)
+		require.NoError(t, err)
+		assert.False(t, ok, "the set Gateway is not readable, so the parent is absent")
+		assert.Equal(t, RouteParent{}, parent)
 	})
 }

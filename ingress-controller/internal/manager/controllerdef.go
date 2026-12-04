@@ -267,6 +267,7 @@ func setupControllers(
 		{
 			Enabled: c.KongUpstreamPolicyEnabled,
 			Controller: &configuration.KongUpstreamPolicyReconciler{
+				WatchedNamespaces:          c.WatchedNamespaces(),
 				Client:                     mgr.GetClient(),
 				Log:                        ctrl.LoggerFrom(ctx).WithName("controllers").WithName("KongUpstreamPolicy"),
 				Scheme:                     mgr.GetScheme(),
@@ -355,6 +356,7 @@ func setupControllers(
 				Controller: &gateway.ListenerSetReconciler{
 					Client:            mgr.GetClient(),
 					Log:               ctrl.LoggerFrom(ctx).WithName("controllers").WithName("ListenerSet"),
+					WatchedNamespaces: c.WatchedNamespaces(),
 					Scheme:            mgr.GetScheme(),
 					DataplaneClient:   dataplaneClient,
 					CacheSyncTimeout:  c.CacheSyncTimeout,
@@ -380,6 +382,7 @@ func setupControllers(
 				Controller: &gateway.HTTPRouteReconciler{
 					Client:                mgr.GetClient(),
 					Log:                   ctrl.LoggerFrom(ctx).WithName("controllers").WithName("HTTPRoute"),
+					WatchedNamespaces:     c.WatchedNamespaces(),
 					Scheme:                mgr.GetScheme(),
 					DataplaneClient:       dataplaneClient,
 					CacheSyncTimeout:      c.CacheSyncTimeout,
@@ -424,6 +427,7 @@ func setupControllers(
 				Controller: &gateway.TLSRouteReconciler{
 					Client:                mgr.GetClient(),
 					Log:                   ctrl.LoggerFrom(ctx).WithName("controllers").WithName("TLSRoute"),
+					WatchedNamespaces:     c.WatchedNamespaces(),
 					Scheme:                mgr.GetScheme(),
 					DataplaneClient:       dataplaneClient,
 					CacheSyncTimeout:      c.CacheSyncTimeout,
@@ -448,6 +452,7 @@ func setupControllers(
 				Controller: &gateway.GRPCRouteReconciler{
 					Client:             mgr.GetClient(),
 					Log:                ctrl.LoggerFrom(ctx).WithName("controllers").WithName("GRPCRoute"),
+					WatchedNamespaces:  c.WatchedNamespaces(),
 					Scheme:             mgr.GetScheme(),
 					DataplaneClient:    dataplaneClient,
 					CacheSyncTimeout:   c.CacheSyncTimeout,
@@ -474,6 +479,7 @@ func setupControllers(
 				Controller: &gateway.UDPRouteReconciler{
 					Client:                mgr.GetClient(),
 					Log:                   ctrl.LoggerFrom(ctx).WithName("controllers").WithName("UDPRoute"),
+					WatchedNamespaces:     c.WatchedNamespaces(),
 					Scheme:                mgr.GetScheme(),
 					DataplaneClient:       dataplaneClient,
 					CacheSyncTimeout:      c.CacheSyncTimeout,
@@ -501,6 +507,7 @@ func setupControllers(
 				Controller: &gateway.TCPRouteReconciler{
 					Client:                mgr.GetClient(),
 					Log:                   ctrl.LoggerFrom(ctx).WithName("controllers").WithName("TCPRoute"),
+					WatchedNamespaces:     c.WatchedNamespaces(),
 					Scheme:                mgr.GetScheme(),
 					DataplaneClient:       dataplaneClient,
 					CacheSyncTimeout:      c.CacheSyncTimeout,

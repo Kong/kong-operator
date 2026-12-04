@@ -14,6 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -57,6 +58,10 @@ type TLSRouteReconciler struct {
 
 	// ListenerSetEnabled tells whether routes can attach to ListenerSets.
 	ListenerSetEnabled bool
+
+	// WatchedNamespaces is the set of namespaces the cache watches. Nil means
+	// every namespace is watched.
+	WatchedNamespaces sets.Set[string]
 }
 
 // SetupWithManager sets up the controller with the Manager.
@@ -122,7 +127,7 @@ func (r *TLSRouteReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return blder.
 		For(&gwtypes.TLSRoute{},
 			builder.WithPredicates(
-				IsRouteAttachedToReconciledGatewayPredicate[*gwtypes.TLSRoute](r.Client, mgr.GetLogger(), r.GatewayNN, r.ListenerSetEnabled),
+				IsRouteAttachedToReconciledGatewayPredicate[*gwtypes.TLSRoute](r.Client, mgr.GetLogger(), r.GatewayNN, r.ListenerSetEnabled, r.WatchedNamespaces),
 			),
 		).
 		Complete(r)
@@ -302,13 +307,13 @@ func (r *TLSRouteReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	// we need to pull the Gateway parent objects for the TLSRoute to verify
 	// routing behavior and ensure compatibility with Gateway configurations.
 	debug(log, tlsroute, "Retrieving GatewayClass and Gateway for route")
-	gateways, err := getSupportedGatewayForRoute(ctx, log, r.Client, tlsroute, r.GatewayNN, r.ListenerSetEnabled)
+	gateways, err := getSupportedGatewayForRoute(ctx, log, r.Client, tlsroute, r.GatewayNN, r.ListenerSetEnabled, r.WatchedNamespaces)
 	if err != nil {
 		if errors.Is(err, ErrNoSupportedGateway) {
 			// if there's no supported Gateway then this route could have been previously
 			// supported by this controller. As such we ensure that no supported Gateway
 			// references exist in the object status any longer.
-			if _, err := ensureGatewayReferenceStatusRemoved(ctx, r.Client, log, tlsroute, r.GatewayNN); err != nil {
+			if _, err := ensureGatewayReferenceStatusRemoved(ctx, r.Client, log, tlsroute, r.GatewayNN, r.WatchedNamespaces); err != nil {
 				// some failure happened so we need to retry to avoid orphaned statuses
 				return ctrl.Result{}, err
 			}
@@ -455,7 +460,7 @@ func (r *TLSRouteReconciler) ensureGatewayReferenceStatusAdded(
 	parentStatuses, statusChangesWereMade, err := parentStatusesForRoute(
 		tlsroute,
 		tlsroute.Status.Parents,
-		newClientParentLookup(ctx, r.Client),
+		newClientParentLookup(ctx, r.Client, r.WatchedNamespaces),
 		r.GatewayNN,
 		gateways...,
 	)

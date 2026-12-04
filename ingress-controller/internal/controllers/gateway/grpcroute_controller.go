@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/sets"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -49,6 +50,10 @@ type GRPCRouteReconciler struct {
 
 	// ListenerSetEnabled tells whether routes can attach to ListenerSets.
 	ListenerSetEnabled bool
+
+	// WatchedNamespaces is the set of namespaces the cache watches. Nil means
+	// every namespace is watched.
+	WatchedNamespaces sets.Set[string]
 }
 
 // SetupWithManager sets up the controller with the Manager.
@@ -114,7 +119,7 @@ func (r *GRPCRouteReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return blder.
 		For(&gwtypes.GRPCRoute{},
 			builder.WithPredicates(
-				IsRouteAttachedToReconciledGatewayPredicate[*gwtypes.GRPCRoute](r.Client, mgr.GetLogger(), r.GatewayNN, r.ListenerSetEnabled),
+				IsRouteAttachedToReconciledGatewayPredicate[*gwtypes.GRPCRoute](r.Client, mgr.GetLogger(), r.GatewayNN, r.ListenerSetEnabled, r.WatchedNamespaces),
 			),
 		).
 		Complete(r)
@@ -248,13 +253,13 @@ func (r *GRPCRouteReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 	// we need to pull the Gateway parent objects for the grpcroute to verify
 	// routing behavior and ensure compatibility with Gateway configurations.
 	debug(log, grpcroute, "Retrieving GatewayClass and Gateway for route")
-	gateways, err := getSupportedGatewayForRoute(ctx, log, r.Client, grpcroute, r.GatewayNN, r.ListenerSetEnabled)
+	gateways, err := getSupportedGatewayForRoute(ctx, log, r.Client, grpcroute, r.GatewayNN, r.ListenerSetEnabled, r.WatchedNamespaces)
 	if err != nil {
 		if errors.Is(err, ErrNoSupportedGateway) {
 			// if there's no supported Gateway then this route could have been previously
 			// supported by this controller. As such we ensure that no supported Gateway
 			// references exist in the object status any longer.
-			if _, err := ensureGatewayReferenceStatusRemoved(ctx, r.Client, log, grpcroute, r.GatewayNN); err != nil {
+			if _, err := ensureGatewayReferenceStatusRemoved(ctx, r.Client, log, grpcroute, r.GatewayNN, r.WatchedNamespaces); err != nil {
 				// some failure happened so we need to retry to avoid orphaned statuses
 				return ctrl.Result{}, err
 			}
@@ -374,7 +379,7 @@ func (r *GRPCRouteReconciler) ensureGatewayReferenceStatusAdded(ctx context.Cont
 	parentStatuses, statusChangesWereMade, err := parentStatusesForRoute(
 		grpcroute,
 		grpcroute.Status.Parents,
-		newClientParentLookup(ctx, r.Client),
+		newClientParentLookup(ctx, r.Client, r.WatchedNamespaces),
 		r.GatewayNN,
 		gateways...,
 	)

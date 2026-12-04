@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -24,7 +25,9 @@ func TestIsRouteAttachedToReconciledGateway(t *testing.T) {
 		gatewayNN controllers.OptionalNamespacedName
 		// listenerSetEnabled tells whether ListenerSet parentRefs are resolved.
 		listenerSetEnabled bool
-		expectedResult     bool
+		// watched is the set of namespaces the cache watches. Nil means all.
+		watched        sets.Set[string]
+		expectedResult bool
 	}
 
 	kongGWClass := &gwtypes.GatewayClass{
@@ -261,13 +264,42 @@ func TestIsRouteAttachedToReconciledGateway(t *testing.T) {
 			},
 			expectedResult: true,
 		},
+		{
+			name:    "Gateway parent ref in an unwatched namespace is not attached",
+			objects: []client.Object{kongGW, kongGWClass},
+			route: &gwtypes.HTTPRoute{
+				Name:      "kong-httproute",
+				Namespace: "default",
+				Spec: gwtypes.HTTPRouteSpec{
+					CommonRouteSpec: gwtypes.CommonRouteSpec{
+						ParentRefs: []gwtypes.ParentReference{
+							{
+								Group: new(gwtypes.V1Group),
+								Kind:  new(gwtypes.Kind("Gateway")),
+								Name:  gwtypes.ObjectName("kong"),
+							},
+						},
+					},
+				},
+			},
+			watched:        sets.New("other"),
+			expectedResult: false,
+		},
+		{
+			name:               "ListenerSet whose Gateway namespace is unwatched is not attached",
+			objects:            []client.Object{newListenerSet("shared")},
+			route:              listenerSetRoute,
+			listenerSetEnabled: true,
+			watched:            sets.New("team-a"),
+			expectedResult:     false,
+		},
 	}
 
 	for _, tc := range httpRouteTestCases {
 		cl := fakeclient.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(tc.objects...).Build()
 		t.Run(tc.name, func(t *testing.T) {
 			logger := logr.Discard()
-			result := IsRouteAttachedToReconciledGateway[*gwtypes.HTTPRoute](cl, logger, tc.gatewayNN, tc.listenerSetEnabled, tc.route)
+			result := IsRouteAttachedToReconciledGateway[*gwtypes.HTTPRoute](cl, logger, tc.gatewayNN, tc.listenerSetEnabled, tc.watched, tc.route)
 			require.Equal(t, tc.expectedResult, result)
 		},
 		)

@@ -9,7 +9,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
+	"github.com/samber/mo"
 	"github.com/stretchr/testify/require"
+	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/client-go/rest"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/annotations"
@@ -196,4 +199,21 @@ func TestAnonymousReportsFixedPayloadCustomizer(t *testing.T) {
 	require.NotNil(t, result)
 	require.Equal(t, true, result["customized"])
 	require.NotContains(t, result, "v")
+}
+
+func TestWatchedNamespaces(t *testing.T) {
+	t.Run("an empty list watches every namespace", func(t *testing.T) {
+		c := managercfg.Config{
+			PublishService: mo.Some(k8stypes.NamespacedName{Namespace: "kong", Name: "kong-proxy"}),
+		}
+		require.Nil(t, c.WatchedNamespaces(), "the publish-service namespace alone must not narrow the cache")
+	})
+
+	t.Run("the publish-service namespace is added to a non-empty list", func(t *testing.T) {
+		c := managercfg.Config{
+			WatchNamespaces: []string{"team-a"},
+			PublishService:  mo.Some(k8stypes.NamespacedName{Namespace: "kong", Name: "kong-proxy"}),
+		}
+		require.Equal(t, sets.New[string]("team-a", "kong"), c.WatchedNamespaces())
+	})
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-logr/logr"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
@@ -25,19 +26,20 @@ func IsRouteAttachedToReconciledGatewayPredicate[routeT gwtypes.RouteT](
 	logger logr.Logger,
 	gatewayNN controllers.OptionalNamespacedName,
 	listenerSetEnabled bool,
+	watched sets.Set[string],
 ) predicate.Predicate {
 	return predicate.Funcs{
 		GenericFunc: func(_ event.GenericEvent) bool {
 			return false // we don't need to enqueue from generic
 		},
 		CreateFunc: func(e event.CreateEvent) bool {
-			return IsRouteAttachedToReconciledGateway[routeT](cl, logger, gatewayNN, listenerSetEnabled, e.Object)
+			return IsRouteAttachedToReconciledGateway[routeT](cl, logger, gatewayNN, listenerSetEnabled, watched, e.Object)
 		},
 		UpdateFunc: func(e event.UpdateEvent) bool {
-			return isOrWasRouteAttachedToReconciledGateway[routeT](cl, logger, gatewayNN, listenerSetEnabled, e)
+			return isOrWasRouteAttachedToReconciledGateway[routeT](cl, logger, gatewayNN, listenerSetEnabled, watched, e)
 		},
 		DeleteFunc: func(e event.DeleteEvent) bool {
-			return IsRouteAttachedToReconciledGateway[routeT](cl, logger, gatewayNN, listenerSetEnabled, e.Object)
+			return IsRouteAttachedToReconciledGateway[routeT](cl, logger, gatewayNN, listenerSetEnabled, watched, e.Object)
 		},
 	}
 }
@@ -49,7 +51,8 @@ func IsRouteAttachedToReconciledGatewayPredicate[routeT gwtypes.RouteT](
 // is controlled by this controller. It returns true when a lookup fails, so
 // that the reconciler handles the error.
 func IsRouteAttachedToReconciledGateway[routeT gwtypes.RouteT](
-	cl client.Reader, log logr.Logger, gatewayNN controllers.OptionalNamespacedName, listenerSetEnabled bool, obj client.Object,
+	cl client.Reader, log logr.Logger, gatewayNN controllers.OptionalNamespacedName, listenerSetEnabled bool,
+	watched sets.Set[string], obj client.Object,
 ) bool {
 	route, ok := obj.(routeT)
 	if !ok {
@@ -63,7 +66,7 @@ func IsRouteAttachedToReconciledGateway[routeT gwtypes.RouteT](
 	}
 
 	parentRefs := getRouteParentRefs(route)
-	lookup := newClientParentLookup(context.Background(), cl)
+	lookup := newClientParentLookup(context.Background(), cl, watched)
 
 	// If the reconciler has a GatewayNN set, only routes attached to that Gateway are reconciled.
 	if gNN, ok := gatewayNN.Get(); ok {
@@ -124,7 +127,7 @@ func IsRouteAttachedToReconciledGateway[routeT gwtypes.RouteT](
 			gatewayRef = setGatewayNN
 		}
 
-		if isGatewayReconciled(cl, log, gatewayRef) {
+		if isGatewayReconciled(cl, log, watched, gatewayRef) {
 			return true
 		}
 	}
@@ -133,9 +136,13 @@ func IsRouteAttachedToReconciledGateway[routeT gwtypes.RouteT](
 }
 
 // isGatewayReconciled reports whether the Gateway's GatewayClass is controlled
-// by this controller. It returns true when a lookup fails, so that the
+// by this controller. A Gateway in a namespace the cache does not watch is
+// reported as not reconciled. It returns true when a lookup fails, so that the
 // reconciler handles the error: returning false would silently skip the route.
-func isGatewayReconciled(cl client.Reader, log logr.Logger, gatewayRef k8stypes.NamespacedName) bool {
+func isGatewayReconciled(cl client.Reader, log logr.Logger, watched sets.Set[string], gatewayRef k8stypes.NamespacedName) bool {
+	if !watchesNamespace(watched, gatewayRef.Namespace) {
+		return false
+	}
 	var gateway gwtypes.Gateway
 	if err := cl.Get(context.Background(), gatewayRef, &gateway); err != nil {
 		log.Error(err, "Failed to get Gateway in route watch")
@@ -173,15 +180,19 @@ func listenerSetGatewayNN(
 		return k8stypes.NamespacedName{}, false, nil
 	}
 	gatewayNN, ok := gatewayapipkg.ListenerSetParentNN(ls)
-	return gatewayNN, ok, nil
+	if !ok || !lookup.WatchesNamespace(gatewayNN.Namespace) {
+		return k8stypes.NamespacedName{}, false, nil
+	}
+	return gatewayNN, true, nil
 }
 
 func isOrWasRouteAttachedToReconciledGateway[routeT gwtypes.RouteT](
-	cl client.Reader, log logr.Logger, gatewayNN controllers.OptionalNamespacedName, listenerSetEnabled bool, e event.UpdateEvent,
+	cl client.Reader, log logr.Logger, gatewayNN controllers.OptionalNamespacedName, listenerSetEnabled bool,
+	watched sets.Set[string], e event.UpdateEvent,
 ) bool {
 	oldObj, newObj := e.ObjectOld, e.ObjectNew
-	if IsRouteAttachedToReconciledGateway[routeT](cl, log, gatewayNN, listenerSetEnabled, oldObj) ||
-		IsRouteAttachedToReconciledGateway[routeT](cl, log, gatewayNN, listenerSetEnabled, newObj) {
+	if IsRouteAttachedToReconciledGateway[routeT](cl, log, gatewayNN, listenerSetEnabled, watched, oldObj) ||
+		IsRouteAttachedToReconciledGateway[routeT](cl, log, gatewayNN, listenerSetEnabled, watched, newObj) {
 		return true
 	}
 	return routeHasKongParentStatus[routeT](oldObj, gatewayNN) || routeHasKongParentStatus[routeT](newObj, gatewayNN)

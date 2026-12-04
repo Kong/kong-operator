@@ -11,6 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
@@ -200,6 +201,7 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 	route T,
 	specifiedGW controllers.OptionalNamespacedName,
 	listenerSetEnabled bool,
+	watched sets.Set[string],
 ) ([]supportedGatewayWithCondition, error) {
 	// gather the parentrefs for this route object
 	parentRefs, err := parentRefsForRoute(route, listenerSetEnabled)
@@ -207,7 +209,7 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 		return nil, err
 	}
 
-	lookup := newClientParentLookup(ctx, mgrc)
+	lookup := newClientParentLookup(ctx, mgrc, watched)
 
 	// search each parentRef to see if this controller is one of the supported ones
 	gateways := make([]supportedGatewayWithCondition, 0)
@@ -1073,11 +1075,12 @@ func isRouteAcceptedByListener[T gwtypes.RouteT](ctx context.Context,
 // manages a different Gateway.
 func ensureGatewayReferenceStatusRemoved[routeT gwtypes.RouteT](
 	ctx context.Context, cl client.Client, log logr.Logger, route routeT, gatewayNN controllers.OptionalNamespacedName,
+	watched sets.Set[string],
 ) (bool, error) {
 	debug(log, route, "Unsupported route found, processing to verify whether it was ever supported")
 	kind := route.GetObjectKind().GroupVersionKind().Kind
 	parents := getRouteStatusParents(route)
-	lookup := newClientParentLookup(ctx, cl)
+	lookup := newClientParentLookup(ctx, cl, watched)
 
 	// Drop all status references to supported Gateway objects.
 	newStatuses := make([]gwtypes.RouteParentStatus, 0)
@@ -1097,6 +1100,11 @@ func ensureGatewayReferenceStatusRemoved[routeT gwtypes.RouteT](
 				newStatuses = append(newStatuses, status)
 				continue
 			}
+		} else if !lookup.WatchesNamespace(parentRefNamespace(status.ParentRef, route.GetNamespace())) {
+			// A parent in a namespace the cache does not watch is not ours to
+			// prune: another instance may own its status entry.
+			newStatuses = append(newStatuses, status)
+			continue
 		}
 		parentRefNN := string(status.ParentRef.Name)
 		if status.ParentRef.Namespace != nil {
@@ -1162,9 +1170,11 @@ func parentStatusMatchesGatewayNN(
 func listenerSetStatusBelongsToGateway(
 	lookup gatewayapi.ParentLookup, parentRef gwtypes.ParentReference, routeNamespace string, gatewayNN k8stypes.NamespacedName,
 ) (bool, error) {
-	namespace := routeNamespace
-	if parentRef.Namespace != nil {
-		namespace = string(*parentRef.Namespace)
+	namespace := parentRefNamespace(parentRef, routeNamespace)
+	// A set in a namespace the cache does not watch is not ours to prune:
+	// another instance may own its status entry.
+	if !lookup.WatchesNamespace(namespace) {
+		return false, nil
 	}
 	ls, err := lookup.ListenerSet(namespace, string(parentRef.Name))
 	if err != nil {
@@ -1175,6 +1185,15 @@ func listenerSetStatusBelongsToGateway(
 	}
 	setGatewayNN, ok := gatewayapipkg.ListenerSetParentNN(ls)
 	return ok && setGatewayNN == gatewayNN, nil
+}
+
+// parentRefNamespace returns the namespace of the object a parentRef
+// references, defaulting to routeNamespace when the ref does not set one.
+func parentRefNamespace(parentRef gwtypes.ParentReference, routeNamespace string) string {
+	if parentRef.Namespace != nil {
+		return string(*parentRef.Namespace)
+	}
+	return routeNamespace
 }
 
 // parentRefMatchesGatewayNN returns true if the given parentRef references the

@@ -31,6 +31,10 @@ func (l storeParentLookup) Namespace(name string) (*corev1.Namespace, error) {
 	return nilIfNotFound(l.store.GetNamespace(name))
 }
 
+// WatchesNamespace always reports true: the store only holds objects of
+// watched namespaces.
+func (l storeParentLookup) WatchesNamespace(string) bool { return true }
+
 func nilIfNotFound[T any](obj *T, err error) (*T, error) {
 	if errors.As(err, &NotFoundError{}) {
 		return nil, nil

@@ -160,6 +160,11 @@
 
 ### Fixes
 
+- KIC with `--watch-namespaces` no longer retries a route forever when a
+  `parentRef` names a Gateway, or a ListenerSet or its Gateway, in a namespace
+  it does not watch: that parent is treated as absent. A KIC instance also no
+  longer removes another instance's route status for such a parent.
+  [#6850](https://github.com/Kong/kong-operator/issues/6850)
 - Event Gateway CRDs refuse the lists Konnect and gw-admin refuse: an empty
   list where an item is required (e.g. `bootstrapServers: []` or ACL
   `rules: []`), more items than allowed, and items outside the enum, pattern

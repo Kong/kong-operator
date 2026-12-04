@@ -16,6 +16,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
@@ -1220,7 +1221,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 					WithObjects(tt.objects...).
 					Build()
 
-				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.NewOptionalNamespacedName(mo.None[k8stypes.NamespacedName]()), false)
+				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.NewOptionalNamespacedName(mo.None[k8stypes.NamespacedName]()), false, nil)
 				require.NoError(t, err)
 				require.Len(t, got, len(tt.expected))
 
@@ -1491,7 +1492,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 					WithObjects(tt.objects...).
 					Build()
 
-				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{}, false)
+				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{}, false, nil)
 				require.NoError(t, err)
 				require.Len(t, got, 1)
 				match := got[0]
@@ -1721,7 +1722,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 					WithObjects(tt.objects...).
 					Build()
 
-				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{}, false)
+				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{}, false, nil)
 				require.NoError(t, err)
 				require.Len(t, got, 1)
 				match := got[0]
@@ -1938,7 +1939,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 					WithObjects(tt.objects...).
 					Build()
 
-				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{}, false)
+				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{}, false, nil)
 				require.NoError(t, err)
 				require.Len(t, got, len(tt.expected))
 
@@ -1971,7 +1972,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 		// A route whose only parent is of a kind this controller cannot resolve belongs to some
 		// other controller. It must resolve to "no supported gateway", which callers handle by
 		// dropping the route, rather than to a hard error that retries forever.
-		_, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, bustedParentHTTPRoute, controllers.OptionalNamespacedName{}, false)
+		_, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, bustedParentHTTPRoute, controllers.OptionalNamespacedName{}, false, nil)
 		require.ErrorIs(t, err, ErrNoSupportedGateway)
 	})
 
@@ -2085,6 +2086,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 						),
 					),
 					false,
+					nil,
 				)
 				if tt.expectedErr != nil {
 					require.Equal(t, tt.expectedErr, err)
@@ -2772,7 +2774,7 @@ func TestEnsureGatewayReferenceStatusRemoved_ListenerSet(t *testing.T) {
 		route := routeWithStatus(ownSetStatus())
 		cl := newClient(t, f, route, true, interceptor.Funcs{})
 
-		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN)
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, nil)
 		require.NoError(t, err)
 		assert.True(t, updated)
 		assert.Empty(t, storedParents(t, cl, route))
@@ -2783,10 +2785,33 @@ func TestEnsureGatewayReferenceStatusRemoved_ListenerSet(t *testing.T) {
 		route := routeWithStatus(ownSetStatus())
 		cl := newClient(t, f, route, false, interceptor.Funcs{})
 
-		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN)
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, nil)
 		require.NoError(t, err)
 		assert.True(t, updated)
 		assert.Empty(t, storedParents(t, cl, route))
+	})
+
+	t.Run("our entry for a set in an unwatched namespace is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, sets.New("infra"))
+		require.NoError(t, err)
+		assert.False(t, updated)
+		assert.Equal(t, []gwtypes.RouteParentStatus{ownSetStatus()}, storedParents(t, cl, route))
+	})
+
+	t.Run("without a specified Gateway our entry for a set in an unwatched namespace is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		f.listenerSet.Spec.ParentRef.Name = "other"
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, controllers.OptionalNamespacedName{}, sets.New("infra"))
+		require.NoError(t, err)
+		assert.False(t, updated)
+		assert.Equal(t, []gwtypes.RouteParentStatus{ownSetStatus()}, storedParents(t, cl, route))
 	})
 
 	t.Run("our entry for a set that targets another Gateway is kept", func(t *testing.T) {
@@ -2795,7 +2820,7 @@ func TestEnsureGatewayReferenceStatusRemoved_ListenerSet(t *testing.T) {
 		route := routeWithStatus(ownSetStatus())
 		cl := newClient(t, f, route, true, interceptor.Funcs{})
 
-		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN)
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, nil)
 		require.NoError(t, err)
 		assert.False(t, updated)
 		assert.Equal(t, []gwtypes.RouteParentStatus{ownSetStatus()}, storedParents(t, cl, route))
@@ -2814,7 +2839,7 @@ func TestEnsureGatewayReferenceStatusRemoved_ListenerSet(t *testing.T) {
 			},
 		})
 
-		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN)
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, nil)
 		require.ErrorIs(t, err, lookupErr)
 		assert.False(t, updated)
 		assert.Equal(t, []gwtypes.RouteParentStatus{ownSetStatus()}, storedParents(t, cl, route))
@@ -2826,7 +2851,7 @@ func TestEnsureGatewayReferenceStatusRemoved_ListenerSet(t *testing.T) {
 		route := routeWithStatus(ownSetStatus())
 		cl := newClient(t, f, route, true, interceptor.Funcs{})
 
-		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, controllers.OptionalNamespacedName{})
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, controllers.OptionalNamespacedName{}, nil)
 		require.NoError(t, err)
 		assert.True(t, updated)
 		assert.Empty(t, storedParents(t, cl, route))
@@ -2839,7 +2864,7 @@ func TestEnsureGatewayReferenceStatusRemoved_ListenerSet(t *testing.T) {
 		route := routeWithStatus(foreign)
 		cl := newClient(t, f, route, true, interceptor.Funcs{})
 
-		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN)
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, nil)
 		require.NoError(t, err)
 		assert.False(t, updated)
 		assert.Equal(t, []gwtypes.RouteParentStatus{foreign}, storedParents(t, cl, route))
@@ -3534,7 +3559,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		f := newListenerSetRouteParentFixture()
 		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
 
-		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true)
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, "ListenerSet", got[0].GetKind())
@@ -3551,7 +3576,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		f := newListenerSetRouteParentFixture()
 		route := teamAHTTPRoute(teamASetParentRef("gw-http"))
 
-		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true)
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, metav1.ConditionFalse, got[0].condition.Status)
@@ -3562,7 +3587,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		f := newListenerSetRouteParentFixture()
 		route := teamAHTTPRoute(sharedGatewayParentRef())
 
-		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true)
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, "Gateway", got[0].GetKind())
@@ -3575,7 +3600,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		f.gateway.Spec.AllowedListeners = nil
 		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
 
-		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true)
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, "ListenerSet", got[0].GetKind())
@@ -3591,7 +3616,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		f.listenerSet.Status.Conditions[0].Reason = string(gwtypes.ListenerReasonPending)
 		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
 
-		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true)
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, "ListenerSet", got[0].GetKind())
@@ -3606,7 +3631,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
 		specifiedGW := controllers.NewOptionalNamespacedName(mo.Some(k8stypes.NamespacedName{Namespace: "other", Name: "gw"}))
 
-		_, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, specifiedGW, true)
+		_, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, specifiedGW, true, nil)
 		require.ErrorIs(t, err, ErrNoSupportedGateway)
 	})
 
@@ -3615,7 +3640,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
 		specifiedGW := controllers.NewOptionalNamespacedName(mo.Some(k8stypes.NamespacedName{Namespace: "infra", Name: "shared"}))
 
-		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, specifiedGW, true)
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, specifiedGW, true, nil)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, "ListenerSet", got[0].GetKind())
@@ -3625,7 +3650,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		f := newListenerSetRouteParentFixture()
 		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
 
-		_, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, false)
+		_, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, false, nil)
 		require.ErrorIs(t, err, ErrNoSupportedGateway)
 	})
 
@@ -3635,7 +3660,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		f.listenerSet.Status.Conditions[0].Reason = string(gatewayv1.ListenerSetReasonNotAllowed)
 		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
 
-		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true)
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, "ListenerSet", got[0].GetKind())
@@ -3652,7 +3677,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		}
 
 		routeInSetNamespace := teamAHTTPRoute(teamASetParentRef("ls-http"))
-		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), routeInSetNamespace, noSpecifiedGateway, true)
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), routeInSetNamespace, noSpecifiedGateway, true, nil)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, metav1.ConditionTrue, got[0].condition.Status)
@@ -3661,7 +3686,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		parentRef.Namespace = new(gwtypes.Namespace("team-a"))
 		routeInGatewayNamespace := teamAHTTPRoute(parentRef)
 		routeInGatewayNamespace.Namespace = "infra"
-		got, err = getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), routeInGatewayNamespace, noSpecifiedGateway, true)
+		got, err = getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), routeInGatewayNamespace, noSpecifiedGateway, true, nil)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, metav1.ConditionFalse, got[0].condition.Status)
@@ -3685,7 +3710,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		)
 		specifiedGW := controllers.NewOptionalNamespacedName(mo.Some(k8stypes.NamespacedName{Namespace: "infra", Name: "shared"}))
 
-		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), cl, route, specifiedGW, true)
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), cl, route, specifiedGW, true, nil)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, "Gateway", got[0].GetKind())
@@ -3735,6 +3760,7 @@ func TestFilterHostnames_ListenerSet(t *testing.T) {
 
 			parents, err := getSupportedGatewayForRoute(
 				t.Context(), logr.Discard(), f.client(), route, controllers.OptionalNamespacedName{}, true,
+				nil,
 			)
 			require.NoError(t, err)
 			require.Len(t, parents, len(tc.parentRefs))

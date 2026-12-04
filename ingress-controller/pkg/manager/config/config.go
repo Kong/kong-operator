@@ -9,6 +9,7 @@ import (
 	"github.com/samber/mo"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/client-go/rest"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
@@ -23,6 +24,20 @@ func Hash(cfg Config) (string, error) {
 	// Use structhash to compute a hash of the config.
 	// This is used to detect changes in the config of the manager instances.
 	return structhash.Hash(cfg, 1)
+}
+
+// WatchedNamespaces returns the namespaces the manager cache watches, or nil
+// when it watches every namespace. The publish-service namespace is watched
+// too when the list is not empty, so controllers can read its Service.
+func (c Config) WatchedNamespaces() sets.Set[string] {
+	if len(c.WatchNamespaces) == 0 {
+		return nil
+	}
+	watched := sets.New[string](c.WatchNamespaces...)
+	if s, ok := c.PublishService.Get(); ok {
+		watched.Insert(s.Namespace)
+	}
+	return watched
 }
 
 // OptionalNamespacedName is a type that represents a NamespacedName that can be omitted in config.

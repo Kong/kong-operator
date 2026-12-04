@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/go-logr/logr"
@@ -9,9 +11,11 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/controllers"
 	ctrlref "github.com/kong/kong-operator/v2/ingress-controller/internal/controllers/reference"
@@ -144,6 +148,34 @@ func TestListenerSetReconciler_Reconcile(t *testing.T) {
 		foreignGW := sharedGW.DeepCopy()
 		foreignGW.Spec.GatewayClassName = "foreign"
 		r, dp := newReconciler(foreignGWC, foreignGW, newListenerSet("shared"), cert)
+
+		_, err := r.Reconcile(t.Context(), req)
+		require.NoError(t, err)
+
+		assert.Empty(t, dp.updated)
+		assert.Equal(t, []string{setKey}, objectKeys(dp.deleted))
+	})
+
+	t.Run("set whose Gateway namespace is unwatched is deleted without reading it", func(t *testing.T) {
+		dp := &recordingDataPlane{}
+		cl := fakeclient.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(newListenerSet("shared"), cert).
+			WithInterceptorFuncs(interceptor.Funcs{
+				Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+					if _, ok := obj.(*gwtypes.Gateway); ok {
+						return errors.New("unknown namespace for the cache")
+					}
+					return c.Get(ctx, key, obj, opts...)
+				},
+			}).Build()
+		r := &ListenerSetReconciler{
+			Client:            cl,
+			Log:               logr.Discard(),
+			Scheme:            scheme.Get(),
+			DataplaneClient:   dp,
+			ReferenceIndexers: ctrlref.NewCacheIndexers(logr.Discard()),
+			GatewayNN:         gatewayNN,
+			WatchedNamespaces: sets.New("team-a"),
+		}
 
 		_, err := r.Reconcile(t.Context(), req)
 		require.NoError(t, err)

@@ -245,6 +245,7 @@ func (r *KongUpstreamPolicyReconciler) isRouteAttachedToReconciledGateway(httpRo
 		r.Client, r.Log,
 		controllers.NewOptionalNamespacedName(mo.Option[k8stypes.NamespacedName]{}),
 		false,
+		r.WatchedNamespaces,
 		httpRoute,
 	)
 }

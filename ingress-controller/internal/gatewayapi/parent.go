@@ -16,6 +16,9 @@ type ParentLookup interface {
 	Gateway(namespace, name string) (*gwtypes.Gateway, error)
 	ListenerSet(namespace, name string) (*gwtypes.ListenerSet, error)
 	Namespace(name string) (*corev1.Namespace, error)
+	// WatchesNamespace reports whether the lookup can see objects in namespace.
+	// A lookup backed by a cache that watches every namespace returns true.
+	WatchesNamespace(namespace string) bool
 }
 
 // ParentAttachment tells whether routes can attach to a resolved route parent.
@@ -128,6 +131,11 @@ func ResolveRouteParent(
 	}
 	gwNN, ok := gatewayapipkg.ListenerSetParentNN(ls)
 	if !ok {
+		return RouteParent{}, false, nil
+	}
+	// A set may reference a Gateway in a namespace the cache does not watch:
+	// reading it would fail instead of reporting it as absent.
+	if !l.WatchesNamespace(gwNN.Namespace) {
 		return RouteParent{}, false, nil
 	}
 	gw, err := l.Gateway(gwNN.Namespace, gwNN.Name)
