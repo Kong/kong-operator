@@ -21730,7 +21730,7 @@ ControlPlaneDataPlaneSync defines the configuration for syncing Kong configurati
 | --- | --- |
 | `reverseSync` _[ControlPlaneReverseSyncState](#gateway-operator-konghq-com-v2beta1-types-controlplanereversesyncstate)_ | ReverseSync sends configuration to DataPlane (Kong Gateway) even if the configuration checksum has not changed since previous update. |
 | `interval` _*k8s.io/apimachinery/pkg/apis/meta/v1.Duration_ | Interval is the interval between two rounds of syncing Kong configuration with dataplanes. |
-| `timeout` _*k8s.io/apimachinery/pkg/apis/meta/v1.Duration_ | Timeout is the timeout of a single run of syncing Kong configuration with dataplanes. |
+| `timeout` _*k8s.io/apimachinery/pkg/apis/meta/v1.Duration_ | Timeout is the timeout of a single run of syncing Kong configuration with dataplanes. It is applied separately for each dataplane to generating its configuration (including requests to its Admin API, such as fetching plugin schemas) and sending it, to each request made to the Admin API while translating KongCustomEntities, and to fetching the last valid configuration from it. When an Admin API cannot be reached, the sync fails at the first request that gets no response instead of waiting for the timeout of every request. |
 
 _Appears in:_
 

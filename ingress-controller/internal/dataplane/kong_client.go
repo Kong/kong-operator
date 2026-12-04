@@ -847,7 +847,20 @@ func (c *KongClient) sendToClient(
 		PluginSchemas:                   client.PluginSchemaStore(),
 		AppendStubEntityWhenConfigEmpty: config.InMemory,
 	}
-	targetContent := deckgen.ToDeckContent(ctx, logger, s, deckGenParams)
+	// Generating the configuration may require requests to the Admin API (e.g. fetching plugin schemas).
+	// Bound it with its own timeout so that an unresponsive gateway cannot block it for an unbounded amount of time.
+	generationCtx, cancelGeneration := context.WithTimeout(ctx, c.requestTimeout)
+	defer cancelGeneration()
+	targetContent, err := deckgen.ToDeckContent(generationCtx, logger, s, deckGenParams)
+	if err != nil {
+		if !client.IsKonnect() {
+			c.recordApplyConfigurationEvents(err, client.BaseRootURL(), isFallback)
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			logger.Error(err, "Exceeded Kong API timeout while generating configuration, consider increasing the DataPlane sync timeout (ControlPlane spec.dataplaneSync.timeout)")
+		}
+		return "", fmt.Errorf("generating configuration for %s failed: %w", client.BaseRootURL(), err)
+	}
 	customEntities := make(sendconfig.CustomEntitiesByType)
 	for entityType, collection := range s.CustomEntities {
 		for _, entity := range collection.Entities {
@@ -855,7 +868,8 @@ func (c *KongClient) sendToClient(
 		}
 	}
 
-	sendDiagnostic := prepareSendDiagnosticFn(ctx, logger, c.diagnostic, s, targetContent, deckGenParams)
+	sendDiagnostic := prepareSendDiagnosticFn(generationCtx, logger, c.diagnostic, s, targetContent, deckGenParams)
+	cancelGeneration()
 
 	// apply the configuration update in Kong
 	timedCtx, cancel := context.WithTimeout(ctx, c.requestTimeout)
@@ -903,8 +917,8 @@ func (c *KongClient) sendToClient(
 			Fallback: isFallback,
 		}, rawResponseBody)
 
-		if err := ctx.Err(); err != nil {
-			logger.Error(err, "Exceeded Kong API timeout, consider increasing --proxy-timeout-seconds")
+		if err := timedCtx.Err(); err != nil {
+			logger.Error(err, "Exceeded Kong API timeout, consider increasing the DataPlane sync timeout (ControlPlane spec.dataplaneSync.timeout)")
 		}
 		return "", fmt.Errorf("performing update for %s failed: %w", client.BaseRootURL(), err)
 	}
@@ -960,11 +974,15 @@ func prepareSendDiagnosticFn(
 	if diagnosticConfig.DumpsIncludeSensitive {
 		config = targetContent
 	} else {
-		redactedConfig := deckgen.ToDeckContent(ctx,
+		redactedConfig, err := deckgen.ToDeckContent(ctx,
 			logger,
 			targetState.SanitizedCopy(util.DefaultUUIDGenerator{}),
 			deckGenParams,
 		)
+		if err != nil {
+			logger.Error(err, "Failed to generate redacted configuration for diagnostics, config dump will not be sent")
+			return func(diagnostics.DumpMeta, []byte) {}
+		}
 		config = redactedConfig
 	}
 

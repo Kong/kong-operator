@@ -2,6 +2,7 @@ package deckgen
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -9,8 +10,10 @@ import (
 	"github.com/go-logr/logr"
 	"github.com/kong/go-database-reconciler/pkg/file"
 	"github.com/kong/go-kong/kong"
+	"github.com/samber/lo"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/kongstate"
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/util"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/versions"
 )
 
@@ -33,13 +36,21 @@ type GenerateDeckContentParams struct {
 	AppendStubEntityWhenConfigEmpty bool
 }
 
+// ErrAdminAPIUnavailable is returned (wrapped) by ToDeckContent when the Kong Admin API could not be reached
+// while retrieving plugin schemas, e.g. because the gateway is down or the request was cancelled.
+var ErrAdminAPIUnavailable = errors.New("kong admin API unavailable")
+
 // ToDeckContent generates a decK configuration from `k8sState` and auxiliary parameters.
+//
+// It returns an error wrapping ErrAdminAPIUnavailable as soon as retrieving a plugin schema fails because the
+// Admin API is unreachable, instead of attempting (and waiting for) a schema request for each remaining plugin.
+// Other plugin defaults filling errors are logged and do not prevent the content from being generated.
 func ToDeckContent(
 	ctx context.Context,
 	logger logr.Logger,
 	k8sState *kongstate.KongState,
 	params GenerateDeckContentParams,
-) *file.Content {
+) (*file.Content, error) {
 	var content file.Content
 	content.FormatVersion = versions.DeckFileFormatVersion
 
@@ -49,8 +60,8 @@ func ToDeckContent(
 			plugin := file.FPlugin{
 				Plugin: *p.DeepCopy(),
 			}
-			if err := fillPlugin(ctx, &plugin, params.PluginSchemas); err != nil {
-				logger.Error(err, "Failed to fill in defaults for plugin", "plugin_name", *plugin.Name)
+			if err := fillPluginOrFailFast(ctx, logger, &plugin, params.PluginSchemas); err != nil {
+				return nil, err
 			}
 			service.Plugins = append(service.Plugins, &plugin)
 			sort.SliceStable(service.Plugins, func(i, j int) bool {
@@ -66,8 +77,8 @@ func ToDeckContent(
 				plugin := file.FPlugin{
 					Plugin: *p.DeepCopy(),
 				}
-				if err := fillPlugin(ctx, &plugin, params.PluginSchemas); err != nil {
-					logger.Error(err, "Failed to fill in defaults for plugin", "plugin_name", *plugin.Name)
+				if err := fillPluginOrFailFast(ctx, logger, &plugin, params.PluginSchemas); err != nil {
+					return nil, err
 				}
 				route.Plugins = append(route.Plugins, &plugin)
 				sort.SliceStable(route.Plugins, func(i, j int) bool {
@@ -89,8 +100,8 @@ func ToDeckContent(
 		plugin := file.FPlugin{
 			Plugin: plugin.Plugin,
 		}
-		if err := fillPlugin(ctx, &plugin, params.PluginSchemas); err != nil {
-			logger.Error(err, "Failed to fill in defaults for plugin", "plugin_name", *plugin.Name)
+		if err := fillPluginOrFailFast(ctx, logger, &plugin, params.PluginSchemas); err != nil {
+			return nil, err
 		}
 		content.Plugins = append(content.Plugins, plugin)
 	}
@@ -221,7 +232,22 @@ func ToDeckContent(
 		})
 	}
 
-	return &content
+	return &content, nil
+}
+
+// fillPluginOrFailFast fills in the plugin's defaults. It returns an error only when the Kong Admin API is
+// unavailable (the error wraps ErrAdminAPIUnavailable); any other error is logged and swallowed so that a single
+// plugin failing to be filled does not block generating the rest of the configuration.
+func fillPluginOrFailFast(ctx context.Context, logger logr.Logger, plugin *file.FPlugin, schemas PluginSchemaStore) error {
+	err := fillPlugin(ctx, plugin, schemas)
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, ErrAdminAPIUnavailable) {
+		return err
+	}
+	logger.Error(err, "Failed to fill in defaults for plugin", "plugin_name", lo.FromPtr(plugin.Name))
+	return nil
 }
 
 func fillRoute(route *kong.Route, expressionRoutes bool) {
@@ -248,6 +274,9 @@ func fillPlugin(ctx context.Context, plugin *file.FPlugin, schemas PluginSchemaS
 	}
 	schema, err := schemas.Schema(ctx, *plugin.Name)
 	if err != nil {
+		if util.IsAdminAPIUnavailableErr(err) {
+			return fmt.Errorf("error retrieving schema for plugin %s: %w: %w", *plugin.Name, ErrAdminAPIUnavailable, err)
+		}
 		return fmt.Errorf("error retrieving schema for plugin %s: %w", *plugin.Name, err)
 	}
 	if plugin.Config == nil {

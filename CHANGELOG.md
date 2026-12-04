@@ -249,6 +249,15 @@
   Kong entities, gw-admin, MCP servers, and the status of `OnPremEventGateway`s
   and `OnPremAIGateway`s.
   [#6895](https://github.com/Kong/kong-operator/pull/6895)
+- A `ControlPlane` no longer stalls for a long time when the Admin API of a Kong
+  Gateway it manages is unreachable. Generating the configuration used to fetch
+  the schema of every plugin and `KongCustomEntity` with its own request, one
+  after another, so with a gateway down each one waited for the connection
+  timeout and a configuration with many plugins could take hours to fail. Now
+  the sync stops at the first request that gets no response from the Admin API.
+  Generating the configuration, translating `KongCustomEntity`s and fetching the
+  last valid configuration from the gateways are also bounded, for each gateway,
+  by `spec.dataplaneSync.timeout`.
 
 ## [v2.4.0]
 
