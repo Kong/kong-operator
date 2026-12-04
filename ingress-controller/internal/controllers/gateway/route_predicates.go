@@ -83,16 +83,14 @@ func IsRouteAttachedToReconciledGateway[routeT gwtypes.RouteT](
 				}
 				continue
 			}
+			kind, supported := gatewayapipkg.ParentRefKind(parentRef)
+			if !supported || kind != gwtypes.KindGateway {
+				continue
+			}
 			if parentRef.Namespace != nil && string(*parentRef.Namespace) != gNN.Namespace {
 				continue
 			}
 			if string(parentRef.Name) != gNN.Name {
-				continue
-			}
-			if parentRef.Kind != nil && *parentRef.Kind != "Gateway" {
-				continue
-			}
-			if parentRef.Group != nil && *parentRef.Group != gwtypes.Group(gwtypes.GroupVersion.Group) {
 				continue
 			}
 			return true

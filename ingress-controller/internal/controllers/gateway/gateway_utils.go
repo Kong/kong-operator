@@ -668,8 +668,7 @@ func routeAcceptedByGateways(route *gwtypes.HTTPRoute,
 	for _, routeParentStatus := range getRouteStatusParents(route) {
 		gatewayNamespace := route.GetNamespace()
 		parentRef := routeParentStatus.ParentRef
-		if (parentRef.Group != nil && *parentRef.Group != gwtypes.V1Group) ||
-			(parentRef.Kind != nil && *parentRef.Kind != "Gateway") {
+		if kind, ok := gatewayapipkg.ParentRefKind(parentRef); !ok || kind != gwtypes.KindGateway {
 			continue
 		}
 		if parentRef.Namespace != nil {

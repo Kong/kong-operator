@@ -219,6 +219,35 @@ func TestIsRouteAttachedToReconciledGateway(t *testing.T) {
 			expectedResult: true,
 		},
 		{
+			name: "parent ref with an empty group is the core group, not the specified Gateway",
+			objects: []client.Object{
+				anotherGW,
+				anotherGWClass,
+			},
+			gatewayNN: controllers.NewOptionalNamespacedName(mo.Some(
+				k8stypes.NamespacedName{
+					Namespace: "default",
+					Name:      "another",
+				},
+			)),
+			route: &gwtypes.HTTPRoute{
+				Name:      "kong-httproute",
+				Namespace: "default",
+				Spec: gwtypes.HTTPRouteSpec{
+					CommonRouteSpec: gwtypes.CommonRouteSpec{
+						ParentRefs: []gwtypes.ParentReference{
+							{
+								Group: new(gwtypes.Group("")),
+								Kind:  new(gwtypes.Kind("Gateway")),
+								Name:  gwtypes.ObjectName("another"),
+							},
+						},
+					},
+				},
+			},
+			expectedResult: false,
+		},
+		{
 			name: "multiple parent refs with one pointing to reconciled gateway",
 			objects: []client.Object{
 				kongGW,

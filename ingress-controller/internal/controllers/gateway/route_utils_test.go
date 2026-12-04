@@ -3825,3 +3825,40 @@ func TestListenerSetNotAttachableCondition(t *testing.T) {
 		})
 	}
 }
+
+func TestIsSupportedParentRefKind(t *testing.T) {
+	tests := []struct {
+		name          string
+		ref           gwtypes.ParentReference
+		listenerSetOn bool
+		wantSupported bool
+	}{
+		{
+			name:          "missing group and kind default to the Gateway",
+			ref:           gwtypes.ParentReference{Name: "gw"},
+			wantSupported: true,
+		},
+		{
+			name:          "empty group is the core group, not the Gateway API group",
+			ref:           gwtypes.ParentReference{Name: "gw", Group: new(gwtypes.Group("")), Kind: new(gwtypes.KindGateway)},
+			wantSupported: false,
+		},
+		{
+			name:          "ListenerSet needs the switch",
+			ref:           gwtypes.ParentReference{Name: "ls", Kind: new(gwtypes.KindListenerSet)},
+			wantSupported: false,
+		},
+		{
+			name:          "ListenerSet with the switch on",
+			ref:           gwtypes.ParentReference{Name: "ls", Kind: new(gwtypes.KindListenerSet)},
+			listenerSetOn: true,
+			wantSupported: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.wantSupported, isSupportedParentRefKind(tc.ref, tc.listenerSetOn))
+		})
+	}
+}

@@ -514,6 +514,52 @@ func TestIngressRulesFromTCPRoutes(t *testing.T) {
 			},
 		},
 		{
+			name: "TCPRoute whose parentRef has an empty group is not routed",
+			gateways: []*gwtypes.Gateway{
+				{
+					Name:      "gateway-1",
+					Namespace: "default",
+					Spec: gwtypes.GatewaySpec{
+						Listeners: []gwtypes.Listener{
+							builder.NewListener("tcp80").WithPort(80).TCP().Build(),
+						},
+					},
+					Status: tcpProgrammedStatus("tcp80"),
+				},
+			},
+			tcpRoutes: []*gwtypes.TCPRoute{
+				{
+					TypeMeta:  tcpRouteTypeMeta,
+					Name:      "core-group",
+					Namespace: "default",
+					Spec: gwtypes.TCPRouteSpec{
+						CommonRouteSpec: gwtypes.CommonRouteSpec{
+							ParentRefs: []gwtypes.ParentReference{
+								{
+									Group: new(gwtypes.Group("")),
+									Kind:  new(gwtypes.Kind("Gateway")),
+									Name:  "gateway-1",
+								},
+							},
+						},
+						Rules: []gwtypes.TCPRouteRule{
+							{
+								BackendRefs: []gwtypes.BackendRef{
+									builder.NewBackendRef("service1").WithPort(8080).Build(),
+								},
+							},
+						},
+					},
+				},
+			},
+			services: []*corev1.Service{
+				{
+					Namespace: "default",
+					Name:      "service1",
+				},
+			},
+		},
+		{
 			name: "single TCPRoute with single rule, single backendref and Gateway in the same namespace",
 			gateways: []*gwtypes.Gateway{
 				{

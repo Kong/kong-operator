@@ -157,24 +157,18 @@ func parentRefsForRoute[T gwtypes.RouteT](route T, listenerSetEnabled bool) ([]g
 // true. Group and Kind are optional in the Gateway API and default to gateway.networking.k8s.io
 // and Gateway respectively.
 func isSupportedParentRefKind(ref gwtypes.ParentReference, listenerSetEnabled bool) bool {
-	ref = parentRefWithDefaultGroupKind(ref)
-	if *ref.Group != gwtypes.V1Group {
+	kind, ok := gatewayapipkg.ParentRefKind(ref)
+	if !ok {
 		return false
 	}
-	switch *ref.Kind {
-	case gwtypes.KindGateway:
-		return true
-	case gwtypes.KindListenerSet:
-		return listenerSetEnabled
-	default:
-		return false
-	}
+	return kind == gwtypes.KindGateway || listenerSetEnabled
 }
 
-// parentRefWithDefaultGroupKind returns a copy of ref whose missing or empty
-// Group and Kind are set to gateway.networking.k8s.io and Gateway.
+// parentRefWithDefaultGroupKind returns a copy of ref whose missing Group and
+// Kind are set to gateway.networking.k8s.io and Gateway. An empty Group is the
+// core group and is left alone, as ParentRefKind does.
 func parentRefWithDefaultGroupKind(ref gwtypes.ParentReference) gwtypes.ParentReference {
-	if ref.Group == nil || *ref.Group == "" {
+	if ref.Group == nil {
 		ref.Group = new(gwtypes.V1Group)
 	}
 	if ref.Kind == nil || *ref.Kind == "" {

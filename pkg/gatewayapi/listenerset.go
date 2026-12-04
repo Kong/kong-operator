@@ -22,7 +22,7 @@ func ListenerSetParentNN(ls *gwtypes.ListenerSet) (k8stypes.NamespacedName, bool
 	if ref.Group != nil && *ref.Group != gwtypes.V1Group {
 		return k8stypes.NamespacedName{}, false
 	}
-	if ref.Kind != nil && *ref.Kind != gwtypes.KindGateway {
+	if ref.Kind != nil && *ref.Kind != "" && *ref.Kind != gwtypes.KindGateway {
 		return k8stypes.NamespacedName{}, false
 	}
 	namespace := ls.Namespace
@@ -111,16 +111,17 @@ func ListenerSetListenerStatuses(ls *gwtypes.ListenerSet) []gwtypes.ListenerStat
 }
 
 // ParentRefKind returns the kind of the route parentRef, with the group
-// defaulted to gateway.networking.k8s.io and the kind to Gateway. It returns
-// false unless the parentRef points to a Gateway or a ListenerSet in the
-// gateway.networking.k8s.io group.
+// defaulted to gateway.networking.k8s.io when it is missing and the kind to
+// Gateway when it is missing or empty. An empty group is the core group, so it
+// is not a Gateway parent. It returns false unless the parentRef points to a
+// Gateway or a ListenerSet in the gateway.networking.k8s.io group.
 func ParentRefKind(ref gwtypes.ParentReference) (gwtypes.Kind, bool) {
 	group := gwtypes.V1Group
 	if ref.Group != nil {
 		group = *ref.Group
 	}
 	kind := gwtypes.KindGateway
-	if ref.Kind != nil {
+	if ref.Kind != nil && *ref.Kind != "" {
 		kind = *ref.Kind
 	}
 	if group != gwtypes.V1Group {

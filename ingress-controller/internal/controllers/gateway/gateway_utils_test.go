@@ -572,6 +572,19 @@ func TestRouteAcceptedByGateways(t *testing.T) {
 								},
 							},
 							{
+								// group "" is the core group, not the Gateway API group.
+								ParentRef: gwtypes.ParentReference{
+									Name:  "gateway-empty-group",
+									Group: new(gwtypes.Group("")),
+								},
+								Conditions: []metav1.Condition{
+									{
+										Status: metav1.ConditionTrue,
+										Type:   string(gwtypes.RouteConditionAccepted),
+									},
+								},
+							},
+							{
 								ParentRef: gwtypes.ParentReference{
 									Name: "gateway-2",
 									Kind: new(gwtypes.Kind("wrong-kind")),
