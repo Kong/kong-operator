@@ -8,6 +8,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 
+	operatorv1alpha1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1alpha1"
 	"github.com/kong/kong-operator/v2/internal/utils/config"
 	"github.com/kong/kong-operator/v2/pkg/consts"
 	k8sresources "github.com/kong/kong-operator/v2/pkg/utils/kubernetes/resources"
@@ -16,7 +17,11 @@ import (
 type customPlugin struct {
 	// Name of the KongPluginInstallation resource.
 	Name string
-	// ConfigMapNN is the namespace/name of the ConfigMap that contains the plugin.
+	// Delivery is how the plugin image is delivered to the DataPlane.
+	Delivery operatorv1alpha1.KongPluginInstallationDelivery
+	// Reference is the ImageVolume reference of the plugin. It only has meaning when Delivery is ImageVolume.
+	Reference string
+	// ConfigMapNN is the namespace/name of the ConfigMap that contains the plugin. It only has meaning when Delivery is ConfigMap.
 	ConfigMapNN types.NamespacedName
 	// Generation is the generation of the KongPluginInstallation that contains the plugin.
 	Generation int64
@@ -48,12 +53,28 @@ func withCustomPlugins(customPlugins ...customPlugin) k8sresources.DeploymentOpt
 			Name:      cp.Name,
 			MountPath: "/opt/kong/plugins/" + cp.Name,
 		})
-		kpisVolumes = append(kpisVolumes, corev1.Volume{
-			Name: cp.Name,
-			ConfigMap: &corev1.ConfigMapVolumeSource{
-				Name: cp.ConfigMapNN.Name,
-			},
-		})
+
+		switch cp.Delivery {
+		case operatorv1alpha1.KongPluginInstallationDeliveryConfigMap:
+			kpisVolumes = append(kpisVolumes, corev1.Volume{
+				Name: cp.Name,
+				ConfigMap: &corev1.ConfigMapVolumeSource{
+					Name: cp.ConfigMapNN.Name,
+				},
+			})
+		case operatorv1alpha1.KongPluginInstallationDeliveryImageVolume:
+			kpisVolumes = append(kpisVolumes, corev1.Volume{
+				Name: cp.Name,
+				Image: &corev1.ImageVolumeSource{
+					Reference:  cp.Reference,
+					PullPolicy: corev1.PullAlways,
+				},
+			})
+		default:
+			// Not implemented.
+			return func(d *appsv1.Deployment) {}
+		}
+
 	}
 
 	return func(deployment *appsv1.Deployment) {

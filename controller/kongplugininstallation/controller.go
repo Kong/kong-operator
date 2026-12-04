@@ -100,6 +100,17 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPluginInstallation) (ctrl.Result, error) {
 	logger := log.GetLogger(ctx, "kongplugininstallation", r.LoggingMode)
 
+	// ImageVolume delivery doesn't need any fetching of the plugin. The plugin handling is entirely done
+	// by the DataPlane reconciler.
+	if kpi.Spec.Delivery == operatorv1alpha1.KongPluginInstallationDeliveryImageVolume {
+		// The operator doesn't fetch the image. The kubelet pulls it when the
+		// DataPlane's pods start. No ConfigMap is produced.
+		return ctrl.Result{}, setStatusConditionForKongPluginInstallation(
+			ctx, r.Client, kpi, metav1.ConditionTrue, operatorv1alpha1.KongPluginInstallationReasonReady,
+			"plugin image will be pulled by the kubelet when the DataPlane's pods start",
+		)
+	}
+
 	log.Trace(logger, "reconciling KongPluginInstallation resource")
 	if err := setStatusConditionForKongPluginInstallation(
 		ctx, r.Client, kpi, metav1.ConditionFalse, operatorv1alpha1.KongPluginInstallationReasonPending, "fetching plugin is in progress",
@@ -107,7 +118,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPl
 		return ctrl.Result{}, err
 	}
 
-	log.Trace(logger, "managing KongPluginInstallation resource")
+	log.Trace(logger, "managing KongPluginInstallation resource, with delivery ConfigMap")
 	var credentialsStore orascreds.Store
 	if kpi.Spec.ImagePullSecretRef != nil {
 		log.Trace(logger, "getting secret for KongPluginInstallation resource")

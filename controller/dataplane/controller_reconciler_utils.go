@@ -106,9 +106,18 @@ func ensureMappedConfigMapToKongPluginInstallationForDataPlane(
 			kpiNN.Namespace = dataplane.Namespace
 		}
 
+		kpi, ready, err := verifyKPIReadinessForDataPlane(ctx, logger, c, dataplane, kpiNN)
+		if err != nil || !ready {
+			return nil, !ready, err
+		}
+
+		if kpi.Spec.Delivery != operatorv1alpha1.KongPluginInstallationDeliveryConfigMap {
+			continue
+		}
+
 		var cp customPlugin
 		cp, requeue, err = populateDedicatedConfigMapForKongPluginInstallation(
-			ctx, logger, c, configMapsOwned, kpiNN, dataplane, configMapLabelSelector,
+			ctx, logger, c, configMapsOwned, &kpi, dataplane, configMapLabelSelector,
 		)
 		if err != nil || requeue {
 			return nil, requeue, err
@@ -122,6 +131,34 @@ func ensureMappedConfigMapToKongPluginInstallationForDataPlane(
 				return nil, false, err
 			}
 		}
+	}
+
+	return cps, false, nil
+}
+
+func ensureMappedImageVolumeToKongPluginInstallationForDataPlane(ctx context.Context, logger logr.Logger, c client.Client, dataplane *operatorv1beta1.DataPlane) (cps []customPlugin, requeue bool, err error) {
+	for _, kpiNN := range dataplane.Spec.PluginsToInstall {
+		kpiNN := types.NamespacedName(kpiNN)
+		if kpiNN.Namespace == "" {
+			kpiNN.Namespace = dataplane.Namespace
+		}
+
+		kpi, ready, err := verifyKPIReadinessForDataPlane(ctx, logger, c, dataplane, kpiNN)
+		if err != nil || !ready {
+			return nil, !ready, err
+		}
+
+		if kpi.Spec.Delivery != operatorv1alpha1.KongPluginInstallationDeliveryImageVolume {
+			continue
+		}
+
+		cps = append(cps, customPlugin{
+			Name:        kpi.Name,
+			ConfigMapNN: types.NamespacedName{},
+			Delivery:    kpi.Spec.Delivery,
+			Reference:   kpi.Spec.Image,
+			Generation:  kpi.Generation,
+		})
 	}
 
 	return cps, false, nil
@@ -145,18 +182,10 @@ func populateDedicatedConfigMapForKongPluginInstallation(
 	logger logr.Logger,
 	c client.Client,
 	cms []corev1.ConfigMap,
-	kpiNN types.NamespacedName,
+	kpi *operatorv1alpha1.KongPluginInstallation,
 	dataplane *operatorv1beta1.DataPlane,
 	configMapLabelSelector string,
 ) (cp customPlugin, requeue bool, err error) {
-	kpi, ready, err := verifyKPIReadinessForDataPlane(ctx, logger, c, dataplane, kpiNN)
-	if err != nil {
-		return customPlugin{}, false, err
-	}
-	if !ready {
-		return customPlugin{}, true, nil
-	}
-
 	var underlyingCM corev1.ConfigMap
 	backingCMNN := types.NamespacedName{
 		Namespace: kpi.Namespace,
@@ -170,7 +199,7 @@ func populateDedicatedConfigMapForKongPluginInstallation(
 	log.Trace(logger, "Find ConfigMap mapped to KongPluginInstallation")
 	mappedConfigMapForKPI := lo.Filter(cms, func(cm corev1.ConfigMap, _ int) bool {
 		kpiNN := cm.Annotations[consts.AnnotationMappedToKongPluginInstallation]
-		return kpiNN == client.ObjectKeyFromObject(&kpi).String()
+		return kpiNN == client.ObjectKeyFromObject(kpi).String()
 	})
 	var cm corev1.ConfigMap
 	switch len(mappedConfigMapForKPI) {
@@ -181,7 +210,7 @@ func populateDedicatedConfigMapForKongPluginInstallation(
 		k8sresources.SetLabel(&cm, configMapLabelSelector, "true")
 		k8sutils.SetOwnerForObject(&cm, dataplane)
 		k8sresources.LabelObjectAsDataPlaneManaged(&cm)
-		k8sresources.AnnotateConfigMapWithKongPluginInstallation(&cm, kpi)
+		k8sresources.AnnotateConfigMapWithKongPluginInstallation(&cm, *kpi)
 		cm.Data = underlyingCM.Data
 		if err := c.Create(ctx, &cm); err != nil {
 			return customPlugin{}, false, fmt.Errorf("could not create new ConfigMap for KongPluginInstallation: %w", err)
@@ -212,6 +241,7 @@ func populateDedicatedConfigMapForKongPluginInstallation(
 	return customPlugin{
 		Name:        kpi.Name,
 		ConfigMapNN: client.ObjectKeyFromObject(&cm),
+		Delivery:    kpi.Spec.Delivery,
 		Generation:  kpi.Generation,
 	}, false, nil
 }
