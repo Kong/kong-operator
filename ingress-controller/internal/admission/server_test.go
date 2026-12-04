@@ -33,12 +33,17 @@ type KongFakeValidator struct {
 	Error             error
 	NotReady          bool
 	NoClassMatch      bool
+	NoAdminAPIClient  bool
 }
 
 var _ KongValidator = KongFakeValidator{}
 
 func (v KongFakeValidator) IsReady() bool {
 	return !v.NotReady
+}
+
+func (v KongFakeValidator) CanValidate() bool {
+	return !v.NoAdminAPIClient
 }
 
 func (v KongFakeValidator) ValidateConsumer(
