@@ -553,5 +553,6 @@ func expectedDefaultCfg() manager.Config {
 		GWAdminCATTL:                             consts.GWAdminCATTL,
 		GWAdminCertTTL:                           consts.GWAdminLeafTTL,
 		ReadYourOwnWritesConsistencyEnabled:      true,
+		HybridEndpointSlicePriorityEnabled:       true,
 	}
 }
