@@ -308,6 +308,16 @@ var AIGatewayMCPServerSDKOpsBoolFields = []AIGatewayMCPServerSDKOpsBoolField{
 		},
 	},
 	{
+		Label: "conversion-only.config.targets.[].failover",
+		Path: []string{
+			"conversion-only",
+			"config",
+			"targets",
+			"[]",
+			"failover",
+		},
+	},
+	{
 		Label: "conversion-only.enabled",
 		Path: []string{
 			"conversion-only",
