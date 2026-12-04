@@ -95073,6 +95073,7 @@ rules:
   resources:
   - backendtlspolicies
   - gatewayclasses
+  - listenersets
   - referencegrants
   verbs:
   - get

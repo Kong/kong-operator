@@ -153,7 +153,18 @@ const (
 	DataPlaneStatusPort = 8100
 
 	// DataPlaneAssignedPortStart is the port to assign when desired port is already occupied for other usage.
+	//
+	// Deprecated: DataPlaneAssignedPortStart is no longer used. The Kong port of a stream
+	// listener is derived from the listener port (see DataPlanePrivilegedPortOffset).
 	DataPlaneAssignedPortStart = 16384
+
+	// DataPlanePrivilegedPortOffset is added to a privileged listener port (below 1024)
+	// to get the port that Kong listens on for a stream (TCP, TLS or UDP) listener.
+	DataPlanePrivilegedPortOffset = 16384
+
+	// DataPlaneReservedKongPortMin is the lowest port of the range that Kong uses for
+	// stream listeners whose listener port it cannot listen on directly.
+	DataPlaneReservedKongPortMin = DataPlanePrivilegedPortOffset + 1
 
 	// ListenAddressIPv4 is the IPv4 wildcard address Kong listens on.
 	ListenAddressIPv4 = "0.0.0.0"

@@ -274,8 +274,36 @@ func VolumesFromPodTemplateSpecOrNil(pts *corev1.PodTemplateSpec) []corev1.Volum
 // DataPlaneAdminAPIContainerPortName is the name of the DataPlane proxy container's Admin API port.
 const DataPlaneAdminAPIContainerPortName = "admin-ssl"
 
+// DataPlanePortDefault describes a default Kong container port and its stream remap slot.
+type DataPlanePortDefault struct {
+	Name             string
+	Port             int
+	StreamPortOffset int
+}
+
+// DefaultDataPlanePorts returns the default Kong container ports in deployment order.
+// Keep the remap offsets stable so changes to the list do not move stream listeners.
+func DefaultDataPlanePorts() []DataPlanePortDefault {
+	return []DataPlanePortDefault{
+		{Name: "proxy", Port: consts.DataPlaneProxyPort, StreamPortOffset: 0},
+		{Name: "proxy-ssl", Port: consts.DataPlaneProxySSLPort, StreamPortOffset: 2},
+		{Name: "metrics", Port: consts.DataPlaneMetricsPort, StreamPortOffset: 1},
+		{Name: DataPlaneAdminAPIContainerPortName, Port: consts.DataPlaneAdminAPIPort, StreamPortOffset: 3},
+	}
+}
+
 // GenerateDataPlaneContainer generates a DataPlane container.
 func GenerateDataPlaneContainer(image string, pts *corev1.PodTemplateSpec) corev1.Container {
+	defaults := DefaultDataPlanePorts()
+	ports := make([]corev1.ContainerPort, 0, len(defaults))
+	for _, port := range defaults {
+		ports = append(ports, corev1.ContainerPort{
+			Name:          port.Name,
+			ContainerPort: int32(port.Port),
+			Protocol:      corev1.ProtocolTCP,
+		})
+	}
+
 	return corev1.Container{
 		Name: consts.DataPlaneProxyContainerName,
 		// NOTE: The base proxy container is generated without taking PodTemplateSpec
@@ -301,30 +329,9 @@ func GenerateDataPlaneContainer(image string, pts *corev1.PodTemplateSpec) corev
 		},
 		TerminationMessagePath:   corev1.TerminationMessagePathDefault,
 		TerminationMessagePolicy: corev1.TerminationMessageReadFile,
-		Ports: []corev1.ContainerPort{
-			{
-				Name:          "proxy",
-				ContainerPort: consts.DataPlaneProxyPort,
-				Protocol:      corev1.ProtocolTCP,
-			},
-			{
-				Name:          "proxy-ssl",
-				ContainerPort: consts.DataPlaneProxySSLPort,
-				Protocol:      corev1.ProtocolTCP,
-			},
-			{
-				Name:          "metrics",
-				ContainerPort: consts.DataPlaneMetricsPort,
-				Protocol:      corev1.ProtocolTCP,
-			},
-			{
-				Name:          DataPlaneAdminAPIContainerPortName,
-				ContainerPort: consts.DataPlaneAdminAPIPort,
-				Protocol:      corev1.ProtocolTCP,
-			},
-		},
-		ReadinessProbe: GenerateDataPlaneReadinessProbe(consts.DataPlaneStatusEndpoint),
-		Resources:      *DefaultDataPlaneResources(),
+		Ports:                    ports,
+		ReadinessProbe:           GenerateDataPlaneReadinessProbe(consts.DataPlaneStatusEndpoint),
+		Resources:                *DefaultDataPlaneResources(),
 	}
 }
 
