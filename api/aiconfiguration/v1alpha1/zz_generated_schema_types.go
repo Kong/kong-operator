@@ -18122,6 +18122,8 @@ type AIGatewayTargetKimiConfig struct {
 // `openai` provider
 // with `upstream_url` set, or to the `vllm` provider; `raw` has no replacement
 // provider.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetLlama2Config struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -19170,6 +19172,8 @@ type AIGatewayTargetVercelConfig struct {
 }
 
 // AIGatewayTargetVllmConfig Vllm-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetVllmConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//

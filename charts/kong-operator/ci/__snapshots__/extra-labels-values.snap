@@ -28910,6 +28910,9 @@ spec:
                                   required:
                                   - format
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 meta:
                                   properties:
                                     cacheReadCost:
@@ -30230,6 +30233,9 @@ spec:
                                       minLength: 1
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 xai:
                                   properties:
                                     cacheReadCost:
@@ -35411,6 +35417,9 @@ spec:
                                   required:
                                   - format
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 meta:
                                   properties:
                                     cacheReadCost:
@@ -36731,6 +36740,9 @@ spec:
                                       minLength: 1
                                       type: string
                                   type: object
+                                  x-kubernetes-validations:
+                                  - message: at most one of the fields in [upstreamURL upstreamBaseURL] may be set
+                                    rule: (has(self.upstreamURL)?1:0)+(has(self.upstreamBaseURL)?1:0) <= 1
                                 xai:
                                   properties:
                                     cacheReadCost:
