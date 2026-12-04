@@ -358,11 +358,12 @@ spec:
 		}
 		require.Equal(t, 1, owned, "the client certificate Secret must be controlled by the data plane")
 
-		// The garbage collector deletes the certificates the data plane
-		// controls: their finalizers are released once gw-admin no longer
-		// trusts them. A reconcile that still sees the deleted data plane may
-		// create its certificate again, under the same name and controlled
-		// by the same UID: the garbage collector deletes that one too.
+		// Acting as the garbage collector, delete every certificate the data
+		// plane controls. Deleting one removes it at once: nothing holds it,
+		// and the operator drops it from gw-admin afterwards. A reconcile
+		// that still sees the deleted data plane may create its certificate
+		// again, under the same name and controlled by the same UID: delete
+		// that one too.
 		controlled := map[types.UID]bool{certObj.UID: true}
 		require.NoError(t, cl.Delete(ctx, &certObj, client.PropagationPolicy(metav1.DeletePropagationBackground)))
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
@@ -379,7 +380,7 @@ spec:
 				if c.DeletionTimestamp.IsZero() {
 					assert.NoError(ct, client.IgnoreNotFound(cl.Delete(ctx, c, client.PropagationPolicy(metav1.DeletePropagationBackground))))
 				}
-				assert.Failf(ct, "the finalizer of the certificate must be released", "%s (UID %s) still exists", c.Name, c.UID)
+				assert.Failf(ct, "the certificate must be deleted", "%s (UID %s) still exists", c.Name, c.UID)
 			}
 			g, ok, _ := pod.state(gatewayID(ct, gateway))
 			if assert.True(ct, ok) {
