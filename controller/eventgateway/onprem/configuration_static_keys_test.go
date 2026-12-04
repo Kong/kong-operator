@@ -1046,6 +1046,50 @@ func TestBuildConfigurationStaticKeyValueNotAKey(t *testing.T) {
 		// Sent as it was pushed, not with the value keg can't take.
 		assert.Equal(t, pushed.entities.StaticKeys, cfg.entities.StaticKeys)
 	})
+
+	// After a restart of the operator no configuration was built: the one
+	// sent, read back from gw-admin, tells how the key was pushed.
+	deletedAfterRestart := func(t *testing.T, readBack func(*gwadminapi.GatewayEntitySet)) (pushed, cfg configuration) {
+		t.Helper()
+		gateway, key, secret, objects := staticKeyObjects(t)
+		key.Finalizers = []string{FinalizerInUse}
+		cl := newFakeClient(t, append(objects, key, secret)...)
+		pushed, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		require.NoError(t, err)
+		require.Empty(t, pushed.excluded)
+		require.Len(t, pushed.entities.StaticKeys, 1)
+		var k configurationv1alpha1.EventGatewayStaticKey
+		require.NoError(t, cl.Get(t.Context(), client.ObjectKeyFromObject(key), &k))
+		k.SetCreateInputsHash(pushed.keyInputs[k.UID].hash)
+		require.NoError(t, cl.Status().Update(t.Context(), &k))
+
+		setValue(t, cl, secret, notAKey)
+		require.NoError(t, cl.Delete(t.Context(), &k))
+
+		data, err := json.Marshal(pushed.entities)
+		require.NoError(t, err)
+		var sent gwadminapi.GatewayEntitySet
+		require.NoError(t, json.Unmarshal(data, &sent))
+		readBack(&sent)
+		cfg, err = buildConfigurationAfter(t.Context(), cl, gateway, "", nil, &sent)
+		require.NoError(t, err)
+		return pushed, cfg
+	}
+
+	t.Run("deleted once its Secret changed, after a restart", func(t *testing.T) {
+		pushed, cfg := deletedAfterRestart(t, func(*gwadminapi.GatewayEntitySet) {})
+		assert.Empty(t, excludedEntities(cfg))
+		require.NoError(t, cfg.blocked())
+		assert.Equal(t, pushed.entities.StaticKeys, cfg.entities.StaticKeys, "sent as it was pushed")
+	})
+
+	t.Run("deleted once its Secret changed, after a restart, read back without its value", func(t *testing.T) {
+		_, cfg := deletedAfterRestart(t, func(sent *gwadminapi.GatewayEntitySet) { sent.StaticKeys[0].Value = "" })
+		out := excludedEntities(cfg)
+		require.Contains(t, out, "EventGatewayStaticKey key")
+		assert.Equal(t, staticKeyValueInvalid, out["EventGatewayStaticKey key"].message)
+		assert.Error(t, cfg.blocked())
+	})
 }
 
 // excludedEntities returns, by kind and name, the objects left out of the
