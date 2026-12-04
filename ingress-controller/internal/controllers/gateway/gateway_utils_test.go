@@ -392,6 +392,69 @@ func TestGetAttachedRoutesForListener(t *testing.T) {
 			want:          2,
 		},
 		{
+			name: "route whose status names the Gateway but whose parentRef is a ListenerSet",
+			routes: []gwtypes.HTTPRoute{
+				{
+					GenerateName: "http-ls-",
+					Namespace:    "default",
+					Spec: gwtypes.HTTPRouteSpec{
+						CommonRouteSpec: gwtypes.CommonRouteSpec{
+							ParentRefs: []gwtypes.ParentReference{{
+								Group: &group,
+								Kind:  new(gwtypes.Kind("ListenerSet")),
+								Name:  gwtypes.ObjectName(gatewayName),
+							}},
+						},
+					},
+					Status: gwtypes.HTTPRouteStatus{
+						RouteStatus: gwtypes.RouteStatus{
+							Parents: []gwtypes.RouteParentStatus{{
+								ParentRef: gwtypes.ParentReference{
+									Group: &group,
+									Kind:  &kind,
+									Name:  gwtypes.ObjectName(gatewayName),
+								},
+							}},
+						},
+					},
+				},
+			},
+			listenerIndex: 0,
+			want:          0,
+		},
+		{
+			name: "route whose only parentRef is a ListenerSet named like the Gateway",
+			routes: []gwtypes.HTTPRoute{
+				{
+					GenerateName: "http-ls-",
+					Namespace:    "default",
+					Spec: gwtypes.HTTPRouteSpec{
+						CommonRouteSpec: gwtypes.CommonRouteSpec{
+							ParentRefs: []gwtypes.ParentReference{{
+								Group:       &group,
+								Kind:        new(gwtypes.Kind("ListenerSet")),
+								Name:        gwtypes.ObjectName(gatewayName),
+								SectionName: &sectionName,
+							}},
+						},
+					},
+					Status: gwtypes.HTTPRouteStatus{
+						RouteStatus: gwtypes.RouteStatus{
+							Parents: []gwtypes.RouteParentStatus{{
+								ParentRef: gwtypes.ParentReference{
+									Group: &group,
+									Kind:  &kind,
+									Name:  gwtypes.ObjectName(gatewayName),
+								},
+							}},
+						},
+					},
+				},
+			},
+			listenerIndex: 0,
+			want:          0,
+		},
+		{
 			name: "route not accepted by gateway",
 			routes: []gwtypes.HTTPRoute{
 				generateHTTPRoute(

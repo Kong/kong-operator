@@ -110,6 +110,7 @@ const (
 	RouteReasonNoMatchingListenerHostname = gatewayv1.RouteReasonNoMatchingListenerHostname
 	RouteReasonNoMatchingParent           = gatewayv1.RouteReasonNoMatchingParent
 	RouteReasonNotAllowedByListeners      = gatewayv1.RouteReasonNotAllowedByListeners
+	RouteReasonPending                    = gatewayv1.RouteReasonPending
 	RouteReasonRefNotPermitted            = gatewayv1.RouteReasonRefNotPermitted
 	RouteReasonResolvedRefs               = gatewayv1.RouteReasonResolvedRefs
 	RouteReasonUnsupportedValue           = gatewayv1.RouteReasonUnsupportedValue

@@ -38,21 +38,72 @@ var (
 	ErrNoSupportedGateway         = fmt.Errorf("no supported gateway found for route")
 )
 
-// supportedGatewayWithCondition is a struct that wraps a gateway and some further info
-// such as the condition Status condition Accepted of the gateway and the listenerName.
+// supportedGatewayWithCondition is a route parent supported by this controller:
+// a Gateway, or a ListenerSet attached to a Gateway. It also holds the route's
+// Accepted condition for the parent and the listener that the route attaches to.
 type supportedGatewayWithCondition struct {
-	gateway               *gwtypes.Gateway
+	// gateway owns the listeners: the parent Gateway, or the parent
+	// ListenerSet's Gateway.
+	gateway *gwtypes.Gateway
+	// listenerSet is the parent ListenerSet. It is nil for a Gateway parent.
+	listenerSet *gwtypes.ListenerSet
+	// attachment tells whether routes can attach to the parent.
+	attachment gatewayapi.ParentAttachment
+	// listeners are the parent's own listeners.
+	listeners []gwtypes.Listener
+	// listenerStatuses are the parent's own listener statuses.
+	listenerStatuses      []gwtypes.ListenerStatus
 	condition             metav1.Condition
 	listenerName          string
 	attachedListenerNames []gwtypes.SectionName
 }
 
-func (g supportedGatewayWithCondition) GetName() string {
-	return g.gateway.GetName()
+// GetKind returns the kind of the parent: Gateway or ListenerSet.
+func (g supportedGatewayWithCondition) GetKind() string {
+	if g.listenerSet != nil {
+		return string(gwtypes.KindListenerSet)
+	}
+	return string(gwtypes.KindGateway)
 }
 
+// GetName returns the name of the parent.
+func (g supportedGatewayWithCondition) GetName() string {
+	return g.parent().GetName()
+}
+
+// GetNamespace returns the namespace of the parent.
 func (g supportedGatewayWithCondition) GetNamespace() string {
-	return g.gateway.GetNamespace()
+	return g.parent().GetNamespace()
+}
+
+// parentGeneration returns the generation of the parent. The parent's
+// listener statuses are observed against this generation.
+func (g supportedGatewayWithCondition) parentGeneration() int64 {
+	return g.parent().GetGeneration()
+}
+
+func (g supportedGatewayWithCondition) parent() metav1.Object {
+	if g.listenerSet != nil {
+		return g.listenerSet
+	}
+	return g.gateway
+}
+
+// listener returns the parent's listener with the given name, or nil if the
+// parent has no such listener.
+func (g supportedGatewayWithCondition) listener(name gwtypes.SectionName) *gwtypes.Listener {
+	for i := range g.listeners {
+		if g.listeners[i].Name == name {
+			return &g.listeners[i]
+		}
+	}
+	return nil
+}
+
+// isPendingListenerSet reports whether the parent is a ListenerSet that is not
+// accepted yet.
+func (g supportedGatewayWithCondition) isPendingListenerSet() bool {
+	return g.listenerSet != nil && g.attachment == gatewayapi.ParentAttachmentPending
 }
 
 func (g supportedGatewayWithCondition) GetSectionName() mo.Option[string] {
@@ -64,15 +115,16 @@ func (g supportedGatewayWithCondition) GetSectionName() mo.Option[string] {
 
 // parentRefsForRoute provides a list of the parentRefs given a Gateway APIs route object
 // (e.g. HTTPRoute, TCPRoute, e.t.c.) which refer to the Gateway resource(s) which manage it.
+// listenerSetEnabled tells whether parentRefs pointing at a ListenerSet are kept.
 //
-// parentRefs pointing at a kind this controller cannot resolve (e.g. a ListenerSet, or any
-// Gateway API kind introduced after the version this controller is built against) are filtered
-// out rather than rejected: such a reference means the route is managed by some other
-// controller. Routes left with no supported parentRef are handled by getSupportedGatewayForRoute
-// returning ErrNoSupportedGateway, which callers already treat as "not ours". Returning an error
-// here instead makes reconciliation of a route this controller does not own fail permanently,
-// retrying forever without ever converging.
-func parentRefsForRoute[T gwtypes.RouteT](route T) ([]gwtypes.ParentReference, error) {
+// parentRefs pointing at a kind this controller cannot resolve (e.g. a ListenerSet when
+// ListenerSet support is disabled, or any Gateway API kind introduced after the version this
+// controller is built against) are filtered out rather than rejected: such a reference means
+// the route is managed by some other controller. Routes left with no supported parentRef are
+// handled by getSupportedGatewayForRoute returning ErrNoSupportedGateway, which callers already
+// treat as "not ours". Returning an error here instead makes reconciliation of a route this
+// controller does not own fail permanently, retrying forever without ever converging.
+func parentRefsForRoute[T gwtypes.RouteT](route T, listenerSetEnabled bool) ([]gwtypes.ParentReference, error) {
 	var refs []gwtypes.ParentReference
 	switch r := (any)(route).(type) {
 	case *gwtypes.HTTPRoute:
@@ -92,78 +144,111 @@ func parentRefsForRoute[T gwtypes.RouteT](route T) ([]gwtypes.ParentReference, e
 	// Spec.ParentRefs, and the route comes from the shared cache.
 	supported := make([]gwtypes.ParentReference, 0, len(refs))
 	for _, ref := range refs {
-		if isSupportedParentRefKind(ref) {
+		if isSupportedParentRefKind(ref, listenerSetEnabled) {
 			supported = append(supported, ref)
 		}
 	}
 	return supported, nil
 }
 
-// isSupportedParentRefKind reports whether a parentRef points at a core Gateway API Gateway,
-// the only parent kind this controller is able to resolve. Group and Kind are optional in the
-// Gateway API and default to gateway.networking.k8s.io and Gateway respectively.
-func isSupportedParentRefKind(ref gwtypes.ParentReference) bool {
-	group := gatewayv1.GroupName
-	if ref.Group != nil && *ref.Group != "" {
-		group = string(*ref.Group)
+// isSupportedParentRefKind reports whether a parentRef points at a parent kind this controller
+// is able to resolve: a core Gateway API Gateway, or a ListenerSet when listenerSetEnabled is
+// true. Group and Kind are optional in the Gateway API and default to gateway.networking.k8s.io
+// and Gateway respectively.
+func isSupportedParentRefKind(ref gwtypes.ParentReference, listenerSetEnabled bool) bool {
+	ref = parentRefWithDefaultGroupKind(ref)
+	if *ref.Group != gwtypes.V1Group {
+		return false
 	}
-	kind := "Gateway"
-	if ref.Kind != nil && *ref.Kind != "" {
-		kind = string(*ref.Kind)
+	switch *ref.Kind {
+	case gwtypes.KindGateway:
+		return true
+	case gwtypes.KindListenerSet:
+		return listenerSetEnabled
+	default:
+		return false
 	}
-	return group == gatewayv1.GroupName && kind == "Gateway"
 }
 
-// getSupportedGatewayForRoute will retrieve the Gateway and GatewayClass object for any
-// Gateway APIs route object (e.g. HTTPRoute, TCPRoute, e.t.c.) from the provided cached
-// client if they match this controller. If there are no gateways present for this route
-// OR the present gateways are references to missing objects, this will return a unsupportedGW error.
+// parentRefWithDefaultGroupKind returns a copy of ref whose missing or empty
+// Group and Kind are set to gateway.networking.k8s.io and Gateway.
+func parentRefWithDefaultGroupKind(ref gwtypes.ParentReference) gwtypes.ParentReference {
+	if ref.Group == nil || *ref.Group == "" {
+		ref.Group = new(gwtypes.V1Group)
+	}
+	if ref.Kind == nil || *ref.Kind == "" {
+		ref.Kind = new(gwtypes.KindGateway)
+	}
+	return ref
+}
+
+// getSupportedGatewayForRoute will retrieve the parent Gateway or ListenerSet, and the
+// GatewayClass, for any Gateway APIs route object (e.g. HTTPRoute, TCPRoute, e.t.c.) from the
+// provided cached client if they match this controller. If there are no parents present for this
+// route OR the present parents are references to missing objects, this will return a unsupportedGW error.
 //
-// There is a parameter `specifiedGW` here, which is used to specific the gateway.
+// There is a parameter `specifiedGW` here, which is used to specific the gateway. A ListenerSet
+// parent matches it when its Gateway does. listenerSetEnabled tells whether ListenerSet parents
+// are supported.
+//
+// A route attaches to its direct parent only: a route on a Gateway is matched against the
+// Gateway's own listeners, and a route on a ListenerSet against the set's own listeners.
 func getSupportedGatewayForRoute[T gwtypes.RouteT](
-	ctx context.Context, logger logr.Logger, mgrc client.Reader, route T, specifiedGW controllers.OptionalNamespacedName,
+	ctx context.Context,
+	logger logr.Logger,
+	mgrc client.Reader,
+	route T,
+	specifiedGW controllers.OptionalNamespacedName,
+	listenerSetEnabled bool,
 ) ([]supportedGatewayWithCondition, error) {
 	// gather the parentrefs for this route object
-	parentRefs, err := parentRefsForRoute(route)
+	parentRefs, err := parentRefsForRoute(route, listenerSetEnabled)
 	if err != nil {
 		return nil, err
 	}
 
+	lookup := newClientParentLookup(ctx, mgrc)
+
 	// search each parentRef to see if this controller is one of the supported ones
 	gateways := make([]supportedGatewayWithCondition, 0)
 	for _, parentRef := range parentRefs {
-		// gather the namespace/name for the gateway
-		namespace := route.GetNamespace()
-		if parentRef.Namespace != nil {
-			// TODO: need namespace restrictions implementation done before
-			// merging this, need to filter out objects with a disallowed NS.
-			// https://github.com/Kong/kubernetes-ingress-controller/issues/2080
-			namespace = string(*parentRef.Namespace)
-		}
-		name := string(parentRef.Name)
+		parentRef := parentRefWithDefaultGroupKind(parentRef)
 
 		// If the flag `--gateway-to-reconcile` is set, KIC will only reconcile the specified gateway.
 		// https://github.com/Kong/kubernetes-ingress-controller/issues/5322
-		if gatewayToReconcile, ok := specifiedGW.Get(); ok {
-			if namespace != gatewayToReconcile.Namespace || name != gatewayToReconcile.Name {
-				continue
+		// A Gateway parentRef to another Gateway is skipped before any lookup: with a
+		// namespace-scoped cache, getting an object from an unwatched namespace fails.
+		if *parentRef.Kind == gwtypes.KindGateway && !parentRefMatchesSpecifiedGateway(parentRef, route.GetNamespace(), specifiedGW) {
+			continue
+		}
+
+		// TODO: need namespace restrictions implementation done before
+		// merging this, need to filter out objects with a disallowed NS.
+		// https://github.com/Kong/kubernetes-ingress-controller/issues/2080
+		parent, ok, err := gatewayapi.ResolveRouteParent(lookup, route.GetNamespace(), parentRef, listenerSetEnabled)
+		if err != nil {
+			return nil, fmt.Errorf("failed to retrieve parent for route: %w", err)
+		}
+		if !ok {
+			// if a configured parent is not found it's still possible
+			// that there's another parent, so keep searching through the list.
+			continue
+		}
+		gateway := parent.Gateway
+
+		// A ListenerSet parent matches the specified Gateway when its Gateway does.
+		if parent.Kind == gwtypes.KindListenerSet {
+			if gatewayToReconcile, ok := specifiedGW.Get(); ok {
+				if gateway.Namespace != gatewayToReconcile.Namespace || gateway.Name != gatewayToReconcile.Name {
+					continue
+				}
 			}
 		}
 
-		// pull the Gateway object from the cached client
-		gateway := gwtypes.Gateway{}
-		if err := mgrc.Get(ctx, client.ObjectKey{
-			Namespace: namespace,
-			Name:      name,
-		}, &gateway); err != nil {
-			if apierrors.IsNotFound(err) {
-				// if a configured gateway is not found it's still possible
-				// that there's another gateway, so keep searching through the list.
-				continue
-			}
-			return nil, fmt.Errorf("failed to retrieve gateway for route: %w", err)
-		}
-		gwLogger := logger.WithValues("parentRef.gateway", fmt.Sprintf("%s/%s", gateway.Namespace, gateway.Name))
+		gwLogger := logger.WithValues(
+			"parentRef.kind", string(parent.Kind),
+			"parentRef.name", fmt.Sprintf("%s/%s", parent.Namespace(), parent.Name()),
+		)
 
 		// pull the GatewayClass for the Gateway object from the cached client
 		gatewayClass := gwtypes.GatewayClass{}
@@ -181,6 +266,27 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 
 		// If the GatewayClass does not match this controller then skip it
 		if !gatewayapi.GatewayClassControlledBy(&gatewayClass, GetControllerName()) {
+			continue
+		}
+
+		var listenerName string
+		if parentRef.SectionName != nil && *parentRef.SectionName != "" {
+			listenerName = string(*parentRef.SectionName)
+		}
+		supportedParent := supportedGatewayWithCondition{
+			gateway:          gateway,
+			listenerSet:      parent.ListenerSet,
+			attachment:       parent.Attachment,
+			listeners:        parent.Listeners,
+			listenerStatuses: parent.ListenerStatuses,
+			listenerName:     listenerName,
+		}
+
+		// A ListenerSet that routes cannot attach to yet, or at all, has no
+		// listeners to match the route against.
+		if condition, ok := listenerSetNotAttachableCondition(parent, route.GetGeneration()); ok {
+			supportedParent.condition = condition
+			gateways = append(gateways, supportedParent)
 			continue
 		}
 
@@ -205,12 +311,12 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 			attachedListenerNames []gwtypes.SectionName
 		)
 
-		for _, listener := range gateway.Spec.Listeners {
+		for _, listener := range parent.Listeners {
 			listenerLogger := gwLogger.WithValues("listener", string(listener.Name))
 			// Check if the route matches listener's AllowedRoutes.
-			if ok, err := routeMatchesListenerAllowedRoutes(ctx, mgrc, route, listener, gateway.Namespace, parentRef.Namespace); err != nil {
-				return nil, fmt.Errorf("failed matching listener %s to a route %s for gateway %s: %w",
-					listener.Name, route.GetName(), gateway.Name, err,
+			if ok, err := routeMatchesListenerAllowedRoutes(ctx, mgrc, route, listener, parent.Namespace(), parentRef.Namespace); err != nil {
+				return nil, fmt.Errorf("failed matching listener %s to a route %s for %s %s: %w",
+					listener.Name, route.GetName(), parent.Kind, parent.Name(), err,
 				)
 			} else if !ok {
 				listenerLogger.V(logging.DebugLevel).Info("Route does not match listener's allowed routes")
@@ -221,7 +327,7 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 			// Check the listeners statuses:
 			// - Check if a listener status exists with a matching type (via SupportedKinds).
 			// - Check if it matches the requested listener by name (if specified).
-			if err := existsMatchingListenerInStatus(route, listener, gateway.Status.Listeners); err != nil {
+			if err := existsMatchingListenerInStatus(route, listener, parent.ListenerStatuses); err != nil {
 				listenerLogger.V(logging.DebugLevel).Info("Listener does not support this route", "reason", err.Error())
 				continue
 			} else {
@@ -287,7 +393,7 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 			// above, or a listener that structurally matches but is momentarily not
 			// Programmed would be indistinguishable, via attachedListenerNames, from a
 			// listener that never matched at all.
-			if err := listenerProgrammedInStatus(listener.Name, gateway.Status.Listeners); err != nil {
+			if err := listenerProgrammedInStatus(listener.Name, parent.ListenerStatuses); err != nil {
 				listenerLogger.V(logging.DebugLevel).Info("Listener is not ready", "reason", err.Error())
 				continue
 			}
@@ -295,12 +401,8 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 			matched = true
 		}
 
+		supportedParent.attachedListenerNames = attachedListenerNames
 		if matched {
-			var listenerName string
-			if parentRef.SectionName != nil && *parentRef.SectionName != "" {
-				listenerName = string(*parentRef.SectionName)
-			}
-
 			condition := metav1.Condition{
 				Type:               string(gwtypes.RouteConditionAccepted),
 				Status:             metav1.ConditionTrue,
@@ -322,12 +424,8 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 				}
 			}
 
-			gateways = append(gateways, supportedGatewayWithCondition{
-				gateway:               &gateway,
-				listenerName:          listenerName,
-				attachedListenerNames: attachedListenerNames,
-				condition:             condition,
-			})
+			supportedParent.condition = condition
+			gateways = append(gateways, supportedParent)
 		} else {
 			// We failed to match a listener with this route
 
@@ -365,22 +463,13 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 				reason = gwtypes.RouteReasonNotAllowedByListeners
 			}
 
-			var listenerName string
-			if parentRef.SectionName != nil && *parentRef.SectionName != "" {
-				listenerName = string(*parentRef.SectionName)
+			supportedParent.condition = metav1.Condition{
+				Type:               string(gwtypes.RouteConditionAccepted),
+				Status:             metav1.ConditionFalse,
+				Reason:             string(reason),
+				ObservedGeneration: route.GetGeneration(),
 			}
-
-			gateways = append(gateways, supportedGatewayWithCondition{
-				gateway:               &gateway,
-				listenerName:          listenerName,
-				attachedListenerNames: attachedListenerNames,
-				condition: metav1.Condition{
-					Type:               string(gwtypes.RouteConditionAccepted),
-					Status:             metav1.ConditionFalse,
-					Reason:             string(reason),
-					ObservedGeneration: route.GetGeneration(),
-				},
-			})
+			gateways = append(gateways, supportedParent)
 		}
 	}
 
@@ -389,6 +478,45 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 	}
 
 	return gateways, nil
+}
+
+// parentRefMatchesSpecifiedGateway reports whether specifiedGW is unset, or the
+// Gateway parentRef of a route in routeNamespace points to it.
+func parentRefMatchesSpecifiedGateway(
+	parentRef gwtypes.ParentReference, routeNamespace string, specifiedGW controllers.OptionalNamespacedName,
+) bool {
+	gatewayToReconcile, ok := specifiedGW.Get()
+	if !ok {
+		return true
+	}
+	return parentRefMatchesGatewayNN(parentRef, routeNamespace, gatewayToReconcile)
+}
+
+// listenerSetNotAttachableCondition returns the route's Accepted condition for
+// a ListenerSet parent that routes cannot attach to: Pending while the set's
+// Accepted condition is not written for its current generation, and
+// NotAllowedByListeners when its Gateway does not allow it or its Accepted
+// condition is False. It returns false for any other parent.
+func listenerSetNotAttachableCondition(parent gatewayapi.RouteParent, routeGeneration int64) (metav1.Condition, bool) {
+	condition := metav1.Condition{
+		Type:               string(gwtypes.RouteConditionAccepted),
+		Status:             metav1.ConditionFalse,
+		ObservedGeneration: routeGeneration,
+	}
+	switch parent.Attachment {
+	case gatewayapi.ParentAttachmentPending:
+		condition.Reason = string(gwtypes.RouteReasonPending)
+		condition.Message = fmt.Sprintf("ListenerSet %s/%s is not accepted yet", parent.Namespace(), parent.Name())
+		return condition, true
+	case gatewayapi.ParentAttachmentRejected:
+		condition.Reason = string(gwtypes.RouteReasonNotAllowedByListeners)
+		condition.Message = fmt.Sprintf("ListenerSet %s/%s is not attached to Gateway %s/%s",
+			parent.Namespace(), parent.Name(), parent.Gateway.Namespace, parent.Gateway.Name,
+		)
+		return condition, true
+	default:
+		return metav1.Condition{}, false
+	}
 }
 
 func routeHostnamesIntersectsWithListenerHostname[T gwtypes.RouteT](route T, listener gwtypes.Listener) bool {
@@ -565,17 +693,15 @@ func filterHostnames[T routeWithHostnames](gateways []supportedGatewayWithCondit
 	return route, nil
 }
 
-// getUnionOfGatewayHostnames returns UNION of hostnames specified in supported gateways.
+// getUnionOfGatewayHostnames returns UNION of hostnames specified in the listeners of supported
+// parents. Each parent contributes its own listeners only.
 // the second return value is true if any hostname could be matched in at least one listener
 // in supported gateways and listeners, so the `HTTPRoute` could match any hostname.
 func getUnionOfGatewayHostnames(gateways []supportedGatewayWithCondition) ([]gwtypes.Hostname, bool) {
 	hostnames := make([]gwtypes.Hostname, 0)
 	for _, gateway := range gateways {
 		if gateway.listenerName != "" {
-			if listener := extractListenerSpecFromGateway(
-				gateway.gateway,
-				gwtypes.SectionName(gateway.listenerName),
-			); listener != nil {
+			if listener := gateway.listener(gwtypes.SectionName(gateway.listenerName)); listener != nil {
 				// return true if the listener has not specified hostname to match any hostname.
 				if listener.Hostname == nil {
 					return nil, true
@@ -583,7 +709,7 @@ func getUnionOfGatewayHostnames(gateways []supportedGatewayWithCondition) ([]gwt
 				hostnames = append(hostnames, *listener.Hostname)
 			}
 		} else {
-			for _, listener := range gateway.gateway.Spec.Listeners {
+			for _, listener := range gateway.listeners {
 				// here we consider ALL listeners that are able to configure a hostname if no listener attached.
 				// may be changed if there is a conclusion on the upstream discussion about it:
 				// https://github.com/kubernetes-sigs/gateway-api/discussions/1563
@@ -606,9 +732,11 @@ func getUnionOfGatewayHostnames(gateways []supportedGatewayWithCondition) ([]gwt
 // - if the httpRoute hostname acts as a wildcard for the listener hostname, return the listener hostname
 // - if the httpRoute hostname is the same of the listener hostname, return it
 // - if none of the above is true, return an empty string.
+//
+// Each supported parent contributes its own listeners only.
 func getMinimumHostnameIntersection(gateways []supportedGatewayWithCondition, hostname gwtypes.Hostname) gwtypes.Hostname {
 	for _, gateway := range gateways {
-		for _, listener := range gateway.gateway.Spec.Listeners {
+		for _, listener := range gateway.listeners {
 			// if the listenerName is specified and matches the name of the gateway listener proceed
 			if (gwtypes.SectionName)(gateway.listenerName) == "" ||
 				(gwtypes.SectionName)(gateway.listenerName) == (listener.Name) {
@@ -641,7 +769,14 @@ func isRouteAccepted(gateways []supportedGatewayWithCondition) bool {
 // It returns false if it's intermittently failed, so that we should requeue and waiting.
 // And returns true if it's ready or permanently failed, then we should stop waiting and let
 // normal Accepted logic decide the terminal status.
+//
+// For a ListenerSet parent, the Gateway must be Programmed and the set's own listener
+// statuses are checked against the set's generation. A ListenerSet that is not accepted yet
+// is settled: it has no listeners to wait for and must not hold back the route's other parents.
 func isGatewayProgrammedSettledForRoute(gateway supportedGatewayWithCondition) bool {
+	if gateway.isPendingListenerSet() {
+		return true
+	}
 	if !isGatewayProgrammed(gateway.gateway) {
 		return false
 	}
@@ -654,18 +789,18 @@ func isGatewayProgrammedSettledForRoute(gateway supportedGatewayWithCondition) b
 		return true
 	}
 
-	generation := gateway.gateway.Generation
+	generation := gateway.parentGeneration()
 	transientNotProgrammed := false
 	for _, listenerName := range gateway.attachedListenerNames {
 		// Any one attached listener being Programmed is enough to proceed - mirrors `isRouteAccepted`.
-		if err := listenerProgrammedInStatus(listenerName, gateway.gateway.Status.Listeners); err == nil {
+		if err := listenerProgrammedInStatus(listenerName, gateway.listenerStatuses); err == nil {
 			return true
 		}
 		// A listener whose ResolvedRefs condition is explicitly False will never
 		// become Programmed until that reference is fixed. The same holds for other
 		// listener validation failures with dedicated reasons.
-		if gatewayapi.ListenerResolvedRefsFalse(listenerName, generation, gateway.gateway.Status.Listeners) ||
-			gatewayapi.ListenerProgrammedFalseForSettledReason(listenerName, generation, gateway.gateway.Status.Listeners) {
+		if gatewayapi.ListenerResolvedRefsFalse(listenerName, generation, gateway.listenerStatuses) ||
+			gatewayapi.ListenerProgrammedFalseForSettledReason(listenerName, generation, gateway.listenerStatuses) {
 			continue
 		}
 		// Transient not Programmed - keep looking for a Programmed sibling first.

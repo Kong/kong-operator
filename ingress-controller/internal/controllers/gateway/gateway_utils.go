@@ -24,6 +24,7 @@ import (
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util/builder"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 )
 
 // -----------------------------------------------------------------------------
@@ -143,17 +144,6 @@ func listSecretNamesReferredByGateway(gateway *gwtypes.Gateway) map[k8stypes.Nam
 		}
 	}
 	return nsNames
-}
-
-// extractListenerSpecFromGateway returns the spec of the listener with the given name.
-// returns nil if the listener with given name is not found.
-func extractListenerSpecFromGateway(gateway *gwtypes.Gateway, listenerName gwtypes.SectionName) *gwtypes.Listener {
-	for i, l := range gateway.Spec.Listeners {
-		if l.Name == listenerName {
-			return &gateway.Spec.Listeners[i]
-		}
-	}
-	return nil
 }
 
 type (
@@ -720,6 +710,11 @@ func getAttachedRoutesForListener(ctx context.Context, mgrc client.Client, gatew
 		}
 
 		for _, parentRef := range route.Spec.ParentRefs {
+			// Only a parentRef that names this Gateway attaches the route to its
+			// listener: a ListenerSet parentRef names a different resource.
+			if !gatewayapipkg.ParentRefSelects(route.Namespace, parentRef, gwtypes.KindGateway, gateway.Namespace, gateway.Name) {
+				continue
+			}
 			accepted, err := isRouteAcceptedByListener(
 				ctx,
 				mgrc,
