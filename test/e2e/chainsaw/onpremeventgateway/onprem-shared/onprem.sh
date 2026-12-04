@@ -341,6 +341,25 @@ record_key_id() {
   echo "${id#static://}"
 }
 
+# save_record_key_id topic file: saves to the file the id of the static key
+# the first record of the topic names. Retried with until_true: kafka_headers
+# can come back empty although the topic holds records.
+save_record_key_id() {
+  local id
+  id=$(record_key_id "$1") || return 1
+  mkdir -p "$(dirname "$2")"
+  echo "$id" >"$2"
+}
+
+# record_names_key topic id: the records of the topic in Kafka name the static
+# key by the id, in their kong/enc header. Retried with until_true, as
+# save_record_key_id.
+record_names_key() {
+  local records
+  records=$(kafka_headers "$1") || return 1
+  grep -aqF "static://$2" <<<"$records" || { echo "the records of $1 do not name the key $2: $records" >&2; return 1; }
+}
+
 # saved_id file: the id saved in the file, failing when the file holds none.
 saved_id() {
   local id
@@ -722,16 +741,13 @@ remove-dir) # dir: removes the directory, e.g. the work dir of a test holding cl
   result removed "$1"
   ;;
 save-record-key-id) # topic file: saves to the file the id of the static key the first record of the topic names, in its kong/enc header
-  id=$(record_key_id "$1")
-  mkdir -p "$(dirname "$2")"
-  echo "$id" >"$2"
-  result topic "$1" id "$id" file "$2"
+  until_true 60 "the records of $1 name a static key" save_record_key_id "$1" "$2"
+  until_result topic "$1" id "$(saved_id "$2")" file "$2"
   ;;
 record-key-id-is) # topic file: the records of the topic in Kafka name the static key by the id saved in the file, in their kong/enc header
   id=$(saved_id "$2")
-  records=$(kafka_headers "$1")
-  grep -aqF "static://$id" <<<"$records" || { echo "the records of $1 do not name the key $id: $records" >&2; exit 1; }
-  result topic "$1" id "$id"
+  until_true 60 "the records of $1 name the key $id" record_names_key "$1" "$id"
+  until_result topic "$1" id "$id"
   ;;
 save-uid) # kind name file: saves the UID of the object to the file
   uid=$(kubectl get "$1" -n "$(ns)" "$2" -o jsonpath='{.metadata.uid}')
