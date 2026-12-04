@@ -1949,6 +1949,986 @@ func (obj *AIGatewayModel) sdkOpsAPISpec(ctx context.Context, cl client.Client) 
 			}
 		}
 	}
+	// Resolve spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Priority != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Priority != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Semantic != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.API != nil {
+			if apiSpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Semantic != nil {
+					if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Priority != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Priority != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.sentinel.password
+	if apiSpec.AIGatewayModelConfig != nil {
+		if apiSpec.AIGatewayModelConfig.Model != nil {
+			if apiSpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic != nil {
+					if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage != nil {
+						if apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis != nil {
+							{
+								src := apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Sentinel.Password
+								if src.Type == SensitiveDataSourceTypeSecretRef {
+									if src.SecretRef == nil {
+										return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.sentinel.password")
+									}
+									namespace := obj.GetNamespace()
+									if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+										namespace = *src.SecretRef.Namespace
+									}
+									var secret corev1.Secret
+									if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+										return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+									}
+									secretBytes, ok := secret.Data[src.SecretRef.Key]
+									if !ok {
+										return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+									}
+									resolved := string(secretBytes)
+									apiSpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Sentinel.Password.Value = &resolved
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
 	// Resolve spec.apiSpec.api.config.proxy.auth.password
 	if apiSpec.AIGatewayModelConfig != nil {
 		if apiSpec.AIGatewayModelConfig.API != nil {
@@ -2095,6 +3075,426 @@ func (obj *AIGatewayModel) GetSensitiveDataSecretRefs() []SensitiveDataSecretRef
 						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.Vectordb.Redis != nil {
 							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.Vectordb.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.Vectordb.Redis.Sentinel.Password.SecretRef != nil {
 								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.Vectordb.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.API != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.API.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Intelligent.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LeastConnections.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestLatency.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.LowestUsage.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Priority.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Password.SecretRef)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelConfig.Model != nil {
+			if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer != nil {
+				if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic != nil {
+					if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage != nil {
+						if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis != nil {
+							if obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef != nil {
+								refs = append(refs, *obj.Spec.APISpec.AIGatewayModelConfig.Model.Config.Balancer.Semantic.SessionAffinity.Storage.Redis.Sentinel.Password.SecretRef)
 							}
 						}
 					}

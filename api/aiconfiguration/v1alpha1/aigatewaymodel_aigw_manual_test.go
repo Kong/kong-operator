@@ -469,6 +469,71 @@ func TestAIGatewayModel_ToAIGWModel_ResolvesVectorDBPassword(t *testing.T) {
 	require.Equal(t, "pg-pass", vectordb["password"])
 }
 
+// TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisPasswords pins that
+// the session affinity Redis password and Sentinel password come from their
+// Secrets when they use the SensitiveDataSource secretRef shape.
+func TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisPasswords(t *testing.T) {
+	t.Parallel()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, AddToScheme(scheme))
+	require.NoError(t, corev1.AddToScheme(scheme))
+
+	obj := &AIGatewayModel{
+		Name: "session-affinity-model", Namespace: "default",
+		Spec: AIGatewayModelSpec{
+			APISpec: AIGatewayModelAPISpec{
+				AIGatewayModelConfig: &AIGatewayModelConfig{
+					Type: AIGatewayModelConfigTypeModel,
+					Model: &AIGatewayModelModel{
+						Config: AIGatewayModelModelConfig{
+							Balancer: &AIGatewayModelModelConfigBalancer{
+								Algorithm: AIGatewayModelModelConfigBalancerTypeRoundRobin,
+								RoundRobin: &AIGatewayModelBalancerRoundRobinConfig{
+									SessionAffinity: AIGatewayModelBalancerSessionAffinity{
+										Storage: &AIGatewayModelBalancerSessionAffinityStorage{
+											Type: AIGatewayModelBalancerSessionAffinityStorageTypeRedis,
+											Redis: &AIGatewaySessionAffinityStorageRedis{
+												Host:     "redis.example.com",
+												Password: redisPasswordRef("redis-credentials", "password"),
+												Sentinel: AIGatewaySessionAffinityStorageRedisSentinel{
+													Password: redisPasswordRef("redis-credentials", "sentinel-password"),
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	objects := append(aigwFixtureReferences(), &corev1.Secret{
+		Name: "redis-credentials", Namespace: "default",
+		Data: map[string][]byte{
+			"password":          []byte("redis-pass"),
+			"sentinel-password": []byte("sentinel-pass"),
+		},
+	})
+	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
+
+	got, err := obj.ToAIGWModel(t.Context(), cl)
+	require.NoError(t, err)
+	require.NotNil(t, got.Config.Balancer)
+	sessionAffinity, ok := got.Config.Balancer.Fields["session_affinity"].(map[string]any)
+	require.True(t, ok, "balancer.session_affinity is not a map: %#v", got.Config.Balancer.Fields)
+	storage, ok := sessionAffinity["storage"].(map[string]any)
+	require.True(t, ok, "session_affinity.storage is not a map: %#v", sessionAffinity)
+	require.Equal(t, "redis", storage["type"])
+	require.Equal(t, "redis-pass", storage["password"])
+	sentinel, ok := storage["sentinel"].(map[string]any)
+	require.True(t, ok, "storage.sentinel is not a map: %#v", storage)
+	require.Equal(t, "sentinel-pass", sentinel["password"])
+}
+
 // TestAIGatewayModel_ToAIGWModel_SemanticBalancerProviderNamedLikeASibling pins the collision
 // the stripping in lowerSemanticBalancer prevents: the payload's union flattening reads a string
 // naming a sibling map as a discriminator, so an embeddings provider CR named "model" (or "auth")
