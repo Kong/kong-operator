@@ -817,8 +817,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -899,8 +955,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -1284,8 +1400,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -1366,8 +1538,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -1752,8 +1984,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -1834,8 +2122,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -2212,8 +2560,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -2294,8 +2698,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -2684,8 +3148,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -2766,8 +3286,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -3142,8 +3722,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -3224,8 +3860,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -3807,8 +4503,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -3889,8 +4641,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -4945,7 +5757,7 @@ spec:
                           feature that uses each one.
                         items:
                           description: |-
-                            AIGatewayDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
+                            AIGatewayModelDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
                             object's Konnect name is used where the Konnect API accepts it.
                           properties:
                             kind:
@@ -4963,6 +5775,18 @@ spec:
                                 Namespace defaults to the referrer's namespace. If set, it must be
                                 the same as the referrer's namespace; cross-namespace references are
                                 not supported.
+                              type: string
+                            purpose:
+                              description: |-
+                                The model feature that uses the datastore.
+                                `semantic-balancer` supplies the connection of the
+                                model vector store.
+
+                                **`session-affinity` requires a minimum runtime version of `2.4`**.
+                              enum:
+                              - semantic-balancer
+                              - session-affinity
+                              maxLength: 253
                               type: string
                           required:
                           - name
@@ -12142,8 +12966,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -12224,8 +13104,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -12609,8 +13549,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -12691,8 +13687,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -13077,8 +14133,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -13159,8 +14271,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -13537,8 +14709,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -13619,8 +14847,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -14009,8 +15297,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -14091,8 +15435,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -14467,8 +15871,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -14549,8 +16009,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -15132,8 +16652,64 @@ spec:
                                                   If undefined, no AUTH commands are sent to Redis.
                                                   This field is
                                                   [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                maxLength: 253
-                                                type: string
+                                                properties:
+                                                  secretRef:
+                                                    description: |-
+                                                      SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                      Required when type is 'secretRef'.
+                                                    properties:
+                                                      key:
+                                                        description: Key is the data
+                                                          key within the Secret.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      name:
+                                                        description: Name is the name
+                                                          of the referred resource.
+                                                        maxLength: 253
+                                                        minLength: 1
+                                                        type: string
+                                                      namespace:
+                                                        description: |-
+                                                          Namespace is the namespace of the referred resource.
+
+                                                          For namespace-scoped resources if no Namespace is provided then the
+                                                          namespace of the parent object MUST be used.
+
+                                                          This field MUST not be set when referring to cluster-scoped resources.
+                                                        maxLength: 253
+                                                        type: string
+                                                    required:
+                                                    - key
+                                                    - name
+                                                    type: object
+                                                  type:
+                                                    default: inline
+                                                    description: 'Type indicates the
+                                                      source of the sensitive data:
+                                                      ''inline'' or ''secretRef''.'
+                                                    enum:
+                                                    - inline
+                                                    - secretRef
+                                                    type: string
+                                                  value:
+                                                    description: |-
+                                                      Value contains the sensitive data provided inline.
+                                                      Required when type is 'inline'.
+                                                    maxLength: 4096
+                                                    type: string
+                                                required:
+                                                - type
+                                                type: object
+                                                x-kubernetes-validations:
+                                                - message: value required when type=inline;
+                                                    secretRef required when type=secretRef
+                                                  rule: 'self.type == ''inline'' ?
+                                                    has(self.value) : has(self.secretRef)'
+                                                - message: only one of value and secretRef
+                                                    can be set
+                                                  rule: '!(has(self.value) && has(self.secretRef))'
                                               port:
                                                 description: |-
                                                   An integer representing a port number between 0 and 65535, inclusive.
@@ -15214,8 +16790,68 @@ spec:
                                                       If undefined, no AUTH commands are sent to Redis Sentinels.
                                                       This field is
                                                       [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-                                                    maxLength: 253
-                                                    type: string
+                                                    properties:
+                                                      secretRef:
+                                                        description: |-
+                                                          SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
+                                                          Required when type is 'secretRef'.
+                                                        properties:
+                                                          key:
+                                                            description: Key is the
+                                                              data key within the
+                                                              Secret.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          name:
+                                                            description: Name is the
+                                                              name of the referred
+                                                              resource.
+                                                            maxLength: 253
+                                                            minLength: 1
+                                                            type: string
+                                                          namespace:
+                                                            description: |-
+                                                              Namespace is the namespace of the referred resource.
+
+                                                              For namespace-scoped resources if no Namespace is provided then the
+                                                              namespace of the parent object MUST be used.
+
+                                                              This field MUST not be set when referring to cluster-scoped resources.
+                                                            maxLength: 253
+                                                            type: string
+                                                        required:
+                                                        - key
+                                                        - name
+                                                        type: object
+                                                      type:
+                                                        default: inline
+                                                        description: 'Type indicates
+                                                          the source of the sensitive
+                                                          data: ''inline'' or ''secretRef''.'
+                                                        enum:
+                                                        - inline
+                                                        - secretRef
+                                                        type: string
+                                                      value:
+                                                        description: |-
+                                                          Value contains the sensitive data provided inline.
+                                                          Required when type is 'inline'.
+                                                        maxLength: 4096
+                                                        type: string
+                                                    required:
+                                                    - type
+                                                    type: object
+                                                    x-kubernetes-validations:
+                                                    - message: value required when
+                                                        type=inline; secretRef required
+                                                        when type=secretRef
+                                                      rule: 'self.type == ''inline''
+                                                        ? has(self.value) : has(self.secretRef)'
+                                                    - message: only one of value and
+                                                        secretRef can be set
+                                                      rule: '!(has(self.value) &&
+                                                        has(self.secretRef))'
                                                   role:
                                                     description: |-
                                                       Sentinel role to use for Redis connections when the `redis` strategy is
@@ -16282,7 +17918,7 @@ spec:
                           feature that uses each one.
                         items:
                           description: |-
-                            AIGatewayDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
+                            AIGatewayModelDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
                             object's Konnect name is used where the Konnect API accepts it.
                           properties:
                             kind:
@@ -16300,6 +17936,18 @@ spec:
                                 Namespace defaults to the referrer's namespace. If set, it must be
                                 the same as the referrer's namespace; cross-namespace references are
                                 not supported.
+                              type: string
+                            purpose:
+                              description: |-
+                                The model feature that uses the datastore.
+                                `semantic-balancer` supplies the connection of the
+                                model vector store.
+
+                                **`session-affinity` requires a minimum runtime version of `2.4`**.
+                              enum:
+                              - semantic-balancer
+                              - session-affinity
+                              maxLength: 253
                               type: string
                           required:
                           - name

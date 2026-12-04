@@ -2,9 +2,11 @@ package generator
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"go/format"
 	"go/token"
+	"maps"
 	"reflect"
 	"slices"
 	"sort"
@@ -1951,6 +1953,10 @@ type refTypeTemplateData struct {
 	KindsSentence                  string // "an AIGatewayPolicy" / "an AIGatewayConsumer or AIGatewayConsumerGroup"
 	ResolvesTo                     string
 	SupportCrossNamespaceReference bool
+	// ExtraFields is the rendered Go source of the fields carrying the
+	// referenced item's other properties (see GoPathSegment.ItemExtraProps),
+	// each preceded by a blank line. Empty for most ref structs.
+	ExtraFields string
 }
 
 // GenerateReferencesFile emits the shared zz_generated_references.go content,
@@ -1966,9 +1972,13 @@ func (g *Generator) GenerateReferencesFile() (string, error) {
 	// error aliases and constants it carries are used by the generated
 	// sdkops resolvers.
 	objectRefFieldOnlyRefs := map[string]bool{}
+	// extraFields holds each ref struct's rendered item extra fields, and
+	// extraFieldsPath the reference path they were first rendered for: every
+	// reference sharing a ref struct must carry the same item properties.
+	extraFields, extraFieldsPath := map[string]string{}, map[string]string{}
 	if g.parsed != nil {
-		for entityName, refs := range g.config.References {
-			if len(refs) == 0 {
+		for _, entityName := range slices.Sorted(maps.Keys(g.config.References)) {
+			if len(g.config.References[entityName]) == 0 {
 				continue
 			}
 			for _, ref := range g.templateReferences(entityName) {
@@ -1979,6 +1989,17 @@ func (g *Generator) GenerateReferencesFile() (string, error) {
 				if !ref.ObjectRefField {
 					objectRefFieldOnlyRefs[name] = false
 				}
+				rendered := g.renderRefItemExtraFields(entityName, ref.ReferenceConfig)
+				if firstPath, seen := extraFieldsPath[name]; seen {
+					if extraFields[name] != rendered {
+						return "", fmt.Errorf(
+							"ref struct %s is shared by references %q and %q whose items carry different properties: give one of them a distinct refTypeName",
+							name, firstPath, ref.Path,
+						)
+					}
+					continue
+				}
+				extraFields[name], extraFieldsPath[name] = rendered, ref.Path
 			}
 		}
 	}
@@ -2007,6 +2028,7 @@ func (g *Generator) GenerateReferencesFile() (string, error) {
 				KindsSentence:                  kindsSentence(ref.Kinds),
 				ResolvesTo:                     ref.ResolvesTo,
 				SupportCrossNamespaceReference: ref.SupportCrossNamespaceReference,
+				ExtraFields:                    extraFields[name],
 			}
 		}
 	}
@@ -2028,6 +2050,25 @@ func (g *Generator) GenerateReferencesFile() (string, error) {
 		return "", err
 	}
 	return buf.String(), nil
+}
+
+// renderRefItemExtraFields renders the ref struct fields carrying the item
+// extra properties of an entity's reference leaf (see
+// GoPathSegment.ItemExtraProps), with the markers and doc comments of the
+// matching schema type fields.
+func (g *Generator) renderRefItemExtraFields(entityName string, ref config.ReferenceConfig) string {
+	// Walk failures are reported by validateReferences.
+	_, _, goPath, err := g.refFieldTarget(entityName, ref)
+	if err != nil || len(goPath) == 0 {
+		return ""
+	}
+	leaf := goPath[len(goPath)-1]
+	var buf strings.Builder
+	for _, p := range leaf.ItemExtraProps {
+		buf.WriteString("\n")
+		g.writeSchemaTypeField(&buf, p, fixInitialisms(leaf.ItemSchemaName), nil)
+	}
+	return buf.String()
 }
 
 // kindsSentence renders a human-readable enumeration of referenced kinds for
@@ -5358,11 +5399,90 @@ type GoPathSegment struct {
 	// ("parentPageIDRef"), not the OAS property.
 	ObjectRefField bool
 	// ItemObjectKey is set when this is the final segment, it is an array, and
-	// its items are a plain object with a single property equal to the
-	// reference's resolvesTo (e.g. "datastores: [{name}]"). Konnect expects the
-	// item shape to stay, so each resolved value is wrapped back under this key
-	// on injection instead of being sent as a bare string.
+	// its items are a plain object holding a property equal to the reference's
+	// resolvesTo (e.g. "datastores: [{name}]"). Konnect expects the item shape
+	// to stay, so each resolved value is wrapped back under this key on
+	// injection instead of being sent as a bare string.
 	ItemObjectKey string
+	// ItemExtraProps are the item object's properties other than the
+	// ItemObjectKey one (e.g. the "purpose" of "datastores: [{name, purpose}]").
+	// They become fields of the generated ref struct, and each reference's
+	// values are copied back into its item on injection. Only scalar
+	// properties are supported (see validateRefItemExtraProp).
+	ItemExtraProps []*parser.Property
+	// ItemSchemaName is the OAS schema name of the item object when
+	// ItemExtraProps is set and the items are a $ref (e.g.
+	// "AIGatewayModelDatastoreRef"), empty for inline items.
+	ItemSchemaName string
+}
+
+// TemplateRefItemExtraField is one ItemExtraProps property, as the injection
+// templates copy it from a reference into its SDK payload item.
+type TemplateRefItemExtraField struct {
+	// GoName is the ref struct field name, e.g. "Purpose".
+	GoName string
+	// PayloadKey is the SDK payload key of the item property, e.g. "purpose":
+	// the raw OAS property name, which is the SDK json tag. It is not derived
+	// through sdkJSONKey like the other payload keys: those match keys already
+	// renamed camelCase->snake_case by the generated renameKeysToSDKExcept,
+	// while the injected item map is built after that rename and decoded into
+	// the SDK request as is, so a non-snake_case OAS name (e.g. "maxTokens")
+	// must be kept verbatim.
+	PayloadKey string
+	// Pointer is true when the ref struct field is a pointer: it is copied
+	// when non-nil, dereferenced.
+	Pointer bool
+	// Zero is the Go zero value literal of a non-pointer field: the field is
+	// copied only when it differs, so an unset field leaves the item key
+	// absent and Konnect applies its default.
+	Zero string
+}
+
+// refItemExtraFieldNamesReserved are the ref struct's own field names, which
+// an item property must not collide with.
+var refItemExtraFieldNamesReserved = map[string]bool{"Kind": true, "Name": true, "Namespace": true}
+
+// validateRefItemExtraProp reports whether an item property besides the
+// resolvesTo one can be carried over onto a ref struct: a plain string or
+// numeric property (inline enums included). Booleans are rejected because the
+// CRD renders them as Enabled/Disabled strings needing a payload conversion
+// the injection does not do.
+func validateRefItemExtraProp(p *parser.Property) error {
+	if refItemExtraFieldNamesReserved[goFieldName(p.Name)] {
+		return fmt.Errorf("collides with the ref struct's own %s field", goFieldName(p.Name))
+	}
+	if p.RefName != "" || p.IsReference || len(p.OneOf) > 0 || len(p.AnyOf) > 0 {
+		return errors.New("only inline scalar properties are supported")
+	}
+	switch p.Type {
+	case "string", "integer", "number":
+		return nil
+	default:
+		return fmt.Errorf("type %q is not supported, only string, integer and number are", p.Type)
+	}
+}
+
+// refItemExtraFields converts the ItemExtraProps of a reference leaf to the
+// injection template data.
+func (g *Generator) refItemExtraFields(props []*parser.Property) []TemplateRefItemExtraField {
+	if len(props) == 0 {
+		return nil
+	}
+	fields := make([]TemplateRefItemExtraField, 0, len(props))
+	for _, p := range props {
+		goType := g.goType(p)
+		zero := `""`
+		if p.Type != "string" {
+			zero = "0"
+		}
+		fields = append(fields, TemplateRefItemExtraField{
+			GoName:     goFieldName(p.Name),
+			PayloadKey: p.Name,
+			Pointer:    strings.HasPrefix(goType, "*"),
+			Zero:       zero,
+		})
+	}
+	return fields
 }
 
 // TemplateAssociationConfig is the per-association data used by crdTypeTemplate
@@ -5460,10 +5580,15 @@ type TemplateReferenceConfig struct {
 	// ResolvesToName is true when references resolve to the referenced CR's Konnect
 	// name rather than its Konnect ID.
 	ResolvesToName bool
-	// ItemObjectKey is set when the reference leaf is an array of single-property
-	// objects (e.g. "datastores: [{name}]"): each resolved Konnect value is
-	// wrapped back under this key instead of being sent as a bare string.
+	// ItemObjectKey is set when the reference leaf is an array of objects
+	// holding the resolvesTo property (e.g. "datastores: [{name}]"): each
+	// resolved Konnect value is wrapped back under this key instead of being
+	// sent as a bare string.
 	ItemObjectKey string
+	// ItemExtraFields are the item object's other properties (e.g. the
+	// "purpose" of "datastores: [{name, purpose}]"), carried on the ref struct
+	// and copied from each reference into its item on injection.
+	ItemExtraFields []TemplateRefItemExtraField
 	// NestedArrayScalar is true when the reference path resolves to a scalar
 	// leaf inside a single non-leaf array of objects (e.g. "api.targets.provider").
 	// Such references need a ranging RefsAt accessor instead of the linear one
@@ -5605,12 +5730,15 @@ func (g *Generator) templateReferences(entityName string) []TemplateReferenceCon
 		// against earlier by validateReferences, so any error at this point
 		// leaves GoPathSegments empty rather than aborting generation.
 		_, fieldJSONName, walkedPath, walkErr := g.refFieldTarget(entityName, ref)
-		// An array of single-property objects (e.g. "datastores: [{name}]")
-		// keeps its item shape in the SDK payload: the resolved values are
-		// wrapped back under the leaf's ItemObjectKey.
+		// An array of objects holding the resolvesTo property (e.g.
+		// "datastores: [{name}]") keeps its item shape in the SDK payload: the
+		// resolved values are wrapped back under the leaf's ItemObjectKey, next
+		// to the item's other properties copied from each reference.
 		var itemObjectKey string
+		var itemExtraFields []TemplateRefItemExtraField
 		if walkErr == nil && len(walkedPath) > 0 {
 			itemObjectKey = walkedPath[len(walkedPath)-1].ItemObjectKey
+			itemExtraFields = g.refItemExtraFields(walkedPath[len(walkedPath)-1].ItemExtraProps)
 		}
 		if nested {
 			refsExpr = "RefsAt" + entityName + goResolverName + "(obj)"
@@ -5759,6 +5887,7 @@ func (g *Generator) templateReferences(entityName string) []TemplateReferenceCon
 			LeafPointer:                        leafPointer,
 			ObjectWrapKey:                      objectWrapKey,
 			ItemObjectKey:                      itemObjectKey,
+			ItemExtraFields:                    itemExtraFields,
 			ArmChecks:                          armChecks,
 			ElementArmChecks:                   elementArmChecks,
 			DirectScalarRef:                    directScalarRef,
@@ -5934,11 +6063,17 @@ type TemplateRefInjection struct {
 	// ObjectWrapKey is the key the resolved value is wrapped under (e.g. "name"
 	// or "id"). Only set when ObjectWrap or ElementObjectWrap is true.
 	ObjectWrapKey string
-	// ItemObjectKey is set when the reference leaf is an array of
-	// single-property objects (e.g. "datastores: [{name}]"): the write replaces
-	// the leaf array with one object per resolved value, each wrapping it under
-	// this key.
+	// ItemObjectKey is set when the reference leaf is an array of objects
+	// holding the resolvesTo property (e.g. "datastores: [{name}]"): the write
+	// replaces the leaf array with one object per resolved value, each wrapping
+	// it under this key.
 	ItemObjectKey string
+	// ItemExtraFields are copied from each reference into its item, next to
+	// the ItemObjectKey value (see TemplateReferenceConfig.ItemExtraFields).
+	ItemExtraFields []TemplateRefItemExtraField
+	// RefsExpr is the reference's RefsExpr, ranged together with the resolved
+	// values to copy ItemExtraFields. Only set with ItemExtraFields.
+	RefsExpr string
 }
 
 // refInjections computes the SDK payload injection plan for every nested
@@ -5981,7 +6116,7 @@ func newRefInjectionUsedVars() map[string]bool {
 		"obj": true, "ctx": true, "cl": true, "spec": true,
 		// Locals emitted by the array-element injection template itself.
 		"arr": true, "e": true, "el": true, "ri": true, "ok": true,
-		"i": true, "v": true, "leaf": true, "has": true,
+		"i": true, "v": true, "leaf": true, "has": true, "item": true,
 	}
 }
 
@@ -6172,8 +6307,12 @@ func appendRefInjection(ref TemplateReferenceConfig, usedVars map[string]bool, g
 		ArrayKey:           arrayKey,
 		ElementNavs:        elementNavs,
 		ItemObjectKey:      ref.ItemObjectKey,
+		ItemExtraFields:    ref.ItemExtraFields,
 		SkipEmpty:          replacedRef && ref.ItemObjectKey != "",
 		OptionalAncestor:   replacedRef,
+	}
+	if len(ref.ItemExtraFields) > 0 {
+		injection.RefsExpr = ref.RefsExpr
 	}
 	if isACL {
 		pathParts := strings.Split(ref.Path, ".")
@@ -6639,7 +6778,7 @@ func (g *Generator) validateReferences(parsed *parser.ParsedSpec) error {
 				return fmt.Errorf("reference path %q: an array of by-id/by-name reference objects inside an array of objects is not supported", ref.Path)
 			}
 			if len(goPath) > 0 && goPath[len(goPath)-1].ItemObjectKey != "" && isNestedArrayScalar(goPath) {
-				return fmt.Errorf("reference path %q: an array of single-property objects inside an array of objects is not supported", ref.Path)
+				return fmt.Errorf("reference path %q: an array of reference item objects inside an array of objects is not supported", ref.Path)
 			}
 			if len(goPath) > 1 {
 				// A reference that passes through the "acls" union rebuilds that
@@ -6950,11 +7089,12 @@ func (g *Generator) refFieldTarget(entityName string, ref config.ReferenceConfig
 			// An OAS reference property (string uuid marked IsReference) is a
 			// valid scalar leaf: its CRD field is a single *ObjectRef.
 			objectRefField := prop.IsReference && prop.Type != "array"
-			// An array whose items are a plain object with a single property
+			// An array whose items are a plain object holding a property
 			// equal to resolvesTo (e.g. "datastores" holding {name}) keeps
 			// that OAS item shape in the SDK payload: each resolved Konnect
 			// value is wrapped back under the key on injection.
-			var itemObjectKey string
+			var itemObjectKey, itemSchemaName string
+			var itemExtraProps []*parser.Property
 			// An array of by-id/by-name reference objects replaced by the ref
 			// struct sends one {<resolvesTo>: value} object per reference, the
 			// by-id or by-name variant of the OAS item.
@@ -6973,21 +7113,31 @@ func (g *Generator) refFieldTarget(entityName string, ref config.ReferenceConfig
 					itemProps = prop.Items.Properties
 					itemOneOf, itemAnyOf = len(prop.Items.OneOf) > 0, len(prop.Items.AnyOf) > 0
 				}
-				// The item keeps its shape when it is not a union, the
-				// resolvesTo property is present, and every other property
-				// declares an OAS default: Konnect fills the defaulted ones
-				// in (e.g. the AIGatewayModelDatastoreRef purpose).
-				hasResolvesTo, othersDefaulted := false, len(itemProps) > 0
+				// The item keeps its shape when it is not a union and the
+				// resolvesTo property is present. Every other property of the
+				// item (e.g. the AIGatewayModelDatastoreRef purpose) is carried
+				// over onto the ref struct and copied back into each item on
+				// injection (see ItemExtraProps).
+				hasResolvesTo := false
+				var extras []*parser.Property
 				for _, p := range itemProps {
-					switch {
-					case jsonName(p.Name) == ref.ResolvesTo && p.Default == nil:
+					if jsonName(p.Name) == ref.ResolvesTo && p.Default == nil {
 						hasResolvesTo = true
-					case p.Default == nil:
-						othersDefaulted = false
+						continue
 					}
+					extras = append(extras, p)
 				}
-				if !itemOneOf && !itemAnyOf && hasResolvesTo && othersDefaulted {
+				if !itemOneOf && !itemAnyOf && hasResolvesTo {
 					itemObjectKey = ref.ResolvesTo
+					if len(extras) > 0 {
+						for _, p := range extras {
+							if err := validateRefItemExtraProp(p); err != nil {
+								return "", "", nil, fmt.Errorf("reference path %q: item property %q: %w", ref.Path, p.Name, err)
+							}
+						}
+						itemExtraProps = extras
+						itemSchemaName = prop.Items.RefName
+					}
 				}
 			}
 			if prop.Type != "array" && !sawArray && !objectRefLeaf && !objectRefField && !directScalarLeaf {
@@ -7009,7 +7159,7 @@ func (g *Generator) refFieldTarget(entityName string, ref config.ReferenceConfig
 				leafName += "Ref"
 				leafJSONKey += "Ref"
 			}
-			goPathSegments = append(goPathSegments, GoPathSegment{Name: leafName, Pointer: leafPointer, JSONKey: leafJSONKey, ObjectRefLeaf: objectRefLeaf, ObjectRefItems: objectRefItems, LeafArray: prop.Type == "array", ObjectRefField: objectRefField, ItemObjectKey: itemObjectKey})
+			goPathSegments = append(goPathSegments, GoPathSegment{Name: leafName, Pointer: leafPointer, JSONKey: leafJSONKey, ObjectRefLeaf: objectRefLeaf, ObjectRefItems: objectRefItems, LeafArray: prop.Type == "array", ObjectRefField: objectRefField, ItemObjectKey: itemObjectKey, ItemExtraProps: itemExtraProps, ItemSchemaName: itemSchemaName})
 			return typeName, jsonName(prop.Name), goPathSegments, nil
 		}
 

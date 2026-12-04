@@ -127,6 +127,16 @@
   supported with the `consistent-hashing` balancer. Requires AI Gateway 2.4
   or later.
   [#6869](https://github.com/Kong/kong-operator/pull/6869)
+- `AIGatewayModel` datastore references in `spec.apiSpec.{api,model}.datastores`
+  accept `purpose`, the model feature that uses the datastore:
+  `semantic-balancer` (the default) or `session-affinity`. It is sent to Konnect
+  and to on-prem AI Gateways. The Go type of these references is now
+  `AIGatewayModelDatastoreNamespacedRef`.
+  [#6875](https://github.com/Kong/kong-operator/pull/6875)
+- `AIGatewayModel` balancers' `sessionAffinity` Redis storage can read its
+  `password` and `sentinel.password` from a Secret (`secretRef`) instead of
+  setting them inline, on both Konnect and on-prem gateways.
+  [#TBD](https://github.com/Kong/kong-operator/pull/TBD)
 
 ### Changed
 
