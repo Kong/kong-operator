@@ -224,7 +224,7 @@ func TestGetParentStatuses(t *testing.T) {
 					},
 				},
 				want: map[string]*gwtypes.RouteParentStatus{
-					"kind/namespace/name": {
+					"kind/namespace/name/": {
 						ParentRef: builder.NewParentReference().
 							Group("group").
 							Kind("kind").
@@ -697,7 +697,7 @@ func TestParentStatusesForRoute(t *testing.T) {
 					},
 				},
 				want: map[string]*gwtypes.RouteParentStatus{
-					"Gateway/namespace/gateway1": {
+					"Gateway/namespace/gateway1/": {
 						ParentRef: builder.NewParentReference().
 							Group("gateway.networking.k8s.io").
 							Kind("Gateway").
@@ -751,7 +751,7 @@ func TestParentStatusesForRoute(t *testing.T) {
 					},
 				},
 				want: map[string]*gwtypes.RouteParentStatus{
-					"Gateway/namespace/gateway1": {
+					"Gateway/namespace/gateway1/": {
 						ParentRef: builder.NewParentReference().
 							Group("gateway.networking.k8s.io").
 							Kind("Gateway").
@@ -1273,4 +1273,27 @@ func TestParentStatusesForRoute_PrunesOnlySpecifiedGatewayListenerSet(t *testing
 		}, setTargeting("shared"))
 		require.ErrorIs(t, err, lookupErr)
 	})
+}
+
+func TestParentStatusesForRoute_TLSRouteSections(t *testing.T) {
+	route := &gwtypes.TLSRoute{Name: "route", Namespace: "ns", Generation: 3}
+	accepted := metav1.Condition{
+		Type:   string(gwtypes.RouteConditionAccepted),
+		Status: metav1.ConditionTrue,
+		Reason: string(gwtypes.RouteReasonAccepted),
+	}
+	gw := &gwtypes.Gateway{Name: "gw", Namespace: "ns"}
+	termAndPass := []supportedGatewayWithCondition{
+		{gateway: gw, listenerName: "term", condition: accepted},
+		{gateway: gw, listenerName: "pass", condition: accepted},
+	}
+
+	got, _, err := parentStatusesForRoute(route, nil, nil, controllers.OptionalNamespacedName{}, termAndPass...)
+	require.NoError(t, err)
+	require.Len(t, got, 2, "a TLSRoute attached to two listeners needs one status entry per listener")
+	assert.Contains(t, got, "Gateway/ns/gw/term")
+	assert.Contains(t, got, "Gateway/ns/gw/pass")
+
+	assert.Equal(t, "Gateway/ns/gw/term", routeParentStatusKey(route, parentRef{Kind: "Gateway", Name: "gw", Namespace: new("ns"), SectionName: new("term")}))
+	assert.Equal(t, "Gateway/ns/gw/", routeParentStatusKey(route, parentRef{Kind: "Gateway", Name: "gw", Namespace: new("ns")}))
 }

@@ -1,15 +1,17 @@
 package translator
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/kong/go-kong/kong"
 	"github.com/samber/lo"
-	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/kongstate"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/translator/subtranslator"
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/gatewayapi"
+	mgrconsts "github.com/kong/kong-operator/v2/ingress-controller/internal/manager/consts"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/store"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/versions"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
@@ -71,7 +73,7 @@ func (t *Translator) ingressRulesFromTLSRoute(result *ingressRules, tlsroute *gw
 		return subtranslator.ErrRouteValidationNoRules
 	}
 
-	tlsPassthrough, err := t.isTLSRoutePassthrough(tlsroute)
+	terminate, passthrough, err := t.tlsRouteHostnamesByMode(tlsroute)
 	if err != nil {
 		return err
 	}
@@ -79,17 +81,35 @@ func (t *Translator) ingressRulesFromTLSRoute(result *ingressRules, tlsroute *gw
 	// Each rule may represent a different set of backend services that will be accepting
 	// traffic, so we make separate routes and Kong services for every present rule.
 	for ruleNumber, rule := range spec.Rules {
-		// Determine the routes needed to route traffic to services for this rule.
-		// TLSRoute matches based on hostname with Gateway listener thus passing gwPorts is pointless.
-		routes, err := generateKongRoutesFromRouteRule(tlsroute, nil, ruleNumber, rule)
-		// Change protocols in route to tls_passthrough.
-		if tlsPassthrough {
-			for i := range routes {
-				routes[i].Protocols = kong.StringSlice("tls_passthrough")
+		routeForHostnames := func(hostnames []gwtypes.Hostname, protocol string) (kongstate.Route, error) {
+			routeWithHostnames := tlsroute.DeepCopy()
+			routeWithHostnames.Spec.Hostnames = hostnames
+			routes, err := generateKongRoutesFromRouteRule(routeWithHostnames, nil, ruleNumber, rule)
+			if err != nil {
+				return kongstate.Route{}, err
 			}
+			routes[0].Protocols = kong.StringSlice(protocol)
+			return routes[0], nil
 		}
-		if err != nil {
-			return err
+
+		var routes []kongstate.Route
+		if len(terminate) > 0 {
+			r, err := routeForHostnames(terminate, "tls")
+			if err != nil {
+				return err
+			}
+			routes = append(routes, r)
+		}
+		if len(passthrough) > 0 {
+			r, err := routeForHostnames(passthrough, "tls_passthrough")
+			if err != nil {
+				return err
+			}
+			if len(terminate) > 0 {
+				// generateRouteName always ends in the per-rule route index .0.
+				r.Name = new(strings.TrimSuffix(*r.Name, ".0") + ".1")
+			}
+			routes = append(routes, r)
 		}
 
 		// create a service and attach the routes to it
@@ -107,54 +127,94 @@ func (t *Translator) ingressRulesFromTLSRoute(result *ingressRules, tlsroute *gw
 	return nil
 }
 
-// isTLSRoutePassthrough returns true if we need to configure TLS passthrough to kong
-// for the tlsroute object.
-// returns a non-nil error if we failed to get the supported gateway.
-func (t *Translator) isTLSRoutePassthrough(tlsroute *gwtypes.TLSRoute) (bool, error) {
-	// reconcile loop will push TLSRoute object with updated status when
-	// gateway is ready and TLSRoute object becomes stable.
-	// so we get the supported gateways from status.parents.
+// tlsRouteHostnamesByMode assigns every route hostname to the TLS mode of the
+// listeners it reaches: the listener named by sectionName, or every TLS
+// listener of the parent whose hostname matches. A hostname reaching both
+// modes follows the most specific listener, with passthrough on a tie; a
+// hostname reaching none follows the mode all selected listeners share, or
+// Terminate when they differ or none was found.
+func (t *Translator) tlsRouteHostnamesByMode(tlsroute *gwtypes.TLSRoute) (terminate, passthrough []gwtypes.Hostname, err error) {
+	lookup := store.NewParentLookup(t.storer)
+
+	var selected []gwtypes.Listener
 	for _, parentStatus := range tlsroute.Status.Parents {
-		parentRef := parentStatus.ParentRef
-
-		if parentRef.Group != nil && string(*parentRef.Group) != gatewayv1.GroupName {
+		if parentStatus.ControllerName != mgrconsts.GetControllerName() {
 			continue
 		}
-
-		if parentRef.Kind != nil && *parentRef.Kind != KindGateway {
+		if !lo.ContainsBy(parentStatus.Conditions, func(c metav1.Condition) bool {
+			return c.Type == string(gwtypes.RouteConditionAccepted) && c.Status == metav1.ConditionTrue
+		}) {
 			continue
 		}
-
-		gatewayNamespace := tlsroute.Namespace
-		if parentRef.Namespace != nil {
-			gatewayNamespace = string(*parentRef.Namespace)
-		}
-
-		gateway, err := t.storer.GetGateway(gatewayNamespace, string(parentRef.Name))
+		parent, ok, err := gatewayapi.ResolveRouteParent(lookup, tlsroute.Namespace, parentStatus.ParentRef, true)
 		if err != nil {
-			if errors.As(err, &store.NotFoundError{}) {
-				// log an error if the gateway expected to support the TLSRoute is not found in our cache.
-				t.logger.Error(err, "Gateway not found for TLSRoute",
-					"gateway_namespace", gatewayNamespace,
-					"gateway_name", parentRef.Name,
-					"tlsroute_namespace", tlsroute.Namespace,
-					"tlsroute_name", tlsroute.Name)
+			return nil, nil, err
+		}
+		if !ok || parent.Attachment != gatewayapi.ParentAttachmentAccepted {
+			continue
+		}
+		for _, listener := range parent.Listeners {
+			if listener.Protocol != gwtypes.TLSProtocolType {
 				continue
 			}
-			return false, err
-		}
-
-		// If any of the gateway's listeners is configured to passthrough
-		// TLS requests, we return true.
-		for _, listener := range gateway.Spec.Listeners {
-			if parentRef.SectionName == nil || listener.Name == *parentRef.SectionName {
-				if listener.TLS != nil && listener.TLS.Mode != nil &&
-					*listener.TLS.Mode == gwtypes.TLSModePassthrough {
-					return true, nil
-				}
+			if parentStatus.ParentRef.SectionName != nil && listener.Name != *parentStatus.ParentRef.SectionName {
+				continue
 			}
+			selected = append(selected, listener)
 		}
 	}
 
-	return false, nil
+	sharedPassthrough := len(selected) > 0
+	for _, listener := range selected {
+		if !tlsListenerPassthrough(listener) {
+			sharedPassthrough = false
+		}
+	}
+
+	for _, hostname := range tlsroute.Spec.Hostnames {
+		// The most specific matching listener wins: an exact hostname, then the
+		// longest wildcard. A hostname reaching no listener follows the shared mode.
+		bestSpecificity := -1
+		passthroughHostname := sharedPassthrough
+		for _, listener := range selected {
+			specificity, matches := listenerHostnameSpecificity(listener.Hostname, hostname)
+			if !matches {
+				continue
+			}
+			// A specificity tie keeps passthrough, the mode the old single
+			// boolean picked.
+			if specificity > bestSpecificity || (specificity == bestSpecificity && tlsListenerPassthrough(listener)) {
+				bestSpecificity = specificity
+				passthroughHostname = tlsListenerPassthrough(listener)
+			}
+		}
+		if passthroughHostname {
+			passthrough = append(passthrough, hostname)
+		} else {
+			terminate = append(terminate, hostname)
+		}
+	}
+
+	return terminate, passthrough, nil
+}
+
+func tlsListenerPassthrough(listener gwtypes.Listener) bool {
+	return listener.TLS != nil && listener.TLS.Mode != nil && *listener.TLS.Mode == gwtypes.TLSModePassthrough
+}
+
+// listenerHostnameSpecificity reports whether a route hostname reaches a
+// listener and how specific the listener hostname is: an exact hostname beats a
+// wildcard, a longer wildcard beats a shorter one, and an absent listener
+// hostname is the least specific.
+func listenerHostnameSpecificity(listenerHostname *gwtypes.Hostname, hostname gwtypes.Hostname) (int, bool) {
+	if listenerHostname == nil {
+		return 0, true
+	}
+	if *listenerHostname == hostname {
+		return len(*listenerHostname) + 1, true
+	}
+	if suffix, ok := strings.CutPrefix(string(*listenerHostname), "*"); ok && strings.HasSuffix(string(hostname), suffix) {
+		return len(suffix), true
+	}
+	return 0, false
 }

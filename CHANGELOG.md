@@ -160,6 +160,11 @@
 
 ### Fixes
 
+- KIC picks the TLS mode of a `TLSRoute` per listener hostname: a route
+  attached to both a Terminate and a Passthrough listener now emits separate
+  `tls` and `tls_passthrough` routes instead of sending every hostname through
+  one mode. A `sectionName` parentRef still pins the mode.
+  [#3511](https://github.com/Kong/kubernetes-ingress-controller/issues/3511)
 - KIC with `--watch-namespaces` no longer retries a route forever when a
   `parentRef` names a Gateway, or a ListenerSet or its Gateway, in a namespace
   it does not watch: that parent is treated as absent. A KIC instance also no

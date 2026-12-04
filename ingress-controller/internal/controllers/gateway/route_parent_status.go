@@ -38,9 +38,11 @@ type namespacedNamer interface {
 }
 
 // routeParentStatusKey returns the key of the route's status entry for the
-// parent: "<kind>/<namespace>/<name>/<section>" for HTTPRoutes and GRPCRoutes,
-// "<kind>/<namespace>/<name>" for the other routes. The kind tells a Gateway
-// from a ListenerSet with the same namespace and name.
+// parent: "<kind>/<namespace>/<name>/<section>" for HTTPRoutes, GRPCRoutes and
+// TLSRoutes, "<kind>/<namespace>/<name>" for the other routes. A TLSRoute can
+// reach a Terminate and a Passthrough listener of the same parent, and the
+// translator picks the mode per listener, so the section must tell them apart.
+// The kind tells a Gateway from a ListenerSet with the same namespace and name.
 func routeParentStatusKey[routeT gwtypes.RouteT](
 	route routeT, parentRef namespacedNamer,
 ) string {
@@ -51,7 +53,8 @@ func routeParentStatusKey[routeT gwtypes.RouteT](
 
 	switch any(route).(type) {
 	case *gwtypes.HTTPRoute,
-		*gwtypes.GRPCRoute:
+		*gwtypes.GRPCRoute,
+		*gwtypes.TLSRoute:
 		return fmt.Sprintf("%s/%s/%s/%s",
 			parentRef.GetKind(),
 			namespace,
