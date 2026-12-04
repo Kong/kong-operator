@@ -133,6 +133,10 @@
   and to on-prem AI Gateways. The Go type of these references is now
   `AIGatewayModelDatastoreNamespacedRef`.
   [#6875](https://github.com/Kong/kong-operator/pull/6875)
+- `AIGatewayModel` balancers' `sessionAffinity` Redis storage can read its
+  `password` and `sentinel.password` from a Secret (`secretRef`) instead of
+  setting them inline, on both Konnect and on-prem gateways.
+  [#TBD](https://github.com/Kong/kong-operator/pull/TBD)
 
 ### Changed
 
