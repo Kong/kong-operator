@@ -75,6 +75,11 @@
 
 ### Breaking changes
 
+- `AIGatewayModel` `spec.apiSpec.api.targets` and `spec.apiSpec.model.targets`
+  hold at most 64 entries, which keeps the CRD's CEL validation within the
+  Kubernetes cost budget. Split a model with more targets into several models
+  before upgrading.
+  [#6861](https://github.com/Kong/kong-operator/pull/6861)
 - `PortalIdentityProviderRequest` `spec.apiSpec.config.oidc.clientSecret` is
   now required and is an object, not a string. Change
   `clientSecret: <secret>` to `clientSecret: {type: inline, value: <secret>}`,
@@ -114,6 +119,14 @@
   accepts both kinds in `spec.from`. A child policy's `parentPolicyRef` naming
   a parent of another namespace is matched by namespace and name.
   [#6746](https://github.com/Kong/kong-operator/pull/6746)
+- `AIGatewayAgent`s and `AIGatewayMCPServer`s can address their upstream with
+  `targets` (load-balanced upstream addresses) instead of `url`, on both
+  Konnect and on-prem gateways. With `targets`, the `balancer` (including
+  consistent hashing), `protocol` and `path` fields are also available, and
+  exactly one of `url` and `targets` must be set. Failover targets are not
+  supported with the `consistent-hashing` balancer. Requires AI Gateway 2.4
+  or later.
+  [#6869](https://github.com/Kong/kong-operator/pull/6869)
 
 ### Changed
 
@@ -148,6 +161,11 @@
   `--konnect-sync-hash-key-secret`, created on first start, and can be rotated
   without a PUT of every entity by moving it to the `previousKey` data key.
   [#6833](https://github.com/Kong/kong-operator/pull/6833)
+- Konnect: `KongVault` now uses the control plane config version tracker and
+  persists sync state in `status.sync`, skipping periodic PUT requests for
+  unchanged vaults and verifying them with a GET across restarts or leader
+  changes.
+  [#6828](https://github.com/Kong/kong-operator/pull/6828)
 
 ### Fixes
 
@@ -162,6 +180,11 @@
   periodic Konnect sync. They now ignore updates of generated Kong entities
   in which only the `lastTransitionTime` of a condition changed.
   [#6885](https://github.com/Kong/kong-operator/pull/6885)
+- `AIGatewayModel` refuses a target that sets both `upstreamURL` and
+  `upstreamBaseURL`, which are mutually exclusive, instead of failing when it
+  is sent to Konnect. `llama2` and `vllm` targets, which require `upstreamURL`
+  and ignore `upstreamBaseURL`, are unaffected.
+  [#6861](https://github.com/Kong/kong-operator/pull/6861)
 - Event Gateway CRDs refuse the lists Konnect and gw-admin refuse: an empty
   list where an item is required (e.g. `bootstrapServers: []` or ACL
   `rules: []`), more items than allowed, and items outside the enum, pattern
@@ -178,6 +201,13 @@
   (`type: inline`), such as a static key, a trust bundle CA, a schema registry
   password or a TLS certificate or key, must not be empty.
   [#6826](https://github.com/Kong/kong-operator/pull/6826)
+- Event Gateway CRDs: a union refuses a member other than the one its `type`
+  names, such as an `encrypt` block in a `modifyHeaders` policy, which was
+  ignored, and refuses a missing member that has required fields or is itself
+  a value, such as `paths` of type `expression` without an `expression`. A
+  value that names a sibling key, such as a SASL username `password` or a
+  topic alias `topic`, no longer breaks the conversion of its entity.
+  [#6830](https://github.com/Kong/kong-operator/pull/6830)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that
