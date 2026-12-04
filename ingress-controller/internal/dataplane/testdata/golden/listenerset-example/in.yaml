@@ -1,0 +1,386 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: kong
+spec:
+  controllerName: konghq.com/kic-gateway-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: kong
+  namespace: default
+spec:
+  gatewayClassName: kong
+  allowedListeners:
+    namespaces:
+      from: All
+  listeners:
+  - name: http
+    protocol: HTTP
+    port: 80
+    hostname: gw.example.com
+status:
+  listeners:
+  - name: http
+    attachedRoutes: 1
+    supportedKinds:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+    conditions:
+    - type: Programmed
+      status: "True"
+      reason: Programmed
+      message: ""
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: team-a
+  namespace: team-a
+  generation: 1
+spec:
+  parentRef:
+    name: kong
+    namespace: default
+  listeners:
+  - name: http
+    protocol: HTTP
+    port: 80
+    hostname: a.example.com
+  - name: https
+    protocol: HTTPS
+    port: 443
+    hostname: a.example.com
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: a-cert
+  - name: tls-term
+    protocol: TLS
+    port: 8443
+    hostname: t.example.com
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: t-cert
+  - name: tls-pass
+    protocol: TLS
+    port: 8443
+    hostname: p.example.com
+    tls:
+      mode: Passthrough
+status:
+  conditions:
+  - type: Accepted
+    status: "True"
+    reason: Accepted
+    message: ""
+    observedGeneration: 1
+    lastTransitionTime: "2024-01-01T00:00:00Z"
+  listeners:
+  - name: http
+    attachedRoutes: 1
+    supportedKinds:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+    conditions:
+    - type: Programmed
+      status: "True"
+      reason: Programmed
+      message: ""
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+  - name: https
+    attachedRoutes: 1
+    supportedKinds:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+    conditions:
+    - type: Programmed
+      status: "True"
+      reason: Programmed
+      message: ""
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+  - name: tls-term
+    attachedRoutes: 1
+    supportedKinds:
+    - group: gateway.networking.k8s.io
+      kind: TLSRoute
+    conditions:
+    - type: Programmed
+      status: "True"
+      reason: Programmed
+      message: ""
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+  - name: tls-pass
+    attachedRoutes: 1
+    supportedKinds:
+    - group: gateway.networking.k8s.io
+      kind: TLSRoute
+    conditions:
+    - type: Programmed
+      status: "True"
+      reason: Programmed
+      message: ""
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: a-cert
+  namespace: team-a
+  uid: 0e9d1cb3-4361-4f6f-9d1e-2e6a0d2f6a01
+type: kubernetes.io/tls
+data:
+  tls.key: |
+    LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JSUV2UUlCQURBTkJna3Foa2lH
+    OXcwQkFRRUZBQVNDQktjd2dnU2pBZ0VBQW9JQkFRRFFBYzd1ZlFweE1zbUoKZDQ5
+    V3NpY2NOMTQ0c3JJU0JPU2YzM1BhSkU5UjhlQ3dmcitlamYyWEFNTFdSNXBXSmtL
+    MGhKYWFwK2ZzdE9SRQo2WFc4ZzJMWUpmRkR4SjM0OThER1lqMXFKaEpwTWtDb3NI
+    NFR2MTYxcGVLeTdLTUZ6R200MWJXOUJrcFB3OUcwCk0rbjY1OFVqN2x2eGhUVVlq
+    NlNxK0srMUdxRWxPTC8xc3lJY1M0Qi96THdRVkdnazV5RUdVWktSRzFPTC9GdEQK
+    NGM5NEdQOFRNcEIzYStOU2RncThhM3pabXo3VU1XTkJPVFlubERvMTFRVTJacjZI
+    QlcyMEhieVhhZGZOZkVLSwpWdTVSSFYwMGZNZTFsU1NDakkvMVJjMElQdmNnbDlZ
+    SWk3azc1VWo1MEhyQkM5c2w1Z01Vb2tMNVJLN3BremRMCjV0aGgyeitKQWdNQkFB
+    RUNnZ0VBSXFrU2VzSUNRZStWRHArS0ZvZTBKYXNDTzg5bkJjS2orQkhyZzUrR1Np
+    RFUKY0lTR1dKelBjMkNRbHRVeW5nVmRHeWgyMGdtRmgzZHpEQnFjNEU5Q1lzTWJ5
+    MCtSaFVGL2NXOUFUWlpQZmhEKwpIajNlbkZySXBOc2lCZStSa0s5SnRKK0QyNTRY
+    TnVocDRxMjk0TzNLOTF4S0hObzJDVVF5UzcwSnhsTk1JOS9lCmYwbE13cjlHVUtX
+    Y1A5RSttZlhJT3RBN1VhUkJVZC9KL3UvQXExSG5PNnBhL095ZXA2ajVnSDUwTk9O
+    NXhiWGIKcTVLMlkvVk1vYjNUdG5KQzFCQ3pzWis4Y2VOOUpLbTlZUFZTOExDRVpw
+    elhQcjlyUkYxWDU3eDJ0c2F3WEMzRAo3dUI3WGErWjE2dngyMmlnOWpnL2l0OStx
+    ODBOV2JudzhOSFdEQnZOaVFLQmdRRHcwL1JrOG9ORTVuaVVZUG9VCnNMRkR3Z05J
+    VUUwanpYaWViRlFHQ2cxaEdjdURoeDJieWpmUHJORSt3VjNFK01KV1FQWGZYaUtH
+    QUhsL3VLOGsKL3dHM1ZET1RPRXZ2WXdHZElMeEU2V1pOSHBZOS8rM2J4UVJscHhT
+    YmpxVEF5RXQrWTltd2FyekdNaFQzYjdCQwozTWdoWVI5OGlhNVE4NnlMa01sNmty
+    T05uUUtCZ1FEZEhJV3crK0d3aEx5T25BTmhocktBZFFUK3ZMc0pBTVZ5CjlYTFFi
+    UGNnblovYjV5TXEzaHZRVjE4bTVBRzYyNTVISGFDSXZQVHVWUkJnOHppNWNLMVli
+    ekJiaGVwR21sbkgKZmlWOUVHSGlOOHJQSjZZV2wwaVBkTm54VitnVmUyeGZtVDcy
+    aERqTmIrTlVLdGU1WGJTcXlQNmtkaFpialJ1WgphcDZlSzhGTDNRS0JnUURQUDZn
+    dmcyQWlXREJtaUxwT09leWpBZ0N2SjZQcTdyVWhxTm42UklaVkRNek9DT1liCkhz
+    QSs4VnMxSlZVYjRIUGxwSXV6U1NCdXIxUGY3VUNVbHZ1VUdGczJFNW1Oam1kaUlE
+    ekZGUkxieFRuSWEwbjMKK2ltWmpWcTNyOTdxcExRTE5jU3VCSDBtRncxaUR2VGg1
+    WHc0OVlzU01xNFhya3ZMNDdMdnovWERKUUtCZ0grMApDSGIya3h2YkhmZ1RuVlJI
+    Y25NRW92VHBWZkRXTkRPNEZTN1JzRTF6SEMvcXFBSUxNKzg1ZHloRUNjZTlMZ1lP
+    CjAzZ0dBa1JnZHN3M3pXdzA2cmtueHJzbGRmQi9GeGxEL3l6ak9GVnFPY1U1TmhE
+    WUlUMVJsTXB5SmdXNk9oWmcKc04rNThBQ2UvYUhQK0xZRHErUHpvRGFtU1RWcEl5
+    YVJVTGt6dGprMUFvR0FEUUUvNTdNSHZva1JEMDVzWHNqbgpCdEVucE1pV294a3dr
+    NVBLUjlSSjNvWkVRN200eExLWGUwaG9PMG9hRzIvekdWOFUzekFMRXptaUdyYUdG
+    WFU5Cjh2OUk3L1JSczFOeTByV20zbFBKckFYcE8rNW9ReGVEMDRuUHh6L2JiS01F
+    NnVBR3RNZklKY0NhRHZWSlhJeisKQU02R09TcU9oZDcwTUdjNFRDZTl4cXM9Ci0t
+    LS0tRU5EIFBSSVZBVEUgS0VZLS0tLS0K
+  tls.crt: |
+    LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUM4RENDQWRpZ0F3SUJBZ0lV
+    SVkwcHJwb0hqWkVFc0ZRUzNTVTVRNE1XQjBvd0RRWUpLb1pJaHZjTkFRRUwKQlFB
+    d0dERVdNQlFHQTFVRUF3d05ZUzVsZUdGdGNHeGxMbU52YlRBZUZ3MHlOakV5TURN
+    eE1EVTRNekJhRncwegpOakV4TXpBeE1EVTRNekJhTUJneEZqQVVCZ05WQkFNTURX
+    RXVaWGhoYlhCc1pTNWpiMjB3Z2dFaU1BMEdDU3FHClNJYjNEUUVCQVFVQUE0SUJE
+    d0F3Z2dFS0FvSUJBUURRQWM3dWZRcHhNc21KZDQ5V3NpY2NOMTQ0c3JJU0JPU2YK
+    MzNQYUpFOVI4ZUN3ZnIrZWpmMlhBTUxXUjVwV0prSzBoSmFhcCtmc3RPUkU2WFc4
+    ZzJMWUpmRkR4SjM0OThERwpZajFxSmhKcE1rQ29zSDRUdjE2MXBlS3k3S01Gekdt
+    NDFiVzlCa3BQdzlHME0rbjY1OFVqN2x2eGhUVVlqNlNxCitLKzFHcUVsT0wvMXN5
+    SWNTNEIvekx3UVZHZ2s1eUVHVVpLUkcxT0wvRnRENGM5NEdQOFRNcEIzYStOU2Rn
+    cTgKYTN6Wm16N1VNV05CT1RZbmxEbzExUVUyWnI2SEJXMjBIYnlYYWRmTmZFS0tW
+    dTVSSFYwMGZNZTFsU1NDakkvMQpSYzBJUHZjZ2w5WUlpN2s3NVVqNTBIckJDOXNs
+    NWdNVW9rTDVSSzdwa3pkTDV0aGgyeitKQWdNQkFBR2pNakF3Ck1CMEdBMVVkRGdR
+    V0JCVHpmSkxhSkZySC84TG9oMVdXL25ZVTVBbVlCREFQQmdOVkhSTUJBZjhFQlRB
+    REFRSC8KTUEwR0NTcUdTSWIzRFFFQkN3VUFBNElCQVFBZVJuTnY3QTJiQ3ZMQitO
+    UFAwWE9PakJ3SFJJUVlDVENrMDdEeQpMcnRCWklsUjM3NTh5WXlSdkpwdlB6YTNt
+    TW03Rk53TVFLQXk2ZmRudzZUOHJCR1dvbzBIVElranJ5SXhib3I5Ck5EOUNBU0c0
+    L1hLaXBjQ2dZWCtHTTZxdEtUZFBJK0hyZXlzenI1S3lOdEU4UHJ6NjlJQXVCcG9N
+    aGg2U3JZdkEKVit1UFhqSzdNVEkySkxxMDhqSis4cVpnK3lQbFpUQmRNQWxwdHJk
+    Q0M5QzlNb3JRSTJEdmwycTIwRlVuK2U4WQpmQzNRT2N5SXdrc1ZFQXpkQXN1bkhE
+    d2JaRWJCUXIzelhNV2JISFI3YjczVkNld2RBM0xXRUh0a0hMMEM1cURYCnQzZGZ1
+    clR0a05RaGJWTUJaS2gvempGcktGRFpEMGlHSXpkMjZTODBwem1VK0ZyeAotLS0t
+    LUVORCBDRVJUSUZJQ0FURS0tLS0tCg==
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: t-cert
+  namespace: team-a
+  uid: 0b7e2a0c-8b0b-4b3e-9f0e-7e8b8f6d5c02
+type: kubernetes.io/tls
+data:
+  tls.key: |
+    LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JSUNkUUlCQURBTkJna3Foa2lHOXcwQkFRRUZB
+    QVNDQWw4d2dnSmJBZ0VBQW9HQkFMc2krZEtPRWNscUdDMEUKMU9jQ3BHRjNNZlp3MkU1L3VqdWxr
+    RDNBOGpuejBKcHZkcjJyZ1N0OHpTVU1aNFN0NlhRaWJQNVl2cXRnYXB3VgptS0JYS2Z3eEV5SGpy
+    c2lPTi9nYVFFWXdCNTdWRE5OcktIM0cwekVSZ052UDdnb0t2dU9pMGc2anhwZWkza2dOCmFYTzVy
+    bk5aaEpwTDVKV0JjME9leG5udUl1VWhBZ01CQUFFQ2dZQVJwdnoxMVp6cjZPd2E0d2ZLT3IrU3lo
+    R1cKYzVLVDVReUdMOW5wV1ZnQUMzV3orNnV4dkluVXRsTUxtWjN5TUEyRGZQUFhFanY2SW9BcjlR
+    V09xbW8xVERvdQp2cGk3bjA2R2xUOHFPTVdPcGJQb1I3aENDYTRubHN4NDhxOFFRK0tubkNoejBB
+    Z05ZdGxJdTlIMWwxYTIwSHV0Ci9xb0VXN1dlL0dQdGJIYkFBUUpCQVBjN3dWVUd0bUhpRnRYSTJO
+    L2JkUmtlZms2N1RneXRNUVZVMWVISWhuaDgKZ2xBVnB1R05ZY3lYWW9EZm9kL3lNcElKNFRvMkZO
+    Z1JOVmFIV2dmT2hRRUNRUURCeGJJdncrUEtydXJOSWJxcgpzdS9mY0RKWGRLWit3ZnVKSlgya1JR
+    ZU1nYTBuVmNxTFVaVjFSQVBtQ2cwWXYrUU5ob3ZxMW91d0xOc1pLcGU1Cnc4QWhBa0JER2FHNExQ
+    RTFFY0syMVNNZlpwV2FjcTgvT1JETzJmYVRCdHBoeENYUzc2QUNrazNQcTZxZWQzdlIKbEdCL3dt
+    RTlSNWNzVUY5SjRTbkR5VXFERWVjQkFrQXZWV1NlaUdKM20xemQrUlJKWnU5empFdXYwMTNzYnVS
+    TAo3eTJPMkJIcy82eFZoSDV5bzk0M2hBTFR5YmJEU2ZTaVhUQ0drQndWVUEvQlNRZEJLSkVoQWtB
+    L1hTVjJKVGxlCmc1Umh4a3VEWnN0M0s4YXVwd1dLQzRFOXp1ZythcmFRa256ak1oNk1TbDZ1MitS
+    TmlmUnJ6MmtUaFEzSFlqMGcKNUdUeWw3WEpteVkvCi0tLS0tRU5EIFBSSVZBVEUgS0VZLS0tLS0K
+  tls.crt: |
+    LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJvVENDQVFvQ0NRQy9WNU9mVFh1N3hEQU5C
+    Z2txaGtpRzl3MEJBUXNGQURBVk1STXdFUVlEVlFRRERBcHIKYjI1bmFIRXVZMjl0TUI0WERUSXpN
+    RFl3TVRFM05UQXdPRm9YRFRJME1EVXpNVEUzTlRBd09Gb3dGVEVUTUJFRwpBMVVFQXd3S2EyOXVa
+    Mmh4TG1OdmJUQ0JuekFOQmdrcWhraUc5dzBCQVFFRkFBT0JqUUF3Z1lrQ2dZRUF1eUw1CjBvNFJ5
+    V29ZTFFUVTV3S2tZWGN4OW5EWVRuKzZPNldRUGNEeU9mUFFtbTkydmF1Qkszek5KUXhuaEszcGRD
+    SnMKL2xpK3EyQnFuQldZb0ZjcC9ERVRJZU91eUk0MytCcEFSakFIbnRVTTAyc29mY2JUTVJHQTI4
+    L3VDZ3ErNDZMUwpEcVBHbDZMZVNBMXBjN211YzFtRW1rdmtsWUZ6UTU3R2VlNGk1U0VDQXdFQUFU
+    QU5CZ2txaGtpRzl3MEJBUXNGCkFBT0JnUUJCdngwYmR5RmRXeGE3NVI5YnJ6OHMxR1lMclZtazd6
+    Q1hzcHZ5OXNEeTFSb2FWN1RuWWRXeHYvSFUKOWZ1bXcrMFJvU3N4eXNRUmMxaVdBOHFKNnkycnEz
+    RzdBM0dIdElQcXNESHJqb1M5czlZdEpvNGlUNElOSjNJbQowZkIwUURyMUY0RjVQNlRaeU11MVdq
+    Z3QyQ2hlcWFaSDZUTGE4RW00RnovUXJmYzFBZz09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpbin
+  namespace: default
+spec:
+  ports:
+  - port: 80
+    protocol: TCP
+    targetPort: 80
+  selector:
+    app: httpbin
+  type: ClusterIP
+---
+apiVersion: discovery.k8s.io/v1
+addressType: IPv4
+kind: EndpointSlice
+metadata:
+  namespace: default
+  labels:
+    kubernetes.io/service-name: httpbin
+  name: httpbin-default
+endpoints:
+- addresses:
+  - 10.244.0.5
+  conditions:
+    ready: true
+    serving: true
+    terminating: false
+ports:
+- name: ""
+  port: 80
+  protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: httpbin
+  namespace: team-a
+spec:
+  ports:
+  - port: 80
+    protocol: TCP
+    targetPort: 80
+  selector:
+    app: httpbin
+  type: ClusterIP
+---
+apiVersion: discovery.k8s.io/v1
+addressType: IPv4
+kind: EndpointSlice
+metadata:
+  namespace: team-a
+  labels:
+    kubernetes.io/service-name: httpbin
+  name: httpbin-team-a
+endpoints:
+- addresses:
+  - 10.244.0.6
+  conditions:
+    ready: true
+    serving: true
+    terminating: false
+ports:
+- name: ""
+  port: 80
+  protocol: TCP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: a
+  namespace: team-a
+spec:
+  parentRefs:
+  - group: gateway.networking.k8s.io
+    kind: ListenerSet
+    name: team-a
+  hostnames:
+  - a.example.com
+  rules:
+  - backendRefs:
+    - name: httpbin
+      kind: Service
+      port: 80
+status:
+  parents:
+  - parentRef:
+      group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: team-a
+    controllerName: konghq.com/kic-gateway-controller
+    conditions:
+    - type: Accepted
+      status: "True"
+      reason: Accepted
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: gw
+  namespace: default
+spec:
+  parentRefs:
+  - name: kong
+  hostnames:
+  - gw.example.com
+  rules:
+  - backendRefs:
+    - name: httpbin
+      kind: Service
+      port: 80
+status:
+  parents:
+  - parentRef:
+      name: kong
+    controllerName: konghq.com/kic-gateway-controller
+    conditions:
+    - type: Accepted
+      status: "True"
+      reason: Accepted
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: TLSRoute
+metadata:
+  name: tls
+  namespace: team-a
+spec:
+  parentRefs:
+  - group: gateway.networking.k8s.io
+    kind: ListenerSet
+    name: team-a
+  hostnames:
+  - t.example.com
+  - p.example.com
+  rules:
+  - backendRefs:
+    - name: httpbin
+      kind: Service
+      port: 80
+status:
+  parents:
+  - parentRef:
+      group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: team-a
+    controllerName: konghq.com/kic-gateway-controller
+    conditions:
+    - type: Accepted
+      status: "True"
+      reason: Accepted
