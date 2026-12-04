@@ -94,6 +94,7 @@ type Storer interface {
 
 	// Gateway API resources.
 	GetGateway(namespace string, name string) (*gwtypes.Gateway, error)
+	GetListenerSet(namespace string, name string) (*gwtypes.ListenerSet, error)
 	GetGatewayClass(name string) (*gwtypes.GatewayClass, error)
 	ListHTTPRoutes() ([]*gwtypes.HTTPRoute, error)
 	ListUDPRoutes() ([]*gwtypes.UDPRoute, error)
@@ -102,6 +103,7 @@ type Storer interface {
 	ListGRPCRoutes() ([]*gwtypes.GRPCRoute, error)
 	ListReferenceGrants() ([]*gwtypes.ReferenceGrant, error)
 	ListGateways() ([]*gwtypes.Gateway, error)
+	ListListenerSets() ([]*gwtypes.ListenerSet, error)
 	ListBackendTLSPoliciesByTargetService(service k8stypes.NamespacedName) ([]*gwtypes.BackendTLSPolicy, error)
 }
 
@@ -320,6 +322,8 @@ func GetTypedStore[T client.Object](cs CacheStores) (cache.Store, error) {
 		return cs.ReferenceGrant, nil
 	case *gwtypes.Gateway:
 		return cs.Gateway, nil
+	case *gwtypes.ListenerSet:
+		return cs.ListenerSet, nil
 	case *gwtypes.BackendTLSPolicy:
 		return cs.BackendTLSPolicy, nil
 	case *configurationv1.KongPlugin:
@@ -362,6 +366,11 @@ func (s Store) ListReferenceGrants() ([]*gwtypes.ReferenceGrant, error) {
 // ListGateways returns the list of Gateways in the Gateway cache store.
 func (s Store) ListGateways() ([]*gwtypes.Gateway, error) {
 	return List[*gwtypes.Gateway](s.stores)
+}
+
+// ListListenerSets returns the list of ListenerSets in the ListenerSet cache store.
+func (s Store) ListListenerSets() ([]*gwtypes.ListenerSet, error) {
+	return List[*gwtypes.ListenerSet](s.stores)
 }
 
 // ListBackendTLSPoliciesByTargetService returns the list of BackendTLSPolicies in the BackendTLSPolicy cache store.
@@ -557,6 +566,19 @@ func (s Store) GetGateway(namespace string, name string) (*gwtypes.Gateway, erro
 		return nil, NotFoundError{fmt.Sprintf("Gateway %v not found", name)}
 	}
 	return obj.(*gwtypes.Gateway), nil
+}
+
+// GetListenerSet returns the ListenerSet resource having the specified namespace and name.
+func (s Store) GetListenerSet(namespace string, name string) (*gwtypes.ListenerSet, error) {
+	key := fmt.Sprintf("%v/%v", namespace, name)
+	obj, exists, err := s.stores.ListenerSet.GetByKey(key)
+	if err != nil {
+		return nil, err
+	}
+	if !exists {
+		return nil, NotFoundError{fmt.Sprintf("ListenerSet %v not found", key)}
+	}
+	return obj.(*gwtypes.ListenerSet), nil
 }
 
 // GetGatewayClass returns the GatewayClass resource having the specified name.
@@ -791,6 +813,8 @@ func mkObjFromGVK(gvk schema.GroupVersionKind) (runtime.Object, error) {
 	// ----------------------------------------------------------------------------
 	case schema.GroupVersion(gatewayv1.GroupVersion).WithKind("Gateway"):
 		return &gwtypes.Gateway{}, nil
+	case schema.GroupVersion(gatewayv1.GroupVersion).WithKind("ListenerSet"):
+		return &gwtypes.ListenerSet{}, nil
 	case schema.GroupVersion(gatewayv1.GroupVersion).WithKind("GatewayClass"):
 		return &gwtypes.GatewayClass{}, nil
 	case schema.GroupVersion(gatewayv1.GroupVersion).WithKind("HTTPRoute"):
