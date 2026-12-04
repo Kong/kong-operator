@@ -85,6 +85,7 @@ type EventGatewayListenerAPISpec struct {
 	// +required
 	// +kubebuilder:validation:MinItems=1
 	// +kubebuilder:validation:items:MinLength=1
+	// +kubebuilder:validation:XValidation:rule="!self.exists(a, a == '0.0.0.0' || a == '::') || size(self) == 1",message="0.0.0.0 or :: must be the only address"
 	Addresses []string `json:"addresses,omitempty"`
 
 	// A human-readable description of the listener.

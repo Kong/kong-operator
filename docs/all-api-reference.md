@@ -16031,7 +16031,7 @@ EventGatewayStaticKeyAPISpec defines the API spec fields for EventGatewayStaticK
 | `description` _string_ | A human-readable description of the static key. |
 | `labels` _[Labels](#configuration-konghq-com-v1alpha1-types-labels)_ | Labels store metadata of an entity that can be used for filtering an entity list or for searching across entity types.<br /><br />Keys must be of length 1-63 characters, and cannot start with "kong", "konnect", "mesh", "kic", or "_". |
 | `name` _string_ | The unique name of the static key. |
-| `value` _[SensitiveDataSource](#configuration-konghq-com-v1alpha1-types-sensitivedatasource)_ | Value is the static key's secret value: a base64-encoded 256-bit key. It is read only when the static key is created in Konnect: changing it afterwards (or the Secret it comes from) doesn't update the key, as Konnect static keys can't be updated. To rotate a key, create a new EventGatewayStaticKey and point the policies at it. Prefer sourcing it from a Secret: an inline value is stored in plain text in the EventGatewayStaticKey and readable by anyone allowed to read it. |
+| `value` _[SensitiveDataSource](#configuration-konghq-com-v1alpha1-types-sensitivedatasource)_ | Value is the static key's secret value: a 256-bit key, as the base64 of 32 bytes, or 32 bytes that aren't base64. It is read only when the static key is created in Konnect: changing it afterwards (or the Secret it comes from) doesn't update the key, as Konnect static keys can't be updated. To rotate a key, create a new EventGatewayStaticKey and point the policies at it. Prefer sourcing it from a Secret: an inline value is stored in plain text in the EventGatewayStaticKey and readable by anyone allowed to read it. |
 
 _Appears in:_
 

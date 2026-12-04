@@ -131,23 +131,26 @@ func TestEventGatewayNamesAndSensitiveValues(t *testing.T) {
 		)
 	}
 
-	// The sensitive values that must not be empty.
+	// The sensitive values that must not be empty. A static key must be a
+	// 256-bit key, which an empty value isn't.
 	values := []struct {
-		base string
-		path []string
+		base     string
+		path     []string
+		inline   string
+		emptyErr string
 	}{
-		{"staticKey", []string{"apiSpec", "value"}},
-		{"trustBundle", []string{"apiSpec", "config", "trustedCa"}},
-		{"schemaRegistry", []string{"apiSpec", "confluent", "config", "authentication", "basic", "password"}},
-		{"backendClusterTLS", []string{"apiSpec", "tls", "clientIdentity", "certificate"}},
-		{"backendClusterTLS", []string{"apiSpec", "tls", "clientIdentity", "key"}},
-		{"dataPlaneCertificate", []string{"apiSpec", "certificate"}},
+		{"staticKey", []string{"apiSpec", "value"}, "Y2hhaW5zYXctc3RhdGljLWtleS0zMi1ieXRlcy1vayE=", "an inline value must be a 256-bit key"},
+		{"trustBundle", []string{"apiSpec", "config", "trustedCa"}, "x", emptyErr},
+		{"schemaRegistry", []string{"apiSpec", "confluent", "config", "authentication", "basic", "password"}, "x", emptyErr},
+		{"backendClusterTLS", []string{"apiSpec", "tls", "clientIdentity", "certificate"}, "x", emptyErr},
+		{"backendClusterTLS", []string{"apiSpec", "tls", "clientIdentity", "key"}, "x", emptyErr},
+		{"dataPlaneCertificate", []string{"apiSpec", "certificate"}, "x", emptyErr},
 	}
 	for _, v := range values {
 		label := v.base + " " + v.path[len(v.path)-1]
 		tests = append(tests,
-			tcase{name: label + ": empty inline value", base: v.base, path: v.path, value: map[string]any{"type": "inline", "value": ""}, wantErr: emptyErr},
-			tcase{name: label + ": inline value", base: v.base, path: v.path, value: map[string]any{"type": "inline", "value": "x"}},
+			tcase{name: label + ": empty inline value", base: v.base, path: v.path, value: map[string]any{"type": "inline", "value": ""}, wantErr: v.emptyErr},
+			tcase{name: label + ": inline value", base: v.base, path: v.path, value: map[string]any{"type": "inline", "value": v.inline}},
 			tcase{name: label + ": from a Secret", base: v.base, path: v.path, value: map[string]any{"type": "secretRef", "secretRef": map[string]any{"name": "s", "key": "k"}}},
 		)
 	}
