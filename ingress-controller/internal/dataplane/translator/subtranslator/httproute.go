@@ -1179,17 +1179,14 @@ func generateKongstateHTTPRoute(routeName string, ingressObjectInfo util.K8sObje
 // It returns nil (relies on Kong Gateway defaults) as a fallback when no matching Gateway listeners are found.
 func protocolsFromHTTPRoutesGatewayListeners(storer store.Storer, routes []*gwtypes.HTTPRoute) []*string {
 	protoSet := make(map[string]struct{})
+	lookup := store.NewParentLookup(storer)
 	for _, route := range routes {
 		for _, pr := range route.Spec.ParentRefs {
-			ns := route.Namespace
-			if pr.Namespace != nil && string(*pr.Namespace) != "" {
-				ns = string(*pr.Namespace)
+			parent, ok, err := gatewayapi.ResolveRouteParent(lookup, route.Namespace, pr, true)
+			if err != nil || !ok || parent.Attachment != gatewayapi.ParentAttachmentAccepted {
+				continue
 			}
-			gw, err := storer.GetGateway(ns, string(pr.Name))
-			if err != nil {
-				continue // Gateway not found, skip this parentRef.
-			}
-			for _, p := range gatewayutils.ProtocolsFromListeners(gw, pr.SectionName) {
+			for _, p := range gatewayutils.ProtocolsFromListenerList(parent.Listeners, pr.SectionName) {
 				protoSet[p] = struct{}{}
 			}
 		}

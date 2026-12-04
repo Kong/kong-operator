@@ -52,6 +52,7 @@ func TestIngressRulesFromTCPRoutesUsingExpressionRoutes(t *testing.T) {
 		name                 string
 		gateways             []*gwtypes.Gateway
 		tcpRoutes            []*gwtypes.TCPRoute
+		listenerSets         []*gwtypes.ListenerSet
 		services             []*corev1.Service
 		expectedKongServices []kongstate.Service
 		expectedKongRoutes   map[string][]kongstate.Route
@@ -358,6 +359,7 @@ func TestIngressRulesFromTCPRoutesUsingExpressionRoutes(t *testing.T) {
 				GatewayClasses: []*gwtypes.GatewayClass{defaultOwnedGatewayClass},
 				Gateways:       tc.gateways,
 				TCPRoutes:      tc.tcpRoutes,
+				ListenerSets:   tc.listenerSets,
 				Services:       tc.services,
 			})
 			require.NoError(t, err)
@@ -410,11 +412,107 @@ func TestIngressRulesFromTCPRoutes(t *testing.T) {
 		name                 string
 		gateways             []*gwtypes.Gateway
 		tcpRoutes            []*gwtypes.TCPRoute
+		listenerSets         []*gwtypes.ListenerSet
 		services             []*corev1.Service
 		expectedKongServices []kongstate.Service
 		expectedKongRoutes   map[string][]kongstate.Route
 		expectedFailures     []failures.ResourceFailure
 	}{
+		{
+			name: "single TCPRoute parented on a ListenerSet uses the set's listener port",
+			gateways: []*gwtypes.Gateway{
+				{
+					Name:      "gateway-1",
+					Namespace: "default",
+					Spec: gwtypes.GatewaySpec{
+						AllowedListeners: &gwtypes.AllowedListeners{
+							Namespaces: &gwtypes.ListenerNamespaces{From: new(gwtypes.NamespacesFromAll)},
+						},
+						Listeners: []gwtypes.Listener{
+							builder.NewListener("tcp80").WithPort(80).TCP().Build(),
+						},
+					},
+					Status: tcpProgrammedStatus("tcp80"),
+				},
+			},
+			listenerSets: []*gwtypes.ListenerSet{
+				{
+					TypeMeta:  gwtypes.ListenerSetTypeMeta,
+					Namespace: "default", Name: "set-1", Generation: 1,
+					Spec: gwtypes.ListenerSetSpec{
+						ParentRef: gwtypes.ParentGatewayReference{Name: "gateway-1"},
+						Listeners: []gwtypes.ListenerEntry{
+							{Name: "tcp-6514", Port: 6514, Protocol: gwtypes.TCPProtocolType},
+						},
+					},
+					Status: gwtypes.ListenerSetStatus{
+						Conditions: []metav1.Condition{{
+							Type:               string(gwtypes.ListenerSetConditionAccepted),
+							Status:             metav1.ConditionTrue,
+							ObservedGeneration: 1,
+						}},
+						Listeners: []gwtypes.ListenerEntryStatus{{
+							Name:           "tcp-6514",
+							SupportedKinds: builder.NewRouteGroupKind().TCPRoute().IntoSlice(),
+							Conditions: []metav1.Condition{{
+								Type:   string(gwtypes.ListenerConditionProgrammed),
+								Status: metav1.ConditionTrue,
+							}},
+						}},
+					},
+				},
+			},
+			tcpRoutes: []*gwtypes.TCPRoute{
+				{
+					TypeMeta:  tcpRouteTypeMeta,
+					Name:      "set-route",
+					Namespace: "default",
+					Spec: gwtypes.TCPRouteSpec{
+						CommonRouteSpec: gwtypes.CommonRouteSpec{
+							ParentRefs: []gwtypes.ParentReference{
+								{Kind: new(gwtypes.KindListenerSet), Name: "set-1"},
+							},
+						},
+						Rules: []gwtypes.TCPRouteRule{
+							{
+								BackendRefs: []gwtypes.BackendRef{
+									builder.NewBackendRef("service1").WithPort(8080).Build(),
+								},
+							},
+						},
+					},
+				},
+			},
+			services: []*corev1.Service{
+				{
+					Namespace: "default",
+					Name:      "service1",
+				},
+			},
+			expectedKongServices: []kongstate.Service{
+				{
+					Name:     new("tcproute.default.set-route.0"),
+					Protocol: new("tcp"),
+					Backends: []kongstate.ServiceBackend{
+						builder.NewKongstateServiceBackend("service1").
+							WithNamespace("default").
+							WithPortNumber(8080).
+							MustBuild(),
+					},
+				},
+			},
+			expectedKongRoutes: map[string][]kongstate.Route{
+				"tcproute.default.set-route.0": {
+					{
+						Name: new("tcproute.default.set-route.0.0"),
+						Destinations: []*kong.CIDRPort{
+							{Port: new(6514)},
+						},
+						Protocols: kong.StringSlice("tcp"),
+					},
+				},
+			},
+		},
 		{
 			name: "single TCPRoute with single rule, single backendref and Gateway in the same namespace",
 			gateways: []*gwtypes.Gateway{
@@ -697,6 +795,7 @@ func TestIngressRulesFromTCPRoutes(t *testing.T) {
 				GatewayClasses: []*gwtypes.GatewayClass{defaultOwnedGatewayClass},
 				Gateways:       tc.gateways,
 				TCPRoutes:      tc.tcpRoutes,
+				ListenerSets:   tc.listenerSets,
 				Services:       tc.services,
 			})
 			require.NoError(t, err)
