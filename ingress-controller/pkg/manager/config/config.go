@@ -125,6 +125,7 @@ func NewConfig(opts ...Opt) Config {
 		GatewayAPITCPRouteController:        true,
 		GatewayAPIUDPRouteController:        true,
 		GatewayAPITLSRouteController:        true,
+		GatewayAPIListenerSetController:     false,
 		GatewayToReconcile:                  mo.None[k8stypes.NamespacedName](),
 		KongServiceFacadeEnabled:            true,
 		KongVaultEnabled:                    true,
@@ -264,6 +265,11 @@ type Config struct {
 	GatewayAPITCPRouteController        bool
 	GatewayAPITLSRouteController        bool
 	GatewayAPIUDPRouteController        bool
+	// GatewayAPIListenerSetController enables the ListenerSet controller and
+	// lets routes attach to ListenerSets. It is off by default until the
+	// ListenerSet status writer lands, without which routes stay Pending. It
+	// has no effect when the ListenerSet CRD is not installed.
+	GatewayAPIListenerSetController bool
 
 	// GatewayToReconcile specifies the Gateway to be reconciled.
 	GatewayToReconcile OptionalNamespacedName

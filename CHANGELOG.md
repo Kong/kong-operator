@@ -95,6 +95,15 @@
 
 ### Added
 
+- The Kong Ingress Controller resolves Gateway API `ListenerSet` parents and
+  listeners behind the `GWAPI_LISTENERSET` switch: routes attach to a set's
+  listeners, their status is reported per parent kind, the set's TLS listeners
+  are programmed with their certificate SNIs, and translation follows the
+  set's ports, protocols, hostnames and Gateway tags. The switch is off by
+  default: routes on a set need the ListenerSet status writer, which arrives
+  with [#6848](https://github.com/Kong/kong-operator/issues/6848), and stay
+  `Pending` until it lands.
+  [#6850](https://github.com/Kong/kong-operator/issues/6850)
 - Added the `condition` field to `KongPlugin` and `KongClusterPlugin`. It sets the
   plugin's `condition`, an expression Kong Gateway evaluates for each request
   right before the plugin's `access` phase, skipping the plugin when it is false.

@@ -334,7 +334,7 @@ func (r *GatewayReconciler) listGatewaysForHTTPRoute(_ context.Context, obj clie
 }
 
 // listGatewaysForSecret returns reconcile requests for all Gateways that reference the given Secret
-// via TLS certificateRefs.
+// via TLS certificateRefs. Other referrers of the Secret, such as ListenerSets, are ignored.
 func (r *GatewayReconciler) listGatewaysForSecret(_ context.Context, s *corev1.Secret) []reconcile.Request {
 	referrers, err := r.ReferenceIndexers.ListReferrerObjectsByReferent(s)
 	if err != nil {
@@ -343,6 +343,9 @@ func (r *GatewayReconciler) listGatewaysForSecret(_ context.Context, s *corev1.S
 	}
 	recs := make([]reconcile.Request, 0, len(referrers))
 	for _, obj := range referrers {
+		if _, ok := obj.(*gwtypes.Gateway); !ok {
+			continue
+		}
 		nn := client.ObjectKeyFromObject(obj)
 		if !r.GatewayNN.MatchesNN(nn) {
 			continue

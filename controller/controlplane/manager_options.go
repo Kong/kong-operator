@@ -218,6 +218,9 @@ const (
 	// ControllerNameGatewayAPIReferenceGrant identifies the controller for managing
 	// Gateway API ReferenceGrant resources.
 	ControllerNameGatewayAPIReferenceGrant = "GWAPI_REFERENCE_GRANT"
+	// ControllerNameGatewayAPIListenerSet identifies the controller for managing
+	// Gateway API ListenerSet resources.
+	ControllerNameGatewayAPIListenerSet = "GWAPI_LISTENERSET"
 )
 
 // WithGatewayAPIControllersDisabled disables all Gateway API controllers.
@@ -231,6 +234,7 @@ func WithGatewayAPIControllersDisabled() managercfg.Opt {
 		c.GatewayAPITCPRouteController = false
 		c.GatewayAPITLSRouteController = false
 		c.GatewayAPIBackendTLSRouteController = false
+		c.GatewayAPIListenerSetController = false
 	}
 }
 
@@ -289,6 +293,8 @@ func WithControllers(logger logr.Logger, controllers []gwtypes.ControlPlaneContr
 				setOpt(&c.GatewayAPIBackendTLSRouteController, controller.State)
 			case ControllerNameGatewayAPIReferenceGrant:
 				setOpt(&c.GatewayAPIReferenceGrantController, controller.State)
+			case ControllerNameGatewayAPIListenerSet:
+				setOpt(&c.GatewayAPIListenerSetController, controller.State)
 			default:
 				// If the controller is not recognized, we can log it or handle it as needed.
 				log.Info(logger, "unknown controller", "controller", controller.Name, "state", controller.State)
@@ -396,6 +402,11 @@ func managerConfigToStatusControllers(
 	controllers = append(controllers, gwtypes.ControlPlaneController{
 		Name:  ControllerNameGatewayAPIReferenceGrant,
 		State: boolToControllerState(cfg.GatewayAPIReferenceGrantController),
+	})
+
+	controllers = append(controllers, gwtypes.ControlPlaneController{
+		Name:  ControllerNameGatewayAPIListenerSet,
+		State: boolToControllerState(cfg.GatewayAPIListenerSetController),
 	})
 
 	return controllers

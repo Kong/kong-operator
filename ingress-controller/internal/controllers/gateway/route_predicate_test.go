@@ -18,11 +18,13 @@ import (
 
 func TestIsRouteAttachedToReconciledGateway(t *testing.T) {
 	type httpRouteTestCase struct {
-		name           string
-		objects        []client.Object
-		route          *gwtypes.HTTPRoute
-		gatewayNN      controllers.OptionalNamespacedName
-		expectedResult bool
+		name      string
+		objects   []client.Object
+		route     *gwtypes.HTTPRoute
+		gatewayNN controllers.OptionalNamespacedName
+		// listenerSetEnabled tells whether ListenerSet parentRefs are resolved.
+		listenerSetEnabled bool
+		expectedResult     bool
 	}
 
 	kongGWClass := &gwtypes.GatewayClass{
@@ -55,7 +57,87 @@ func TestIsRouteAttachedToReconciledGateway(t *testing.T) {
 		},
 	}
 
+	sharedGW := &gwtypes.Gateway{
+		Name:      "shared",
+		Namespace: "infra",
+		Spec: gwtypes.GatewaySpec{
+			GatewayClassName: "kong",
+		},
+	}
+	sharedGatewayNN := controllers.NewOptionalNamespacedName(mo.Some(
+		k8stypes.NamespacedName{Namespace: "infra", Name: "shared"},
+	))
+	newListenerSet := func(gatewayName string) *gwtypes.ListenerSet {
+		return &gwtypes.ListenerSet{
+			Name:      "ls",
+			Namespace: "team-a",
+			Spec: gwtypes.ListenerSetSpec{
+				ParentRef: gwtypes.ParentGatewayReference{
+					Name:      gwtypes.ObjectName(gatewayName),
+					Namespace: new(gwtypes.Namespace("infra")),
+				},
+			},
+		}
+	}
+	listenerSetRoute := &gwtypes.HTTPRoute{
+		Name:      "ls-httproute",
+		Namespace: "team-a",
+		Spec: gwtypes.HTTPRouteSpec{
+			CommonRouteSpec: gwtypes.CommonRouteSpec{
+				ParentRefs: []gwtypes.ParentReference{
+					{
+						Group: new(gwtypes.V1Group),
+						Kind:  new(gwtypes.KindListenerSet),
+						Name:  gwtypes.ObjectName("ls"),
+					},
+				},
+			},
+		},
+	}
+
 	httpRouteTestCases := []httpRouteTestCase{
+		{
+			name:               "ListenerSet parent ref whose set targets the specified gateway",
+			objects:            []client.Object{newListenerSet("shared")},
+			route:              listenerSetRoute,
+			gatewayNN:          sharedGatewayNN,
+			listenerSetEnabled: true,
+			expectedResult:     true,
+		},
+		{
+			name:               "ListenerSet parent ref whose set targets another gateway",
+			objects:            []client.Object{newListenerSet("other")},
+			route:              listenerSetRoute,
+			gatewayNN:          sharedGatewayNN,
+			listenerSetEnabled: true,
+			expectedResult:     false,
+		},
+		{
+			name:               "ListenerSet parent ref with ListenerSet support disabled",
+			objects:            []client.Object{newListenerSet("shared")},
+			route:              listenerSetRoute,
+			gatewayNN:          sharedGatewayNN,
+			listenerSetEnabled: false,
+			expectedResult:     false,
+		},
+		{
+			name:               "ListenerSet parent ref whose set targets a gateway with expected class",
+			objects:            []client.Object{newListenerSet("shared"), sharedGW, kongGWClass},
+			route:              listenerSetRoute,
+			listenerSetEnabled: true,
+			expectedResult:     true,
+		},
+		{
+			name: "ListenerSet parent ref whose set targets a gateway with another class",
+			objects: []client.Object{newListenerSet("shared"), anotherGWClass, &gwtypes.Gateway{
+				Name:      "shared",
+				Namespace: "infra",
+				Spec:      gwtypes.GatewaySpec{GatewayClassName: "another"},
+			}},
+			route:              listenerSetRoute,
+			listenerSetEnabled: true,
+			expectedResult:     false,
+		},
 		{
 			name: "single parent ref to gateway with expected class",
 			objects: []client.Object{
@@ -185,7 +267,7 @@ func TestIsRouteAttachedToReconciledGateway(t *testing.T) {
 		cl := fakeclient.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(tc.objects...).Build()
 		t.Run(tc.name, func(t *testing.T) {
 			logger := logr.Discard()
-			result := IsRouteAttachedToReconciledGateway[*gwtypes.HTTPRoute](cl, logger, tc.gatewayNN, tc.route)
+			result := IsRouteAttachedToReconciledGateway[*gwtypes.HTTPRoute](cl, logger, tc.gatewayNN, tc.listenerSetEnabled, tc.route)
 			require.Equal(t, tc.expectedResult, result)
 		},
 		)

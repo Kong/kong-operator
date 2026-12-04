@@ -116,9 +116,17 @@ func reconcileGatewaysIfClassMatches(gatewayClass client.Object, gateways []gwty
 
 // list namespaced names of secrets referred by the gateway.
 func listSecretNamesReferredByGateway(gateway *gwtypes.Gateway) map[k8stypes.NamespacedName]struct{} {
+	return listSecretNamesReferredByListeners(gateway.Namespace, gateway.Spec.Listeners)
+}
+
+// listSecretNamesReferredByListeners returns the namespaced names of the
+// Secrets that the listeners' TLS certificateRefs point to. namespace is the
+// namespace of the object that declares the listeners, the default for a
+// certificateRef without a namespace.
+func listSecretNamesReferredByListeners(namespace string, listeners []gwtypes.Listener) map[k8stypes.NamespacedName]struct{} {
 	nsNames := make(map[k8stypes.NamespacedName]struct{})
 
-	for _, listener := range gateway.Spec.Listeners {
+	for _, listener := range listeners {
 		if listener.TLS == nil {
 			continue
 		}
@@ -132,7 +140,7 @@ func listSecretNamesReferredByGateway(gateway *gwtypes.Gateway) map[k8stypes.Nam
 				continue
 			}
 
-			refNamespace := gateway.Namespace
+			refNamespace := namespace
 			if certRef.Namespace != nil {
 				refNamespace = string(*certRef.Namespace)
 			}
