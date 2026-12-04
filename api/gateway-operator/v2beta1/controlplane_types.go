@@ -241,6 +241,12 @@ type ControlPlaneDataPlaneSync struct {
 	Interval *metav1.Duration `json:"interval,omitempty"`
 
 	// Timeout is the timeout of a single run of syncing Kong configuration with dataplanes.
+	// It is applied separately for each dataplane to generating its configuration (including
+	// requests to its Admin API, such as fetching plugin schemas) and sending it, to each request
+	// made to the Admin API while translating KongCustomEntities, and to fetching the last valid
+	// configuration from it.
+	// When an Admin API cannot be reached, the sync fails at the first request that gets no response
+	// instead of waiting for the timeout of every request.
 	//
 	// +optional
 	Timeout *metav1.Duration `json:"timeout,omitempty"`
