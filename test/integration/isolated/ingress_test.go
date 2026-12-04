@@ -333,8 +333,15 @@ func TestIngress_KongServiceFacadeAsBackend(t *testing.T) {
 					},
 				}).
 				Build()
-			ingress, err = cluster.Client().NetworkingV1().Ingresses(namespace).Create(ctx, ingress, metav1.CreateOptions{})
-			require.NoError(t, err)
+			// The Ingress admission webhook looks the KongServiceFacades up in the ControlPlane's cache, which
+			// may not have observed the just created objects yet, so retry.
+			require.EventuallyWithT(t, func(c *assert.CollectT) {
+				created, err := cluster.Client().NetworkingV1().Ingresses(namespace).Create(ctx, ingress, metav1.CreateOptions{})
+				if !assert.NoError(c, err) {
+					return
+				}
+				ingress = created
+			}, consts.IngressWait, consts.WaitTick)
 			cleaner.Add(ingress)
 
 			return ctx
