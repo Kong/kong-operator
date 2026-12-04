@@ -303,9 +303,8 @@ func TestAIGatewayModel(t *testing.T) {
 				ExpectedErrorMessage: new("at most one of the fields in [upstreamURL upstreamBaseURL] may be set"),
 			},
 			{
-				// vllm requires upstreamURL and has no default upstream, so it
-				// ignores upstreamBaseURL instead of rejecting it.
-				Name: "both upstreamURL and upstreamBaseURL is valid for vllm",
+				// Previously vllm allowed both upstreamURL and upstreamBaseURL to be set, but now it is invalid.
+				Name: "both upstreamURL and upstreamBaseURL is invalid for vllm",
 				TestObject: withTargetConfig(&aiconfigurationv1alpha1.AIGatewayTargetConfig{
 					Type: aiconfigurationv1alpha1.AIGatewayTargetConfigTypeVllm,
 					Vllm: &aiconfigurationv1alpha1.AIGatewayTargetVllmConfig{
@@ -313,6 +312,7 @@ func TestAIGatewayModel(t *testing.T) {
 						UpstreamBaseURL: "https://llm.example.com",
 					},
 				}),
+				ExpectedErrorMessage: new("at most one of the fields in [upstreamURL upstreamBaseURL] may be set"),
 			},
 		}.RunWithConfig(t, cfg, scheme)
 	})

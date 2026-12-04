@@ -4,7 +4,7 @@ This document defines the canonicalization, hashing, SDK-coupling, and `hashVers
 
 ## Scope
 
-The sync state guard (`upsertUnlessInSync`) covers the 17 Kong Gateway configuration entity types:
+The sync state guard (`upsertUnlessInSync`) covers the 18 Kong Gateway configuration entity types:
 
 - `KongService`
 - `KongRoute` (`RouteJSON` and `RouteExpression`)
@@ -13,6 +13,7 @@ The sync state guard (`upsertUnlessInSync`) covers the 17 Kong Gateway configura
 - `KongConsumerGroup`
 - `KongUpstream`
 - `KongTarget`
+- `KongVault`
 - `KongCACertificate`
 - `KongCertificate`
 - `KongSNI`
@@ -51,9 +52,9 @@ Both desired payloads and Konnect representations go through JSON serialization 
 
 ### Verified Konnect PUT vs GET Behavior
 
-Empirical PUT vs GET checks against Konnect across all 17 entity types confirm:
+Empirical PUT vs GET checks against Konnect across all guarded entity types confirm:
 
-- After stripping `created_at` and `updated_at`, PUT and GET responses have identical canonical representations for all 17 entity types. No other field changes between them.
+- After stripping `created_at` and `updated_at`, PUT and GET responses have identical canonical representations for all guarded entity types. No other field changes between them.
 - Konnect normalizes some arrays on write, for example `protocols` sent as `["https","http"]` is stored as `["http","https"]`, and returns the normalized order on both PUT and GET.
   Other arrays, such as `tags` and `paths`, keep the request order on both. Hashes never compare a request with a response, so arrays need no sorting.
 - `KeyAuth.ttl` is a live server-side countdown when set (for example `3600` on PUT, `3598` on GET two seconds later).
@@ -65,7 +66,7 @@ Empirical PUT vs GET checks against Konnect across all 17 entity types confirm:
 
 Payload and representation hashes are computed from the serialized JSON of `github.com/Kong/sdk-konnect-go` request and response types. This deliberately couples persisted `status.sync` digests to SDK JSON serialization (field names, `default` tags, `omitempty` behavior, and union marshaling).
 
-To prevent silent hash drift during `sdk-konnect-go` upgrades or canonicalization refactors, `TestEntitySyncHashesPerType` in `controller/konnect/ops/configversion_tracker_entity_hashes_test.go` pins exact golden SHA-256 hashes for all 17 entity types (including both `RouteJSON` and `RouteExpression`).
+To prevent silent hash drift during `sdk-konnect-go` upgrades or canonicalization refactors, `TestEntitySyncHashesPerType` in `controller/konnect/ops/configversion_tracker_entity_hashes_test.go` pins exact golden SHA-256 hashes for all 18 entity types (including both `RouteJSON` and `RouteExpression`).
 It also pins keyed HMAC-SHA256 golden hashes, computed with a fixed test key, for the secret-bearing entity types (`KongPluginBinding` and `KongCertificate`), and fails when an entity type's secret-bearing classification does not match its golden fixtures.
 
 When `TestEntitySyncHashesPerType` fails in CI:
@@ -106,6 +107,7 @@ The other guarded types keep unkeyed SHA-256 digests:
 - `KongCredentialBasicAuth`, `KongCredentialAPIKey`, `KongCredentialJWT`, `KongCredentialHMAC`, and `KongKey` carry secrets, but in their own spec. Credentials created from `KongConsumer` credential Secrets get the Secret data copied into their spec as well.
   Anyone who can read their `status.sync` can read the secret itself, so a keyed digest adds no protection. If one of these types gains a reference to a Secret, it becomes secret-bearing.
 - `KongCACertificate`: a CA certificate is public even when it is read from a Secret.
+- `KongVault`: `spec.config` is inline on the resource and `spec.configStoreRef` only resolves to the Konnect Config Store ID (`config_store_id`), not Kubernetes Secret data.
 
 When a new entity type is guarded by `upsertUnlessInSync`, decide whether it is secret-bearing and add the keyed golden hashes to `TestEntitySyncHashesPerType` if it is.
 

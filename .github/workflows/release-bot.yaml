@@ -182,7 +182,7 @@ jobs:
 
       - name: Generate source SBOM
         # Blocking: the SBOMs are deliverables.
-        uses: Kong/public-shared-actions/security-actions/sca@af5caba688c59709a23ab34a9346618e6413557e # sca@6.0.3
+        uses: Kong/public-shared-actions/security-actions/sca@5d8835e25221a4aa16e7a53ab6e97c7fb2528b7e # sca@6.0.3
         with:
           dir: '.'
           asset_prefix: source

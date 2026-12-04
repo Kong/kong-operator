@@ -187,6 +187,11 @@
   status entry, so the refusal is silent until ListenerSets get status.
   [#6847](https://github.com/Kong/kong-operator/issues/6847),
   [#6848](https://github.com/Kong/kong-operator/issues/6848)
+- Konnect: `KongVault` now uses the control plane config version tracker and
+  persists sync state in `status.sync`, skipping periodic PUT requests for
+  unchanged vaults and verifying them with a GET across restarts or leader
+  changes.
+  [#6828](https://github.com/Kong/kong-operator/pull/6828)
 
 ### Fixes
 
@@ -222,6 +227,17 @@
   (`type: inline`), such as a static key, a trust bundle CA, a schema registry
   password or a TLS certificate or key, must not be empty.
   [#6826](https://github.com/Kong/kong-operator/pull/6826)
+- Event Gateway CRDs: a union refuses a member other than the one its `type`
+  names, such as an `encrypt` block in a `modifyHeaders` policy, which was
+  ignored, and refuses a missing member that has required fields or is itself
+  a value, such as `paths` of type `expression` without an `expression`. A
+  value that names a sibling key, such as a SASL username `password` or a
+  topic alias `topic`, no longer breaks the conversion of its entity.
+  [#6830](https://github.com/Kong/kong-operator/pull/6830)
+- Event Gateway CRDs: a string is only as long as the API allows. Inline
+  schemas, expressions such as conditions or `principalMapping`, CA bundles
+  and inline sensitive values are no longer capped at 253 or 4096 characters.
+  [#6863](https://github.com/Kong/kong-operator/pull/6863)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that

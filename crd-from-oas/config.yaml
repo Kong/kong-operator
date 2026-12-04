@@ -1397,6 +1397,9 @@ apiGroupVersions:
       arrayConstraints: true
       unicodePatterns: true
       inlineSensitiveValueLength: true
+      unionMemberRules: true
+      oasMaxLengthOnly: true
+    sdkUnionDiscriminators: [type, op, schemaType, outputFormat]
     # Don't generate groupversion_info.go for this API group — it is hand-written.
     # zz_generated_groupversion_info.go (addKnownTypesGenerated) is still emitted.
     generateGroupVersionInfo: false
@@ -1777,10 +1780,6 @@ apiGroupVersions:
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.gatewayRef) || self.spec.gatewayRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.gatewayRef) && oldSelf.value().spec.gatewayRef == self.spec.gatewayRef)",message="spec.gatewayRef must use namespacedRef",fieldPath=".spec.gatewayRef",optionalOldSelf=true'
           spec:
             apiSpec:
-              tls:
-                caBundle:
-                  _validations:
-                    - "+kubebuilder:validation:MaxLength=4096"
         ops:
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayBackendClustersSDK
