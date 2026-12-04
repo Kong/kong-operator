@@ -100,6 +100,10 @@
 
 ### Added
 
+- Add OLM bundle generation for the Red Hat certification. The bundle does not
+  carry the AI Gateway, Event Gateway, MCP and gw-admin CRDs. To use these
+  features, apply their CRDs and enable their controllers.
+  [#6860](https://github.com/Kong/kong-operator/pull/6860)
 - Added the `condition` field to `KongPlugin` and `KongClusterPlugin`. It sets the
   plugin's `condition`, an expression Kong Gateway evaluates for each request
   right before the plugin's `access` phase, skipping the plugin when it is false.

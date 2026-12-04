@@ -1,0 +1,18 @@
+# Allows ControlPlanes in the default namespace to watch the kong-watched
+# namespace. A ControlPlane that watches a namespace other than its own needs
+# a WatchNamespaceGrant in that namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kong-watched
+---
+apiVersion: gateway-operator.konghq.com/v1alpha1
+kind: WatchNamespaceGrant
+metadata:
+  name: controlplanes-from-default
+  namespace: kong-watched
+spec:
+  from:
+  - group: gateway-operator.konghq.com
+    kind: ControlPlane
+    namespace: default

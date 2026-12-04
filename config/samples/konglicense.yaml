@@ -1,0 +1,9 @@
+# Kong Enterprise license for the Kong Gateway instances that the operator
+# manages. KongLicense is cluster-scoped.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: KongLicense
+metadata:
+  name: konglicense-example
+enabled: true
+rawLicenseString: |
+  <paste your Kong license payload here>

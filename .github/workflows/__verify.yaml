@@ -32,6 +32,9 @@ jobs:
           - name: generators
             make-target: verify.generators
             fetch_depth: 1
+          - name: bundle
+            make-target: verify.bundle
+            fetch_depth: 1
           - name: crd-breaking-changes
             make-target: verify.crd-breaking-changes
             fetch_depth: 0
