@@ -13,6 +13,7 @@ import (
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/controllers"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 )
 
 func IsRouteAttachedToReconciledGatewayPredicate[routeT gwtypes.RouteT](
@@ -134,9 +135,11 @@ func isOrWasRouteAttachedToReconciledGateway[routeT gwtypes.RouteT](
 // due to external object modifications (e.g., GatewayClass controller name changes) that cause
 // both old and new parentRef-based checks to return false. It ensures we still reconcile routes
 // we previously managed so we can clean up stale parent status and dataplane state.
-// When gatewayNN is set, only statuses whose parentRef matches the specified Gateway
-// are considered, preventing cross-instance interference when multiple KIC instances
-// share the same controller name.
+// When gatewayNN is set, only statuses whose parentRef matches the specified Gateway,
+// and statuses for ListenerSets, are considered, preventing cross-instance interference
+// when multiple KIC instances share the same controller name. A ListenerSet status
+// cannot be matched to its Gateway without a lookup, so it always counts: the
+// reconciliation then removes it only if the set is gone or attached to the Gateway.
 func routeHasKongParentStatus[routeT gwtypes.RouteT](obj client.Object, gatewayNN controllers.OptionalNamespacedName) bool {
 	route, ok := obj.(routeT)
 	if !ok {
@@ -147,7 +150,9 @@ func routeHasKongParentStatus[routeT gwtypes.RouteT](obj client.Object, gatewayN
 			continue
 		}
 		if gNN, ok := gatewayNN.Get(); ok {
-			if !parentRefMatchesGatewayNN(parentStatus.ParentRef, obj.GetNamespace(), gNN) {
+			kind, ok := gatewayapipkg.ParentRefKind(parentStatus.ParentRef)
+			isListenerSet := ok && kind == gwtypes.KindListenerSet
+			if !isListenerSet && !parentRefMatchesGatewayNN(parentStatus.ParentRef, obj.GetNamespace(), gNN) {
 				continue
 			}
 		}

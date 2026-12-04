@@ -484,11 +484,16 @@ func (r *UDPRouteReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 func (r *UDPRouteReconciler) ensureGatewayReferenceStatusAdded(
 	ctx context.Context, udproute *gwtypes.UDPRoute, gateways ...supportedGatewayWithCondition,
 ) (bool, ctrl.Result, error) {
-	parentStatuses, statusChangesWereMade := parentStatusesForRoute(
+	parentStatuses, statusChangesWereMade, err := parentStatusesForRoute(
 		udproute,
 		udproute.Status.Parents,
+		newClientParentLookup(ctx, r.Client),
+		r.GatewayNN,
 		gateways...,
 	)
+	if err != nil {
+		return false, ctrl.Result{}, err
+	}
 
 	parentStatuses, resolvedRefsChanged, err := r.setRouteConditionResolvedRefsCondition(ctx, udproute, parentStatuses)
 	if err != nil {

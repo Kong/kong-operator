@@ -351,6 +351,56 @@ func TestRouteHasKongParentStatus(t *testing.T) {
 			})),
 			expected: true,
 		},
+		{
+			name: "gatewayNN set, our ListenerSet status - returns true",
+			route: &gwtypes.HTTPRoute{
+				Name:      "test-route",
+				Namespace: "default",
+				Status: gwtypes.HTTPRouteStatus{
+					RouteStatus: gwtypes.RouteStatus{
+						Parents: []gwtypes.RouteParentStatus{
+							{
+								ControllerName: GetControllerName(),
+								ParentRef: gwtypes.ParentReference{
+									Kind: new(gwtypes.KindListenerSet),
+									Name: "ls",
+								},
+							},
+						},
+					},
+				},
+			},
+			gatewayNN: controllers.NewOptionalNamespacedName(mo.Some(k8stypes.NamespacedName{
+				Namespace: "default",
+				Name:      "gateway-a",
+			})),
+			expected: true,
+		},
+		{
+			name: "gatewayNN set, foreign ListenerSet status - returns false",
+			route: &gwtypes.HTTPRoute{
+				Name:      "test-route",
+				Namespace: "default",
+				Status: gwtypes.HTTPRouteStatus{
+					RouteStatus: gwtypes.RouteStatus{
+						Parents: []gwtypes.RouteParentStatus{
+							{
+								ControllerName: "example.com/other-controller",
+								ParentRef: gwtypes.ParentReference{
+									Kind: new(gwtypes.KindListenerSet),
+									Name: "ls",
+								},
+							},
+						},
+					},
+				},
+			},
+			gatewayNN: controllers.NewOptionalNamespacedName(mo.Some(k8stypes.NamespacedName{
+				Namespace: "default",
+				Name:      "gateway-a",
+			})),
+			expected: false,
+		},
 	}
 
 	for _, tc := range testCases {

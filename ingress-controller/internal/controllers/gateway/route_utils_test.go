@@ -2687,6 +2687,163 @@ func TestEnsureParentsProgrammedCondition(t *testing.T) {
 			})
 		}
 	})
+
+	t.Run("ListenerSet parent", func(t *testing.T) {
+		ctx := t.Context()
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+		route.Generation = 42
+		fakeClient := fakeclient.
+			NewClientBuilder().
+			WithScheme(scheme.Scheme).
+			WithObjects(route).
+			WithStatusSubresource(route).
+			Build()
+		setParent := supportedGatewayWithCondition{
+			gateway:      &gwtypes.Gateway{Name: "shared", Namespace: "infra"},
+			listenerSet:  &gwtypes.ListenerSet{Name: "ls", Namespace: "team-a"},
+			listenerName: "ls-http",
+		}
+
+		updated, err := ensureParentsProgrammedCondition(ctx, fakeClient.Status(), route, route.Status.Parents,
+			[]supportedGatewayWithCondition{setParent},
+			metav1.Condition{
+				Status: metav1.ConditionTrue,
+				Reason: string(ConditionReasonConfiguredInGateway),
+			},
+		)
+		require.NoError(t, err)
+		require.True(t, updated)
+		require.NoError(t, fakeClient.Get(ctx, client.ObjectKeyFromObject(route), route))
+		require.Len(t, route.Status.Parents, 1)
+		parentStatus := route.Status.Parents[0]
+		assert.Equal(t, gwtypes.ParentReference{
+			Group:       new(gwtypes.V1Group),
+			Kind:        new(gwtypes.KindListenerSet),
+			Namespace:   new(gwtypes.Namespace("team-a")),
+			Name:        "ls",
+			SectionName: new(gwtypes.SectionName("ls-http")),
+		}, parentStatus.ParentRef)
+		assert.Equal(t, GetControllerName(), parentStatus.ControllerName)
+		require.Len(t, parentStatus.Conditions, 1)
+		assert.Equal(t, ConditionTypeProgrammed, parentStatus.Conditions[0].Type)
+		assert.Equal(t, metav1.ConditionTrue, parentStatus.Conditions[0].Status)
+		assert.Equal(t, int64(42), parentStatus.Conditions[0].ObservedGeneration)
+	})
+}
+
+func TestEnsureGatewayReferenceStatusRemoved_ListenerSet(t *testing.T) {
+	sharedGatewayNN := controllers.NewOptionalNamespacedName(mo.Some(k8stypes.NamespacedName{
+		Namespace: "infra",
+		Name:      "shared",
+	}))
+	ownSetStatus := func() gwtypes.RouteParentStatus {
+		return gwtypes.RouteParentStatus{
+			ParentRef:      parentRefWithDefaultGroupKind(teamASetParentRef("ls-http")),
+			ControllerName: GetControllerName(),
+		}
+	}
+	routeWithStatus := func(parents ...gwtypes.RouteParentStatus) *gwtypes.HTTPRoute {
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+		route.Status.Parents = parents
+		return route
+	}
+	newClient := func(t *testing.T, f listenerSetRouteParentFixture, route *gwtypes.HTTPRoute, withSet bool, funcs interceptor.Funcs) client.Client {
+		t.Helper()
+		objects := []client.Object{f.gatewayClass, f.gateway, route}
+		if withSet {
+			objects = append(objects, f.listenerSet)
+		}
+		return fakeclient.NewClientBuilder().
+			WithScheme(scheme.Scheme).
+			WithObjects(objects...).
+			WithStatusSubresource(route).
+			WithInterceptorFuncs(funcs).
+			Build()
+	}
+	storedParents := func(t *testing.T, cl client.Client, route *gwtypes.HTTPRoute) []gwtypes.RouteParentStatus {
+		t.Helper()
+		stored := &gwtypes.HTTPRoute{}
+		require.NoError(t, cl.Get(t.Context(), client.ObjectKeyFromObject(route), stored))
+		return stored.Status.Parents
+	}
+
+	t.Run("our entry for a set that targets the specified Gateway is removed", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN)
+		require.NoError(t, err)
+		assert.True(t, updated)
+		assert.Empty(t, storedParents(t, cl, route))
+	})
+
+	t.Run("our entry for a missing set is removed", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, false, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN)
+		require.NoError(t, err)
+		assert.True(t, updated)
+		assert.Empty(t, storedParents(t, cl, route))
+	})
+
+	t.Run("our entry for a set that targets another Gateway is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		f.listenerSet.Spec.ParentRef.Name = "other"
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN)
+		require.NoError(t, err)
+		assert.False(t, updated)
+		assert.Equal(t, []gwtypes.RouteParentStatus{ownSetStatus()}, storedParents(t, cl, route))
+	})
+
+	t.Run("a set lookup error is returned and the entry is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := routeWithStatus(ownSetStatus())
+		lookupErr := errors.New("lookup failed")
+		cl := newClient(t, f, route, true, interceptor.Funcs{
+			Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				if _, ok := obj.(*gwtypes.ListenerSet); ok {
+					return lookupErr
+				}
+				return cl.Get(ctx, key, obj, opts...)
+			},
+		})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN)
+		require.ErrorIs(t, err, lookupErr)
+		assert.False(t, updated)
+		assert.Equal(t, []gwtypes.RouteParentStatus{ownSetStatus()}, storedParents(t, cl, route))
+	})
+
+	t.Run("without a specified Gateway our set entry is removed without a lookup", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		f.listenerSet.Spec.ParentRef.Name = "other"
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, controllers.OptionalNamespacedName{})
+		require.NoError(t, err)
+		assert.True(t, updated)
+		assert.Empty(t, storedParents(t, cl, route))
+	})
+
+	t.Run("a foreign entry for a set that targets the specified Gateway is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		foreign := ownSetStatus()
+		foreign.ControllerName = "example.com/other-controller"
+		route := routeWithStatus(foreign)
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN)
+		require.NoError(t, err)
+		assert.False(t, updated)
+		assert.Equal(t, []gwtypes.RouteParentStatus{foreign}, storedParents(t, cl, route))
+	})
 }
 
 func TestIsRouteAcceptedByListener(t *testing.T) {

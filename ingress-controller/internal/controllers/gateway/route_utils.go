@@ -985,16 +985,20 @@ func ensureParentsStatusUpdated[
 	return true
 }
 
+// isParentRefEqualToParent reports whether the parentRef points at the parent.
+// A missing or empty group and kind default to gateway.networking.k8s.io and
+// Gateway.
 func isParentRefEqualToParent[
 	parentT namespacedNamer,
 ](
 	parentRef gwtypes.ParentReference,
 	parent parentT,
 ) bool {
-	if *parentRef.Group != gatewayv1.GroupName {
+	parentRef = parentRefWithDefaultGroupKind(parentRef)
+	if *parentRef.Group != gwtypes.V1Group {
 		return false
 	}
-	if *parentRef.Kind != "Gateway" {
+	if string(*parentRef.Kind) != parent.GetKind() {
 		return false
 	}
 	if string(parentRef.Name) != parent.GetName() {
@@ -1061,17 +1065,19 @@ func isRouteAcceptedByListener[T gwtypes.RouteT](ctx context.Context,
 }
 
 // ensureGatewayReferenceStatusRemoved uses the ControllerName provided by the Gateway
-// implementation to prune status references to Gateways supported by this controller
-// in the provided route.
+// implementation to prune status references to Gateways and ListenerSets supported
+// by this controller in the provided route.
 // When gatewayNN is set, only status entries whose parentRef matches the specified
-// Gateway are removed. This prevents one KIC instance from removing statuses set
-// by another instance that manages a different Gateway.
+// Gateway, or a ListenerSet that is gone or attached to it, are removed. This
+// prevents one KIC instance from removing statuses set by another instance that
+// manages a different Gateway.
 func ensureGatewayReferenceStatusRemoved[routeT gwtypes.RouteT](
 	ctx context.Context, cl client.Client, log logr.Logger, route routeT, gatewayNN controllers.OptionalNamespacedName,
 ) (bool, error) {
 	debug(log, route, "Unsupported route found, processing to verify whether it was ever supported")
 	kind := route.GetObjectKind().GroupVersionKind().Kind
 	parents := getRouteStatusParents(route)
+	lookup := newClientParentLookup(ctx, cl)
 
 	// Drop all status references to supported Gateway objects.
 	newStatuses := make([]gwtypes.RouteParentStatus, 0)
@@ -1083,7 +1089,11 @@ func ensureGatewayReferenceStatusRemoved[routeT gwtypes.RouteT](
 		// When gatewayNN is set, only remove statuses for the specific gateway
 		// this controller instance manages.
 		if gNN, ok := gatewayNN.Get(); ok {
-			if !parentRefMatchesGatewayNN(status.ParentRef, route.GetNamespace(), gNN) {
+			matches, err := parentStatusMatchesGatewayNN(lookup, status.ParentRef, route.GetNamespace(), gNN)
+			if err != nil {
+				return false, err
+			}
+			if !matches {
 				newStatuses = append(newStatuses, status)
 				continue
 			}
@@ -1130,6 +1140,41 @@ func getRouteParentRefs[T gwtypes.RouteT](route T) []gwtypes.ParentReference {
 	default:
 		return nil
 	}
+}
+
+// parentStatusMatchesGatewayNN reports whether the route status entry with the
+// given parentRef belongs to the specified Gateway. An entry for a ListenerSet
+// belongs to it when the set is gone or attached to the Gateway. routeNamespace
+// is used as the default namespace when parentRef.Namespace is nil.
+func parentStatusMatchesGatewayNN(
+	lookup gatewayapi.ParentLookup, parentRef gwtypes.ParentReference, routeNamespace string, gatewayNN k8stypes.NamespacedName,
+) (bool, error) {
+	if kind, ok := gatewayapipkg.ParentRefKind(parentRef); !ok || kind != gwtypes.KindListenerSet {
+		return parentRefMatchesGatewayNN(parentRef, routeNamespace, gatewayNN), nil
+	}
+	return listenerSetStatusBelongsToGateway(lookup, parentRef, routeNamespace, gatewayNN)
+}
+
+// listenerSetStatusBelongsToGateway reports whether the route status entry for
+// the ListenerSet that parentRef points at belongs to the specified Gateway:
+// the set is gone, or it is attached to the Gateway. routeNamespace is used as
+// the default namespace when parentRef.Namespace is nil.
+func listenerSetStatusBelongsToGateway(
+	lookup gatewayapi.ParentLookup, parentRef gwtypes.ParentReference, routeNamespace string, gatewayNN k8stypes.NamespacedName,
+) (bool, error) {
+	namespace := routeNamespace
+	if parentRef.Namespace != nil {
+		namespace = string(*parentRef.Namespace)
+	}
+	ls, err := lookup.ListenerSet(namespace, string(parentRef.Name))
+	if err != nil {
+		return false, fmt.Errorf("failed to get ListenerSet %s/%s: %w", namespace, parentRef.Name, err)
+	}
+	if ls == nil {
+		return true, nil
+	}
+	setGatewayNN, ok := gatewayapipkg.ListenerSetParentNN(ls)
+	return ok && setGatewayNN == gatewayNN, nil
 }
 
 // parentRefMatchesGatewayNN returns true if the given parentRef references the

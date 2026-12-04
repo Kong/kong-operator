@@ -543,11 +543,16 @@ func (r *HTTPRouteReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 func (r *HTTPRouteReconciler) ensureGatewayReferenceStatusAdded(
 	ctx context.Context, httproute *gwtypes.HTTPRoute, gateways ...supportedGatewayWithCondition,
 ) (bool, ctrl.Result, error) {
-	parentStatuses, statusChangesWereMade := parentStatusesForRoute(
+	parentStatuses, statusChangesWereMade, err := parentStatusesForRoute(
 		httproute,
 		httproute.Status.Parents,
+		newClientParentLookup(ctx, r.Client),
+		r.GatewayNN,
 		gateways...,
 	)
+	if err != nil {
+		return false, ctrl.Result{}, err
+	}
 
 	parentStatuses, resolvedRefsChanged, err := r.setRouteConditionResolvedRefsCondition(ctx, httproute, parentStatuses)
 	if err != nil {
@@ -849,7 +854,10 @@ func ensureNoStaleParentStatus(httproute *gwtypes.HTTPRoute) (wasAnyStatusRemove
 }
 
 // parentReferenceKey returns a string key for a parentRef of a route. It can be used for indexing a map.
+// The key is "<group>/<kind>/<namespace>/<name>/<section>/<port>". A missing or empty group and kind
+// default to gateway.networking.k8s.io and Gateway, and a missing namespace to routeNamespace.
 func parentReferenceKey(routeNamespace string, parentRef gwtypes.ParentReference) string {
+	parentRef = parentRefWithDefaultGroupKind(parentRef)
 	namespace := routeNamespace
 	if parentRef.Namespace != nil {
 		namespace = string(*parentRef.Namespace)
@@ -863,7 +871,5 @@ func parentReferenceKey(routeNamespace string, parentRef gwtypes.ParentReference
 		portNumber = strconv.Itoa(int(*parentRef.Port))
 	}
 
-	// We intentionally do not take into account Kind and Group here as we only support Gateways
-	// and that's the only kind we should be getting here thanks to the admission webhook validation.
-	return fmt.Sprintf("%s/%s/%s/%s", namespace, parentRef.Name, sectionName, portNumber)
+	return fmt.Sprintf("%s/%s/%s/%s/%s/%s", *parentRef.Group, *parentRef.Kind, namespace, parentRef.Name, sectionName, portNumber)
 }

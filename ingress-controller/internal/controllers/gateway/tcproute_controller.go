@@ -496,11 +496,16 @@ func (r *TCPRouteReconciler) ensureGatewayReferenceStatusAdded(
 	tcproute *gwtypes.TCPRoute,
 	gateways ...supportedGatewayWithCondition,
 ) (bool, ctrl.Result, error) {
-	parentStatuses, statusChangesWereMade := parentStatusesForRoute(
+	parentStatuses, statusChangesWereMade, err := parentStatusesForRoute(
 		tcproute,
 		tcproute.Status.Parents,
+		newClientParentLookup(ctx, r.Client),
+		r.GatewayNN,
 		gateways...,
 	)
+	if err != nil {
+		return false, ctrl.Result{}, err
+	}
 
 	parentStatuses, resolvedRefsChanged, err := r.setRouteConditionResolvedRefsCondition(ctx, tcproute, parentStatuses)
 	if err != nil {

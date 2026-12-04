@@ -420,11 +420,16 @@ func (r *GRPCRouteReconciler) Reconcile(ctx context.Context, req ctrl.Request) (
 // considered "attached" to a given GRPCRoute and ensures that the status
 // for the GRPCRoute is updated appropriately.
 func (r *GRPCRouteReconciler) ensureGatewayReferenceStatusAdded(ctx context.Context, grpcroute *gwtypes.GRPCRoute, gateways ...supportedGatewayWithCondition) (bool, error) {
-	parentStatuses, statusChangesWereMade := parentStatusesForRoute(
+	parentStatuses, statusChangesWereMade, err := parentStatusesForRoute(
 		grpcroute,
 		grpcroute.Status.Parents,
+		newClientParentLookup(ctx, r.Client),
+		r.GatewayNN,
 		gateways...,
 	)
+	if err != nil {
+		return false, err
+	}
 
 	programmedConditionChanged := initializeParentStatusesWithProgrammedCondition(grpcroute, parentStatuses)
 

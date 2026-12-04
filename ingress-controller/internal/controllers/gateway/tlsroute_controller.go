@@ -501,11 +501,16 @@ func (r *TLSRouteReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 func (r *TLSRouteReconciler) ensureGatewayReferenceStatusAdded(
 	ctx context.Context, tlsroute *gwtypes.TLSRoute, gateways ...supportedGatewayWithCondition,
 ) (bool, ctrl.Result, error) {
-	parentStatuses, statusChangesWereMade := parentStatusesForRoute(
+	parentStatuses, statusChangesWereMade, err := parentStatusesForRoute(
 		tlsroute,
 		tlsroute.Status.Parents,
+		newClientParentLookup(ctx, r.Client),
+		r.GatewayNN,
 		gateways...,
 	)
+	if err != nil {
+		return false, ctrl.Result{}, err
+	}
 
 	parentStatuses, resolvedRefsChanged, err := r.setRouteConditionResolvedRefsCondition(ctx, tlsroute, parentStatuses)
 	if err != nil {
