@@ -107,7 +107,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:d999f34f61593ebbe06fd06e29a1d41085897f4eb044f6daa1658354173af5c6",
-			expectedReprHash:    "sha256:01f23fec2ddbaeaf1f4de1bbfdb6c9b9aed115c1fb21fd2c70f38794350cd35a",
+			expectedReprHash:    "sha256:1d601a8d9a13b4791e74384b6f4c2059f73f51f75552156aa210bda7bdf7b148",
 		},
 		{
 			name:   "route-json",
@@ -165,7 +165,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:848d37390e36c9572e6444e08254663b11620ef994a8552a213cd33a09aac3af",
-			expectedReprHash:    "sha256:a9c5a07fd789bbe786575b0701488316711cac035ecdadcb8ec6b6af768b9bcb",
+			expectedReprHash:    "sha256:89e4a196e70d9fbad9973d59ce663d6e637b670a88c98255e14869b848f06fb4",
 		},
 		{
 			name:   "route-expression",
@@ -203,7 +203,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:1bd0e23c6b77b6db255c500eec43dedd9e0444fe0cad83429df4ba32847063ad",
-			expectedReprHash:    "sha256:3e8f084b75060c40b4d3a51eeb1e168515edb93794df91571c5292fe34d5d38f",
+			expectedReprHash:    "sha256:762b558c61b2c75637dbdcaab600f6cfe49abe6503c1acced3a79e9a12678373",
 		},
 		{
 			name:   "plugin",
@@ -258,9 +258,9 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash:      "sha256:a5f4c709855a29b146531b39ff9adee4941664738c44aaf5234a8b313daa6e7f",
-			expectedReprHash:         "sha256:2b58ec5838deb93d880672c6a0da25bd45f5623bf867eaa4874b678f67b49520",
+			expectedReprHash:         "sha256:8809c0847df8d317620db596c5ff63741e467db5f882ded941e699b7eb9de482",
 			expectedKeyedPayloadHash: "hmac-sha256:dc7c92bab3a8ce277c1ad426353d752262e482ac5a3649e2fa92546840392984",
-			expectedKeyedReprHash:    "hmac-sha256:5b73edb033ad02ea63603057e71e902ff595b9457ceb3d75b7a8c360367c9ae3",
+			expectedKeyedReprHash:    "hmac-sha256:352b001e0663ee8bfce0ed53e428dd10a4a919bd16f9bbb532fff73255cb6068",
 		},
 		{
 			name:   "consumer",
@@ -294,7 +294,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:ad7e1c7a9475c51c4794825b10b67edf3a8be0ab4f8c23878c662cec8c2f6057",
-			expectedReprHash:    "sha256:a4e941692127003cda2be6429749b1f136f40022798ad9611a3700e49cb6cb30",
+			expectedReprHash:    "sha256:4a290c7ad8abb6a4b5fdfadb5fab5ab915206d763588a14c466d36329117a1be",
 		},
 		{
 			name:   "consumer-group",
@@ -319,7 +319,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:aecfd0467379471ec538bab769f2ad6709253e207ad75b9c48f5b509c8c3a07e",
-			expectedReprHash:    "sha256:25e851758a0717b362f93261a97073ebf5636f374b7d972959166aadf1ebe4d7",
+			expectedReprHash:    "sha256:5389242ee0f4d3b0afb80cab365a72e9102e1e6b1975afd97f74f7bc2e7d4a91",
 		},
 		{
 			name:   "upstream",
@@ -380,7 +380,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:8a1f730e10f72a01e2c5ea7f33c4a9e7ef864432eecefe5685d056edc984b56b",
-			expectedReprHash:    "sha256:efb5d5d36bfb74980a6f50c51da475428bf97bdb04dcb8217387f477399b3fbb",
+			expectedReprHash:    "sha256:1339a2c4910b3659de61b7edea20af009e025f5431afb832761e164c80dc6be0",
 		},
 		{
 			name:   "target",
@@ -409,7 +409,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:e006d6f5c8b16f9dfd27b58974ae03833b4c97d0b8f290dcd20951712ea64f11",
-			expectedReprHash:    "sha256:7f14624f880414001f10dd7816d37ef4db75ab4a667e0cf7e07b9ed786263395",
+			expectedReprHash:    "sha256:62a896da9a0939d39e2ee19f0c454793564b52a53c0d8d062c713c9479c581e6",
 		},
 		{
 			name:   "vault",
@@ -440,7 +440,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:5e59726add805459e35487dee17f7f16bb3f2e2989a12ffcca640c979124cce9",
-			expectedReprHash:    "sha256:05249246b68a9b5a55c5b08b0871c8c32da2debd40785d7e65aae8e35c40dfd9",
+			expectedReprHash:    "sha256:48ffd688393462e296a96616e214a0202df41440e52e299eae8cc827af8b9bca",
 		},
 		{
 			name:   "ca-certificate",
@@ -466,7 +466,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:2c49c464a91e38fcffc535455223a7f1b229b9b0fce54b71f577888e613ed90d",
-			expectedReprHash:    "sha256:854a6cd39a94b0189957e481936a407275b699d725cb0a558fe335cf4434ba74",
+			expectedReprHash:    "sha256:62e117ad70634e8045ea56ea1a6d9b6a733683a6f2108572564d3023fffdfbda",
 		},
 		{
 			name:   "certificate",
@@ -499,9 +499,9 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash:      "sha256:82d282173c7c8d3fabb286004f2c5ab1416591628225c906086123dae7f59f4d",
-			expectedReprHash:         "sha256:cff9f81e3cbc3819b5db064d62cd5637889d91d26472e86be13c9c63d80aca74",
+			expectedReprHash:         "sha256:38248cbf1a0478e2265f1f560fbe3d267472b6e7885276aa696a7c325bbdaef5",
 			expectedKeyedPayloadHash: "hmac-sha256:ed1edefe4a9160c246073cd6fff268fb043892bc8191047474609554d77b4a0b",
-			expectedKeyedReprHash:    "hmac-sha256:229547b1d248df76917169a462e72d117f56fda179715a244004548d08acf1da",
+			expectedKeyedReprHash:    "hmac-sha256:2ea6e3717304cfae86d721d407cafcf241b895df2b31d7b6f82f0f6b02b3d9b1",
 		},
 		{
 			name:   "sni",
@@ -528,7 +528,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:6b54f7ad9fd0e0b7f8c5e52a107e05fa08800b68e9f32d056b578294aab9f8b2",
-			expectedReprHash:    "sha256:097a3665bb77a4f254150f4353142ce7e8ada23e30e4a1b6a78d7335ba27f8c7",
+			expectedReprHash:    "sha256:e3b5e63372471cbf2b9d141aa73d0371b724f7fa26a24b1dd2e94e1e33b05e84",
 		},
 		{
 			name:   "key",
@@ -565,7 +565,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:41f5bca7d1ffde84bea4972104f6390427febfa3fb71754b88f236e5d7400db3",
-			expectedReprHash:    "sha256:96f30f27e17a1394e1c01155cb4371c66b6d6b389b2a601c3397f411ed50caad",
+			expectedReprHash:    "sha256:467bbef9186faec33e76d6fadeb797ea647c59df0a37d3f346f4fbd132636025",
 		},
 		{
 			name:   "key-set",
@@ -590,7 +590,7 @@ func TestEntitySyncHashesPerType(t *testing.T) {
 				}
 			},
 			expectedPayloadHash: "sha256:e6a60a5e1c344b730c9141aa5db511d9a13820bfc7134fb8772beb560867ece7",
-			expectedReprHash:    "sha256:da0ba049702d58e6dbfb5526aaba501e9d6907011f2fb978d2f5e08638988ed4",
+			expectedReprHash:    "sha256:c639652a429f1daa4e17f3e6e942a1329a81476be31fe5b903510561bac0621a",
 		},
 		{
 			name:   "basic-auth-credential",
@@ -963,7 +963,7 @@ func TestCanonicalPayloadNormalization(t *testing.T) {
 }
 
 func TestCanonicalRepresentationNormalization(t *testing.T) {
-	t.Run("volatile timestamps are ignored", func(t *testing.T) {
+	t.Run("created_at is ignored and updated_at is hashed", func(t *testing.T) {
 		putRoute := &sdkkonnectcomp.Route{
 			Type: sdkkonnectcomp.RouteUnionTypeRouteJSON,
 			RouteJSON: &sdkkonnectcomp.RouteJSON{
@@ -974,7 +974,17 @@ func TestCanonicalRepresentationNormalization(t *testing.T) {
 				UpdatedAt: new(int64(100)),
 			},
 		}
-		getRoute := &sdkkonnectcomp.Route{
+		getRouteSameTimestamps := &sdkkonnectcomp.Route{
+			Type: sdkkonnectcomp.RouteUnionTypeRouteJSON,
+			RouteJSON: &sdkkonnectcomp.RouteJSON{
+				ID:        new("r-1"),
+				Protocols: []sdkkonnectcomp.RouteJSONProtocols{sdkkonnectcomp.RouteJSONProtocolsHTTP, sdkkonnectcomp.RouteJSONProtocolsHTTPS},
+				Tags:      []string{"b", "a"},
+				CreatedAt: new(int64(200)),
+				UpdatedAt: new(int64(100)),
+			},
+		}
+		getRouteUpdated := &sdkkonnectcomp.Route{
 			Type: sdkkonnectcomp.RouteUnionTypeRouteJSON,
 			RouteJSON: &sdkkonnectcomp.RouteJSON{
 				ID:        new("r-1"),
@@ -986,9 +996,13 @@ func TestCanonicalRepresentationNormalization(t *testing.T) {
 		}
 		hPut, err := representationHash(syncHasher{}, putRoute)
 		require.NoError(t, err)
-		hGet, err := representationHash(syncHasher{}, getRoute)
+		hGet, err := representationHash(syncHasher{}, getRouteSameTimestamps)
 		require.NoError(t, err)
-		assert.Equal(t, hPut, hGet)
+		assert.Equal(t, hPut, hGet, "created_at must be ignored")
+
+		hUpdated, err := representationHash(syncHasher{}, getRouteUpdated)
+		require.NoError(t, err)
+		assert.NotEqual(t, hPut, hUpdated, "updated_at must be detected as a change")
 	})
 
 	t.Run("reordered arrays are detected as drift", func(t *testing.T) {
@@ -1032,7 +1046,7 @@ func TestCanonicalRepresentationNormalization(t *testing.T) {
 				ID:        new("r-1"),
 				Headers:   map[string][]string{"created_at": {"b"}},
 				CreatedAt: new(int64(100)),
-				UpdatedAt: new(int64(200)),
+				UpdatedAt: new(int64(100)),
 			},
 		}
 		hr1, err := representationHash(syncHasher{}, r1)
@@ -1053,7 +1067,7 @@ func TestCanonicalRepresentationNormalization(t *testing.T) {
 			Name:      "custom",
 			Config:    map[string]any{"created_at": "keep-b", "updated_at": 1},
 			CreatedAt: new(int64(100)),
-			UpdatedAt: new(int64(200)),
+			UpdatedAt: new(int64(100)),
 		}
 		h1, err := representationHash(syncHasher{}, p1)
 		require.NoError(t, err)
