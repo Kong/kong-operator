@@ -231,7 +231,7 @@
   instead of being sent to Konnect. A failed version read is retried after a
   short backoff, rate limits requeue with their `Retry-After`, and a GET error
   other than `404` requeues instead of sending the entity.
-  [#6934](https://github.com/Kong/kong-operator/issues/6934)
+  [#6942](https://github.com/Kong/kong-operator/pull/6942)
 - `Gateway` listeners with the same hostname on different ports, such as
   `HTTP` on 80 and `HTTPS` on 443, are no longer reported as
   `Conflicted=True`, `HostnameConflict`, and are now `Accepted=True`. On
