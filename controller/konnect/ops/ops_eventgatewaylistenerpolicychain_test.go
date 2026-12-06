@@ -38,7 +38,8 @@ func TestListenerPolicyChainGuardedOperations(t *testing.T) {
 			retryAfter                             time.Duration
 		}{
 			{name: "ordered complete set", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"second", "first"}, wantPUT: true},
-			{name: "explicit empty", desired: []string{}, remote: []string{}, response: []string{}, wantPUT: true},
+			{name: "explicit empty", desired: []string{}, remote: []string{}, response: []string{}},
+			{name: "unchanged non-empty", desired: []string{"first", "second"}, remote: []string{"first", "second"}},
 			{name: "resolved snapshots", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"second", "first"}, resolved: true, wantPUT: true},
 			{name: "missing declaration", wantErr: "supplied explicitly"},
 			{name: "nil snapshot is not empty", resolved: true, wantErr: "supplied explicitly"},
@@ -64,20 +65,20 @@ func TestListenerPolicyChainGuardedOperations(t *testing.T) {
 			}, wantErr: "rate limited", retryAfter: 3 * time.Second},
 			{name: "GET nil response", desired: []string{}, nilGet: true, wantErr: ErrNilResponse.Error()},
 			{name: "GET nil body", desired: []string{}, nilGetBody: true, wantErr: ErrNilResponse.Error()},
-			{name: "PUT failure", desired: []string{}, remote: []string{}, wantPUT: true, putErr: errors.New("PUT unavailable"), wantErr: "PUT unavailable"},
-			{name: "PUT bad request", desired: []string{}, remote: []string{}, wantPUT: true, putErr: &sdkkonnecterrs.BadRequestError{Status: http.StatusBadRequest, Title: "invalid request"}, wantErr: "invalid request"},
-			{name: "PUT conflict does not list for UID", desired: []string{}, remote: []string{}, wantPUT: true, putErr: &sdkkonnecterrs.SDKError{StatusCode: http.StatusConflict, Message: "concurrent update"}, wantErr: "concurrent update"},
-			{name: "PUT rate limit", desired: []string{}, remote: []string{}, wantPUT: true, putErr: &sdkkonnecterrs.SDKError{
+			{name: "PUT failure", desired: []string{"second", "first"}, remote: []string{"first", "second"}, wantPUT: true, putErr: errors.New("PUT unavailable"), wantErr: "PUT unavailable"},
+			{name: "PUT bad request", desired: []string{"second", "first"}, remote: []string{"first", "second"}, wantPUT: true, putErr: &sdkkonnecterrs.BadRequestError{Status: http.StatusBadRequest, Title: "invalid request"}, wantErr: "invalid request"},
+			{name: "PUT conflict does not list for UID", desired: []string{"second", "first"}, remote: []string{"first", "second"}, wantPUT: true, putErr: &sdkkonnecterrs.SDKError{StatusCode: http.StatusConflict, Message: "concurrent update"}, wantErr: "concurrent update"},
+			{name: "PUT rate limit", desired: []string{"second", "first"}, remote: []string{"first", "second"}, wantPUT: true, putErr: &sdkkonnecterrs.SDKError{
 				StatusCode: http.StatusTooManyRequests, Message: "rate limited",
 				RawResponse: &http.Response{Header: http.Header{"Retry-After": []string{"3"}}},
 			}, wantErr: "rate limited", retryAfter: 3 * time.Second},
-			{name: "PUT nil response", desired: []string{}, remote: []string{}, wantPUT: true, nilPut: true, wantErr: ErrNilResponse.Error()},
-			{name: "PUT nil body", desired: []string{}, remote: []string{}, wantPUT: true, nilPutBody: true, wantErr: ErrNilResponse.Error()},
-			{name: "PUT null is not empty", desired: []string{}, remote: []string{}, wantPUT: true, wantErr: "does not match"},
+			{name: "PUT nil response", desired: []string{"second", "first"}, remote: []string{"first", "second"}, wantPUT: true, nilPut: true, wantErr: ErrNilResponse.Error()},
+			{name: "PUT nil body", desired: []string{"second", "first"}, remote: []string{"first", "second"}, wantPUT: true, nilPutBody: true, wantErr: ErrNilResponse.Error()},
+			{name: "PUT null is not empty", desired: []string{"second", "first"}, remote: []string{"first", "second"}, wantPUT: true, wantErr: "does not match"},
 			{name: "PUT ignored order", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"first", "second"}, wantPUT: true, wantErr: "does not match"},
 			{name: "PUT omitted policy", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"second"}, wantPUT: true, wantErr: "does not match"},
-			{name: "PUT added policy", desired: []string{"first"}, remote: []string{"first"}, response: []string{"first", "foreign"}, wantPUT: true, wantErr: "does not match"},
-			{name: "PUT duplicate policy", desired: []string{"first"}, remote: []string{"first"}, response: []string{"first", "first"}, wantPUT: true, wantErr: "does not match"},
+			{name: "PUT added policy", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"first", "second", "foreign"}, wantPUT: true, wantErr: "does not match"},
+			{name: "PUT duplicate policy", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"first", "second", "second"}, wantPUT: true, wantErr: "does not match"},
 		} {
 			t.Run(string(op)+"/"+tt.name, func(t *testing.T) {
 				parent := commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeNamespacedRef,

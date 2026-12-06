@@ -179,6 +179,12 @@
   once per sync period and verifies each entity periodically to revert drift
   made outside the operator.
   [#6951](https://github.com/Kong/kong-operator/pull/6951)
+- Konnect: Event Gateway listener, cluster-level, produce, and consume policy
+  chains are no longer PUT to Konnect on every sync period. The operator
+  compares the complete remote order with the desired one and writes only when
+  they differ. An unchanged chain keeps `Programmed` current and is checked
+  again after the sync period.
+  [#6836](https://github.com/Kong/kong-operator/issues/6836)
 - Konnect: the sync state persisted in the status of `KongPluginBinding`s and
   `KongCertificate`s, whose payload can carry data read from `Secret`s, uses
   keyed HMAC-SHA256 hashes, so the status cannot be used to guess that data.
