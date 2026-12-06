@@ -97,9 +97,22 @@
   renamed to `AIGatewayAuthStrategyKeyAuthConfig*` and
   `AIGatewayAuthStrategyOpenIDConnectConfig*`.
   [#6787](https://github.com/Kong/kong-operator/pull/6787)
+- A `Gateway` with a `TCP`, `TLS` or `UDP` listener on a port below 1024, or on
+  8000, 8100, 8443 or 8444, and another stream listener on the Kong port the
+  first one now maps to (`16384 + port`, or 17408 to 17411) keeps only one of
+  them: the one its DataPlane already maps to that Kong port, otherwise the
+  first in `spec.listeners`. The other one is refused with `Accepted=False`,
+  `PortUnavailable` and stops receiving traffic.
+  Move one of the two listeners to another port before upgrading.
+  [#6847](https://github.com/Kong/kong-operator/issues/6847)
 
 ### Added
 
+- The listeners of the `ListenerSet`s attached to a `Gateway` now get a DataPlane
+  port and an ingress Service port, after the Gateway's own listeners. They use
+  the same Kong port rules, and a listener that collides with a Gateway listener
+  is refused with `Accepted=False` instead of serving the wrong traffic.
+  [#6910](https://github.com/Kong/kong-operator/pull/6910)
 - Added the `condition` field to `KongPlugin` and `KongClusterPlugin`. It sets the
   plugin's `condition`, an expression Kong Gateway evaluates for each request
   right before the plugin's `access` phase, skipping the plugin when it is false.
@@ -161,6 +174,19 @@
   `--konnect-sync-hash-key-secret`, created on first start, and can be rotated
   without a PUT of every entity by moving it to the `previousKey` data key.
   [#6833](https://github.com/Kong/kong-operator/pull/6833)
+- A `TCP`, `TLS` or `UDP` `Gateway` listener on a port below 1024, or on a port
+  Kong itself uses (8000, 8100, 8443, 8444), now gets a Kong port computed from
+  its listener port alone: `16384 + port` below 1024, and 17408 to 17411 for
+  Kong's own ports. These listeners move once to their new Kong port on
+  upgrade, which rolls the DataPlane Pods once; the Service port is unchanged.
+  `KONG_PORT_MAPS` is now ordered by Kong port, so a Gateway whose listener
+  port order differs from its Kong port order also rolls its Pods once.
+  A stream listener on a `Gateway` listener port from 16385 to 17411 that
+  another listener already maps to is refused with `Accepted=False`,
+  `PortUnavailable`. A `ListenerSet` listener refused the same way gets no
+  status entry, so the refusal is silent until ListenerSets get status.
+  [#6847](https://github.com/Kong/kong-operator/issues/6847),
+  [#6848](https://github.com/Kong/kong-operator/issues/6848)
 - Konnect: `KongVault` now uses the control plane config version tracker and
   persists sync state in `status.sync`, skipping periodic PUT requests for
   unchanged vaults and verifying them with a GET across restarts or leader
@@ -214,6 +240,10 @@
   value that names a sibling key, such as a SASL username `password` or a
   topic alias `topic`, no longer breaks the conversion of its entity.
   [#6830](https://github.com/Kong/kong-operator/pull/6830)
+- Event Gateway CRDs: a string is only as long as the API allows. Inline
+  schemas, expressions such as conditions or `principalMapping`, CA bundles
+  and inline sensitive values are no longer capped at 253 or 4096 characters.
+  [#6863](https://github.com/Kong/kong-operator/pull/6863)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that

@@ -198,7 +198,7 @@ func TestListenerStatusAlwaysEncodesSupportedKinds(t *testing.T) {
 	aware := gatewayConditionsAndListenersAware(&gw)
 	aware.initListenersStatus()
 	aware.setConflicted()
-	require.NoError(t, aware.setAcceptedAndAttachedRoutes(t.Context(), cl, installed))
+	require.NoError(t, aware.setAcceptedAndAttachedRoutes(t.Context(), cl, installed, nil))
 	aware.initProgrammedAndListenersStatus()
 	require.NoError(t, aware.setResolvedRefsAndSupportedKinds(t.Context(), cl, referencegranthelpers.V1(), installed))
 
