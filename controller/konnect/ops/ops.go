@@ -678,6 +678,10 @@ func Update[
 
 	update, res := shouldUpdate(ctx, e, syncPeriod, now)
 	if !update {
+		// Policy chains validate the complete remote set on every reconciliation,
+		// including reference and scope watches within the sync period. An
+		// unchanged chain returns early without refreshing Programmed or writing
+		// status.
 		switch any(e).(type) {
 		case *configurationv1alpha1.EventGatewayVirtualClusterPolicyChain,
 			*configurationv1alpha1.EventGatewayListenerPolicyChain,
