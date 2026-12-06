@@ -184,7 +184,7 @@
   compares the complete remote order with the desired one and writes only when
   they differ. An unchanged chain keeps `Programmed` current and is checked
   again after the sync period.
-  [#6836](https://github.com/Kong/kong-operator/issues/6836)
+  [#6943](https://github.com/Kong/kong-operator/pull/6943)
 - Konnect: the sync state persisted in the status of `KongPluginBinding`s and
   `KongCertificate`s, whose payload can carry data read from `Secret`s, uses
   keyed HMAC-SHA256 hashes, so the status cannot be used to guess that data.
