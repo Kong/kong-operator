@@ -1041,6 +1041,68 @@ func TestSetGroupMembers(t *testing.T) {
 			memberRefResolvedReason: ControlPlaneGroupMembersReferenceResolvedReasonResolved,
 		},
 		{
+			name: "unchanged membership in a different order is not sent",
+			group: &konnectv1alpha2.KonnectGatewayControlPlane{
+				Name:      "cp-group",
+				Namespace: "default",
+				Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+					CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+						ClusterType: new(sdkkonnectcomp.CreateControlPlaneRequestClusterTypeClusterTypeControlPlaneGroup),
+						Name:        "cp-group",
+					},
+					Source: new(commonv1alpha1.EntitySourceOrigin),
+					Members: []corev1.LocalObjectReference{
+						{
+							Name: "cp-1",
+						},
+						{
+							Name: "cp-2",
+						},
+					},
+				},
+			},
+			cps: []client.Object{
+				&konnectv1alpha2.KonnectGatewayControlPlane{
+					Name:      "cp-1",
+					Namespace: "default",
+					Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+						CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+							Name: "cp-1",
+						},
+						Source: new(commonv1alpha1.EntitySourceOrigin),
+					},
+					Status: konnectv1alpha2.KonnectGatewayControlPlaneStatus{
+						KonnectEntityStatus: konnectv1alpha2.KonnectEntityStatus{
+							ID: "cp-12345",
+						},
+					},
+				},
+				&konnectv1alpha2.KonnectGatewayControlPlane{
+					Name:      "cp-2",
+					Namespace: "default",
+					Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+						CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+							Name: "cp-2",
+						},
+						Source: new(commonv1alpha1.EntitySourceOrigin),
+					},
+					Status: konnectv1alpha2.KonnectGatewayControlPlaneStatus{
+						KonnectEntityStatus: konnectv1alpha2.KonnectEntityStatus{
+							ID: "cp-12346",
+						},
+					},
+				},
+			},
+			sdk: func(t *testing.T) *mocks.MockControlPlaneGroupsSDK {
+				sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+				// Konnect returns the same members in the opposite order: no PUT is expected.
+				expectListGroupMembers(sdk, "cp-12346", "cp-12345")
+				return sdk
+			},
+			memberRefResolvedStatus: metav1.ConditionTrue,
+			memberRefResolvedReason: ControlPlaneGroupMembersReferenceResolvedReasonResolved,
+		},
+		{
 			name: "duplicate member references are not sent when Konnect holds the member once",
 			group: &konnectv1alpha2.KonnectGatewayControlPlane{
 				Name:      "cp-group",
