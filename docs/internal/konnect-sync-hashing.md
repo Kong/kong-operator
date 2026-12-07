@@ -253,12 +253,14 @@ canonicalization as AI Gateway entities.
 
 ### Config Version and Drift Check
 
-The Event Gateway `version` changes on configuration writes to most Event Gateway entities, including a no-op write.
+For the Event Gateway entity kinds guarded here (backend clusters, listeners, virtual clusters, schema registries,
+and TLS trust bundles), the gateway `version` changes on configuration writes, including a no-op write.
 Two kinds do not change it:
 
-- `EventGatewayDataPlaneCertificate`: no write changes `version`, not even a real change. An unchanged certificate is
-  skipped until its drift check, and a change made in Konnect outside the operator is detected only by the drift
-  check (one hour by default), not within one sync period.
+- `EventGatewayDataPlaneCertificate`: no write changes `version`, not even a real change, and a deletion does not
+  either. It is therefore not guarded in phase 1a: a certificate deleted outside the operator would not be recreated
+  until the drift check (one hour by default), and a restarted data plane could fail to connect meanwhile. It stays
+  on the periodic write path until a cheap existence check is added, together with `KonnectEventGateway`.
 - `KonnectEventGateway` itself: its periodic update is not guarded yet.
 
 The sync state is tracked in memory only, like AI Gateway entities. After a restart or a leader change, each entity

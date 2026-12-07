@@ -1438,13 +1438,11 @@ apiGroupVersions:
           - path: spec.apiSpec.certificate
             type: Secret
         ops:
-          # Skip periodic updates of unchanged entities, see
-          # docs/internal/konnect-sync-hashing.md.
-          # Writes to a data plane certificate never change the gateway version,
-          # so an unchanged certificate is skipped until its drift check. A
-          # change made in Konnect outside the operator is detected only by the
-          # drift check.
-          skipUnchangedUpdates: true
+          # Not guarded by ops.skipUnchangedUpdates: no write changes the
+          # gateway version, so a certificate deleted in Konnect would not be
+          # recreated until the drift check, and a restarted data plane could
+          # fail to connect meanwhile. Keep writing it every sync period until
+          # a cheap existence check is added, together with KonnectEventGateway.
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayDataPlaneCertificatesSDK
             fieldName: EventGatewayDataPlaneCertificates

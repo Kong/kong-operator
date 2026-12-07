@@ -64,7 +64,7 @@ func UpdateGeneratedOps[
 	case *configurationv1alpha1.EventGatewayBackendCluster:
 		return updateEventGatewayBackendCluster(ctx, cl, sdk.GetEventGatewayBackendClustersSDK(), g, ent)
 	case *configurationv1alpha1.EventGatewayDataPlaneCertificate:
-		return updateEventGatewayDataPlaneCertificate(ctx, cl, sdk.GetEventGatewayDataPlaneCertificatesSDK(), g, ent)
+		return updateEventGatewayDataPlaneCertificate(ctx, cl, sdk.GetEventGatewayDataPlaneCertificatesSDK(), ent)
 	case *configurationv1alpha1.EventGatewayListener:
 		return updateEventGatewayListener(ctx, sdk.GetEventGatewayListenersSDK(), g, ent)
 	case *configurationv1alpha1.EventGatewayListenerPolicy:
@@ -155,8 +155,6 @@ func generatedEventGatewaySyncScope(e any) (string, bool) {
 	switch e.(type) {
 	case *configurationv1alpha1.EventGatewayBackendCluster:
 		return e.(*configurationv1alpha1.EventGatewayBackendCluster).GetGatewayID(), true
-	case *configurationv1alpha1.EventGatewayDataPlaneCertificate:
-		return e.(*configurationv1alpha1.EventGatewayDataPlaneCertificate).GetGatewayID(), true
 	case *configurationv1alpha1.EventGatewayListener:
 		return e.(*configurationv1alpha1.EventGatewayListener).GetGatewayID(), true
 	case *configurationv1alpha1.EventGatewaySchemaRegistry:

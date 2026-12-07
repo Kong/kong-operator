@@ -119,7 +119,7 @@ func TestUpdateEventGatewayDataPlaneCertificate_UsesSDKOpsConversion(t *testing.
 		Return(&sdkkonnectops.UpdateEventGatewayDataPlaneCertificateResponse{}, nil).
 		Once()
 
-	require.NoError(t, updateEventGatewayDataPlaneCertificate(ctx, cl, sdk, nil, obj))
+	require.NoError(t, updateEventGatewayDataPlaneCertificate(ctx, cl, sdk, obj))
 }
 
 func TestUpdateEventGatewayDataPlaneCertificate_PropagatesSDKError(t *testing.T) {
@@ -148,7 +148,7 @@ func TestUpdateEventGatewayDataPlaneCertificate_PropagatesSDKError(t *testing.T)
 		Return(nil, sdkErr).
 		Once()
 
-	err = updateEventGatewayDataPlaneCertificate(ctx, cl, sdk, nil, obj)
+	err = updateEventGatewayDataPlaneCertificate(ctx, cl, sdk, obj)
 	require.ErrorContains(t, err, sdkErr.Error())
 }
 
