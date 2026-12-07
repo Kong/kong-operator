@@ -269,6 +269,20 @@ func TestConfigVersionTrackerUpdateService(t *testing.T) {
 		assert.Equal(t, "example.com", e.services.stored.Host)
 	})
 
+	t.Run("external change of only updated_at sends", func(t *testing.T) {
+		e := synced(t)
+
+		// updated_at is part of the representation hash so that a write-only
+		// field, which Konnect does not return on GET, is still detected.
+		e.services.stored.UpdatedAt = new(*e.services.stored.UpdatedAt + 1)
+		e.version.version = "2"
+		e.clock.Advance(testVersionTTL)
+		assert.Equal(t, syncOutcomeSent, update(t, e, true))
+		gets, upserts := e.services.calls()
+		assert.Equal(t, 1, gets)
+		assert.Equal(t, 1, upserts)
+	})
+
 	t.Run("failure to get the entity sends", func(t *testing.T) {
 		e := synced(t)
 
@@ -574,9 +588,16 @@ func TestConfigVersionTrackerConsumerGroupGetIsWrapped(t *testing.T) {
 		{
 			name: "wrapped consumer group matching the upsert response is in sync",
 			getResponse: &sdkkonnectops.GetConsumerGroupResponse{
-				ConsumerGroupInsideWrapper: &sdkkonnectcomp.ConsumerGroupInsideWrapper{ConsumerGroup: konnectGroup(2)},
+				ConsumerGroupInsideWrapper: &sdkkonnectcomp.ConsumerGroupInsideWrapper{ConsumerGroup: konnectGroup(1)},
 			},
 			expectedOutcome: syncOutcomeVerified,
+		},
+		{
+			name: "wrapped consumer group differing only in updated_at is sent",
+			getResponse: &sdkkonnectops.GetConsumerGroupResponse{
+				ConsumerGroupInsideWrapper: &sdkkonnectcomp.ConsumerGroupInsideWrapper{ConsumerGroup: konnectGroup(2)},
+			},
+			expectedOutcome: syncOutcomeSent,
 		},
 		{
 			name: "missing wrapped consumer group is sent",
@@ -678,30 +699,36 @@ func TestRepresentationHash(t *testing.T) {
 	})
 	require.NoError(t, err)
 	b, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{
-		ID: new("id"), Host: "example.com", CreatedAt: new(int64(2)), UpdatedAt: new(int64(2)),
+		ID: new("id"), Host: "example.com", CreatedAt: new(int64(2)), UpdatedAt: new(int64(1)),
 	})
 	require.NoError(t, err)
-	assert.Equal(t, a, b, "timestamps must be ignored")
+	assert.Equal(t, a, b, "created_at must be ignored")
 
-	c, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{ID: new("id"), Host: "other.example.com"})
+	c, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{
+		ID: new("id"), Host: "example.com", CreatedAt: new(int64(1)), UpdatedAt: new(int64(2)),
+	})
 	require.NoError(t, err)
-	assert.NotEqual(t, a, c)
+	assert.NotEqual(t, a, c, "updated_at must be hashed")
 
-	d, err := representationHash(syncHasher{}, map[string]any{"b": 1, "a": map[string]any{"y": 1, "x": 2}})
+	d, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{ID: new("id"), Host: "other.example.com"})
 	require.NoError(t, err)
-	e, err := representationHash(syncHasher{}, map[string]any{"a": map[string]any{"x": 2, "y": 1}, "b": 1})
-	require.NoError(t, err)
-	assert.Equal(t, d, e, "key order must be ignored")
+	assert.NotEqual(t, a, d)
 
-	f, err := representationHash(syncHasher{}, map[string]any{
+	e, err := representationHash(syncHasher{}, map[string]any{"b": 1, "a": map[string]any{"y": 1, "x": 2}})
+	require.NoError(t, err)
+	f, err := representationHash(syncHasher{}, map[string]any{"a": map[string]any{"x": 2, "y": 1}, "b": 1})
+	require.NoError(t, err)
+	assert.Equal(t, e, f, "key order must be ignored")
+
+	g, err := representationHash(syncHasher{}, map[string]any{
 		"a": map[string]any{"created_at": 1, "updated_at": 2, "value": "x"},
 	})
 	require.NoError(t, err)
-	g, err := representationHash(syncHasher{}, map[string]any{
+	h, err := representationHash(syncHasher{}, map[string]any{
 		"a": map[string]any{"value": "x"},
 	})
 	require.NoError(t, err)
-	assert.NotEqual(t, f, g, "nested fields named like volatile fields are user data and must be kept")
+	assert.NotEqual(t, g, h, "nested fields named like volatile fields are user data and must be kept")
 }
 
 func TestSyncHashEncoding(t *testing.T) {

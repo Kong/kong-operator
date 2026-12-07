@@ -66,7 +66,8 @@ func newFakeAIGatewayConsumers(t *testing.T) *fakeAIGatewayConsumers {
 	f.sdk.EXPECT().UpdateAiGatewayConsumer(mock.Anything, mock.Anything).RunAndReturn(
 		func(_ context.Context, req sdkkonnectops.UpdateAiGatewayConsumerRequest, _ ...sdkkonnectops.Option) (*sdkkonnectops.UpdateAiGatewayConsumerResponse, error) {
 			f.updates++
-			// updated_at changes on every write and must not affect the representation hash.
+			// updated_at changes on every write and is part of the representation
+			// hash, like Konnect returns it on the update response and on GET.
 			f.updatedAt = f.updatedAt.Add(time.Second)
 			body := req.UpdateAIGatewayConsumerRequest
 			f.stored = &sdkkonnectcomp.AIGatewayConsumer{
@@ -228,6 +229,20 @@ func TestAIGatewayConsumerGuardedUpdate(t *testing.T) {
 		assert.Equal(t, syncOutcomeSent, g.outcome)
 		assert.Equal(t, aiGatewayConsumerCalls{gets: 1, updates: 1, groupPuts: 1}, calls)
 		assert.Equal(t, "test-value", s.consumers.stored.DisplayName)
+	})
+
+	t.Run("external change of only updated_at sends it again", func(t *testing.T) {
+		s := newAIGatewayConsumerSync(t)
+		s.update(true)
+		// A write-only secret field changes in Konnect but is not returned by
+		// the GET. The changed updated_at is what makes the change visible.
+		s.consumers.stored.UpdatedAt = s.consumers.updatedAt.Add(time.Second)
+		s.version.version = "2"
+		s.clock.Advance(testVersionTTL)
+
+		g, calls := s.update(true)
+		assert.Equal(t, syncOutcomeSent, g.outcome)
+		assert.Equal(t, aiGatewayConsumerCalls{gets: 1, updates: 1, groupPuts: 1}, calls)
 	})
 
 	t.Run("external change of the membership is reverted without sending the consumer", func(t *testing.T) {

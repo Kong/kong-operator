@@ -351,7 +351,6 @@ func TestUpdateKongVaultSyncGuard(t *testing.T) {
 
 	// 3. External config version bump triggers GET; matching representation skips PUT.
 	version.version = "2"
-	stored.UpdatedAt = new(int64(999)) // volatile field ignored by representationHash
 	clock.Advance(testVersionTTL)
 	_, syncResult, err = Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, vault, tracker)
 	require.NoError(t, err)
