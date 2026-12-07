@@ -207,6 +207,11 @@
   include `updated_at`, which every Konnect write changes even when the secret
   field itself is not returned by a GET.
   [#6916](https://github.com/Kong/kong-operator/issues/6916)
+- Konnect: the membership of a `KonnectGatewayControlPlane` group is only sent
+  to Konnect when it differs from the current membership. An unchanged group
+  is no longer PUT on every sync period, so its expected config version stays
+  the same and its data planes no longer resync periodically.
+  [#6945](https://github.com/Kong/kong-operator/pull/6945)
 - `Gateway` listeners with the same hostname on different ports, such as
   `HTTP` on 80 and `HTTPS` on 443, are no longer reported as
   `Conflicted=True`, `HostnameConflict`, and are now `Accepted=True`. On
