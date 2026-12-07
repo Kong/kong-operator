@@ -341,11 +341,6 @@ func TestAIGatewayModel(t *testing.T) {
 				Name:                 "65 targets is invalid",
 				TestObject:           withTargets(65),
 				ExpectedErrorMessage: new("spec.apiSpec.model.targets: Too many: 65: must have at most 64 items"),
-				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
-					ref := obj.Spec.APISpec.Model.Datastores[0]
-					assert.Equal(t, "AIGatewayDatastore", ref.Kind)
-					assert.Empty(t, ref.Purpose)
-				},
 			},
 		}.RunWithConfig(t, cfg, scheme)
 	})
@@ -374,6 +369,11 @@ func TestAIGatewayModel(t *testing.T) {
 				Name:                 "an unknown purpose is invalid",
 				TestObject:           withDatastores(aiconfigurationv1alpha1.AIGatewayModelDatastoreNamespacedRef{Name: "redis", Purpose: "not-a-purpose"}),
 				ExpectedErrorMessage: new(`spec.apiSpec.model.datastores[0].purpose: Unsupported value: "not-a-purpose"`),
+				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
+					ref := obj.Spec.APISpec.Model.Datastores[0]
+					assert.Equal(t, "AIGatewayDatastore", ref.Kind)
+					assert.Empty(t, ref.Purpose)
+				},
 			},
 		}.RunWithConfig(t, cfg, scheme)
 	})
