@@ -91,6 +91,7 @@
   is no longer PUT on every sync period, so its expected config version stays
   the same and its data planes no longer resync periodically.
   [#6945](https://github.com/Kong/kong-operator/pull/6945)
+  [#6953](https://github.com/Kong/kong-operator/pull/6953)
 - `AIGatewayModelProvider`: a `gemini` provider with GCP workload identity
   federation now works. On-prem, the operator no longer drops the auth JSON
   and the AWS credentials from the rendered configuration. On Konnect, the
