@@ -229,8 +229,10 @@ Conflicting chains retry at the configured Konnect sync period; parent changes
 also enqueue them so ownership can be claimed promptly after release.
 
 Reconciliation runs periodically to correct ordering drift. Policy changes and
-recreation enqueue referencing chains and invalidate unready references; a
-successful chain applies the latest policy IDs on its next configured sync.
+recreation enqueue referencing chains and invalidate unready references.
+Watch-triggered reconciliations check the remote set even within the sync period,
+without repeating PUT or changing programming timestamps when the order already
+matches; a differing order is applied by that reconciliation.
 If the remote set and declared references differ, `Programmed=False` explains
 the complete-set restriction until they match.
 
