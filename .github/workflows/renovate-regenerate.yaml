@@ -58,12 +58,16 @@ jobs:
             kong-operator
           permission-contents: write
 
+      # Pin the commit that started the run. head_ref is a branch name, and a
+      # re-run keeps github.actor as renovate[bot], so a re-run would fetch and
+      # execute the current branch tip instead of the reviewed commit.
+      #
       # No token here: the generation step runs repository scripts and freshly bumped
       # dependencies, so the write token stays out of the workspace and appears only in the
       # push step.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.head_ref }}
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -81,8 +85,9 @@ jobs:
       - name: Push the regenerated files
         env:
           HEAD_REF: ${{ github.head_ref }}
-          # Only reaches this step, never the workspace or a remote URL.
+          # Only reaches this step, never the generate workspace or a remote URL.
           APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
@@ -90,6 +95,18 @@ jobs:
             echo "The generated files are up to date."
             exit 0
           fi
+
+          git add --all
+          git diff --cached --binary > "$RUNNER_TEMP/regenerated.patch"
+
+          # Push from a clean clone. The generate step runs pull request code, so
+          # .git/config and .git/hooks in this workspace are not trusted: a
+          # planted pre-push hook or a url.*.pushInsteadOf entry would take
+          # APP_TOKEN from the push.
+          push_repo="$(mktemp -d)/repo"
+          git clone --quiet --depth 1 --branch "$HEAD_REF" "https://github.com/${REPO}.git" "$push_repo"
+          cd "$push_repo"
+          git apply --binary "$RUNNER_TEMP/regenerated.patch"
 
           git config user.name "Kong's Team k8s bot"
           git config user.email "team-k8s+github-bot@konghq.com"
