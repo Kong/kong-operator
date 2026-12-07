@@ -1438,6 +1438,13 @@ apiGroupVersions:
           - path: spec.apiSpec.certificate
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          # Writes to a data plane certificate never change the gateway version,
+          # so an unchanged certificate is skipped until its drift check. A
+          # change made in Konnect outside the operator is detected only by the
+          # drift check.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayDataPlaneCertificatesSDK
             fieldName: EventGatewayDataPlaneCertificates
@@ -1476,6 +1483,9 @@ apiGroupVersions:
           - path: spec.apiSpec.confluent.config.authentication.basic.password
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewaySchemaRegistriesSDK
             fieldName: EventGatewaySchemaRegistries
@@ -1508,6 +1518,9 @@ apiGroupVersions:
           - path: spec.apiSpec.config.trustedCa
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayTLSTrustBundlesSDK
             fieldName: EventGatewayTLSTrustBundles
@@ -1630,6 +1643,9 @@ apiGroupVersions:
                   - "+kubebuilder:validation:MaxItems=64"
                   - '+kubebuilder:validation:XValidation:rule="self.all(p, type(p) != int || (p >= 1 && p <= 65535))",message="an integer port must be between 1 and 65535"'
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayListenersSDK
             fieldName: EventGatewayListeners
@@ -1784,6 +1800,9 @@ apiGroupVersions:
           spec:
             apiSpec:
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayBackendClustersSDK
             fieldName: EventGatewayBackendClusters
@@ -1824,6 +1843,9 @@ apiGroupVersions:
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayBackendClusterRef) || self.spec.eventGatewayBackendClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayBackendClusterRef) && oldSelf.value().spec.eventGatewayBackendClusterRef == self.spec.eventGatewayBackendClusterRef)",message="spec.eventGatewayBackendClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayBackendClusterRef",optionalOldSelf=true'
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayBackendClusterRef == oldSelf.spec.eventGatewayBackendClusterRef\",message=\"spec.eventGatewayBackendClusterRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayBackendClusterRef\""
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayVirtualClustersSDK
             fieldName: EventGatewayVirtualClusters

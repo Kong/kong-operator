@@ -23,12 +23,13 @@ const (
 	versionReadTimeout = 2 * time.Second
 )
 
-// ConfigVersionTracker avoids enforcing unchanged Kong Gateway and AI Gateway entities in Konnect on every sync
-// period.
+// ConfigVersionTracker avoids enforcing unchanged Kong Gateway, AI Gateway, and Event Gateway entities in Konnect
+// on every sync period.
 //
 // For every entity it remembers the hash of the last request sent to Konnect and the hash of the entity
-// representation Konnect returned. For every config scope, a Kong Gateway control plane or an AI Gateway, it
-// tracks the expected config version, which changes whenever the configuration of the scope changes.
+// representation Konnect returned. For every config scope, a Kong Gateway control plane, an AI Gateway, or an
+// Event Gateway, it tracks the expected config version, which changes whenever the configuration of the scope
+// changes.
 //
 // A periodic update of an entity is skipped when the request is unchanged and no external change to its
 // config scope was observed since the entity was last checked. When an external change was observed, the
@@ -91,7 +92,8 @@ type entitySyncRecord struct {
 }
 
 // BeforeWrite must be called before the operator sends a write request to the given config scope:
-// a Kong Gateway control plane ID, or an AI Gateway scope returned by sdkops.AIGatewayWriteScope.
+// a Kong Gateway control plane ID, an AI Gateway scope returned by sdkops.AIGatewayWriteScope, or an
+// Event Gateway scope returned by sdkops.EventGatewayWriteScope.
 // When no other write is in flight and none happened since the config version was last read, it reads the
 // config version first, so that a change made before the write is not attributed to the operator.
 func (t *ConfigVersionTracker) BeforeWrite(ctx context.Context, scope string) {
@@ -211,6 +213,8 @@ func (t *ConfigVersionTracker) observeCurrentSDK(ctx context.Context, scope stri
 	cp.serverURL = serverURL
 	if id, ok := sdkops.AIGatewayIDFromWriteScope(scope); ok {
 		cp.source = newAIGatewayVersionSource(wrapper.GetAIGatewayNodesSDK(), id)
+	} else if id, ok := sdkops.EventGatewayIDFromWriteScope(scope); ok {
+		cp.source = newEventGatewayVersionSource(wrapper.GetEventGatewaysSDK(), id)
 	} else {
 		cp.source = newDPNodesVersionSource(wrapper.GetDPNodesSDK(), scope)
 	}
@@ -376,6 +380,36 @@ func (s aiGatewayVersionSource) expectedConfigVersion(ctx context.Context) (stri
 	return resp.AIGatewayExpectedConfigVersion.GetExpectedConfigVersion(), nil
 }
 
+// eventGatewayVersionSource reads the config version of an Event Gateway.
+//
+// Event Gateways have no expected-config-version endpoint: the version field of
+// the gateway itself changes when its configuration changes. The tracker only
+// compares versions for equality, so the version format does not matter.
+type eventGatewayVersionSource struct {
+	sdk       sdkkonnectgo.EventGatewaysSDK
+	gatewayID string
+}
+
+// newEventGatewayVersionSource returns the version source of an Event Gateway,
+// or nil when sdk is nil.
+func newEventGatewayVersionSource(sdk sdkkonnectgo.EventGatewaysSDK, gatewayID string) versionSource {
+	if sdk == nil {
+		return nil
+	}
+	return eventGatewayVersionSource{sdk: sdk, gatewayID: gatewayID}
+}
+
+func (s eventGatewayVersionSource) expectedConfigVersion(ctx context.Context) (string, error) {
+	resp, err := s.sdk.GetEventGateway(ctx, s.gatewayID)
+	if err != nil {
+		return "", err
+	}
+	if resp == nil || resp.EventGatewayInfo == nil {
+		return "", ErrNilResponse
+	}
+	return resp.EventGatewayInfo.GetVersion(), nil
+}
+
 func fetchExpectedConfigVersion(ctx context.Context, source versionSource) (string, error) {
 	if source == nil {
 		return "", errors.New("no expected config version source")
@@ -442,7 +476,8 @@ type syncGuard struct {
 	source  versionSource
 	uid     types.UID
 	// scope is the config scope of the entity: a Kong Gateway control plane ID,
-	// or an AI Gateway scope returned by sdkops.AIGatewayWriteScope.
+	// an AI Gateway scope returned by sdkops.AIGatewayWriteScope, or an Event
+	// Gateway scope returned by sdkops.EventGatewayWriteScope.
 	scope string
 	// periodic is true when the update is only due to the sync period having elapsed,
 	// in which case it can be skipped or verified with a GET instead of being sent.
@@ -510,6 +545,28 @@ func (t *ConfigVersionTracker) aiGatewayGuard(
 		source:      newAIGatewayVersionSource(sdk, gatewayID),
 		uid:         uid,
 		scope:       sdkops.AIGatewayWriteScope(gatewayID),
+		periodic:    periodic,
+		persistable: false,
+	}
+}
+
+// eventGatewayGuard returns the guard of an update of an Event Gateway entity.
+// Its config scope is the Event Gateway, whose version is read with sdk. The
+// sync state of Event Gateway entities is tracked in memory only.
+func (t *ConfigVersionTracker) eventGatewayGuard(
+	sdk sdkkonnectgo.EventGatewaysSDK,
+	uid types.UID,
+	gatewayID string,
+	periodic bool,
+) *syncGuard {
+	if t == nil || sdk == nil || gatewayID == "" || uid == "" {
+		return nil
+	}
+	return &syncGuard{
+		tracker:     t,
+		source:      newEventGatewayVersionSource(sdk, gatewayID),
+		uid:         uid,
+		scope:       sdkops.EventGatewayWriteScope(gatewayID),
 		periodic:    periodic,
 		persistable: false,
 	}

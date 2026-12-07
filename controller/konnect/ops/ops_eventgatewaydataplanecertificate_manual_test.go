@@ -62,7 +62,7 @@ func TestUpdateEventGatewayDataPlaneCertificate(t *testing.T) {
 		}, nil).
 		Once()
 
-	err = updateEventGatewayDataPlaneCertificate(ctx, cl, sdk, cert)
+	err = updateEventGatewayDataPlaneCertificate(ctx, cl, sdk, nil, cert)
 	require.NoError(t, err)
 	assert.Equal(t, "cert-1", cert.GetKonnectID())
 }

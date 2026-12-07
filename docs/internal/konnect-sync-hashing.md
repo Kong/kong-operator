@@ -25,8 +25,9 @@ The sync state guard (`upsertUnlessInSync`) covers the 18 Kong Gateway configura
 - `KongCredentialJWT`
 - `KongCredentialHMAC`
 
-It also covers the Konnect AI Gateway entity types whose generated update opts into `ops.skipUnchangedUpdates`. Their sync state is tracked in memory only.
-See [AI Gateway Entities](#ai-gateway-entities).
+It also covers the Konnect AI Gateway and Event Gateway entity types whose generated update opts into
+`ops.skipUnchangedUpdates`. Their sync state is tracked in memory only.
+See [AI Gateway Entities](#ai-gateway-entities) and [Event Gateway Entities](#event-gateway-entities).
 
 ## Two-Layer Design
 
@@ -206,11 +207,16 @@ Konnect AI Gateway entities (`aiconfiguration.konghq.com`) skip unchanged period
 
 - A Kong Gateway control plane, keyed by its ID, read with `GET /v2/control-planes/{id}/expected-config-version`.
 - An AI Gateway, keyed by `sdkops.AIGatewayWriteScope` (`ai-gateways/<id>`), read with `GET /v1/ai-gateways/{id}/expected-config-version`.
+- An Event Gateway, keyed by `sdkops.EventGatewayWriteScope` (`event-gateways/<id>`), read from the `version` field
+  of `GET /v1/event-gateways/{id}`. Event Gateways have no expected-config-version endpoint. The tracker only
+  compares versions for equality, so the version format does not matter.
 
 A write that changes an entity changes the version of its scope.
 Konnect currently does not change it for a no-op write, and may not change it for a change of a field that is not sent to data planes, such as `description`.
 The operator relies on neither: it recognizes its own writes by reading the version before and after each write, and the drift check verifies each entity at least once per drift check period, which detects a change that does not change the version.
-The write observer transport reports writes to `/v2/control-planes/{id}` and `/v1/ai-gateways/{id}`, and the paths below them, to the matching scope. The operator's own writes are therefore not mistaken for external changes.
+The write observer transport reports writes to `/v2/control-planes/{id}`, `/v1/ai-gateways/{id}`, and
+`/v1/event-gateways/{id}`, and the paths below them, to the matching scope. The operator's own writes are therefore
+not mistaken for external changes.
 
 ### Generated Guard
 
@@ -218,8 +224,11 @@ The write observer transport reports writes to `/v2/control-planes/{id}` and `/v
 
 - The payload is the SDK update request, with the Kubernetes metadata labels.
 - The GET-verification reads the entity with its GET-by-ID operation. The parser extracts it from the item path.
-- The generator refuses the option unless the entity has a single `KonnectAIGateway` parent, a GET-by-ID operation, GET and update operations returning the same schema, and no `ops.responseStatusFields`.
-- `generatedAIGatewaySyncScope` tells `ops.Update` which entities are guarded, and the ID of their AI Gateway.
+- The generator refuses the option unless the entity has a single `KonnectAIGateway` or `KonnectEventGateway` parent,
+  a GET-by-ID operation, GET and update operations returning the same schema, and no `ops.responseStatusFields`.
+  For an entity whose immediate parent differs, such as an Event Gateway virtual cluster referenced by an
+  `EventGatewayBackendCluster`, the config scope is the outermost ancestor (`KonnectEventGateway`).
+- `generatedAIGatewaySyncScope` and `generatedEventGatewaySyncScope` tell `ops.Update` which entities are guarded.
 
 ### Associations
 
@@ -232,6 +241,26 @@ An entity with `associations`, such as the consumer groups of `AIGatewayConsumer
 
 ### Persistence
 
-The sync state of AI Gateway entities is not persisted in status. After a restart or a leader change, each entity is sent once more.
-Because the state never crosses operator versions, there are no golden hashes for these types and no `hashVersion` contract yet. Persisting the state would require both.
+The sync state of AI Gateway and Event Gateway entities is not persisted in status. After a restart or a leader
+change, each entity is sent once more.
+Because the state never crosses operator versions, there are no golden hashes for these types and no `hashVersion`
+contract yet. Persisting the state would require both.
+
+## Event Gateway Entities
+
+Konnect Event Gateway entities (`configuration.konghq.com`) skip unchanged periodic updates with the same guard and
+canonicalization as AI Gateway entities.
+
+### Config Version and Drift Check
+
+The Event Gateway `version` changes on configuration writes to most Event Gateway entities, including a no-op write.
+Two kinds do not change it:
+
+- `EventGatewayDataPlaneCertificate`: no write changes `version`, not even a real change. An unchanged certificate is
+  skipped until its drift check, and a change made in Konnect outside the operator is detected only by the drift
+  check (one hour by default), not within one sync period.
+- `KonnectEventGateway` itself: its periodic update is not guarded yet.
+
+The sync state is tracked in memory only, like AI Gateway entities. After a restart or a leader change, each entity
+is sent once more, and each write increments `version`.
 

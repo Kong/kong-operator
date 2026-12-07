@@ -8,6 +8,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
+	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
@@ -44,6 +45,7 @@ func updateEventGatewayDataPlaneCertificate(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.EventGatewayDataPlaneCertificatesSDK,
+	g *syncGuard,
 	obj *configurationv1alpha1.EventGatewayDataPlaneCertificate,
 ) error {
 	parentID := obj.GetGatewayID()
@@ -55,12 +57,28 @@ func updateEventGatewayDataPlaneCertificate(
 	if err != nil {
 		return fmt.Errorf("failed building %s SDK update request: %w", obj.GetTypeName(), err)
 	}
+	payload := req
 
-	_, err = sdk.UpdateEventGatewayDataPlaneCertificate(ctx, sdkkonnectops.UpdateEventGatewayDataPlaneCertificateRequest{
-		GatewayID:     parentID,
-		CertificateID: id,
-		UpdateEventGatewayDataPlaneCertificateRequest: req,
-	})
+	err = upsertUnlessInSync(ctx, g, id, payload,
+		func(ctx context.Context) (*sdkkonnectcomp.EventGatewayDataPlaneCertificate, error) {
+			resp, err := sdk.GetEventGatewayDataPlaneCertificate(ctx, parentID, id)
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.EventGatewayDataPlaneCertificate, nil
+		},
+		func(ctx context.Context) (*sdkkonnectcomp.EventGatewayDataPlaneCertificate, error) {
+			resp, err := sdk.UpdateEventGatewayDataPlaneCertificate(ctx, sdkkonnectops.UpdateEventGatewayDataPlaneCertificateRequest{
+				GatewayID:     parentID,
+				CertificateID: id,
+				UpdateEventGatewayDataPlaneCertificateRequest: req,
+			})
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.EventGatewayDataPlaneCertificate, nil
+		},
+	)
 	if errWrap := wrapErrIfKonnectOpFailed(err, UpdateOp, obj); errWrap != nil {
 		return handleUpdateError(ctx, err, obj, func(ctx context.Context) error {
 			return createEventGatewayDataPlaneCertificate(ctx, cl, sdk, obj)

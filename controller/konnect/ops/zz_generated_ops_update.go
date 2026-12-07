@@ -62,21 +62,21 @@ func UpdateGeneratedOps[
 	case *aiconfigurationv1alpha1.AIGatewayVault:
 		return updateAIGatewayVault(ctx, cl, sdk.GetAIGatewayVaultsSDK(), g, ent)
 	case *configurationv1alpha1.EventGatewayBackendCluster:
-		return updateEventGatewayBackendCluster(ctx, cl, sdk.GetEventGatewayBackendClustersSDK(), ent)
+		return updateEventGatewayBackendCluster(ctx, cl, sdk.GetEventGatewayBackendClustersSDK(), g, ent)
 	case *configurationv1alpha1.EventGatewayDataPlaneCertificate:
-		return updateEventGatewayDataPlaneCertificate(ctx, cl, sdk.GetEventGatewayDataPlaneCertificatesSDK(), ent)
+		return updateEventGatewayDataPlaneCertificate(ctx, cl, sdk.GetEventGatewayDataPlaneCertificatesSDK(), g, ent)
 	case *configurationv1alpha1.EventGatewayListener:
-		return updateEventGatewayListener(ctx, sdk.GetEventGatewayListenersSDK(), ent)
+		return updateEventGatewayListener(ctx, sdk.GetEventGatewayListenersSDK(), g, ent)
 	case *configurationv1alpha1.EventGatewayListenerPolicy:
 		return updateEventGatewayListenerPolicy(ctx, cl, sdk.GetEventGatewayListenerPoliciesSDK(), ent)
 	case *configurationv1alpha1.EventGatewaySchemaRegistry:
-		return updateEventGatewaySchemaRegistry(ctx, cl, sdk.GetEventGatewaySchemaRegistriesSDK(), ent)
+		return updateEventGatewaySchemaRegistry(ctx, cl, sdk.GetEventGatewaySchemaRegistriesSDK(), g, ent)
 	case *configurationv1alpha1.EventGatewayStaticKey:
 		return nil // Entity does not support update.
 	case *configurationv1alpha1.EventGatewayTLSTrustBundle:
-		return updateEventGatewayTLSTrustBundle(ctx, cl, sdk.GetEventGatewayTLSTrustBundlesSDK(), ent)
+		return updateEventGatewayTLSTrustBundle(ctx, cl, sdk.GetEventGatewayTLSTrustBundlesSDK(), g, ent)
 	case *configurationv1alpha1.EventGatewayVirtualCluster:
-		return updateEventGatewayVirtualCluster(ctx, sdk.GetEventGatewayVirtualClustersSDK(), ent)
+		return updateEventGatewayVirtualCluster(ctx, sdk.GetEventGatewayVirtualClustersSDK(), g, ent)
 	case *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy:
 		return updateEventGatewayVirtualClusterConsumePolicy(ctx, cl, sdk.GetEventGatewayVirtualClusterConsumePoliciesSDK(), ent)
 	case *configurationv1alpha1.EventGatewayVirtualClusterPolicy:
@@ -143,6 +143,28 @@ func generatedAIGatewaySyncScope(e any) (string, bool) {
 		return e.(*aiconfigurationv1alpha1.AIGatewaySNI).GetGatewayID(), true
 	case *aiconfigurationv1alpha1.AIGatewayVault:
 		return e.(*aiconfigurationv1alpha1.AIGatewayVault).GetGatewayID(), true
+	default:
+		return "", false
+	}
+}
+
+// generatedEventGatewaySyncScope returns the ID of the Event Gateway that scopes
+// the sync guard of an entity whose generated update skips unchanged periodic
+// updates (ops.skipUnchangedUpdates). It returns false for other entities.
+func generatedEventGatewaySyncScope(e any) (string, bool) {
+	switch e.(type) {
+	case *configurationv1alpha1.EventGatewayBackendCluster:
+		return e.(*configurationv1alpha1.EventGatewayBackendCluster).GetGatewayID(), true
+	case *configurationv1alpha1.EventGatewayDataPlaneCertificate:
+		return e.(*configurationv1alpha1.EventGatewayDataPlaneCertificate).GetGatewayID(), true
+	case *configurationv1alpha1.EventGatewayListener:
+		return e.(*configurationv1alpha1.EventGatewayListener).GetGatewayID(), true
+	case *configurationv1alpha1.EventGatewaySchemaRegistry:
+		return e.(*configurationv1alpha1.EventGatewaySchemaRegistry).GetGatewayID(), true
+	case *configurationv1alpha1.EventGatewayTLSTrustBundle:
+		return e.(*configurationv1alpha1.EventGatewayTLSTrustBundle).GetGatewayID(), true
+	case *configurationv1alpha1.EventGatewayVirtualCluster:
+		return e.(*configurationv1alpha1.EventGatewayVirtualCluster).GetGatewayID(), true
 	default:
 		return "", false
 	}

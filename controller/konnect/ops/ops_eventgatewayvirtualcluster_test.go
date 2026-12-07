@@ -55,7 +55,7 @@ func TestUpdateEventGatewayVirtualCluster(t *testing.T) {
 		Return(&sdkkonnectops.UpdateEventGatewayVirtualClusterResponse{}, nil).
 		Once()
 
-	require.NoError(t, updateEventGatewayVirtualCluster(ctx, sdk, virtualCluster))
+	require.NoError(t, updateEventGatewayVirtualCluster(ctx, sdk, nil, virtualCluster))
 }
 
 func TestDeleteEventGatewayVirtualCluster(t *testing.T) {

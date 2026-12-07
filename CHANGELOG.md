@@ -173,6 +173,12 @@
   changes, or when the AI Gateway expected config version shows a change made
   outside the operator.
   [#6841](https://github.com/Kong/kong-operator/pull/6841)
+- Konnect: unchanged Event Gateway backend clusters, listeners, virtual
+  clusters, schema registries, TLS trust bundles, and data plane certificates
+  are no longer written on every sync period. The operator reads the Event
+  Gateway `version` at most once per sync period and verifies each entity
+  periodically to revert drift made outside the operator.
+  [#6951](https://github.com/Kong/kong-operator/pull/6951)
 - Konnect: the sync state persisted in the status of `KongPluginBinding`s and
   `KongCertificate`s, whose payload can carry data read from `Secret`s, uses
   keyed HMAC-SHA256 hashes, so the status cannot be used to guess that data.

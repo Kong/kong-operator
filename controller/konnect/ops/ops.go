@@ -717,6 +717,12 @@ func Update[
 		g = tracker.aiGatewayGuard(
 			sdk.GetAIGatewayNodesSDK(), e.GetUID(), gatewayID, isProgrammedForCurrentGeneration(e),
 		)
+	} else if gatewayID, ok := generatedEventGatewaySyncScope(e); ok && tracker != nil {
+		// Event Gateway entities whose generated update skips unchanged
+		// periodic updates. Their sync state is tracked in memory only.
+		g = tracker.eventGatewayGuard(
+			sdk.GetEventGatewaysSDK(), e.GetUID(), gatewayID, isProgrammedForCurrentGeneration(e),
+		)
 	}
 	switch ent := any(e).(type) {
 	case *konnectv1alpha2.KonnectGatewayControlPlane:

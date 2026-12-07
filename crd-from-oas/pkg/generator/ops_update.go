@@ -26,6 +26,9 @@ type OpsUpdateFileInfo struct {
 	// ParentIDGetter is the method returning the Konnect ID of the parent that
 	// scopes the sync guard (e.g. "GetGatewayID"). Set when SkipUnchanged.
 	ParentIDGetter string
+	// SkipUnchangedParent is the kind of the single parent that scopes the sync
+	// guard: "KonnectAIGateway" or "KonnectEventGateway". Set when SkipUnchanged.
+	SkipUnchangedParent string
 }
 
 type updateOpCallShape struct {
@@ -117,6 +120,10 @@ type opsUpdateFuncData struct {
 	// the update goes through upsertUnlessInSync with the sync guard passed by
 	// UpdateGeneratedOps, and is skipped or verified with a GET when unchanged.
 	SkipUnchanged bool
+	// SkipUnchangedParent is the kind of the Konnect parent whose config version
+	// scopes the sync guard: "KonnectAIGateway" or "KonnectEventGateway". Set
+	// when SkipUnchanged.
+	SkipUnchangedParent string
 	// GetSDKMethod is the SDK method reading the entity by ID, e.g.
 	// "GetAiGatewayConsumer". Set when SkipUnchanged.
 	GetSDKMethod string
@@ -131,19 +138,36 @@ type opsUpdateFuncData struct {
 	RespType string
 }
 
-// skipUnchangedParentEntity is the only parent kind whose children support
-// ops.skipUnchangedUpdates: the sync guard detects Konnect changes through the
-// expected config version of the AI Gateway.
-const skipUnchangedParentEntity = "KonnectAIGateway"
+// skipUnchangedParentEntities are the parent kinds whose children support
+// ops.skipUnchangedUpdates. The sync guard detects Konnect changes through the
+// config version of the AI Gateway or Event Gateway.
+var skipUnchangedParentEntities = map[string]struct{}{
+	"KonnectAIGateway":    {},
+	"KonnectEventGateway": {},
+}
 
 // resolveSkipUnchanged validates that an entity opting into
 // ops.skipUnchangedUpdates has the shape the guarded update template supports,
 // and fills the get fields of data.
-func resolveSkipUnchanged(entityName string, schema *parser.Schema, callShape *updateOpCallShape, data *opsUpdateFuncData) error {
+func resolveSkipUnchanged(
+	entityName string,
+	scopeEntityKind string,
+	schema *parser.Schema,
+	callShape *updateOpCallShape,
+	data *opsUpdateFuncData,
+) error {
 	switch {
-	case len(callShape.Parents) != 1 || callShape.Parents[0].EntityName != skipUnchangedParentEntity:
-		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates requires a single %s parent", entityName, skipUnchangedParentEntity)
-	case !callShape.Wrapped || callShape.FullyWrapped || callShape.OmitsEntityID:
+	case len(callShape.Parents) != 1:
+		return fmt.Errorf(
+			"entity %q: ops.skipUnchangedUpdates requires a single KonnectAIGateway or KonnectEventGateway parent",
+			entityName,
+		)
+	case !isSkipUnchangedParent(scopeEntityKind):
+		return fmt.Errorf(
+			"entity %q: ops.skipUnchangedUpdates requires a single KonnectAIGateway or KonnectEventGateway parent, got %q",
+			entityName, scopeEntityKind,
+		)
+	case !callShape.Wrapped || callShape.OmitsEntityID:
 		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates requires an update request keyed by parent and entity ID", entityName)
 	case schema.GetOperationID == "" || len(schema.GetPathParams) != 2:
 		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates requires a GET operation keyed by parent and entity ID", entityName)
@@ -160,7 +184,13 @@ func resolveSkipUnchanged(entityName string, schema *parser.Schema, callShape *u
 	data.GetRespField = schema.GetSuccessResponseRef
 	data.UpdateRespField = schema.UpdateSuccessResponseRef
 	data.RespType = schema.UpdateSuccessResponseRef
+	data.SkipUnchangedParent = scopeEntityKind
 	return nil
+}
+
+func isSkipUnchangedParent(entityName string) bool {
+	_, ok := skipUnchangedParentEntities[entityName]
+	return ok
 }
 
 func qualifiedSDKTypeName(importPath, typeName string) string {
@@ -304,7 +334,11 @@ func (g *Generator) generateOpsUpdateFuncBody(
 		UpdateWrapped:                 callShape.Wrapped,
 	}
 	if opsConfig.SkipUnchangedUpdates {
-		if err := resolveSkipUnchanged(entityName, schema, callShape, data); err != nil {
+		var scopeEntityKind string
+		if rc := g.config.ReconcilerConfig[entityName]; rc != nil {
+			scopeEntityKind = rc.ConfigScopeEntityKind()
+		}
+		if err := resolveSkipUnchanged(entityName, scopeEntityKind, schema, callShape, data); err != nil {
 			return nil, err
 		}
 	}
@@ -476,14 +510,15 @@ func GenerateOpsUpdateDispatcher(infos []*OpsUpdateFileInfo) (*GeneratedFile, er
 	flat := make([]flatInfo, 0, len(infos))
 	for _, info := range infos {
 		flat = append(flat, flatInfo{
-			Entity:         info.Entity,
-			APIAlias:       info.APIAlias,
-			APIPackagePath: info.APIPackagePath,
-			SDKGetter:      info.SDKGetter,
-			NeedsClient:    info.NeedsClient,
-			SkipUpdate:     info.SkipUpdate,
-			SkipUnchanged:  info.SkipUnchanged,
-			ParentIDGetter: info.ParentIDGetter,
+			Entity:              info.Entity,
+			APIAlias:            info.APIAlias,
+			APIPackagePath:      info.APIPackagePath,
+			SDKGetter:           info.SDKGetter,
+			NeedsClient:         info.NeedsClient,
+			SkipUpdate:          info.SkipUpdate,
+			SkipUnchanged:       info.SkipUnchanged,
+			ParentIDGetter:      info.ParentIDGetter,
+			SkipUnchangedParent: info.SkipUnchangedParent,
 		})
 	}
 	return buildDispatcherFile("zz_generated_ops_update.go", opsUpdateDispatcherTemplate, "controller/konnect/ops", flat)

@@ -23,6 +23,21 @@ func skipUnchangedTestGenerator(parentEntityType string) *Generator {
 	})
 }
 
+func skipUnchangedEventGatewayTestGenerator() *Generator {
+	return NewGenerator(Config{
+		APIGroupPackagePath:  "github.com/kong/kong-operator/v2/api/configuration/v1alpha1",
+		APIGroupPackageAlias: "configurationv1alpha1",
+		ReconcilerConfig: map[string]*config.ReconcilerConfig{
+			"EventGatewayListener": {
+				IsRoot: new(false),
+				ParentEntityGVK: &config.EntityGVKConfig{
+					Kind: "KonnectEventGateway",
+				},
+			},
+		},
+	})
+}
+
 // skipUnchangedTestSchema returns the schema of an AI Gateway consumer:
 // PUT and GET /v1/ai-gateways/{gatewayId}/consumers/{consumerIdOrName}.
 func skipUnchangedTestSchema() *parser.Schema {
@@ -77,6 +92,93 @@ func TestGenerateOpsUpdate_SkipUnchanged(t *testing.T) {
 	assert.NotContains(t, file.Content, "_, err = sdk.UpdateAiGatewayConsumer(", "the unguarded call must not be emitted")
 }
 
+func TestGenerateOpsUpdate_SkipUnchangedEventGateway(t *testing.T) {
+	g := skipUnchangedEventGatewayTestGenerator()
+	schema := &parser.Schema{
+		OperationID:        "create-event-gateway-listener",
+		Tags:               []string{"Event Gateway Listeners"},
+		SuccessResponseRef: "EventGatewayListener",
+		Dependencies: []*parser.Dependency{
+			{ParamName: "gatewayId", EntityName: "Gateway"},
+		},
+		UpdateOperationID:        "update-event-gateway-listener",
+		UpdateTags:               []string{"Event Gateway Listeners"},
+		UpdatePathParams:         []string{"gatewayId", "eventGatewayListenerId"},
+		UpdateSuccessResponseRef: "EventGatewayListener",
+		GetOperationID:           "get-event-gateway-listener",
+		GetTags:                  []string{"Event Gateway Listeners"},
+		GetPathParams:            []string{"gatewayId", "eventGatewayListenerId"},
+		GetSuccessResponseRef:    "EventGatewayListener",
+	}
+	opsConfig := &config.EntityOpsConfig{
+		SkipUnchangedUpdates: true,
+		Ops: map[string]*config.OpConfig{
+			"create": {Path: "github.com/Kong/sdk-konnect-go/models/components.CreateEventGatewayListenerRequest"},
+			"update": {Path: "github.com/Kong/sdk-konnect-go/models/components.UpdateEventGatewayListenerRequest"},
+		},
+	}
+
+	file, info, err := g.generateOpsUpdate("EventGatewayListener", schema, opsConfig)
+	require.NoError(t, err)
+	require.NotNil(t, file)
+	require.NotNil(t, info)
+
+	assert.True(t, info.SkipUnchanged)
+	assert.Equal(t, "GetGatewayID", info.ParentIDGetter)
+	assert.Equal(t, "KonnectEventGateway", info.SkipUnchangedParent)
+
+	assert.Contains(t, file.Content, "g *syncGuard,")
+	assert.Contains(t, file.Content, "err = upsertUnlessInSync(ctx, g, id, payload,")
+	assert.Contains(t, file.Content, "resp, err := sdk.GetEventGatewayListener(ctx, parentID, id)")
+	assert.Contains(t, file.Content, "resp, err := sdk.UpdateEventGatewayListener(ctx, sdkkonnectops.UpdateEventGatewayListenerRequest{")
+	assert.NotContains(t, file.Content, "_, err = sdk.UpdateEventGatewayListener(", "the unguarded call must not be emitted")
+}
+
+func TestGenerateOpsUpdate_SkipUnchangedEventGatewayFullyWrapped(t *testing.T) {
+	g := skipUnchangedEventGatewayTestGenerator()
+	g.config.ReconcilerConfig["EventGatewayTLSTrustBundle"] = &config.ReconcilerConfig{
+		IsRoot: new(false),
+		ParentEntityGVK: &config.EntityGVKConfig{
+			Kind: "KonnectEventGateway",
+		},
+	}
+	schema := &parser.Schema{
+		OperationID:        "create-event-gateway-tls-trust-bundle",
+		Tags:               []string{"Event Gateway TLS Trust Bundles"},
+		SuccessResponseRef: "TLSTrustBundle",
+		Dependencies: []*parser.Dependency{
+			{ParamName: "gatewayId", EntityName: "Gateway"},
+		},
+		UpdateOperationID:        "update-event-gateway-tls-trust-bundle",
+		UpdateTags:               []string{"Event Gateway TLS Trust Bundles"},
+		UpdatePathParams:         []string{"gatewayId", "tlsTrustBundleId"},
+		UpdateSuccessResponseRef: "TLSTrustBundle",
+		GetOperationID:           "get-event-gateway-tls-trust-bundle",
+		GetTags:                  []string{"Event Gateway TLS Trust Bundles"},
+		GetPathParams:            []string{"gatewayId", "tlsTrustBundleId"},
+		GetSuccessResponseRef:    "TLSTrustBundle",
+	}
+	opsConfig := &config.EntityOpsConfig{
+		SkipUnchangedUpdates: true,
+		Ops: map[string]*config.OpConfig{
+			"create": {Path: "github.com/Kong/sdk-konnect-go/models/components.CreateTLSTrustBundleRequest"},
+			"update": {Path: "github.com/Kong/sdk-konnect-go/models/operations.UpdateEventGatewayTLSTrustBundleRequest"},
+		},
+	}
+
+	file, info, err := g.generateOpsUpdate("EventGatewayTLSTrustBundle", schema, opsConfig)
+	require.NoError(t, err)
+	require.NotNil(t, file)
+	require.NotNil(t, info)
+
+	assert.True(t, info.SkipUnchanged)
+	assert.Equal(t, "KonnectEventGateway", info.SkipUnchangedParent)
+	assert.Contains(t, file.Content, "req.GatewayID = parentID")
+	assert.Contains(t, file.Content, "req.TLSTrustBundleID = id")
+	assert.Contains(t, file.Content, "payload := *req")
+	assert.Contains(t, file.Content, "resp, err := sdk.UpdateEventGatewayTLSTrustBundle(ctx, *req)")
+}
+
 func TestGenerateOpsUpdate_WithoutSkipUnchanged(t *testing.T) {
 	g := skipUnchangedTestGenerator("KonnectAIGateway")
 	opsConfig := skipUnchangedTestOpsConfig()
@@ -100,8 +202,8 @@ func TestGenerateOpsUpdate_SkipUnchangedValidation(t *testing.T) {
 	}{
 		{
 			name:          "parent without an expected config version",
-			parent:        "KonnectEventGateway",
-			expectedError: "requires a single KonnectAIGateway parent",
+			parent:        "KonnectConfigStore",
+			expectedError: "requires a single KonnectAIGateway or KonnectEventGateway parent",
 		},
 		{
 			name:   "no GET operation",
@@ -149,19 +251,29 @@ func TestGenerateOpsUpdate_SkipUnchangedValidation(t *testing.T) {
 func TestGenerateOpsUpdateDispatcher_SkipUnchanged(t *testing.T) {
 	infos := []*OpsUpdateFileInfo{
 		{
-			Entity:         "AIGatewayConsumer",
-			APIAlias:       "aiconfigurationv1alpha1",
-			APIPackagePath: "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1",
-			SDKGetter:      "GetAIGatewayConsumersSDK",
-			NeedsClient:    true,
-			SkipUnchanged:  true,
-			ParentIDGetter: "GetGatewayID",
+			Entity:              "AIGatewayConsumer",
+			APIAlias:            "aiconfigurationv1alpha1",
+			APIPackagePath:      "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1",
+			SDKGetter:           "GetAIGatewayConsumersSDK",
+			NeedsClient:         true,
+			SkipUnchanged:       true,
+			ParentIDGetter:      "GetGatewayID",
+			SkipUnchangedParent: "KonnectAIGateway",
 		},
 		{
 			Entity:         "Portal",
 			APIAlias:       "konnectv1alpha1",
 			APIPackagePath: "github.com/kong/kong-operator/v2/api/konnect/v1alpha1",
 			SDKGetter:      "GetPortalsSDK",
+		},
+		{
+			Entity:              "EventGatewayListener",
+			APIAlias:            "configurationv1alpha1",
+			APIPackagePath:      "github.com/kong/kong-operator/v2/api/configuration/v1alpha1",
+			SDKGetter:           "GetEventGatewayListenersSDK",
+			SkipUnchanged:       true,
+			ParentIDGetter:      "GetGatewayID",
+			SkipUnchangedParent: "KonnectEventGateway",
 		},
 	}
 
@@ -173,5 +285,7 @@ func TestGenerateOpsUpdateDispatcher_SkipUnchanged(t *testing.T) {
 	assert.Contains(t, file.Content, "return updatePortal(ctx, sdk.GetPortalsSDK(), ent)")
 	assert.Contains(t, file.Content, "func generatedAIGatewaySyncScope(e any) (string, bool) {")
 	assert.Contains(t, file.Content, "return e.(*aiconfigurationv1alpha1.AIGatewayConsumer).GetGatewayID(), true")
+	assert.Contains(t, file.Content, "func generatedEventGatewaySyncScope(e any) (string, bool) {")
+	assert.Contains(t, file.Content, "return e.(*configurationv1alpha1.EventGatewayListener).GetGatewayID(), true")
 	assert.NotContains(t, file.Content, "e.(*konnectv1alpha1.Portal)", "only guarded entities have a sync scope")
 }
