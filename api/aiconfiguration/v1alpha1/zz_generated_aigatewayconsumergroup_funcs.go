@@ -4,6 +4,7 @@ package v1alpha1
 
 import (
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
+	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	konnectv1alpha2 "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -51,6 +52,23 @@ func (obj *AIGatewayConsumerGroup) SetKonnectID(id string) {
 // GetKonnectID returns the Konnect ID in the AIGatewayConsumerGroup status.
 func (obj *AIGatewayConsumerGroup) GetKonnectID() string {
 	return obj.Status.ID
+}
+
+// GetSyncStatus returns the internal Konnect synchronization state of the entity.
+func (obj *AIGatewayConsumerGroup) GetSyncStatus() *configurationv1alpha1.SyncStatus {
+	return obj.Status.Sync
+}
+
+// SetSyncStatus sets the internal Konnect synchronization state of the entity.
+func (obj *AIGatewayConsumerGroup) SetSyncStatus(s *configurationv1alpha1.SyncStatus) {
+	obj.Status.Sync = s
+}
+
+// IsKonnectSyncPayloadSecretBearing reports whether the payload sent to Konnect
+// for the entity can carry data read from a Kubernetes Secret. Its sync hashes
+// are keyed then, so status.sync cannot be used to guess secret values offline.
+func (obj *AIGatewayConsumerGroup) IsKonnectSyncPayloadSecretBearing() bool {
+	return false
 }
 
 // GetKonnectName returns the AIGatewayConsumerGroup's identifying name (the Konnect
