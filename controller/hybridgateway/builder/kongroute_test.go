@@ -303,10 +303,42 @@ func TestGenerateKongRoutePathFromHTTPRouteMatch(t *testing.T) {
 		},
 		false,
 	)
+	exactMetacharacterPaths := GenerateKongRoutePathFromHTTPRouteMatch(
+		&gatewayv1.HTTPPathMatch{
+			Type:  new(gatewayv1.PathMatchExact),
+			Value: new("/a.b+c(d)"),
+		},
+		false,
+	)
+	prefixMetacharacterPaths := GenerateKongRoutePathFromHTTPRouteMatch(
+		&gatewayv1.HTTPPathMatch{
+			Type:  new(gatewayv1.PathMatchPathPrefix),
+			Value: new("/a.b"),
+		},
+		false,
+	)
+	prefixMetacharacterCapturePaths := GenerateKongRoutePathFromHTTPRouteMatch(
+		&gatewayv1.HTTPPathMatch{
+			Type:  new(gatewayv1.PathMatchPathPrefix),
+			Value: new("/a.b"),
+		},
+		true,
+	)
+	regexPaths := GenerateKongRoutePathFromHTTPRouteMatch(
+		&gatewayv1.HTTPPathMatch{
+			Type:  new(gatewayv1.PathMatchRegularExpression),
+			Value: new("/a.b"),
+		},
+		false,
+	)
 
 	require.Equal(t, []string{"~/match$", "/match/"}, shortPrefixPaths)
 	require.Equal(t, []string{"~/match/prefix/one$", "/match/prefix/one/"}, longPrefixPaths)
 	require.Equal(t, []string{"~/match$"}, exactPaths)
+	require.Equal(t, []string{`~/a\.b\+c\(d\)$`}, exactMetacharacterPaths)
+	require.Equal(t, []string{`~/a\.b$`, "/a.b/"}, prefixMetacharacterPaths)
+	require.Equal(t, []string{`~/a\.b$`, `~/a\.b(/.*)`}, prefixMetacharacterCapturePaths)
+	require.Equal(t, []string{"~/a.b"}, regexPaths)
 }
 
 func TestKongRouteBuilder_WithKongService(t *testing.T) {

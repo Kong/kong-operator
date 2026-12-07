@@ -195,6 +195,11 @@
 
 ### Fixes
 
+- `HTTPRoute` and `Ingress` paths with the `Exact` or `PathPrefix` match type
+  now match literally when they contain regex metacharacters such as `.`, `(`,
+  `)`, `*`, `+` or `$`. Before, such a path could match other requests, or
+  produce an invalid regex that Kong rejects and that removes the object from
+  the configuration.
 - Konnect: changes made outside the operator to write-only secret fields of
   AI Gateway entities, such as a model provider auth header value or a
   certificate key, are now detected and reverted. Representation hashes now
