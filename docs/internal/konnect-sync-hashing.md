@@ -262,5 +262,5 @@ Two kinds do not change it:
 - `KonnectEventGateway` itself: its periodic update is not guarded yet.
 
 The sync state is tracked in memory only, like AI Gateway entities. After a restart or a leader change, each entity
-is sent once more, and each write increments `version`.
+is sent once more.
 

@@ -382,9 +382,9 @@ func (s aiGatewayVersionSource) expectedConfigVersion(ctx context.Context) (stri
 
 // eventGatewayVersionSource reads the config version of an Event Gateway.
 //
-// Event Gateways have no expected-config-version endpoint: the version field of
-// the gateway itself changes when its configuration changes. The tracker only
-// compares versions for equality, so the version format does not matter.
+// Event Gateways have no expected-config-version endpoint: the tracker reads
+// the version field of the gateway itself. The tracker only compares versions
+// for equality, so the version format does not matter.
 type eventGatewayVersionSource struct {
 	sdk       sdkkonnectgo.EventGatewaysSDK
 	gatewayID string

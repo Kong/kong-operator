@@ -1132,6 +1132,13 @@ var guardedRepresentationTypes = []any{
 	sdkkonnectcomp.AIGatewayPolicy{},
 	sdkkonnectcomp.AIGatewaySNI{},
 	sdkkonnectcomp.AIGatewayVault{},
+	// Event Gateway entities guarded through ops.skipUnchangedUpdates.
+	sdkkonnectcomp.BackendCluster{},
+	sdkkonnectcomp.EventGatewayDataPlaneCertificate{},
+	sdkkonnectcomp.EventGatewayListener{},
+	sdkkonnectcomp.SchemaRegistry{},
+	sdkkonnectcomp.TLSTrustBundle{},
+	sdkkonnectcomp.VirtualCluster{},
 }
 
 // TestRepresentationTypesHaveTopLevelTimestampsOnly checks that the volatile
