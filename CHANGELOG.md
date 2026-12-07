@@ -75,6 +75,17 @@
 
 ### Breaking changes
 
+- AI Gateway: the Redis cloud authentication secrets (AWS `secretAccessKey`,
+  Azure `clientSecret` and GCP `serviceAccountJSON`) now accept a
+  `SensitiveDataSource`, so they can be read from a Kubernetes Secret or stay
+  inline. This covers the `AIGatewayModel` vector database and session-affinity
+  Redis, the `AIGatewayModelProvider` and `AIGatewayMCPServer` token-vault
+  cache, and the `AIGatewayMCPServer` session Redis.
+  **On upgrade, these fields change from a string to an object. A manifest that
+  sets `secretAccessKey: x` must use `secretAccessKey: {type: inline, value: x}`.
+  Stored objects still decode, because a bare string reads as an inline value,
+  but any update must use the object shape.**
+  [#TBD](https://github.com/Kong/kong-operator/pull/TBD)
 - `AIGatewayModel` `spec.apiSpec.api.targets` and `spec.apiSpec.model.targets`
   hold at most 64 entries, which keeps the CRD's CEL validation within the
   Kubernetes cost budget. Split a model with more targets into several models

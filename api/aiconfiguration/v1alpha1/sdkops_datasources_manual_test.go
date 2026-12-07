@@ -191,3 +191,165 @@ func TestSDKOpsAPISpec_ResolvesSessionAffinityRedisPasswords(t *testing.T) {
 		})
 	}
 }
+
+// TestSDKOpsAPISpec_ResolvesRedisCloudAuthenticationSecrets pins that the Redis
+// cloud-authentication secrets (AWS secretAccessKey, Azure clientSecret, GCP
+// serviceAccountJSON) are resolved from their Secrets. The auth types are shared
+// by every Redis config, so the cases cover one owner of each config: session
+// affinity and vectordb (AIGatewayModel), and AIGatewayRedisCloudConfiguration
+// in the token-vault cache (AIGatewayModelProvider) and the MCP session store
+// (AIGatewayMCPServer).
+func TestSDKOpsAPISpec_ResolvesRedisCloudAuthenticationSecrets(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(&corev1.Secret{
+		Name: "redis-cloud-auth", Namespace: "default",
+		Data: map[string][]byte{
+			"aws-secret-access-key":    []byte("aws-secret"),
+			"azure-client-secret":      []byte("azure-secret"),
+			"gcp-service-account-json": []byte(`{"type":"service_account"}`),
+		},
+	}).Build()
+
+	t.Run("AIGatewayModel session affinity, aws", func(t *testing.T) {
+		obj := &AIGatewayModel{
+			Name: "model", Namespace: "default",
+			Spec: AIGatewayModelSpec{APISpec: AIGatewayModelAPISpec{
+				AIGatewayModelConfig: &AIGatewayModelConfig{
+					Type: AIGatewayModelConfigTypeAPI,
+					API: &AIGatewayModelAPI{Config: AIGatewayModelAPIConfig{
+						Balancer: &AIGatewayModelAPIConfigBalancer{
+							Algorithm: AIGatewayModelAPIConfigBalancerTypePriority,
+							Priority: &AIGatewayModelBalancerPriorityConfig{
+								SessionAffinity: AIGatewayModelBalancerSessionAffinity{
+									Storage: &AIGatewayModelBalancerSessionAffinityStorage{
+										Type: AIGatewayModelBalancerSessionAffinityStorageTypeRedis,
+										Redis: &AIGatewaySessionAffinityStorageRedis{
+											CloudAuthentication: &AIGatewaySessionAffinityStorageRedisCloudAuthentication{
+												Type: AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAWS,
+												AWS: &AIGatewayRedisAWSAuthentication{
+													AccessKeyID:     "AKIAEXAMPLE",
+													SecretAccessKey: redisPasswordRef("redis-cloud-auth", "aws-secret-access-key"),
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					}},
+				},
+			}},
+		}
+
+		resolved, err := obj.sdkOpsAPISpec(t.Context(), cl)
+		require.NoError(t, err)
+		got := resolved.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.CloudAuthentication.AWS
+		require.Equal(t, "aws-secret", got.SecretAccessKey.GetValue())
+		require.Equal(t, "AKIAEXAMPLE", got.AccessKeyID)
+		assert.Nil(t, obj.Spec.APISpec.API.Config.Balancer.Priority.SessionAffinity.Storage.Redis.CloudAuthentication.AWS.SecretAccessKey.Value,
+			"resolved Secret value leaked into the object")
+	})
+
+	t.Run("AIGatewayModel vectordb redis, azure", func(t *testing.T) {
+		obj := &AIGatewayModel{
+			Name: "model", Namespace: "default",
+			Spec: AIGatewayModelSpec{APISpec: AIGatewayModelAPISpec{
+				AIGatewayModelConfig: &AIGatewayModelConfig{
+					Type: AIGatewayModelConfigTypeModel,
+					Model: &AIGatewayModelModel{Config: AIGatewayModelModelConfig{
+						Balancer: &AIGatewayModelModelConfigBalancer{
+							Algorithm: AIGatewayModelModelConfigBalancerTypeSemantic,
+							Semantic: &AIGatewayModelBalancerSemanticConfig{
+								Vectordb: &AIGatewayModelBalancerSemanticConfigVectordb{
+									Type: AIGatewayModelBalancerSemanticConfigVectordbTypeRedis,
+									Redis: &AIGatewayModelVectorDBConfigRedis{
+										CloudAuthentication: &AIGatewayModelVectorDBConfigRedisCloudAuthentication{
+											Type: AIGatewayModelVectorDBConfigRedisCloudAuthenticationTypeAzure,
+											Azure: &AIGatewayRedisAzureAuthentication{
+												ClientID:     "client-id",
+												ClientSecret: redisPasswordRef("redis-cloud-auth", "azure-client-secret"),
+											},
+										},
+									},
+								},
+							},
+						},
+					}},
+				},
+			}},
+		}
+
+		resolved, err := obj.sdkOpsAPISpec(t.Context(), cl)
+		require.NoError(t, err)
+		got := resolved.Model.Config.Balancer.Semantic.Vectordb.Redis.CloudAuthentication.Azure
+		require.Equal(t, "azure-secret", got.ClientSecret.GetValue())
+		assert.Nil(t, obj.Spec.APISpec.Model.Config.Balancer.Semantic.Vectordb.Redis.CloudAuthentication.Azure.ClientSecret.Value,
+			"resolved Secret value leaked into the object")
+	})
+
+	t.Run("AIGatewayModelProvider token-vault cache, gcp", func(t *testing.T) {
+		obj := &AIGatewayModelProvider{
+			Name: "provider", Namespace: "default",
+			Spec: AIGatewayModelProviderSpec{APISpec: AIGatewayModelProviderAPISpec{
+				AIGatewayModelProviderConfig: &AIGatewayModelProviderConfig{
+					Type: AIGatewayModelProviderConfigTypeOpenai,
+					Openai: &AIGatewayModelProviderOpenai{
+						Name: "openai-provider",
+						TokenVault: AIGatewayTokenVault{Cache: AIGatewayTokenVaultCache{Redis: AIGatewayRedisCloudConfiguration{
+							CloudAuthentication: &AIGatewayRedisCloudConfigurationCloudAuthentication{
+								Type: AIGatewayRedisCloudConfigurationCloudAuthenticationTypeGCP,
+								GCP: &AIGatewayRedisGCPAuthentication{
+									ServiceAccountJSON: redisPasswordRef("redis-cloud-auth", "gcp-service-account-json"),
+								},
+							},
+						}}},
+					},
+				},
+			}},
+		}
+
+		resolved, err := obj.sdkOpsAPISpec(t.Context(), cl)
+		require.NoError(t, err)
+		require.JSONEq(t, `{"type":"service_account"}`,
+			resolved.Openai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.GetValue())
+		assert.Nil(t, obj.Spec.APISpec.Openai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value,
+			"resolved Secret value leaked into the object")
+	})
+
+	t.Run("AIGatewayMCPServer session redis, aws", func(t *testing.T) {
+		obj := &AIGatewayMCPServer{
+			Name: "mcp", Namespace: "default",
+			Spec: AIGatewayMCPServerSpec{APISpec: AIGatewayMCPServerAPISpec{
+				AIGatewayMCPServerConfig: &AIGatewayMCPServerConfig{
+					Type: AIGatewayMCPServerConfigTypePassthroughListener,
+					PassthroughListener: &AIGatewayMCPServerPassthroughListener{
+						Name: "mcp",
+						Config: AIGatewayMCPServerWithUpstreamConfig{
+							URL: "https://mcp.example.com",
+							Server: AIGatewayMCPServerWithUpstreamConfigServer{
+								Session: AIGatewayMCPServerWithUpstreamConfigServerSession{
+									Redis: AIGatewayRedisCloudConfiguration{
+										CloudAuthentication: &AIGatewayRedisCloudConfigurationCloudAuthentication{
+											Type: AIGatewayRedisCloudConfigurationCloudAuthenticationTypeAWS,
+											AWS: &AIGatewayRedisAWSAuthentication{
+												SecretAccessKey: redisPasswordRef("redis-cloud-auth", "aws-secret-access-key"),
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			}},
+		}
+
+		resolved, err := obj.sdkOpsAPISpec(t.Context(), cl)
+		require.NoError(t, err)
+		require.Equal(t, "aws-secret",
+			resolved.PassthroughListener.Config.Server.Session.Redis.CloudAuthentication.AWS.SecretAccessKey.GetValue())
+		assert.Nil(t, obj.Spec.APISpec.PassthroughListener.Config.Server.Session.Redis.CloudAuthentication.AWS.SecretAccessKey.Value,
+			"resolved Secret value leaked into the object")
+	})
+}

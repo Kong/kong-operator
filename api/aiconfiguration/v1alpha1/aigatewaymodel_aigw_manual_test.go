@@ -469,10 +469,11 @@ func TestAIGatewayModel_ToAIGWModel_ResolvesVectorDBPassword(t *testing.T) {
 	require.Equal(t, "pg-pass", vectordb["password"])
 }
 
-// TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisPasswords pins that
-// the session affinity Redis password and Sentinel password come from their
-// Secrets when they use the SensitiveDataSource secretRef shape.
-func TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisPasswords(t *testing.T) {
+// TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisCredentials pins that
+// the session affinity Redis password, Sentinel password and cloud-authentication
+// secret come from their Secrets when they use the SensitiveDataSource secretRef
+// shape.
+func TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisCredentials(t *testing.T) {
 	t.Parallel()
 
 	scheme := runtime.NewScheme()
@@ -499,6 +500,13 @@ func TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisPasswords(t *tes
 												Sentinel: AIGatewaySessionAffinityStorageRedisSentinel{
 													Password: redisPasswordRef("redis-credentials", "sentinel-password"),
 												},
+												CloudAuthentication: &AIGatewaySessionAffinityStorageRedisCloudAuthentication{
+													Type: AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAWS,
+													AWS: &AIGatewayRedisAWSAuthentication{
+														AccessKeyID:     "AKIAEXAMPLE",
+														SecretAccessKey: redisPasswordRef("redis-credentials", "aws-secret-access-key"),
+													},
+												},
 											},
 										},
 									},
@@ -514,8 +522,9 @@ func TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisPasswords(t *tes
 	objects := append(aigwFixtureReferences(), &corev1.Secret{
 		Name: "redis-credentials", Namespace: "default",
 		Data: map[string][]byte{
-			"password":          []byte("redis-pass"),
-			"sentinel-password": []byte("sentinel-pass"),
+			"password":              []byte("redis-pass"),
+			"sentinel-password":     []byte("sentinel-pass"),
+			"aws-secret-access-key": []byte("aws-secret"),
 		},
 	})
 	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
@@ -532,6 +541,11 @@ func TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisPasswords(t *tes
 	sentinel, ok := storage["sentinel"].(map[string]any)
 	require.True(t, ok, "storage.sentinel is not a map: %#v", storage)
 	require.Equal(t, "sentinel-pass", sentinel["password"])
+	cloudAuth, ok := storage["cloud_authentication"].(map[string]any)
+	require.True(t, ok, "storage.cloud_authentication is not a map: %#v", storage)
+	require.Equal(t, "aws", cloudAuth["type"])
+	require.Equal(t, "AKIAEXAMPLE", cloudAuth["access_key_id"])
+	require.Equal(t, "aws-secret", cloudAuth["secret_access_key"])
 }
 
 // TestAIGatewayModel_ToAIGWModel_SemanticBalancerProviderNamedLikeASibling pins the collision
