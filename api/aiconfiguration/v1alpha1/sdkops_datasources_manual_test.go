@@ -1,6 +1,8 @@
 package v1alpha1
 
 import (
+	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -352,4 +354,40 @@ func TestSDKOpsAPISpec_ResolvesRedisCloudAuthenticationSecrets(t *testing.T) {
 		assert.Nil(t, obj.Spec.APISpec.PassthroughListener.Config.Server.Session.Redis.CloudAuthentication.AWS.SecretAccessKey.Value,
 			"resolved Secret value leaked into the object")
 	})
+}
+
+// TestAIGatewayModel_BareStringCloudAuthenticationSecretKeepsPayload pins the
+// upgrade path for the Redis cloud-authentication secrets, which releases up to
+// v2.4.0 stored as plain strings: a stored bare string decodes as an inline
+// value and produces the same Konnect (and on-prem) payload as the object shape,
+// so upgrading does not change what is sent.
+func TestAIGatewayModel_BareStringCloudAuthenticationSecretKeepsPayload(t *testing.T) {
+	const specFmt = `{"type":"model","model":{"name":"m","config":{"balancer":{"algorithm":"semantic","semantic":{` +
+		`"vectordb":{"type":"redis","redis":{"host":"redis.example.com","cloudAuthentication":{"type":"aws","aws":{` +
+		`"accessKeyID":"AKIAEXAMPLE","secretAccessKey":%s}}}}}}}}}`
+
+	decode := func(t *testing.T, secretJSON string) *AIGatewayModelAPISpec {
+		t.Helper()
+		var spec AIGatewayModelAPISpec
+		require.NoError(t, json.Unmarshal([]byte(fmt.Sprintf(specFmt, secretJSON)), &spec))
+		return &spec
+	}
+
+	legacy := decode(t, `"old-secret"`)
+	current := decode(t, `{"type":"inline","value":"old-secret"}`)
+
+	got := legacy.Model.Config.Balancer.Semantic.Vectordb.Redis.CloudAuthentication.AWS.SecretAccessKey
+	require.Equal(t, SensitiveDataSourceTypeInline, got.Type)
+	require.Equal(t, "old-secret", got.GetValue())
+
+	legacyPayload, err := legacy.marshalSDKOpsPayload()
+	require.NoError(t, err)
+	currentPayload, err := current.marshalSDKOpsPayload()
+	require.NoError(t, err)
+	require.Equal(t, currentPayload, legacyPayload)
+
+	data, err := json.Marshal(legacyPayload)
+	require.NoError(t, err)
+	assert.Contains(t, string(data), `"old-secret"`)
+	assert.NotContains(t, string(data), `"inline"`, "the SensitiveDataSource wrapper leaked into the payload")
 }
