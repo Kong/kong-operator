@@ -18,6 +18,10 @@ updates:
         applies-to: version-updates # Applies the group rule to version updates
         patterns:
           - "github/codeql-action/*"
+     Kong/public-shared-actions:
+        applies-to: version-updates # Applies the group rule to version updates
+        patterns:
+          - "Kong/public-shared-actions/*"
 - package-ecosystem: docker
   directory: /
   schedule:
