@@ -2,6 +2,7 @@ package subtranslator
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -79,7 +80,8 @@ func pathMatcherFromHTTPPathMatch(pathMatch *gatewayapi.HTTPPathMatch, containRe
 				}
 				// If the path is not "/", i.e. it has a prefix, we capture the slash to make it possible to
 				// route "/prefix" to "/replacement" and "/prefix/" to "/replacement/" correctly.
-				return atc.NewPredicateHTTPPath(atc.OpRegexMatch, fmt.Sprintf("^%s(/.*)", path))
+				// Escape the literal path, but keep the capture group intact.
+				return atc.NewPredicateHTTPPath(atc.OpRegexMatch, fmt.Sprintf("^%s(/.*)", regexp.QuoteMeta(path)))
 			}()
 			return atc.Or(exactPrefixPredicate, subpathsPredicate)
 		}
