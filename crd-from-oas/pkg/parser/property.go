@@ -267,6 +267,21 @@ func ParseProperty(name string, schemaRef *openapi3.SchemaRef, depth int, visite
 			variantProp := ParseProperty(variantName, oneOfRef, depth+1, visited)
 			prop.OneOf = append(prop.OneOf, variantProp)
 		}
+		// A oneOf with exactly one $ref arm and no discriminator is
+		// semantically a plain $ref to that arm: the JSON shape is the member
+		// object itself (the Konnect SDK models it the same way, as an inline
+		// union). Collapse it so the property generates as the referenced
+		// type instead of a single-variant tagged union that would inject a
+		// `type` discriminator the API does not accept.
+		if len(prop.OneOf) == 1 && prop.OneOf[0].RefName != "" && unionSource.Discriminator == nil {
+			variant := prop.OneOf[0]
+			if variant.Description == "" {
+				variant.Description = prop.Description
+			}
+			variant.Name = prop.Name
+			*prop = *variant
+			return prop
+		}
 	}
 
 	// Handle anyOf (union types without discriminator).

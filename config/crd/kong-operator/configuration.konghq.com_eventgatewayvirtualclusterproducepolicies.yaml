@@ -1035,12 +1035,30 @@ spec:
                                     required:
                                     - schema
                                     type: object
+                                  protobuf:
+                                    description: Protobuf configuration.
+                                    properties:
+                                      messageName:
+                                        description: Fully-qualified protobuf message
+                                          name.
+                                        minLength: 1
+                                        type: string
+                                      schema:
+                                        description: A schema that applies according
+                                          to `schema_type`.
+                                        minLength: 1
+                                        type: string
+                                    required:
+                                    - messageName
+                                    - schema
+                                    type: object
                                   schemaType:
                                     description: SchemaType designates the type of
                                       configuration.
                                     enum:
                                     - avro
                                     - json
+                                    - protobuf
                                     minLength: 1
                                     type: string
                                 required:
@@ -1055,6 +1073,10 @@ spec:
                                     and only then
                                   rule: 'self.schemaType == ''json'' ? has(self.json)
                                     : !has(self.json)'
+                                - message: protobuf must be set when schemaType is
+                                    protobuf, and only then
+                                  rule: 'self.schemaType == ''protobuf'' ? has(self.protobuf)
+                                    : !has(self.protobuf)'
                               keyValidationAction:
                                 description: |-
                                   Defines a behavior when record key is not valid.
@@ -1112,12 +1134,30 @@ spec:
                                     required:
                                     - schema
                                     type: object
+                                  protobuf:
+                                    description: Protobuf configuration.
+                                    properties:
+                                      messageName:
+                                        description: Fully-qualified protobuf message
+                                          name.
+                                        minLength: 1
+                                        type: string
+                                      schema:
+                                        description: A schema that applies according
+                                          to `schema_type`.
+                                        minLength: 1
+                                        type: string
+                                    required:
+                                    - messageName
+                                    - schema
+                                    type: object
                                   schemaType:
                                     description: SchemaType designates the type of
                                       configuration.
                                     enum:
                                     - avro
                                     - json
+                                    - protobuf
                                     minLength: 1
                                     type: string
                                 required:
@@ -1132,6 +1172,10 @@ spec:
                                     and only then
                                   rule: 'self.schemaType == ''json'' ? has(self.json)
                                     : !has(self.json)'
+                                - message: protobuf must be set when schemaType is
+                                    protobuf, and only then
+                                  rule: 'self.schemaType == ''protobuf'' ? has(self.protobuf)
+                                    : !has(self.protobuf)'
                               valueValidationAction:
                                 description: |-
                                   Defines a behavior when record value is not valid.
@@ -1285,8 +1329,7 @@ spec:
                         description: The configuration of the policy.
                         properties:
                           avro:
-                            description: EventGatewayParsedRecordTranscodeProduceConfigAvro
-                              configuration.
+                            description: Avro configuration.
                             properties:
                               failureMode:
                                 description: |-
@@ -1465,8 +1508,214 @@ spec:
                             description: OutputFormat designates the type of configuration.
                             enum:
                             - avro
+                            - protobuf
                             minLength: 1
                             type: string
+                          protobuf:
+                            description: Protobuf configuration.
+                            properties:
+                              failureMode:
+                                description: |-
+                                  Describes how to handle a failure in a policy applied to produced records.
+                                  * `reject` - rejects the record batch.
+                                  * `passthrough` - passes the record silently to the backend cluster even
+                                  though policy execution failed.
+                                  * `mark` - passes the record to the backend cluster but marks it with a
+                                  `kong/policy-failure-<id>` header whose value is the reason for the policy
+                                  failure (truncated to 512 characters).
+                                  The header is stored with the record in the backend cluster, so every
+                                  consumer of the topic sees it, including systems that never pass through the
+                                  Event Gateway.
+                                  The failure reason can contain runtime-specific configuration details, such
+                                  as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error
+                                  text, JWT issuer and audience data, or expression snippets, and a producer
+                                  with access to the topic can trigger policy failures on purpose to expose
+                                  it.
+                                  If you don't want to share this information, remove the header with a Modify
+                                  Headers produce policy, or use a different failure mode.
+
+                                  **Requires a minimum runtime version of `1.2`**.
+                                enum:
+                                - reject
+                                - passthrough
+                                - mark
+                                maxLength: 253
+                                minLength: 1
+                                type: string
+                              onUnknownField:
+                                description: |-
+                                  Describes how to handle JSON fields that are not defined in the target
+                                  schema.
+                                  * `fail` - the transcoding fails.
+                                  The policy `failure_mode` determines how the failure is handled.
+                                  * `drop` - the unknown fields are removed from the transcoded value.
+
+                                  **Requires a minimum runtime version of `1.3`**.
+                                enum:
+                                - fail
+                                - drop
+                                maxLength: 253
+                                type: string
+                              schemaSource:
+                                description: |-
+                                  Determines how to look up the Protobuf schema to use for the transcoded
+                                  output data.
+                                  A schema source is required for Protobuf output.
+
+                                  **Requires a minimum runtime version of `1.4`**.
+                                properties:
+                                  inline:
+                                    description: Inlin configuration.
+                                    properties:
+                                      inline:
+                                        description: The raw schema text to use for
+                                          the transcoded output data.
+                                        minLength: 1
+                                        type: string
+                                      messageName:
+                                        description: Fully-qualified protobuf message
+                                          name.
+                                        minLength: 1
+                                        type: string
+                                    required:
+                                    - inline
+                                    - messageName
+                                    type: object
+                                  reference:
+                                    description: Referenc configuration.
+                                    properties:
+                                      messageName:
+                                        description: Fully-qualified protobuf message
+                                          name.
+                                        minLength: 1
+                                        type: string
+                                      schemaRefDestination:
+                                        description: |-
+                                          Defines how to record the schema id for the transcoded output data. See the
+                                          [Confluent
+                                          docs](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#wire-format)
+                                          for more about the wire format.
+                                        properties:
+                                          confluentFormat:
+                                            description: ConfluentFormat configuration.
+                                            type: object
+                                          none:
+                                            description: None configuration.
+                                            type: object
+                                          recordHeader:
+                                            description: RecordHeader configuration.
+                                            properties:
+                                              name:
+                                                description: |-
+                                                  The name is compatible with Confluent's serializer by default but can be
+                                                  changed.
+                                                minLength: 1
+                                                type: string
+                                            type: object
+                                          type:
+                                            description: Type designates the type
+                                              of configuration.
+                                            enum:
+                                            - confluentFormat
+                                            - none
+                                            - recordHeader
+                                            minLength: 1
+                                            type: string
+                                        required:
+                                        - type
+                                        type: object
+                                        x-kubernetes-validations:
+                                        - message: confluentFormat must be set only
+                                            when type is confluentFormat
+                                          rule: '!has(self.confluentFormat) || self.type
+                                            == ''confluentFormat'''
+                                        - message: none must be set only when type
+                                            is none
+                                          rule: '!has(self.none) || self.type == ''none'''
+                                        - message: recordHeader must be set only when
+                                            type is recordHeader
+                                          rule: '!has(self.recordHeader) || self.type
+                                            == ''recordHeader'''
+                                      schemaRegistry:
+                                        description: A reference to a schema Registry.
+                                        properties:
+                                          id:
+                                            description: ID configuration.
+                                            type: object
+                                          name:
+                                            description: Name configuration.
+                                            properties:
+                                              name:
+                                                description: The unique name of the
+                                                  schema registry.
+                                                maxLength: 255
+                                                minLength: 1
+                                                type: string
+                                            required:
+                                            - name
+                                            type: object
+                                          type:
+                                            description: Type designates the type
+                                              of configuration.
+                                            enum:
+                                            - id
+                                            - name
+                                            minLength: 1
+                                            type: string
+                                        required:
+                                        - type
+                                        type: object
+                                        x-kubernetes-validations:
+                                        - message: id must be set when type is id,
+                                            and only then
+                                          rule: 'self.type == ''id'' ? has(self.id)
+                                            : !has(self.id)'
+                                        - message: name must be set when type is name,
+                                            and only then
+                                          rule: 'self.type == ''name'' ? has(self.name)
+                                            : !has(self.name)'
+                                      subject:
+                                        description: |-
+                                          An expression that computes the schema registry subject of the output data's
+                                          schema.
+                                        minLength: 1
+                                        type: string
+                                      version:
+                                        description: |-
+                                          An expression that computes the schema registry version of the output data's
+                                          schema.
+                                        minLength: 1
+                                        type: string
+                                    required:
+                                    - messageName
+                                    - schemaRefDestination
+                                    - schemaRegistry
+                                    - subject
+                                    - version
+                                    type: object
+                                  type:
+                                    description: Type designates the type of configuration.
+                                    enum:
+                                    - inline
+                                    - reference
+                                    minLength: 1
+                                    type: string
+                                required:
+                                - type
+                                type: object
+                                x-kubernetes-validations:
+                                - message: inline must be set when type is inline,
+                                    and only then
+                                  rule: 'self.type == ''inline'' ? has(self.inline)
+                                    : !has(self.inline)'
+                                - message: reference must be set when type is reference,
+                                    and only then
+                                  rule: 'self.type == ''reference'' ? has(self.reference)
+                                    : !has(self.reference)'
+                            required:
+                            - failureMode
+                            - schemaSource
+                            type: object
                         required:
                         - outputFormat
                         type: object
@@ -1475,6 +1724,10 @@ spec:
                             only then
                           rule: 'self.outputFormat == ''avro'' ? has(self.avro) :
                             !has(self.avro)'
+                        - message: protobuf must be set when outputFormat is protobuf,
+                            and only then
+                          rule: 'self.outputFormat == ''protobuf'' ? has(self.protobuf)
+                            : !has(self.protobuf)'
                       description:
                         description: A human-readable description of the policy.
                         maxLength: 512

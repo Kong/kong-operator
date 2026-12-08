@@ -769,27 +769,27 @@ func RefsAtEventGatewayVirtualClusterProducePolicyTranscodeConfigAvroSchemaSourc
 	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config == nil {
 		return nil
 	}
-	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro == nil {
+	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro == nil {
 		return nil
 	}
-	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro.SchemaSource == nil {
+	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro.SchemaSource == nil {
 		return nil
 	}
-	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro.SchemaSource.Referenc == nil {
+	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro.SchemaSource.Referenc == nil {
 		return nil
 	}
 	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.Type != EventGatewayVirtualClusterProducePolicyConfigTypeParsedRecordTranscodeProducePolicyCreate {
 		return nil
 	}
-	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.OutputFormat != EventGatewayParsedRecordTranscodeProducePolicyCreateConfigTypeEventGatewayParsedRecordTranscodeProduceConfigAvro {
+	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.OutputFormat != EventGatewayParsedRecordTranscodeProducePolicyCreateConfigTypeAvro {
 		return nil
 	}
-	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro.SchemaSource.Type != EventGatewayParsedRecordTranscodeProduceConfigAvroSchemaSourceTypeReferenc {
+	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro.SchemaSource.Type != EventGatewayParsedRecordTranscodeProduceConfigAvroSchemaSourceTypeReferenc {
 		return nil
 	}
 	// The field is required: an unset name is returned, for the resolver to
 	// report it rather than leave the reference in the payload.
-	return []EventGatewaySchemaRegistryRef{obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro.SchemaSource.Referenc.SchemaRegistry}
+	return []EventGatewaySchemaRegistryRef{obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro.SchemaSource.Referenc.SchemaRegistry}
 }
 
 // resolveEventGatewayVirtualClusterProducePolicyTranscodeConfigAvroSchemaSourceReferenceSchemaRegistry resolves the CR references in spec.apiSpec.transcode.config.avro.schemaSource.reference.schemaRegistry
@@ -1177,7 +1177,7 @@ func (obj *EventGatewayVirtualClusterProducePolicy) ToCreateEventGatewayVirtualC
 	// preserving sibling keys of its ancestors. A nil
 	// CRD ancestor pointer means that part of the config wasn't set, so the
 	// payload is left untouched.
-	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro.SchemaSource != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro.SchemaSource.Referenc != nil {
+	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro.SchemaSource != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro.SchemaSource.Referenc != nil {
 		transcode, _ := payload["transcode"].(map[string]any)
 		if transcode != nil {
 			config4, _ := transcode["config"].(map[string]any)
@@ -1335,7 +1335,7 @@ func (obj *EventGatewayVirtualClusterProducePolicy) ToUpdateEventGatewayVirtualC
 	// preserving sibling keys of its ancestors. A nil
 	// CRD ancestor pointer means that part of the config wasn't set, so the
 	// payload is left untouched.
-	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro.SchemaSource != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro.SchemaSource.Referenc != nil {
+	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro.SchemaSource != nil && obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate.Config.Avro.SchemaSource.Referenc != nil {
 		transcode, _ := payload["transcode"].(map[string]any)
 		if transcode != nil {
 			config4, _ := transcode["config"].(map[string]any)

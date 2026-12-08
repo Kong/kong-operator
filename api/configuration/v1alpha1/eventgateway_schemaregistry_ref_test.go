@@ -69,8 +69,8 @@ func TestRequiredReferenceWithoutNameFails(t *testing.T) {
 				Type: EventGatewayVirtualClusterProducePolicyConfigTypeParsedRecordTranscodeProducePolicyCreate,
 				ParsedRecordTranscodeProducePolicyCreate: &EventGatewayParsedRecordTranscodeProducePolicyCreate{
 					Config: &EventGatewayParsedRecordTranscodeProducePolicyCreateConfig{
-						OutputFormat: EventGatewayParsedRecordTranscodeProducePolicyCreateConfigTypeEventGatewayParsedRecordTranscodeProduceConfigAvro,
-						EventGatewayParsedRecordTranscodeProduceConfigAvro: &EventGatewayParsedRecordTranscodeProduceConfigAvro{
+						OutputFormat: EventGatewayParsedRecordTranscodeProducePolicyCreateConfigTypeAvro,
+						Avro: &EventGatewayParsedRecordTranscodeProduceConfigAvro{
 							SchemaSource: &EventGatewayParsedRecordTranscodeProduceConfigAvroSchemaSource{
 								Type: EventGatewayParsedRecordTranscodeProduceConfigAvroSchemaSourceTypeReferenc,
 								Referenc: &EventGatewayParsedRecordTranscodeSchemaSourceReference{

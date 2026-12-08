@@ -1126,6 +1126,7 @@ _Appears in:_
 - [EventGatewayParsedRecordMaskFieldsConsumeConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordmaskfieldsconsumeconfig)
 - [EventGatewayParsedRecordTranscodeConsumeConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigavro)
 - [EventGatewayParsedRecordTranscodeConsumeConfigJSON](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigjson)
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)
 
 #### ConsumeKeyValidationAction
 
@@ -1755,6 +1756,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigkeytype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -1779,6 +1781,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue
 
@@ -1793,6 +1796,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigvaluetype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -1817,6 +1821,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayConsumeSchemaValidationPolicyJSONConfig
 
@@ -3458,6 +3463,66 @@ Allowed values:
 | `inline` |  |
 | `reference` |  |
 
+#### EventGatewayParsedRecordTranscodeConsumeConfigProtobuf
+
+
+EventGatewayParsedRecordTranscodeConsumeConfigProtobuf The configuration of
+the transcode parsed record policy when converting consumed records to
+Protobuf.
+Protobuf requires a schema to serialize the record value, so `schema_source`
+must be set.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `failureMode` _[ConsumeFailureMode](#configuration-konghq-com-v1alpha1-types-consumefailuremode)_ | Describes how to handle a failure in a policy applied to consumed records. * `error` - the batch is not delivered to the client. Use sparingly: erroring on a batch causes clients to get stuck on the problematic offset and requires manual intervention to skip it. A single record that always fails the policy, for example one written by a producer with access to the topic, pins every consumer group on that offset. The error the client receives contains the policy failure reason, which can include runtime-specific configuration details. * `skip` - the record is not delivered to the client. * `passthrough` - passes the record to the client even though policy execution failed. * `mark` - passes the record to the client but marks it with a `kong/policy-failure-<id>` header whose value is the reason for the policy failure (truncated to 512 characters). The failure reason can contain runtime-specific configuration details, such as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error text, JWT issuer and audience data, or expression snippets. If you don't want to share this information with clients, remove the header with a Modify Headers consume policy.<br /><br />**Requires a minimum runtime version of `1.2`**. |
+| `onUnknownField` _[TranscodeOnUnknownField](#configuration-konghq-com-v1alpha1-types-transcodeonunknownfield)_ | Describes how to handle JSON fields that are not defined in the target schema. * `fail` - the transcoding fails. The policy `failure_mode` determines how the failure is handled. * `drop` - the unknown fields are removed from the transcoded value.<br /><br />**Requires a minimum runtime version of `1.3`**. |
+| `schemaSource` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)_ | Determines how to look up the Protobuf schema to use for the transcoded output data. A schema source is required for Protobuf output.<br /><br />**Requires a minimum runtime version of `1.4`**. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfig)
+- [EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumepolicycreateconfig)
+
+#### EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource
+
+
+EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource represents a union type for schema_source.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasourcetype)_ | Type designates the type of configuration. |
+| `inline` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourceinline)_ | Inlin configuration. |
+| `reference` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)_ | Referenc configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)
+
+#### EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType represents the type of schema_source.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `inline` |  |
+| `reference` |  |
+
 #### EventGatewayParsedRecordTranscodeConsumeConfigType
 
 _Underlying type:_ `string`
@@ -3477,6 +3542,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayParsedRecordTranscodeConsumePolicyCreate
 
@@ -3514,6 +3580,7 @@ Only one of the fields should be set based on the OutputFormat.
 | `outputFormat` _[EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumepolicycreateconfigtype)_ | OutputFormat designates the type of configuration. |
 | `avro` _[EventGatewayParsedRecordTranscodeConsumeConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigavro)_ | Avro configuration. |
 | `json` _[EventGatewayParsedRecordTranscodeConsumeConfigJSON](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigjson)_ | JSON configuration. |
+| `protobuf` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -3538,6 +3605,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 
 
@@ -3600,6 +3668,66 @@ Allowed values:
 | `inline` |  |
 | `reference` |  |
 
+#### EventGatewayParsedRecordTranscodeProduceConfigProtobuf
+
+
+EventGatewayParsedRecordTranscodeProduceConfigProtobuf The configuration of
+the transcode parsed record policy when converting produced records to
+Protobuf.
+Protobuf requires a schema to serialize the record value, so `schema_source`
+must be set.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `failureMode` _[ProduceFailureMode](#configuration-konghq-com-v1alpha1-types-producefailuremode)_ | Describes how to handle a failure in a policy applied to produced records. * `reject` - rejects the record batch. * `passthrough` - passes the record silently to the backend cluster even though policy execution failed. * `mark` - passes the record to the backend cluster but marks it with a `kong/policy-failure-<id>` header whose value is the reason for the policy failure (truncated to 512 characters). The header is stored with the record in the backend cluster, so every consumer of the topic sees it, including systems that never pass through the Event Gateway. The failure reason can contain runtime-specific configuration details, such as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error text, JWT issuer and audience data, or expression snippets, and a producer with access to the topic can trigger policy failures on purpose to expose it. If you don't want to share this information, remove the header with a Modify Headers produce policy, or use a different failure mode.<br /><br />**Requires a minimum runtime version of `1.2`**. |
+| `onUnknownField` _[TranscodeOnUnknownField](#configuration-konghq-com-v1alpha1-types-transcodeonunknownfield)_ | Describes how to handle JSON fields that are not defined in the target schema. * `fail` - the transcoding fails. The policy `failure_mode` determines how the failure is handled. * `drop` - the unknown fields are removed from the transcoded value.<br /><br />**Requires a minimum runtime version of `1.3`**. |
+| `schemaSource` _[EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)_ | Determines how to look up the Protobuf schema to use for the transcoded output data. A schema source is required for Protobuf output.<br /><br />**Requires a minimum runtime version of `1.4`**. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProduceConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfig)
+- [EventGatewayParsedRecordTranscodeProducePolicyCreateConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproducepolicycreateconfig)
+
+#### EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource
+
+
+EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource represents a union type for schema_source.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasourcetype)_ | Type designates the type of configuration. |
+| `inline` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourceinline)_ | Inlin configuration. |
+| `reference` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)_ | Referenc configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)
+
+#### EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType represents the type of schema_source.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `inline` |  |
+| `reference` |  |
+
 #### EventGatewayParsedRecordTranscodeProduceConfigType
 
 _Underlying type:_ `string`
@@ -3618,6 +3746,7 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `avro` |  |
+| `protobuf` |  |
 
 #### EventGatewayParsedRecordTranscodeProducePolicyCreate
 
@@ -3653,7 +3782,8 @@ Only one of the fields should be set based on the OutputFormat.
 | Field | Description |
 | --- | --- |
 | `outputFormat` _[EventGatewayParsedRecordTranscodeProducePolicyCreateConfigType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproducepolicycreateconfigtype)_ | OutputFormat designates the type of configuration. |
-| `avro` _[EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)_ | EventGatewayParsedRecordTranscodeProduceConfigAvro configuration. |
+| `avro` _[EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)_ | Avro configuration. |
+| `protobuf` _[EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -3677,6 +3807,149 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `avro` |  |
+| `protobuf` |  |
+
+
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline A Protobuf schema
+embedded directly in the policy configuration.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `inline` _string_ | The raw schema text to use for the transcoded output data. |
+| `messageName` _string_ | Fully-qualified protobuf message name. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference Looks up an
+existing Protobuf schema in a schema registry using a computed subject and
+version.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `messageName` _string_ | Fully-qualified protobuf message name. |
+| `schemaRefDestination` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)_ | Defines how to record the schema id for the transcoded output data. See the [Confluent docs](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#wire-format) for more about the wire format. |
+| `schemaRegistry` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)_ | A reference to a schema Registry. |
+| `subject` _string_ | An expression that computes the schema registry subject of the output data's schema. |
+| `version` _string_ | An expression that computes the schema registry version of the output data's schema. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination represents a union type for schema_ref_destination.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestinationtype)_ | Type designates the type of configuration. |
+| `confluentFormat` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationConfluentFormat](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationconfluentformat)_ | ConfluentFormat configuration. |
+| `none` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationNone](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationnone)_ | None configuration. |
+| `recordHeader` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationRecordHeader](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationrecordheader)_ | RecordHeader configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType represents the type of schema_ref_destination.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `confluentFormat` |  |
+| `none` |  |
+| `recordHeader` |  |
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry represents a union type for schema_registry.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistrytype)_ | Type designates the type of configuration. |
+| `id` _[SchemaRegistryReferenceByID](#configuration-konghq-com-v1alpha1-types-schemaregistryreferencebyid)_ | ID configuration. |
+| `name` _[SchemaRegistryReferenceByName](#configuration-konghq-com-v1alpha1-types-schemaregistryreferencebyname)_ | Name configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType represents the type of schema_registry.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `id` |  |
+| `name` |  |
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceType represents the type of EventGatewayParsedRecordTranscodeProtobufSchemaSource.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `inline` |  |
+| `reference` |  |
 
 
 
@@ -3691,6 +3964,7 @@ the structured data bytes with a reference to the schema.
 
 _Appears in:_
 
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -3705,6 +3979,7 @@ schema anywhere.
 
 _Appears in:_
 
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -3722,6 +3997,7 @@ schema reference in a record header.
 
 _Appears in:_
 
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -3980,6 +4256,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigkeytype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -4004,6 +4281,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue
 
@@ -4018,6 +4296,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigvaluetype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -4042,6 +4321,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayProduceSchemaValidationPolicyJSONConfig
 
@@ -6836,6 +7116,7 @@ _Appears in:_
 - [EventGatewayParsedRecordEncryptFieldsConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordencryptfieldsconfig)
 - [EventGatewayParsedRecordMaskFieldsProduceConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordmaskfieldsproduceconfig)
 - [EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)
 - [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfig)
 - [EventGatewayProduceSchemaValidationPolicyJSONConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyjsonconfig)
 - [EventGatewayProduceSchemaValidationPolicySchemaRegistryConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyschemaregistryconfig)
@@ -6981,7 +7262,7 @@ Registry](https://github.com/confluentinc/schema-registry)
 | --- | --- |
 | `authentication` _[SchemaRegistryConfluentConfigAuthentication](#configuration-konghq-com-v1alpha1-types-schemaregistryconfluentconfigauthentication)_ | The authentication configuration for the schema registry. The Event Gateway only requires read-only access to the schema registry to fetch schemas for validation, so we recommend using credentials with read-only scope. |
 | `endpoint` _string_ | The endpoint of the Confluent schema registry. |
-| `schemaType` _string_ | The format of the message.<br /><br />**`any` requires a minimum runtime version of `1.3`**. |
+| `schemaType` _string_ | The format of the message.<br /><br />**`any` requires a minimum runtime version of `1.3`**.<br /><br />**`protobuf` requires a minimum runtime version of `1.4`**. |
 | `timeoutSeconds` _int_ | Total time in seconds from establishing connection to receive a response from schema registry. |
 
 _Appears in:_
@@ -7026,6 +7307,35 @@ Allowed values:
 
 
 
+#### SchemaRegistryReferenceByID
+
+
+SchemaRegistryReferenceByID is a type alias.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
+
+#### SchemaRegistryReferenceByName
+
+
+SchemaRegistryReferenceByName Reference a schema registry by its unique name.
+
+
+
+| Field | Description |
+| --- | --- |
+| `name` _string_ | The unique name of the schema registry. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
+
+
+
 #### SchemaValidationInlineSchemaConfigAvro
 
 
@@ -7066,6 +7376,27 @@ _Appears in:_
 - [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigvalue)
 - [SchemaValidationInlineSchemaConfig](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfig)
 
+#### SchemaValidationInlineSchemaConfigProtobuf
+
+
+SchemaValidationInlineSchemaConfigProtobuf The configuration of an inline
+schema when using Protobuf.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `messageName` _string_ | Fully-qualified protobuf message name. |
+| `schema` _string_ | A schema that applies according to `schema_type`. |
+
+_Appears in:_
+
+- [EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigkey)
+- [EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigvalue)
+- [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigkey)
+- [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigvalue)
+- [SchemaValidationInlineSchemaConfig](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfig)
+
 #### SchemaValidationInlineSchemaConfigType
 
 _Underlying type:_ `string`
@@ -7085,6 +7416,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 
 
@@ -7317,7 +7649,9 @@ _Appears in:_
 
 - [EventGatewayParsedRecordTranscodeConsumeConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigavro)
 - [EventGatewayParsedRecordTranscodeConsumeConfigJSON](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigjson)
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)
 - [EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)
 
 #### VirtualClusterACLMode
 
