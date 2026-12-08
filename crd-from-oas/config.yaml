@@ -145,6 +145,66 @@ apiGroupVersions:
             type: Secret
           - path: spec.apiSpec.model.config.balancer.semantic.vectordb.redis.sentinel.password
             type: Secret
+          # Session-affinity Redis storage credentials. Every balancer algorithm
+          # but consistent-hashing has a sessionAffinity, under both union
+          # variants, so each branch needs its own entry for the secretRef to be
+          # resolved.
+          - path: spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
           - path: spec.apiSpec.api.config.proxy.auth.password
             type: Secret
           - path: spec.apiSpec.model.config.proxy.auth.password

@@ -369,11 +369,82 @@ func TestAIGatewayModel(t *testing.T) {
 				Name:                 "an unknown purpose is invalid",
 				TestObject:           withDatastores(aiconfigurationv1alpha1.AIGatewayModelDatastoreNamespacedRef{Name: "redis", Purpose: "not-a-purpose"}),
 				ExpectedErrorMessage: new(`spec.apiSpec.model.datastores[0].purpose: Unsupported value: "not-a-purpose"`),
-				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
-					ref := obj.Spec.APISpec.Model.Datastores[0]
-					assert.Equal(t, "AIGatewayDatastore", ref.Kind)
-					assert.Empty(t, ref.Purpose)
+			},
+		}.RunWithConfig(t, cfg, scheme)
+	})
+
+	t.Run("apiSpec.config.balancer sessionAffinity redis storage", func(t *testing.T) {
+		withRedisStorage := func(redis aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis) *aiconfigurationv1alpha1.AIGatewayModel {
+			obj := validAIGatewayModel(ns.Name)
+			obj.Spec.APISpec.Model.Config.Balancer = &aiconfigurationv1alpha1.AIGatewayModelModelConfigBalancer{
+				Algorithm: aiconfigurationv1alpha1.AIGatewayModelModelConfigBalancerTypeRoundRobin,
+				RoundRobin: &aiconfigurationv1alpha1.AIGatewayModelBalancerRoundRobinConfig{
+					SessionAffinity: aiconfigurationv1alpha1.AIGatewayModelBalancerSessionAffinity{
+						Storage: &aiconfigurationv1alpha1.AIGatewayModelBalancerSessionAffinityStorage{
+							Type:  aiconfigurationv1alpha1.AIGatewayModelBalancerSessionAffinityStorageTypeRedis,
+							Redis: &redis,
+						},
+					},
 				},
+			}
+			return obj
+		}
+		redisOf := func(obj *aiconfigurationv1alpha1.AIGatewayModel) *aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis {
+			return obj.Spec.APISpec.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis
+		}
+
+		common.TestCasesGroup[*aiconfigurationv1alpha1.AIGatewayModel]{
+			{
+				Name: "inline passwords are valid",
+				TestObject: withRedisStorage(aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis{
+					Host: "redis.example.com",
+					Password: aiconfigurationv1alpha1.SensitiveDataSource{
+						Type:  aiconfigurationv1alpha1.SensitiveDataSourceTypeInline,
+						Value: new("redis-password"),
+					},
+					Sentinel: aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedisSentinel{
+						Password: aiconfigurationv1alpha1.SensitiveDataSource{
+							Type:  aiconfigurationv1alpha1.SensitiveDataSourceTypeInline,
+							Value: new("sentinel-password"),
+						},
+					},
+				}),
+				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
+					redis := redisOf(obj)
+					assert.Equal(t, "redis-password", redis.Password.GetValue())
+					assert.Equal(t, "sentinel-password", redis.Sentinel.Password.GetValue())
+				},
+			},
+			{
+				Name: "secretRef passwords are valid",
+				TestObject: withRedisStorage(aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis{
+					Host: "redis.example.com",
+					Password: aiconfigurationv1alpha1.SensitiveDataSource{
+						Type:      aiconfigurationv1alpha1.SensitiveDataSourceTypeSecretRef,
+						SecretRef: &aiconfigurationv1alpha1.SensitiveDataSecretRef{Name: "redis-credentials", Key: "password"},
+					},
+					Sentinel: aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedisSentinel{
+						Password: aiconfigurationv1alpha1.SensitiveDataSource{
+							Type:      aiconfigurationv1alpha1.SensitiveDataSourceTypeSecretRef,
+							SecretRef: &aiconfigurationv1alpha1.SensitiveDataSecretRef{Name: "redis-credentials", Key: "sentinel-password"},
+						},
+					},
+				}),
+				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
+					redis := redisOf(obj)
+					assert.Equal(t, "password", redis.Password.SecretRef.Key)
+					assert.Equal(t, "sentinel-password", redis.Sentinel.Password.SecretRef.Key)
+				},
+			},
+			{
+				Name: "secretRef password without secretRef is invalid",
+				TestObject: withRedisStorage(aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis{
+					Host: "redis.example.com",
+					Password: aiconfigurationv1alpha1.SensitiveDataSource{
+						Type: aiconfigurationv1alpha1.SensitiveDataSourceTypeSecretRef,
+					},
+				}),
+				ExpectedErrorMessage: new("value required when type=inline; secretRef required when type=secretRef"),
 			},
 		}.RunWithConfig(t, cfg, scheme)
 	})

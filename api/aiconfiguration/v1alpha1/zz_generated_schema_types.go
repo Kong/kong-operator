@@ -15344,8 +15344,7 @@ type AIGatewaySessionAffinityStorageRedis struct {
 	//
 	//
 	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	Password string `json:"password,omitzero"`
+	Password SensitiveDataSource `json:"password,omitzero"`
 	// An integer representing a port number between 0 and 65535, inclusive.
 	// This field is
 	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
@@ -15496,8 +15495,7 @@ type AIGatewaySessionAffinityStorageRedisSentinel struct {
 	//
 	//
 	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	Password string `json:"password,omitzero"`
+	Password SensitiveDataSource `json:"password,omitzero"`
 	// Sentinel role to use for Redis connections when the `redis` strategy is
 	// defined.
 	// Defining this value implies using Redis Sentinel.
