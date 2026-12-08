@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	pathlib "path"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -995,15 +996,17 @@ func getRoutesFromMatches(
 	return routes, nil
 }
 
+// Exact and PathPrefix values are literals in Gateway API, but Kong matches regex
+// paths as regular expressions. Escape the value so each metacharacter matches itself.
 func generateKongRoutePathFromHTTPRouteMatch(match gatewayapi.HTTPRouteMatch) []string {
 	switch *match.Path.Type {
 	case gatewayapi.PathMatchExact:
-		return []string{KongPathRegexPrefix + *match.Path.Value + "$"}
+		return []string{KongPathRegexPrefix + regexp.QuoteMeta(*match.Path.Value) + "$"}
 
 	case gatewayapi.PathMatchPathPrefix:
 		paths := make([]string, 0, 2)
 		path := *match.Path.Value
-		paths = append(paths, fmt.Sprintf("%s%s$", KongPathRegexPrefix, path))
+		paths = append(paths, fmt.Sprintf("%s%s$", KongPathRegexPrefix, regexp.QuoteMeta(path)))
 		if !strings.HasSuffix(path, "/") {
 			path = fmt.Sprintf("%s/", path)
 		}
@@ -1597,8 +1600,9 @@ func generateKongRouteModifierForURLRewritePrefixMatch(path string, expressionsR
 	// Otherwise, we set the Kong Route's paths.
 	return func(route *kongstate.Route) {
 		paths := make([]*string, 0, 2)
-		// The first path matches the exact path.
-		paths = append(paths, new(fmt.Sprintf("%s%s$", KongPathRegexPrefix, path)))
+		// The first path matches the exact path. Escape the literal path, but keep the
+		// capture group below intact.
+		paths = append(paths, new(fmt.Sprintf("%s%s$", KongPathRegexPrefix, regexp.QuoteMeta(path))))
 		// The second path matches subpaths, including a single slash.
 		if pathIsRoot {
 			// If the path is "/", we don't capture the slash as Kong Route's path has to begin with a slash.
@@ -1608,7 +1612,7 @@ func generateKongRouteModifierForURLRewritePrefixMatch(path string, expressionsR
 			// If the path is not "/", i.e. it has a prefix, we capture the slash to make it possible to
 			// route "/prefix" to "/replacement" and "/prefix/" to "/replacement/" correctly.
 			paths = append(paths, new(
-				fmt.Sprintf("%s%s(/.*)", KongPathRegexPrefix, path)),
+				fmt.Sprintf("%s%s(/.*)", KongPathRegexPrefix, regexp.QuoteMeta(path))),
 			)
 		}
 		route.Paths = paths

@@ -477,6 +477,8 @@ func PathsFromIngressPaths(httpIngressPath netv1.HTTPIngressPath) []*string {
 		return nil
 	}
 
+	// Prefix and Exact paths are literals, so escape their metacharacters before
+	// Kong matches the generated regex path.
 	switch *httpIngressPath.PathType {
 	case netv1.PathTypePrefix:
 		base := strings.Trim(httpIngressPath.Path, "/")
@@ -484,11 +486,11 @@ func PathsFromIngressPaths(httpIngressPath netv1.HTTPIngressPath) []*string {
 			routePaths = append(routePaths, "/")
 		} else {
 			routePaths = append(routePaths, "/"+base+"/")
-			routeRegexPaths = append(routeRegexPaths, KongPathRegexPrefix+"/"+base+"$")
+			routeRegexPaths = append(routeRegexPaths, KongPathRegexPrefix+"/"+regexp.QuoteMeta(base)+"$")
 		}
 	case netv1.PathTypeExact:
 		relative := strings.TrimLeft(httpIngressPath.Path, "/")
-		routeRegexPaths = append(routeRegexPaths, KongPathRegexPrefix+"/"+relative+"$")
+		routeRegexPaths = append(routeRegexPaths, KongPathRegexPrefix+"/"+regexp.QuoteMeta(relative)+"$")
 	case netv1.PathTypeImplementationSpecific:
 		if httpIngressPath.Path == "" {
 			routePaths = append(routePaths, "/")
