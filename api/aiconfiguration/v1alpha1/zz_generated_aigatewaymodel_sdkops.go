@@ -628,6 +628,42 @@ var AIGatewayModelSDKOpsBoolFields = []AIGatewayModelSDKOpsBoolField{
 		},
 	},
 	{
+		Label: "api.config.route.preserve_host",
+		Path: []string{
+			"api",
+			"config",
+			"route",
+			"preserve_host",
+		},
+	},
+	{
+		Label: "api.config.route.request_buffering",
+		Path: []string{
+			"api",
+			"config",
+			"route",
+			"request_buffering",
+		},
+	},
+	{
+		Label: "api.config.route.response_buffering",
+		Path: []string{
+			"api",
+			"config",
+			"route",
+			"response_buffering",
+		},
+	},
+	{
+		Label: "api.config.route.strip_path",
+		Path: []string{
+			"api",
+			"config",
+			"route",
+			"strip_path",
+		},
+	},
+	{
 		Label: "api.enabled",
 		Path: []string{
 			"api",
@@ -1319,6 +1355,42 @@ var AIGatewayModelSDKOpsBoolFields = []AIGatewayModelSDKOpsBoolField{
 			"config",
 			"model",
 			"name_header",
+		},
+	},
+	{
+		Label: "model.config.route.preserve_host",
+		Path: []string{
+			"model",
+			"config",
+			"route",
+			"preserve_host",
+		},
+	},
+	{
+		Label: "model.config.route.request_buffering",
+		Path: []string{
+			"model",
+			"config",
+			"route",
+			"request_buffering",
+		},
+	},
+	{
+		Label: "model.config.route.response_buffering",
+		Path: []string{
+			"model",
+			"config",
+			"route",
+			"response_buffering",
+		},
+	},
+	{
+		Label: "model.config.route.strip_path",
+		Path: []string{
+			"model",
+			"config",
+			"route",
+			"strip_path",
 		},
 	},
 	{

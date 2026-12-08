@@ -2559,33 +2559,6 @@ func TestAIGatewayMCPServerUpstreamServerConfigBalancerUnmarshalJSON_NilReceiver
 	}
 }
 
-func TestAIGatewayMCPServerUpstreamServerConfigRouteUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "AIGatewayMCPServerRouteWithMatcher", payload: []byte("{\"type\":\"aiGatewayMCPServerRouteWithMatcher\",\"aiGatewayMCPServerRouteWithMatcher\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *AIGatewayMCPServerUpstreamServerConfigRoute
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling AIGatewayMCPServerUpstreamServerConfigRoute: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
 func TestAIGatewayMCPServerUpstreamServerServerConfigToolsListAuthUnmarshalJSON_NilReceiver(t *testing.T) {
 	t.Parallel()
 
@@ -2672,33 +2645,6 @@ func TestAIGatewayMCPServerWithUpstreamConfigBalancerUnmarshalJSON_NilReceiver(t
 	}
 }
 
-func TestAIGatewayMCPServerWithUpstreamConfigRouteUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "AIGatewayMCPServerRouteWithMatcher", payload: []byte("{\"type\":\"aiGatewayMCPServerRouteWithMatcher\",\"aiGatewayMCPServerRouteWithMatcher\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *AIGatewayMCPServerWithUpstreamConfigRoute
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling AIGatewayMCPServerWithUpstreamConfigRoute: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
 func TestAIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerUnmarshalJSON_NilReceiver(t *testing.T) {
 	t.Parallel()
 
@@ -2723,33 +2669,6 @@ func TestAIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerUnmars
 				t.Fatal("expected error for nil receiver")
 			}
 			if got, want := err.Error(), "unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestAIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "AIGatewayMCPServerRouteWithMatcher", payload: []byte("{\"type\":\"aiGatewayMCPServerRouteWithMatcher\",\"aiGatewayMCPServerRouteWithMatcher\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute: nil receiver"; got != want {
 				t.Fatalf("unexpected error: got %q want %q", got, want)
 			}
 		})
@@ -2784,33 +2703,6 @@ func TestAIGatewayModelAPIConfigBalancerUnmarshalJSON_NilReceiver(t *testing.T) 
 				t.Fatal("expected error for nil receiver")
 			}
 			if got, want := err.Error(), "unmarshaling AIGatewayModelAPIConfigBalancer: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestAIGatewayModelAPIConfigRouteUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "AIGatewayModelRoute", payload: []byte("{\"type\":\"aiGatewayModelRoute\",\"aiGatewayModelRoute\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *AIGatewayModelAPIConfigRoute
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling AIGatewayModelAPIConfigRoute: nil receiver"; got != want {
 				t.Fatalf("unexpected error: got %q want %q", got, want)
 			}
 		})
@@ -3073,33 +2965,6 @@ func TestAIGatewayModelModelConfigBalancerUnmarshalJSON_NilReceiver(t *testing.T
 				t.Fatal("expected error for nil receiver")
 			}
 			if got, want := err.Error(), "unmarshaling AIGatewayModelModelConfigBalancer: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestAIGatewayModelModelConfigRouteUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "AIGatewayModelRoute", payload: []byte("{\"type\":\"aiGatewayModelRoute\",\"aiGatewayModelRoute\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *AIGatewayModelModelConfigRoute
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling AIGatewayModelModelConfigRoute: nil receiver"; got != want {
 				t.Fatalf("unexpected error: got %q want %q", got, want)
 			}
 		})
@@ -4130,22 +3995,6 @@ func TestAIGatewayMCPServerUpstreamServerConfigUnmarshalJSON_DecodesUnionFields(
 				}
 			},
 		},
-		{
-			name:    "Route/AIGatewayMCPServerRouteWithMatcher",
-			payload: []byte("{\"route\":{\"type\":\"aiGatewayMCPServerRouteWithMatcher\",\"aiGatewayMCPServerRouteWithMatcher\":{}}}"),
-			assert: func(t *testing.T, target AIGatewayMCPServerUpstreamServerConfig) {
-				t.Helper()
-				if target.Route == nil {
-					t.Fatalf("Route should be allocated")
-				}
-				if got, want := target.Route.Type, AIGatewayMCPServerUpstreamServerConfigRouteTypeAIGatewayMCPServerRouteWithMatcher; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.Route.AIGatewayMCPServerRouteWithMatcher == nil {
-					t.Fatalf("Route.AIGatewayMCPServerRouteWithMatcher should be allocated")
-				}
-			},
-		},
 	}
 
 	for _, tt := range tests {
@@ -4290,22 +4139,6 @@ func TestAIGatewayMCPServerWithUpstreamConfigUnmarshalJSON_DecodesUnionFields(t 
 				}
 			},
 		},
-		{
-			name:    "Route/AIGatewayMCPServerRouteWithMatcher",
-			payload: []byte("{\"route\":{\"type\":\"aiGatewayMCPServerRouteWithMatcher\",\"aiGatewayMCPServerRouteWithMatcher\":{}}}"),
-			assert: func(t *testing.T, target AIGatewayMCPServerWithUpstreamConfig) {
-				t.Helper()
-				if target.Route == nil {
-					t.Fatalf("Route should be allocated")
-				}
-				if got, want := target.Route.Type, AIGatewayMCPServerWithUpstreamConfigRouteTypeAIGatewayMCPServerRouteWithMatcher; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.Route.AIGatewayMCPServerRouteWithMatcher == nil {
-					t.Fatalf("Route.AIGatewayMCPServerRouteWithMatcher should be allocated")
-				}
-			},
-		},
 	}
 
 	for _, tt := range tests {
@@ -4391,22 +4224,6 @@ func TestAIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigUnmarshalJSON_
 				}
 				if target.Balancer.RoundRobin == nil {
 					t.Fatalf("Balancer.RoundRobin should be allocated")
-				}
-			},
-		},
-		{
-			name:    "Route/AIGatewayMCPServerRouteWithMatcher",
-			payload: []byte("{\"route\":{\"type\":\"aiGatewayMCPServerRouteWithMatcher\",\"aiGatewayMCPServerRouteWithMatcher\":{}}}"),
-			assert: func(t *testing.T, target AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig) {
-				t.Helper()
-				if target.Route == nil {
-					t.Fatalf("Route should be allocated")
-				}
-				if got, want := target.Route.Type, AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteTypeAIGatewayMCPServerRouteWithMatcher; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.Route.AIGatewayMCPServerRouteWithMatcher == nil {
-					t.Fatalf("Route.AIGatewayMCPServerRouteWithMatcher should be allocated")
 				}
 			},
 		},
@@ -4559,22 +4376,6 @@ func TestAIGatewayModelAPIConfigUnmarshalJSON_DecodesUnionFields(t *testing.T) {
 				}
 				if target.Balancer.Semantic == nil {
 					t.Fatalf("Balancer.Semantic should be allocated")
-				}
-			},
-		},
-		{
-			name:    "Route/AIGatewayModelRoute",
-			payload: []byte("{\"route\":{\"type\":\"aiGatewayModelRoute\",\"aiGatewayModelRoute\":{}}}"),
-			assert: func(t *testing.T, target AIGatewayModelAPIConfig) {
-				t.Helper()
-				if target.Route == nil {
-					t.Fatalf("Route should be allocated")
-				}
-				if got, want := target.Route.Type, AIGatewayModelAPIConfigRouteTypeAIGatewayModelRoute; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.Route.AIGatewayModelRoute == nil {
-					t.Fatalf("Route.AIGatewayModelRoute should be allocated")
 				}
 			},
 		},
@@ -5007,22 +4808,6 @@ func TestAIGatewayModelModelConfigUnmarshalJSON_DecodesUnionFields(t *testing.T)
 				}
 				if target.Balancer.Semantic == nil {
 					t.Fatalf("Balancer.Semantic should be allocated")
-				}
-			},
-		},
-		{
-			name:    "Route/AIGatewayModelRoute",
-			payload: []byte("{\"route\":{\"type\":\"aiGatewayModelRoute\",\"aiGatewayModelRoute\":{}}}"),
-			assert: func(t *testing.T, target AIGatewayModelModelConfig) {
-				t.Helper()
-				if target.Route == nil {
-					t.Fatalf("Route should be allocated")
-				}
-				if got, want := target.Route.Type, AIGatewayModelModelConfigRouteTypeAIGatewayModelRoute; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.Route.AIGatewayModelRoute == nil {
-					t.Fatalf("Route.AIGatewayModelRoute should be allocated")
 				}
 			},
 		},

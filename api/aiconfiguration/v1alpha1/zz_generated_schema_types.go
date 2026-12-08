@@ -4168,10 +4168,15 @@ type AIGatewayMCPServerConversionListenerConfig struct {
 	// +optional
 	// +kubebuilder:validation:MaxLength=253
 	Protocol AIGatewayUpstreamProtocol `json:"protocol,omitzero"`
-	// The route of the MCP server.
+	// Route configuration for an MCP Server that terminates its own listener.
+	// At least one
+	// of `hosts`, `paths`, `methods`, or `headers` must be set so the route can
+	// match
+	// incoming requests.
+	//
 	//
 	// +required
-	Route *AIGatewayMCPServerConversionListenerConfigRoute `json:"route,omitempty"`
+	Route AIGatewayMCPServerRouteWithMatcher `json:"route,omitzero"`
 	// Server-side configuration for the MCP Server.
 	//
 	// +optional
@@ -4402,84 +4407,6 @@ func (u *AIGatewayMCPServerConversionListenerConfigBalancer) UnmarshalJSON(data 
 	return nil
 }
 
-// AIGatewayMCPServerConversionListenerConfigRoute represents a union type for route.
-// Only one of the fields should be set based on the Type.
-type AIGatewayMCPServerConversionListenerConfigRoute struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=aiGatewayMCPServerRouteWithMatcher
-	Type AIGatewayMCPServerConversionListenerConfigRouteType `json:"type,omitempty"`
-
-	// AIGatewayMCPServerRouteWithMatcher configuration.
-	//
-	// +optional
-	AIGatewayMCPServerRouteWithMatcher *AIGatewayMCPServerRouteWithMatcher `json:"aiGatewayMCPServerRouteWithMatcher,omitempty"`
-}
-
-// AIGatewayMCPServerConversionListenerConfigRouteType represents the type of route.
-type AIGatewayMCPServerConversionListenerConfigRouteType string
-
-// AIGatewayMCPServerConversionListenerConfigRouteType values.
-const (
-	AIGatewayMCPServerConversionListenerConfigRouteTypeAIGatewayMCPServerRouteWithMatcher AIGatewayMCPServerConversionListenerConfigRouteType = "aiGatewayMCPServerRouteWithMatcher"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayMCPServerConversionListenerConfigRoute) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayMCPServerConversionListenerConfigRouteTypeAIGatewayMCPServerRouteWithMatcher:
-		if u.AIGatewayMCPServerRouteWithMatcher != nil {
-			raw, err := json.Marshal(u.AIGatewayMCPServerRouteWithMatcher)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayMCPServerConversionListenerConfigRoute AIGatewayMCPServerRouteWithMatcher: %w", err)
-			}
-			m["aiGatewayMCPServerRouteWithMatcher"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayMCPServerConversionListenerConfigRoute type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayMCPServerConversionListenerConfigRoute) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayMCPServerConversionListenerConfigRoute: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayMCPServerConversionListenerConfigRouteType(probe.Type)
-	switch probe.Type {
-	case "aiGatewayMCPServerRouteWithMatcher":
-		payload, ok := raw["aiGatewayMCPServerRouteWithMatcher"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayMCPServerRouteWithMatcher
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayMCPServerConversionListenerConfigRoute AIGatewayMCPServerRouteWithMatcher: %w", err)
-		}
-		u.AIGatewayMCPServerRouteWithMatcher = &val
-	}
-	return nil
-}
-
 // UnmarshalJSON implements json.Unmarshaler.
 func (s *AIGatewayMCPServerConversionListenerConfig) UnmarshalJSON(data []byte) error {
 	if s == nil {
@@ -4488,15 +4415,11 @@ func (s *AIGatewayMCPServerConversionListenerConfig) UnmarshalJSON(data []byte) 
 	type alias AIGatewayMCPServerConversionListenerConfig
 	aux := alias{}
 	aux.Balancer = &AIGatewayMCPServerConversionListenerConfigBalancer{}
-	aux.Route = &AIGatewayMCPServerConversionListenerConfigRoute{}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling AIGatewayMCPServerConversionListenerConfig: %w", err)
 	}
 	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.RoundRobin == nil {
 		aux.Balancer = nil
-	}
-	if aux.Route != nil && aux.Route.Type == "" && aux.Route.AIGatewayMCPServerRouteWithMatcher == nil {
-		aux.Route = nil
 	}
 	*s = AIGatewayMCPServerConversionListenerConfig(aux)
 	return nil
@@ -4844,10 +4767,15 @@ type AIGatewayMCPServerListenerConfig struct {
 	// +kubebuilder:validation:Minimum=0
 	// +kubebuilder:validation:Maximum=2147483646
 	MaxRequestBodySize *int `json:"maxRequestBodySize,omitempty"`
-	// The route of the MCP server.
+	// Route configuration for an MCP Server that terminates its own listener.
+	// At least one
+	// of `hosts`, `paths`, `methods`, or `headers` must be set so the route can
+	// match
+	// incoming requests.
+	//
 	//
 	// +required
-	Route *AIGatewayMCPServerListenerConfigRoute `json:"route,omitempty"`
+	Route AIGatewayMCPServerRouteWithMatcher `json:"route,omitzero"`
 	// Server-side configuration for the MCP Server.
 	//
 	// +optional
@@ -4902,102 +4830,6 @@ type AIGatewayMCPServerListenerConfigLogging struct {
 	// +optional
 	// +kubebuilder:validation:Enum=Enabled;Disabled
 	Payloads string `json:"payloads,omitzero"`
-}
-
-// AIGatewayMCPServerListenerConfigRoute represents a union type for route.
-// Only one of the fields should be set based on the Type.
-type AIGatewayMCPServerListenerConfigRoute struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=aiGatewayMCPServerRouteWithMatcher
-	Type AIGatewayMCPServerListenerConfigRouteType `json:"type,omitempty"`
-
-	// AIGatewayMCPServerRouteWithMatcher configuration.
-	//
-	// +optional
-	AIGatewayMCPServerRouteWithMatcher *AIGatewayMCPServerRouteWithMatcher `json:"aiGatewayMCPServerRouteWithMatcher,omitempty"`
-}
-
-// AIGatewayMCPServerListenerConfigRouteType represents the type of route.
-type AIGatewayMCPServerListenerConfigRouteType string
-
-// AIGatewayMCPServerListenerConfigRouteType values.
-const (
-	AIGatewayMCPServerListenerConfigRouteTypeAIGatewayMCPServerRouteWithMatcher AIGatewayMCPServerListenerConfigRouteType = "aiGatewayMCPServerRouteWithMatcher"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayMCPServerListenerConfigRoute) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayMCPServerListenerConfigRouteTypeAIGatewayMCPServerRouteWithMatcher:
-		if u.AIGatewayMCPServerRouteWithMatcher != nil {
-			raw, err := json.Marshal(u.AIGatewayMCPServerRouteWithMatcher)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayMCPServerListenerConfigRoute AIGatewayMCPServerRouteWithMatcher: %w", err)
-			}
-			m["aiGatewayMCPServerRouteWithMatcher"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayMCPServerListenerConfigRoute type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayMCPServerListenerConfigRoute) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayMCPServerListenerConfigRoute: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayMCPServerListenerConfigRouteType(probe.Type)
-	switch probe.Type {
-	case "aiGatewayMCPServerRouteWithMatcher":
-		payload, ok := raw["aiGatewayMCPServerRouteWithMatcher"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayMCPServerRouteWithMatcher
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayMCPServerListenerConfigRoute AIGatewayMCPServerRouteWithMatcher: %w", err)
-		}
-		u.AIGatewayMCPServerRouteWithMatcher = &val
-	}
-	return nil
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (s *AIGatewayMCPServerListenerConfig) UnmarshalJSON(data []byte) error {
-	if s == nil {
-		return fmt.Errorf("unmarshaling AIGatewayMCPServerListenerConfig: nil receiver")
-	}
-	type alias AIGatewayMCPServerListenerConfig
-	aux := alias{}
-	aux.Route = &AIGatewayMCPServerListenerConfigRoute{}
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return fmt.Errorf("unmarshaling AIGatewayMCPServerListenerConfig: %w", err)
-	}
-	if aux.Route != nil && aux.Route.Type == "" && aux.Route.AIGatewayMCPServerRouteWithMatcher == nil {
-		aux.Route = nil
-	}
-	*s = AIGatewayMCPServerListenerConfig(aux)
-	return nil
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -6500,10 +6332,15 @@ type AIGatewayMCPServerUpstreamServerConfig struct {
 	// +optional
 	// +kubebuilder:validation:MaxLength=253
 	Protocol AIGatewayUpstreamProtocol `json:"protocol,omitzero"`
-	// The route of the MCP server.
+	// Route configuration for an MCP Server that terminates its own listener.
+	// At least one
+	// of `hosts`, `paths`, `methods`, or `headers` must be set so the route can
+	// match
+	// incoming requests.
+	//
 	//
 	// +required
-	Route *AIGatewayMCPServerUpstreamServerConfigRoute `json:"route,omitempty"`
+	Route AIGatewayMCPServerRouteWithMatcher `json:"route,omitzero"`
 	// Server-side configuration specific to `upstream-server` mode.
 	//
 	// +optional
@@ -6707,84 +6544,6 @@ func (u *AIGatewayMCPServerUpstreamServerConfigBalancer) UnmarshalJSON(data []by
 	return nil
 }
 
-// AIGatewayMCPServerUpstreamServerConfigRoute represents a union type for route.
-// Only one of the fields should be set based on the Type.
-type AIGatewayMCPServerUpstreamServerConfigRoute struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=aiGatewayMCPServerRouteWithMatcher
-	Type AIGatewayMCPServerUpstreamServerConfigRouteType `json:"type,omitempty"`
-
-	// AIGatewayMCPServerRouteWithMatcher configuration.
-	//
-	// +optional
-	AIGatewayMCPServerRouteWithMatcher *AIGatewayMCPServerRouteWithMatcher `json:"aiGatewayMCPServerRouteWithMatcher,omitempty"`
-}
-
-// AIGatewayMCPServerUpstreamServerConfigRouteType represents the type of route.
-type AIGatewayMCPServerUpstreamServerConfigRouteType string
-
-// AIGatewayMCPServerUpstreamServerConfigRouteType values.
-const (
-	AIGatewayMCPServerUpstreamServerConfigRouteTypeAIGatewayMCPServerRouteWithMatcher AIGatewayMCPServerUpstreamServerConfigRouteType = "aiGatewayMCPServerRouteWithMatcher"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayMCPServerUpstreamServerConfigRoute) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayMCPServerUpstreamServerConfigRouteTypeAIGatewayMCPServerRouteWithMatcher:
-		if u.AIGatewayMCPServerRouteWithMatcher != nil {
-			raw, err := json.Marshal(u.AIGatewayMCPServerRouteWithMatcher)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayMCPServerUpstreamServerConfigRoute AIGatewayMCPServerRouteWithMatcher: %w", err)
-			}
-			m["aiGatewayMCPServerRouteWithMatcher"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayMCPServerUpstreamServerConfigRoute type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayMCPServerUpstreamServerConfigRoute) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayMCPServerUpstreamServerConfigRoute: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayMCPServerUpstreamServerConfigRouteType(probe.Type)
-	switch probe.Type {
-	case "aiGatewayMCPServerRouteWithMatcher":
-		payload, ok := raw["aiGatewayMCPServerRouteWithMatcher"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayMCPServerRouteWithMatcher
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayMCPServerUpstreamServerConfigRoute AIGatewayMCPServerRouteWithMatcher: %w", err)
-		}
-		u.AIGatewayMCPServerRouteWithMatcher = &val
-	}
-	return nil
-}
-
 // UnmarshalJSON implements json.Unmarshaler.
 func (s *AIGatewayMCPServerUpstreamServerConfig) UnmarshalJSON(data []byte) error {
 	if s == nil {
@@ -6793,15 +6552,11 @@ func (s *AIGatewayMCPServerUpstreamServerConfig) UnmarshalJSON(data []byte) erro
 	type alias AIGatewayMCPServerUpstreamServerConfig
 	aux := alias{}
 	aux.Balancer = &AIGatewayMCPServerUpstreamServerConfigBalancer{}
-	aux.Route = &AIGatewayMCPServerUpstreamServerConfigRoute{}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling AIGatewayMCPServerUpstreamServerConfig: %w", err)
 	}
 	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.RoundRobin == nil {
 		aux.Balancer = nil
-	}
-	if aux.Route != nil && aux.Route.Type == "" && aux.Route.AIGatewayMCPServerRouteWithMatcher == nil {
-		aux.Route = nil
 	}
 	*s = AIGatewayMCPServerUpstreamServerConfig(aux)
 	return nil
@@ -7281,10 +7036,15 @@ type AIGatewayMCPServerWithUpstreamConfig struct {
 	//
 	// +optional
 	Proxy AIGatewayProxyConfig `json:"proxy,omitzero"`
-	// The route of the MCP server.
+	// Route configuration for an MCP Server that terminates its own listener.
+	// At least one
+	// of `hosts`, `paths`, `methods`, or `headers` must be set so the route can
+	// match
+	// incoming requests.
+	//
 	//
 	// +required
-	Route *AIGatewayMCPServerWithUpstreamConfigRoute `json:"route,omitempty"`
+	Route AIGatewayMCPServerRouteWithMatcher `json:"route,omitzero"`
 	// Server-side configuration for the MCP Server.
 	//
 	// +optional
@@ -7551,84 +7311,6 @@ func (u *AIGatewayMCPServerWithUpstreamConfigBalancer) UnmarshalJSON(data []byte
 	return nil
 }
 
-// AIGatewayMCPServerWithUpstreamConfigRoute represents a union type for route.
-// Only one of the fields should be set based on the Type.
-type AIGatewayMCPServerWithUpstreamConfigRoute struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=aiGatewayMCPServerRouteWithMatcher
-	Type AIGatewayMCPServerWithUpstreamConfigRouteType `json:"type,omitempty"`
-
-	// AIGatewayMCPServerRouteWithMatcher configuration.
-	//
-	// +optional
-	AIGatewayMCPServerRouteWithMatcher *AIGatewayMCPServerRouteWithMatcher `json:"aiGatewayMCPServerRouteWithMatcher,omitempty"`
-}
-
-// AIGatewayMCPServerWithUpstreamConfigRouteType represents the type of route.
-type AIGatewayMCPServerWithUpstreamConfigRouteType string
-
-// AIGatewayMCPServerWithUpstreamConfigRouteType values.
-const (
-	AIGatewayMCPServerWithUpstreamConfigRouteTypeAIGatewayMCPServerRouteWithMatcher AIGatewayMCPServerWithUpstreamConfigRouteType = "aiGatewayMCPServerRouteWithMatcher"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayMCPServerWithUpstreamConfigRoute) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayMCPServerWithUpstreamConfigRouteTypeAIGatewayMCPServerRouteWithMatcher:
-		if u.AIGatewayMCPServerRouteWithMatcher != nil {
-			raw, err := json.Marshal(u.AIGatewayMCPServerRouteWithMatcher)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayMCPServerWithUpstreamConfigRoute AIGatewayMCPServerRouteWithMatcher: %w", err)
-			}
-			m["aiGatewayMCPServerRouteWithMatcher"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayMCPServerWithUpstreamConfigRoute type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayMCPServerWithUpstreamConfigRoute) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamConfigRoute: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayMCPServerWithUpstreamConfigRouteType(probe.Type)
-	switch probe.Type {
-	case "aiGatewayMCPServerRouteWithMatcher":
-		payload, ok := raw["aiGatewayMCPServerRouteWithMatcher"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayMCPServerRouteWithMatcher
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamConfigRoute AIGatewayMCPServerRouteWithMatcher: %w", err)
-		}
-		u.AIGatewayMCPServerRouteWithMatcher = &val
-	}
-	return nil
-}
-
 // UnmarshalJSON implements json.Unmarshaler.
 func (s *AIGatewayMCPServerWithUpstreamConfig) UnmarshalJSON(data []byte) error {
 	if s == nil {
@@ -7637,15 +7319,11 @@ func (s *AIGatewayMCPServerWithUpstreamConfig) UnmarshalJSON(data []byte) error 
 	type alias AIGatewayMCPServerWithUpstreamConfig
 	aux := alias{}
 	aux.Balancer = &AIGatewayMCPServerWithUpstreamConfigBalancer{}
-	aux.Route = &AIGatewayMCPServerWithUpstreamConfigRoute{}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamConfig: %w", err)
 	}
 	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.RoundRobin == nil {
 		aux.Balancer = nil
-	}
-	if aux.Route != nil && aux.Route.Type == "" && aux.Route.AIGatewayMCPServerRouteWithMatcher == nil {
-		aux.Route = nil
 	}
 	*s = AIGatewayMCPServerWithUpstreamConfig(aux)
 	return nil
@@ -7706,10 +7384,15 @@ type AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig struct {
 	// +optional
 	// +kubebuilder:validation:MaxLength=253
 	Protocol AIGatewayUpstreamProtocol `json:"protocol,omitzero"`
-	// The route of the MCP server.
+	// Route configuration for an MCP Server that terminates its own listener.
+	// At least one
+	// of `hosts`, `paths`, `methods`, or `headers` must be set so the route can
+	// match
+	// incoming requests.
+	//
 	//
 	// +optional
-	Route *AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute `json:"route,omitempty"`
+	Route AIGatewayMCPServerRouteWithMatcher `json:"route,omitzero"`
 	// List of targets the upstream load balances requests across.
 	// Replaces `url`: set exactly one of `url` or `targets`.
 	//
@@ -7900,84 +7583,6 @@ func (u *AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer) Unma
 	return nil
 }
 
-// AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute represents a union type for route.
-// Only one of the fields should be set based on the Type.
-type AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=aiGatewayMCPServerRouteWithMatcher
-	Type AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType `json:"type,omitempty"`
-
-	// AIGatewayMCPServerRouteWithMatcher configuration.
-	//
-	// +optional
-	AIGatewayMCPServerRouteWithMatcher *AIGatewayMCPServerRouteWithMatcher `json:"aiGatewayMCPServerRouteWithMatcher,omitempty"`
-}
-
-// AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType represents the type of route.
-type AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType string
-
-// AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType values.
-const (
-	AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteTypeAIGatewayMCPServerRouteWithMatcher AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType = "aiGatewayMCPServerRouteWithMatcher"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteTypeAIGatewayMCPServerRouteWithMatcher:
-		if u.AIGatewayMCPServerRouteWithMatcher != nil {
-			raw, err := json.Marshal(u.AIGatewayMCPServerRouteWithMatcher)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute AIGatewayMCPServerRouteWithMatcher: %w", err)
-			}
-			m["aiGatewayMCPServerRouteWithMatcher"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType(probe.Type)
-	switch probe.Type {
-	case "aiGatewayMCPServerRouteWithMatcher":
-		payload, ok := raw["aiGatewayMCPServerRouteWithMatcher"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayMCPServerRouteWithMatcher
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute AIGatewayMCPServerRouteWithMatcher: %w", err)
-		}
-		u.AIGatewayMCPServerRouteWithMatcher = &val
-	}
-	return nil
-}
-
 // UnmarshalJSON implements json.Unmarshaler.
 func (s *AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig) UnmarshalJSON(data []byte) error {
 	if s == nil {
@@ -7986,15 +7591,11 @@ func (s *AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig) UnmarshalJSO
 	type alias AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig
 	aux := alias{}
 	aux.Balancer = &AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer{}
-	aux.Route = &AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute{}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig: %w", err)
 	}
 	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.RoundRobin == nil {
 		aux.Balancer = nil
-	}
-	if aux.Route != nil && aux.Route.Type == "" && aux.Route.AIGatewayMCPServerRouteWithMatcher == nil {
-		aux.Route = nil
 	}
 	*s = AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig(aux)
 	return nil
@@ -8302,10 +7903,10 @@ type AIGatewayModelAPIConfig struct {
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Enum=allow;always;deny
 	ResponseStreaming string `json:"responseStreaming,omitzero"`
-	// The route of the model.
+	// Configuration for an AI Gateway route.
 	//
 	// +required
-	Route *AIGatewayModelAPIConfigRoute `json:"route,omitempty"`
+	Route AIGatewayModelRouteConfig `json:"route,omitzero"`
 }
 
 // AIGatewayModelAPIConfigBalancer represents a union type for balancer.
@@ -8547,84 +8148,6 @@ func (u *AIGatewayModelAPIConfigBalancer) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// AIGatewayModelAPIConfigRoute represents a union type for route.
-// Only one of the fields should be set based on the Type.
-type AIGatewayModelAPIConfigRoute struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=aiGatewayModelRoute
-	Type AIGatewayModelAPIConfigRouteType `json:"type,omitempty"`
-
-	// AIGatewayModelRoute configuration.
-	//
-	// +optional
-	AIGatewayModelRoute *AIGatewayModelRouteConfig `json:"aiGatewayModelRoute,omitempty"`
-}
-
-// AIGatewayModelAPIConfigRouteType represents the type of route.
-type AIGatewayModelAPIConfigRouteType string
-
-// AIGatewayModelAPIConfigRouteType values.
-const (
-	AIGatewayModelAPIConfigRouteTypeAIGatewayModelRoute AIGatewayModelAPIConfigRouteType = "aiGatewayModelRoute"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayModelAPIConfigRoute) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayModelAPIConfigRouteTypeAIGatewayModelRoute:
-		if u.AIGatewayModelRoute != nil {
-			raw, err := json.Marshal(u.AIGatewayModelRoute)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayModelAPIConfigRoute AIGatewayModelRoute: %w", err)
-			}
-			m["aiGatewayModelRoute"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayModelAPIConfigRoute type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayModelAPIConfigRoute) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayModelAPIConfigRoute: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayModelAPIConfigRouteType(probe.Type)
-	switch probe.Type {
-	case "aiGatewayModelRoute":
-		payload, ok := raw["aiGatewayModelRoute"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayModelRouteConfig
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayModelAPIConfigRoute AIGatewayModelRoute: %w", err)
-		}
-		u.AIGatewayModelRoute = &val
-	}
-	return nil
-}
-
 // UnmarshalJSON implements json.Unmarshaler.
 func (s *AIGatewayModelAPIConfig) UnmarshalJSON(data []byte) error {
 	if s == nil {
@@ -8633,15 +8156,11 @@ func (s *AIGatewayModelAPIConfig) UnmarshalJSON(data []byte) error {
 	type alias AIGatewayModelAPIConfig
 	aux := alias{}
 	aux.Balancer = &AIGatewayModelAPIConfigBalancer{}
-	aux.Route = &AIGatewayModelAPIConfigRoute{}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling AIGatewayModelAPIConfig: %w", err)
 	}
 	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.Intelligent == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.LowestUsage == nil && aux.Balancer.Priority == nil && aux.Balancer.RoundRobin == nil && aux.Balancer.Semantic == nil {
 		aux.Balancer = nil
-	}
-	if aux.Route != nil && aux.Route.Type == "" && aux.Route.AIGatewayModelRoute == nil {
-		aux.Route = nil
 	}
 	*s = AIGatewayModelAPIConfig(aux)
 	return nil
@@ -10834,10 +10353,10 @@ type AIGatewayModelModelConfig struct {
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Enum=allow;always;deny
 	ResponseStreaming string `json:"responseStreaming,omitzero"`
-	// The route of the model.
+	// Configuration for an AI Gateway route.
 	//
 	// +required
-	Route *AIGatewayModelModelConfigRoute `json:"route,omitempty"`
+	Route AIGatewayModelRouteConfig `json:"route,omitzero"`
 }
 
 // AIGatewayModelModelConfigModel is a type alias.
@@ -11088,84 +10607,6 @@ func (u *AIGatewayModelModelConfigBalancer) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// AIGatewayModelModelConfigRoute represents a union type for route.
-// Only one of the fields should be set based on the Type.
-type AIGatewayModelModelConfigRoute struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=aiGatewayModelRoute
-	Type AIGatewayModelModelConfigRouteType `json:"type,omitempty"`
-
-	// AIGatewayModelRoute configuration.
-	//
-	// +optional
-	AIGatewayModelRoute *AIGatewayModelRouteConfig `json:"aiGatewayModelRoute,omitempty"`
-}
-
-// AIGatewayModelModelConfigRouteType represents the type of route.
-type AIGatewayModelModelConfigRouteType string
-
-// AIGatewayModelModelConfigRouteType values.
-const (
-	AIGatewayModelModelConfigRouteTypeAIGatewayModelRoute AIGatewayModelModelConfigRouteType = "aiGatewayModelRoute"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayModelModelConfigRoute) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayModelModelConfigRouteTypeAIGatewayModelRoute:
-		if u.AIGatewayModelRoute != nil {
-			raw, err := json.Marshal(u.AIGatewayModelRoute)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayModelModelConfigRoute AIGatewayModelRoute: %w", err)
-			}
-			m["aiGatewayModelRoute"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayModelModelConfigRoute type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayModelModelConfigRoute) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayModelModelConfigRoute: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayModelModelConfigRouteType(probe.Type)
-	switch probe.Type {
-	case "aiGatewayModelRoute":
-		payload, ok := raw["aiGatewayModelRoute"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayModelRouteConfig
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayModelModelConfigRoute AIGatewayModelRoute: %w", err)
-		}
-		u.AIGatewayModelRoute = &val
-	}
-	return nil
-}
-
 // UnmarshalJSON implements json.Unmarshaler.
 func (s *AIGatewayModelModelConfig) UnmarshalJSON(data []byte) error {
 	if s == nil {
@@ -11174,15 +10615,11 @@ func (s *AIGatewayModelModelConfig) UnmarshalJSON(data []byte) error {
 	type alias AIGatewayModelModelConfig
 	aux := alias{}
 	aux.Balancer = &AIGatewayModelModelConfigBalancer{}
-	aux.Route = &AIGatewayModelModelConfigRoute{}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling AIGatewayModelModelConfig: %w", err)
 	}
 	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.Intelligent == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.LowestUsage == nil && aux.Balancer.Priority == nil && aux.Balancer.RoundRobin == nil && aux.Balancer.Semantic == nil {
 		aux.Balancer = nil
-	}
-	if aux.Route != nil && aux.Route.Type == "" && aux.Route.AIGatewayModelRoute == nil {
-		aux.Route = nil
 	}
 	*s = AIGatewayModelModelConfig(aux)
 	return nil

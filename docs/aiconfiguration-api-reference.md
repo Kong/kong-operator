@@ -390,7 +390,7 @@ The structure varies depending on the agent type.
 | `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `proxy` _[AIGatewayProxyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayproxyconfig)_ | HTTP/HTTPS proxy configuration for outbound requests to the upstream AI provider. |
-| `route` _[AIGatewayAgentConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfigroute)_ | The route of the agent. |
+| `route` _[AIGatewayRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayrouteconfig)_ | Configuration for an AI Gateway route. |
 | `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `upstream` _[AIGatewayUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamconfig)_ | Configuration applied when proxying to the upstream service, including authentication. |
 | `url` _string_ | Helper field to set protocol, host, port and path of the upstream A2A Agent using a URL. This is the same as a Kong Gateway Service URL: ${scheme}://${host}:${port}/${path} |
@@ -456,42 +456,6 @@ AIGatewayAgentConfigLogging Configuration for AI Gateway logging.
 _Appears in:_
 
 - [AIGatewayAgentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfig)
-
-#### AIGatewayAgentConfigRoute
-
-
-AIGatewayAgentConfigRoute represents a union type for route.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayAgentConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfigroutetype)_ | Type designates the type of configuration. |
-| `aiGatewayRoute` _[AIGatewayRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayrouteconfig)_ | AIGatewayRoute configuration. |
-
-_Appears in:_
-
-- [AIGatewayAgentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfig)
-
-#### AIGatewayAgentConfigRouteType
-
-_Underlying type:_ `string`
-
-AIGatewayAgentConfigRouteType represents the type of route.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayAgentConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfigroute)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `aiGatewayRoute` |  |
 
 
 
@@ -2942,7 +2906,7 @@ to modes where Kong answers as the MCP server.
 | `maxRequestBodySize` _*int_ | Maximum size of request body to parse. Set to 0 for unlimited. |
 | `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
-| `route` _[AIGatewayMCPServerConversionListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigroute)_ | The route of the MCP server. |
+| `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
 | `server` _[AIGatewayMCPServerServerConfigBase](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverserverconfigbase)_ | Server-side configuration for the MCP Server. |
 | `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `upstream` _[AIGatewayMCPServerUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamconfig)_ | Configuration applied when proxying to the upstream service, including authentication. Applies to `conversion-listener`, `conversion-only`, and `upstream-server` MCP Servers.<br /><br />**Requires a minimum runtime version of `2.4`**. |
@@ -3030,42 +2994,6 @@ AIGatewayMCPServerConversionListenerConfigLogging is a type alias.
 _Appears in:_
 
 - [AIGatewayMCPServerConversionListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfig)
-
-#### AIGatewayMCPServerConversionListenerConfigRoute
-
-
-AIGatewayMCPServerConversionListenerConfigRoute represents a union type for route.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayMCPServerConversionListenerConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigroutetype)_ | Type designates the type of configuration. |
-| `aiGatewayMCPServerRouteWithMatcher` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | AIGatewayMCPServerRouteWithMatcher configuration. |
-
-_Appears in:_
-
-- [AIGatewayMCPServerConversionListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfig)
-
-#### AIGatewayMCPServerConversionListenerConfigRouteType
-
-_Underlying type:_ `string`
-
-AIGatewayMCPServerConversionListenerConfigRouteType represents the type of route.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayMCPServerConversionListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigroute)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `aiGatewayMCPServerRouteWithMatcher` |  |
 
 #### AIGatewayMCPServerConversionOnly
 
@@ -3168,7 +3096,7 @@ where Kong answers as the MCP server.
 | `cache` _[AIGatewayMCPServerListenerConfigCache](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfigcache)_ | Cache hints Kong emits on the cacheable operations it serves. Only clients on a protocol revision that defines them receive them.<br /><br />**Requires a minimum runtime version of `2.1`**. |
 | `logging` _[AIGatewayMCPServerListenerConfigLogging](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfiglogging)_ |  |
 | `maxRequestBodySize` _*int_ | Maximum size of request body to parse. Set to 0 for unlimited. |
-| `route` _[AIGatewayMCPServerListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfigroute)_ | The route of the MCP server. |
+| `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
 | `server` _[AIGatewayMCPServerServerConfigBase](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverserverconfigbase)_ | Server-side configuration for the MCP Server. |
 
 _Appears in:_
@@ -3211,42 +3139,6 @@ AIGatewayMCPServerListenerConfigLogging is a type alias.
 _Appears in:_
 
 - [AIGatewayMCPServerListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfig)
-
-#### AIGatewayMCPServerListenerConfigRoute
-
-
-AIGatewayMCPServerListenerConfigRoute represents a union type for route.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayMCPServerListenerConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfigroutetype)_ | Type designates the type of configuration. |
-| `aiGatewayMCPServerRouteWithMatcher` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | AIGatewayMCPServerRouteWithMatcher configuration. |
-
-_Appears in:_
-
-- [AIGatewayMCPServerListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfig)
-
-#### AIGatewayMCPServerListenerConfigRouteType
-
-_Underlying type:_ `string`
-
-AIGatewayMCPServerListenerConfigRouteType represents the type of route.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayMCPServerListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfigroute)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `aiGatewayMCPServerRouteWithMatcher` |  |
 
 #### AIGatewayMCPServerListenerConsumer
 
@@ -3556,11 +3448,11 @@ incoming requests.
 
 _Appears in:_
 
-- [AIGatewayMCPServerConversionListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigroute)
-- [AIGatewayMCPServerListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfigroute)
-- [AIGatewayMCPServerUpstreamServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigroute)
-- [AIGatewayMCPServerWithUpstreamConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigroute)
-- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigroute)
+- [AIGatewayMCPServerConversionListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfig)
+- [AIGatewayMCPServerListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfig)
+- [AIGatewayMCPServerUpstreamServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfig)
+- [AIGatewayMCPServerWithUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfig)
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfig)
 
 
 
@@ -3754,7 +3646,7 @@ configuration for the MCP Server.
 | `maxRequestBodySize` _*int_ | Maximum size of request body to parse. Set to 0 for unlimited. |
 | `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
-| `route` _[AIGatewayMCPServerUpstreamServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigroute)_ | The route of the MCP server. |
+| `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
 | `server` _[AIGatewayMCPServerUpstreamServerServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverserverconfig)_ | Server-side configuration specific to `upstream-server` mode. |
 | `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `toolsCacheTtlSeconds` _int_ | The time-to-live (TTL) for the upstream tools cache in seconds. Set to `0` to refresh on every client call. |
@@ -3823,42 +3715,6 @@ logging.
 _Appears in:_
 
 - [AIGatewayMCPServerUpstreamServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfig)
-
-#### AIGatewayMCPServerUpstreamServerConfigRoute
-
-
-AIGatewayMCPServerUpstreamServerConfigRoute represents a union type for route.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayMCPServerUpstreamServerConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigroutetype)_ | Type designates the type of configuration. |
-| `aiGatewayMCPServerRouteWithMatcher` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | AIGatewayMCPServerRouteWithMatcher configuration. |
-
-_Appears in:_
-
-- [AIGatewayMCPServerUpstreamServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfig)
-
-#### AIGatewayMCPServerUpstreamServerConfigRouteType
-
-_Underlying type:_ `string`
-
-AIGatewayMCPServerUpstreamServerConfigRouteType represents the type of route.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayMCPServerUpstreamServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigroute)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `aiGatewayMCPServerRouteWithMatcher` |  |
 
 #### AIGatewayMCPServerUpstreamServerServerConfig
 
@@ -4037,7 +3893,7 @@ configuration for the MCP Server.
 | `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `proxy` _[AIGatewayProxyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayproxyconfig)_ | HTTP/HTTPS proxy configuration for outbound requests to the upstream AI provider. |
-| `route` _[AIGatewayMCPServerWithUpstreamConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigroute)_ | The route of the MCP server. |
+| `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
 | `server` _[AIGatewayMCPServerWithUpstreamConfigServer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigserver)_ | Server-side configuration for the MCP Server. |
 | `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `upstream` _[AIGatewayUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamconfig)_ | Configuration applied when proxying to the upstream service, including authentication. |
@@ -4105,42 +3961,6 @@ logging.
 _Appears in:_
 
 - [AIGatewayMCPServerWithUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfig)
-
-#### AIGatewayMCPServerWithUpstreamConfigRoute
-
-
-AIGatewayMCPServerWithUpstreamConfigRoute represents a union type for route.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayMCPServerWithUpstreamConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigroutetype)_ | Type designates the type of configuration. |
-| `aiGatewayMCPServerRouteWithMatcher` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | AIGatewayMCPServerRouteWithMatcher configuration. |
-
-_Appears in:_
-
-- [AIGatewayMCPServerWithUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfig)
-
-#### AIGatewayMCPServerWithUpstreamConfigRouteType
-
-_Underlying type:_ `string`
-
-AIGatewayMCPServerWithUpstreamConfigRouteType represents the type of route.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayMCPServerWithUpstreamConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigroute)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `aiGatewayMCPServerRouteWithMatcher` |  |
 
 #### AIGatewayMCPServerWithUpstreamConfigServer
 
@@ -4216,7 +4036,7 @@ and request body size limits for the MCP Server.
 | `maxRequestBodySize` _*int_ | Maximum size of request body to parse. Set to 0 for unlimited. |
 | `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
-| `route` _[AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigroute)_ | The route of the MCP server. |
+| `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
 | `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `upstream` _[AIGatewayMCPServerUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamconfig)_ | Configuration applied when proxying to the upstream service, including authentication. Applies to `conversion-listener`, `conversion-only`, and `upstream-server` MCP Servers.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `url` _string_ | Helper field to set protocol, host, port and path of the upstream service using a URL. This is the same as a Kong Gateway Service URL: ${scheme}://${host}:${port}/${path} |
@@ -4283,42 +4103,6 @@ Configuration for AI Gateway logging.
 _Appears in:_
 
 - [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfig)
-
-#### AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute
-
-
-AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute represents a union type for route.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigroutetype)_ | Type designates the type of configuration. |
-| `aiGatewayMCPServerRouteWithMatcher` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | AIGatewayMCPServerRouteWithMatcher configuration. |
-
-_Appears in:_
-
-- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfig)
-
-#### AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType
-
-_Underlying type:_ `string`
-
-AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType represents the type of route.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigroute)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `aiGatewayMCPServerRouteWithMatcher` |  |
 
 #### AIGatewayMCPToolAccess
 
@@ -4475,7 +4259,7 @@ for the model.
 | `maxRequestBodySize` _*int_ | The maximum size, in bytes, of a request body that the gateway reads and sends to the model. A request with a larger body fails. Set to 0 for no limit. If you do not set a value, the gateway uses the request size limit that the model's providers publish, with defaults to 8 MB. If the targets use more than one provider, the gateway uses the highest of these limits. |
 | `proxy` _[AIGatewayProxyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayproxyconfig)_ | HTTP/HTTPS proxy configuration for outbound requests to the upstream AI provider. |
 | `responseStreaming` _string_ |  |
-| `route` _[AIGatewayModelAPIConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigroute)_ | The route of the model. |
+| `route` _[AIGatewayModelRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelrouteconfig)_ | Configuration for an AI Gateway route. |
 
 _Appears in:_
 
@@ -4530,42 +4314,6 @@ Allowed values:
 | `priority` |  |
 | `round-robin` |  |
 | `semantic` |  |
-
-#### AIGatewayModelAPIConfigRoute
-
-
-AIGatewayModelAPIConfigRoute represents a union type for route.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayModelAPIConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigroutetype)_ | Type designates the type of configuration. |
-| `aiGatewayModelRoute` _[AIGatewayModelRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelrouteconfig)_ | AIGatewayModelRoute configuration. |
-
-_Appears in:_
-
-- [AIGatewayModelAPIConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfig)
-
-#### AIGatewayModelAPIConfigRouteType
-
-_Underlying type:_ `string`
-
-AIGatewayModelAPIConfigRouteType represents the type of route.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayModelAPIConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigroute)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `aiGatewayModelRoute` |  |
 
 #### AIGatewayModelAPISpec
 
@@ -5327,7 +5075,7 @@ for the model.
 | `model` _[AIGatewayModelModelConfigModel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigmodel)_ |  |
 | `proxy` _[AIGatewayProxyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayproxyconfig)_ | HTTP/HTTPS proxy configuration for outbound requests to the upstream AI provider. |
 | `responseStreaming` _string_ |  |
-| `route` _[AIGatewayModelModelConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigroute)_ | The route of the model. |
+| `route` _[AIGatewayModelRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelrouteconfig)_ | Configuration for an AI Gateway route. |
 
 _Appears in:_
 
@@ -5397,42 +5145,6 @@ AIGatewayModelModelConfigModel is a type alias.
 _Appears in:_
 
 - [AIGatewayModelModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfig)
-
-#### AIGatewayModelModelConfigRoute
-
-
-AIGatewayModelModelConfigRoute represents a union type for route.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayModelModelConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigroutetype)_ | Type designates the type of configuration. |
-| `aiGatewayModelRoute` _[AIGatewayModelRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelrouteconfig)_ | AIGatewayModelRoute configuration. |
-
-_Appears in:_
-
-- [AIGatewayModelModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfig)
-
-#### AIGatewayModelModelConfigRouteType
-
-_Underlying type:_ `string`
-
-AIGatewayModelModelConfigRouteType represents the type of route.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayModelModelConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigroute)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `aiGatewayModelRoute` |  |
 
 #### AIGatewayModelProviderAPISpec
 
@@ -6868,8 +6580,8 @@ AIGatewayModelRouteConfig Configuration for an AI Gateway route.
 
 _Appears in:_
 
-- [AIGatewayModelAPIConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigroute)
-- [AIGatewayModelModelConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigroute)
+- [AIGatewayModelAPIConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfig)
+- [AIGatewayModelModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfig)
 
 
 
@@ -7850,7 +7562,7 @@ AIGatewayRouteConfig Configuration for an AI Gateway route.
 
 _Appears in:_
 
-- [AIGatewayAgentConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfigroute)
+- [AIGatewayAgentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfig)
 
 #### AIGatewaySNIAPISpec
 
