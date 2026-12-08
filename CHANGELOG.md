@@ -70,6 +70,16 @@
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
 
+## Unreleased
+
+### Fixes
+
+- `HTTPRoute` and `Ingress` paths with the `Exact` or `PathPrefix` match type
+  now match literally when they contain regex metacharacters such as `.`, `(`,
+  `)`, `*`, `+` or `$`.
+  [#6966](https://github.com/Kong/kong-operator/pull/6966)
+  [#6972](https://github.com/Kong/kong-operator/pull/6972)
+
 ## [v2.4.0-rapid.3.1]
 
 > Release date: 2026-11-04
