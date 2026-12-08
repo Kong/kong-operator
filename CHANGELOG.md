@@ -118,6 +118,11 @@
   in which only the `lastTransitionTime` of a condition changed.
   [#6885](https://github.com/Kong/kong-operator/pull/6885)
   [#6948](https://github.com/Kong/kong-operator/pull/6948)
+- `HTTPRoute` and `Ingress` paths with the `Exact` or `PathPrefix` match type
+  now match literally when they contain regex metacharacters such as `.`, `(`,
+  `)`, `*`, `+` or `$`.
+  [#6966](https://github.com/Kong/kong-operator/pull/6966)
+  [#6971](https://github.com/Kong/kong-operator/pull/6971)
 
 ## [v2.4.0]
 
