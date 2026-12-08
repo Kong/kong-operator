@@ -403,7 +403,7 @@ The structure varies depending on the agent type.
 | `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `proxy` _[AIGatewayProxyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayproxyconfig)_ | HTTP/HTTPS proxy configuration for outbound requests to the upstream AI provider. |
-| `route` _[AIGatewayRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayrouteconfig)_ | Configuration for an AI Gateway route. |
+| `route` _[AIGatewayAgentConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfigroute)_ | The route of the agent. |
 | `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `upstream` _[AIGatewayUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamconfig)_ | Configuration applied when proxying to the upstream service, including authentication. |
 | `url` _string_ | Helper field to set protocol, host, port and path of the upstream A2A Agent using a URL. This is the same as a Kong Gateway Service URL: ${scheme}://${host}:${port}/${path} |
@@ -469,6 +469,42 @@ AIGatewayAgentConfigLogging Configuration for AI Gateway logging.
 _Appears in:_
 
 - [AIGatewayAgentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfig)
+
+#### AIGatewayAgentConfigRoute
+
+
+AIGatewayAgentConfigRoute represents a union type for route.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayAgentConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfigroutetype)_ | Type designates the type of configuration. |
+| `aiGatewayRoute` _[AIGatewayRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayrouteconfig)_ | AIGatewayRoute configuration. |
+
+_Appears in:_
+
+- [AIGatewayAgentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfig)
+
+#### AIGatewayAgentConfigRouteType
+
+_Underlying type:_ `string`
+
+AIGatewayAgentConfigRouteType represents the type of route.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayAgentConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfigroute)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `aiGatewayRoute` |  |
 
 
 
@@ -2919,7 +2955,7 @@ to modes where Kong answers as the MCP server.
 | `maxRequestBodySize` _*int_ | Maximum size of request body to parse. Set to 0 for unlimited. |
 | `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
-| `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
+| `route` _[AIGatewayMCPServerConversionListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigroute)_ | The route of the MCP server. |
 | `server` _[AIGatewayMCPServerServerConfigBase](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverserverconfigbase)_ | Server-side configuration for the MCP Server. |
 | `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `upstream` _[AIGatewayMCPServerUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamconfig)_ | Configuration applied when proxying to the upstream service, including authentication. Applies to `conversion-listener`, `conversion-only`, and `upstream-server` MCP Servers.<br /><br />**Requires a minimum runtime version of `2.4`**. |
@@ -3007,6 +3043,42 @@ AIGatewayMCPServerConversionListenerConfigLogging is a type alias.
 _Appears in:_
 
 - [AIGatewayMCPServerConversionListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfig)
+
+#### AIGatewayMCPServerConversionListenerConfigRoute
+
+
+AIGatewayMCPServerConversionListenerConfigRoute represents a union type for route.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayMCPServerConversionListenerConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigroutetype)_ | Type designates the type of configuration. |
+| `aiGatewayMCPServerRouteWithMatcher` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | AIGatewayMCPServerRouteWithMatcher configuration. |
+
+_Appears in:_
+
+- [AIGatewayMCPServerConversionListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfig)
+
+#### AIGatewayMCPServerConversionListenerConfigRouteType
+
+_Underlying type:_ `string`
+
+AIGatewayMCPServerConversionListenerConfigRouteType represents the type of route.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayMCPServerConversionListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigroute)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `aiGatewayMCPServerRouteWithMatcher` |  |
 
 #### AIGatewayMCPServerConversionOnly
 
@@ -3109,7 +3181,7 @@ where Kong answers as the MCP server.
 | `cache` _[AIGatewayMCPServerListenerConfigCache](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfigcache)_ | Cache hints Kong emits on the cacheable operations it serves. Only clients on a protocol revision that defines them receive them.<br /><br />**Requires a minimum runtime version of `2.1`**. |
 | `logging` _[AIGatewayMCPServerListenerConfigLogging](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfiglogging)_ |  |
 | `maxRequestBodySize` _*int_ | Maximum size of request body to parse. Set to 0 for unlimited. |
-| `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
+| `route` _[AIGatewayMCPServerListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfigroute)_ | The route of the MCP server. |
 | `server` _[AIGatewayMCPServerServerConfigBase](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverserverconfigbase)_ | Server-side configuration for the MCP Server. |
 
 _Appears in:_
@@ -3152,6 +3224,42 @@ AIGatewayMCPServerListenerConfigLogging is a type alias.
 _Appears in:_
 
 - [AIGatewayMCPServerListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfig)
+
+#### AIGatewayMCPServerListenerConfigRoute
+
+
+AIGatewayMCPServerListenerConfigRoute represents a union type for route.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayMCPServerListenerConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfigroutetype)_ | Type designates the type of configuration. |
+| `aiGatewayMCPServerRouteWithMatcher` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | AIGatewayMCPServerRouteWithMatcher configuration. |
+
+_Appears in:_
+
+- [AIGatewayMCPServerListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfig)
+
+#### AIGatewayMCPServerListenerConfigRouteType
+
+_Underlying type:_ `string`
+
+AIGatewayMCPServerListenerConfigRouteType represents the type of route.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayMCPServerListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfigroute)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `aiGatewayMCPServerRouteWithMatcher` |  |
 
 #### AIGatewayMCPServerListenerConsumer
 
@@ -3461,11 +3569,11 @@ incoming requests.
 
 _Appears in:_
 
-- [AIGatewayMCPServerConversionListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfig)
-- [AIGatewayMCPServerListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfig)
-- [AIGatewayMCPServerUpstreamServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfig)
-- [AIGatewayMCPServerWithUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfig)
-- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfig)
+- [AIGatewayMCPServerConversionListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigroute)
+- [AIGatewayMCPServerListenerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconfigroute)
+- [AIGatewayMCPServerUpstreamServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigroute)
+- [AIGatewayMCPServerWithUpstreamConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigroute)
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigroute)
 
 
 
@@ -3659,7 +3767,7 @@ configuration for the MCP Server.
 | `maxRequestBodySize` _*int_ | Maximum size of request body to parse. Set to 0 for unlimited. |
 | `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
-| `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
+| `route` _[AIGatewayMCPServerUpstreamServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigroute)_ | The route of the MCP server. |
 | `server` _[AIGatewayMCPServerUpstreamServerServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverserverconfig)_ | Server-side configuration specific to `upstream-server` mode. |
 | `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `toolsCacheTtlSeconds` _int_ | The time-to-live (TTL) for the upstream tools cache in seconds. Set to `0` to refresh on every client call. |
@@ -3728,6 +3836,42 @@ logging.
 _Appears in:_
 
 - [AIGatewayMCPServerUpstreamServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfig)
+
+#### AIGatewayMCPServerUpstreamServerConfigRoute
+
+
+AIGatewayMCPServerUpstreamServerConfigRoute represents a union type for route.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayMCPServerUpstreamServerConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigroutetype)_ | Type designates the type of configuration. |
+| `aiGatewayMCPServerRouteWithMatcher` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | AIGatewayMCPServerRouteWithMatcher configuration. |
+
+_Appears in:_
+
+- [AIGatewayMCPServerUpstreamServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfig)
+
+#### AIGatewayMCPServerUpstreamServerConfigRouteType
+
+_Underlying type:_ `string`
+
+AIGatewayMCPServerUpstreamServerConfigRouteType represents the type of route.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayMCPServerUpstreamServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigroute)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `aiGatewayMCPServerRouteWithMatcher` |  |
 
 #### AIGatewayMCPServerUpstreamServerServerConfig
 
@@ -3906,7 +4050,7 @@ configuration for the MCP Server.
 | `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `proxy` _[AIGatewayProxyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayproxyconfig)_ | HTTP/HTTPS proxy configuration for outbound requests to the upstream AI provider. |
-| `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
+| `route` _[AIGatewayMCPServerWithUpstreamConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigroute)_ | The route of the MCP server. |
 | `server` _[AIGatewayMCPServerWithUpstreamConfigServer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigserver)_ | Server-side configuration for the MCP Server. |
 | `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `upstream` _[AIGatewayUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamconfig)_ | Configuration applied when proxying to the upstream service, including authentication. |
@@ -3974,6 +4118,42 @@ logging.
 _Appears in:_
 
 - [AIGatewayMCPServerWithUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfig)
+
+#### AIGatewayMCPServerWithUpstreamConfigRoute
+
+
+AIGatewayMCPServerWithUpstreamConfigRoute represents a union type for route.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayMCPServerWithUpstreamConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigroutetype)_ | Type designates the type of configuration. |
+| `aiGatewayMCPServerRouteWithMatcher` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | AIGatewayMCPServerRouteWithMatcher configuration. |
+
+_Appears in:_
+
+- [AIGatewayMCPServerWithUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfig)
+
+#### AIGatewayMCPServerWithUpstreamConfigRouteType
+
+_Underlying type:_ `string`
+
+AIGatewayMCPServerWithUpstreamConfigRouteType represents the type of route.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayMCPServerWithUpstreamConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigroute)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `aiGatewayMCPServerRouteWithMatcher` |  |
 
 #### AIGatewayMCPServerWithUpstreamConfigServer
 
@@ -4049,7 +4229,7 @@ and request body size limits for the MCP Server.
 | `maxRequestBodySize` _*int_ | Maximum size of request body to parse. Set to 0 for unlimited. |
 | `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
-| `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
+| `route` _[AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigroute)_ | The route of the MCP server. |
 | `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `upstream` _[AIGatewayMCPServerUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamconfig)_ | Configuration applied when proxying to the upstream service, including authentication. Applies to `conversion-listener`, `conversion-only`, and `upstream-server` MCP Servers.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `url` _string_ | Helper field to set protocol, host, port and path of the upstream service using a URL. This is the same as a Kong Gateway Service URL: ${scheme}://${host}:${port}/${path} |
@@ -4116,6 +4296,42 @@ Configuration for AI Gateway logging.
 _Appears in:_
 
 - [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfig)
+
+#### AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute
+
+
+AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute represents a union type for route.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigroutetype)_ | Type designates the type of configuration. |
+| `aiGatewayMCPServerRouteWithMatcher` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | AIGatewayMCPServerRouteWithMatcher configuration. |
+
+_Appears in:_
+
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfig)
+
+#### AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType
+
+_Underlying type:_ `string`
+
+AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRouteType represents the type of route.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigroute)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `aiGatewayMCPServerRouteWithMatcher` |  |
 
 #### AIGatewayMCPToolAccess
 
@@ -4272,7 +4488,7 @@ for the model.
 | `maxRequestBodySize` _*int_ | The maximum size, in bytes, of a request body that the gateway reads and sends to the model. A request with a larger body fails. Set to 0 for no limit. If you do not set a value, the gateway uses the request size limit that the model's providers publish, with defaults to 8 MB. If the targets use more than one provider, the gateway uses the highest of these limits. |
 | `proxy` _[AIGatewayProxyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayproxyconfig)_ | HTTP/HTTPS proxy configuration for outbound requests to the upstream AI provider. |
 | `responseStreaming` _string_ |  |
-| `route` _[AIGatewayModelRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelrouteconfig)_ | Configuration for an AI Gateway route. |
+| `route` _[AIGatewayModelAPIConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigroute)_ | The route of the model. |
 
 _Appears in:_
 
@@ -4327,6 +4543,42 @@ Allowed values:
 | `priority` |  |
 | `round-robin` |  |
 | `semantic` |  |
+
+#### AIGatewayModelAPIConfigRoute
+
+
+AIGatewayModelAPIConfigRoute represents a union type for route.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayModelAPIConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigroutetype)_ | Type designates the type of configuration. |
+| `aiGatewayModelRoute` _[AIGatewayModelRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelrouteconfig)_ | AIGatewayModelRoute configuration. |
+
+_Appears in:_
+
+- [AIGatewayModelAPIConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfig)
+
+#### AIGatewayModelAPIConfigRouteType
+
+_Underlying type:_ `string`
+
+AIGatewayModelAPIConfigRouteType represents the type of route.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayModelAPIConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigroute)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `aiGatewayModelRoute` |  |
 
 #### AIGatewayModelAPISpec
 
@@ -5088,7 +5340,7 @@ for the model.
 | `model` _[AIGatewayModelModelConfigModel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigmodel)_ |  |
 | `proxy` _[AIGatewayProxyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayproxyconfig)_ | HTTP/HTTPS proxy configuration for outbound requests to the upstream AI provider. |
 | `responseStreaming` _string_ |  |
-| `route` _[AIGatewayModelRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelrouteconfig)_ | Configuration for an AI Gateway route. |
+| `route` _[AIGatewayModelModelConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigroute)_ | The route of the model. |
 
 _Appears in:_
 
@@ -5158,6 +5410,42 @@ AIGatewayModelModelConfigModel is a type alias.
 _Appears in:_
 
 - [AIGatewayModelModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfig)
+
+#### AIGatewayModelModelConfigRoute
+
+
+AIGatewayModelModelConfigRoute represents a union type for route.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayModelModelConfigRouteType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigroutetype)_ | Type designates the type of configuration. |
+| `aiGatewayModelRoute` _[AIGatewayModelRouteConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelrouteconfig)_ | AIGatewayModelRoute configuration. |
+
+_Appears in:_
+
+- [AIGatewayModelModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfig)
+
+#### AIGatewayModelModelConfigRouteType
+
+_Underlying type:_ `string`
+
+AIGatewayModelModelConfigRouteType represents the type of route.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayModelModelConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigroute)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `aiGatewayModelRoute` |  |
 
 #### AIGatewayModelProviderAPISpec
 
@@ -6593,8 +6881,8 @@ AIGatewayModelRouteConfig Configuration for an AI Gateway route.
 
 _Appears in:_
 
-- [AIGatewayModelAPIConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfig)
-- [AIGatewayModelModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfig)
+- [AIGatewayModelAPIConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigroute)
+- [AIGatewayModelModelConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigroute)
 
 
 
@@ -7575,7 +7863,7 @@ AIGatewayRouteConfig Configuration for an AI Gateway route.
 
 _Appears in:_
 
-- [AIGatewayAgentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfig)
+- [AIGatewayAgentConfigRoute](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentconfigroute)
 
 #### AIGatewaySNIAPISpec
 
@@ -12825,6 +13113,7 @@ _Appears in:_
 - [EventGatewayParsedRecordMaskFieldsConsumeConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordmaskfieldsconsumeconfig)
 - [EventGatewayParsedRecordTranscodeConsumeConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigavro)
 - [EventGatewayParsedRecordTranscodeConsumeConfigJSON](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigjson)
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)
 
 #### ConsumeKeyValidationAction
 
@@ -13454,6 +13743,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigkeytype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -13478,6 +13768,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue
 
@@ -13492,6 +13783,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigvaluetype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -13516,6 +13808,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayConsumeSchemaValidationPolicyJSONConfig
 
@@ -15157,6 +15450,66 @@ Allowed values:
 | `inline` |  |
 | `reference` |  |
 
+#### EventGatewayParsedRecordTranscodeConsumeConfigProtobuf
+
+
+EventGatewayParsedRecordTranscodeConsumeConfigProtobuf The configuration of
+the transcode parsed record policy when converting consumed records to
+Protobuf.
+Protobuf requires a schema to serialize the record value, so `schema_source`
+must be set.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `failureMode` _[ConsumeFailureMode](#configuration-konghq-com-v1alpha1-types-consumefailuremode)_ | Describes how to handle a failure in a policy applied to consumed records. * `error` - the batch is not delivered to the client. Use sparingly: erroring on a batch causes clients to get stuck on the problematic offset and requires manual intervention to skip it. A single record that always fails the policy, for example one written by a producer with access to the topic, pins every consumer group on that offset. The error the client receives contains the policy failure reason, which can include runtime-specific configuration details. * `skip` - the record is not delivered to the client. * `passthrough` - passes the record to the client even though policy execution failed. * `mark` - passes the record to the client but marks it with a `kong/policy-failure-<id>` header whose value is the reason for the policy failure (truncated to 512 characters). The failure reason can contain runtime-specific configuration details, such as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error text, JWT issuer and audience data, or expression snippets. If you don't want to share this information with clients, remove the header with a Modify Headers consume policy.<br /><br />**Requires a minimum runtime version of `1.2`**. |
+| `onUnknownField` _[TranscodeOnUnknownField](#configuration-konghq-com-v1alpha1-types-transcodeonunknownfield)_ | Describes how to handle JSON fields that are not defined in the target schema. * `fail` - the transcoding fails. The policy `failure_mode` determines how the failure is handled. * `drop` - the unknown fields are removed from the transcoded value.<br /><br />**Requires a minimum runtime version of `1.3`**. |
+| `schemaSource` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)_ | Determines how to look up the Protobuf schema to use for the transcoded output data. A schema source is required for Protobuf output.<br /><br />**Requires a minimum runtime version of `1.4`**. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfig)
+- [EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumepolicycreateconfig)
+
+#### EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource
+
+
+EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource represents a union type for schema_source.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasourcetype)_ | Type designates the type of configuration. |
+| `inline` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourceinline)_ | Inlin configuration. |
+| `reference` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)_ | Referenc configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)
+
+#### EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType represents the type of schema_source.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `inline` |  |
+| `reference` |  |
+
 #### EventGatewayParsedRecordTranscodeConsumeConfigType
 
 _Underlying type:_ `string`
@@ -15176,6 +15529,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayParsedRecordTranscodeConsumePolicyCreate
 
@@ -15213,6 +15567,7 @@ Only one of the fields should be set based on the OutputFormat.
 | `outputFormat` _[EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumepolicycreateconfigtype)_ | OutputFormat designates the type of configuration. |
 | `avro` _[EventGatewayParsedRecordTranscodeConsumeConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigavro)_ | Avro configuration. |
 | `json` _[EventGatewayParsedRecordTranscodeConsumeConfigJSON](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigjson)_ | JSON configuration. |
+| `protobuf` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -15237,6 +15592,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 
 
@@ -15299,6 +15655,66 @@ Allowed values:
 | `inline` |  |
 | `reference` |  |
 
+#### EventGatewayParsedRecordTranscodeProduceConfigProtobuf
+
+
+EventGatewayParsedRecordTranscodeProduceConfigProtobuf The configuration of
+the transcode parsed record policy when converting produced records to
+Protobuf.
+Protobuf requires a schema to serialize the record value, so `schema_source`
+must be set.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `failureMode` _[ProduceFailureMode](#configuration-konghq-com-v1alpha1-types-producefailuremode)_ | Describes how to handle a failure in a policy applied to produced records. * `reject` - rejects the record batch. * `passthrough` - passes the record silently to the backend cluster even though policy execution failed. * `mark` - passes the record to the backend cluster but marks it with a `kong/policy-failure-<id>` header whose value is the reason for the policy failure (truncated to 512 characters). The header is stored with the record in the backend cluster, so every consumer of the topic sees it, including systems that never pass through the Event Gateway. The failure reason can contain runtime-specific configuration details, such as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error text, JWT issuer and audience data, or expression snippets, and a producer with access to the topic can trigger policy failures on purpose to expose it. If you don't want to share this information, remove the header with a Modify Headers produce policy, or use a different failure mode.<br /><br />**Requires a minimum runtime version of `1.2`**. |
+| `onUnknownField` _[TranscodeOnUnknownField](#configuration-konghq-com-v1alpha1-types-transcodeonunknownfield)_ | Describes how to handle JSON fields that are not defined in the target schema. * `fail` - the transcoding fails. The policy `failure_mode` determines how the failure is handled. * `drop` - the unknown fields are removed from the transcoded value.<br /><br />**Requires a minimum runtime version of `1.3`**. |
+| `schemaSource` _[EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)_ | Determines how to look up the Protobuf schema to use for the transcoded output data. A schema source is required for Protobuf output.<br /><br />**Requires a minimum runtime version of `1.4`**. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProduceConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfig)
+- [EventGatewayParsedRecordTranscodeProducePolicyCreateConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproducepolicycreateconfig)
+
+#### EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource
+
+
+EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource represents a union type for schema_source.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasourcetype)_ | Type designates the type of configuration. |
+| `inline` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourceinline)_ | Inlin configuration. |
+| `reference` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)_ | Referenc configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)
+
+#### EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType represents the type of schema_source.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `inline` |  |
+| `reference` |  |
+
 #### EventGatewayParsedRecordTranscodeProduceConfigType
 
 _Underlying type:_ `string`
@@ -15317,6 +15733,7 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `avro` |  |
+| `protobuf` |  |
 
 #### EventGatewayParsedRecordTranscodeProducePolicyCreate
 
@@ -15352,7 +15769,8 @@ Only one of the fields should be set based on the OutputFormat.
 | Field | Description |
 | --- | --- |
 | `outputFormat` _[EventGatewayParsedRecordTranscodeProducePolicyCreateConfigType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproducepolicycreateconfigtype)_ | OutputFormat designates the type of configuration. |
-| `avro` _[EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)_ | EventGatewayParsedRecordTranscodeProduceConfigAvro configuration. |
+| `avro` _[EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)_ | Avro configuration. |
+| `protobuf` _[EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -15376,6 +15794,149 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `avro` |  |
+| `protobuf` |  |
+
+
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline A Protobuf schema
+embedded directly in the policy configuration.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `inline` _string_ | The raw schema text to use for the transcoded output data. |
+| `messageName` _string_ | Fully-qualified protobuf message name. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference Looks up an
+existing Protobuf schema in a schema registry using a computed subject and
+version.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `messageName` _string_ | Fully-qualified protobuf message name. |
+| `schemaRefDestination` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)_ | Defines how to record the schema id for the transcoded output data. See the [Confluent docs](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#wire-format) for more about the wire format. |
+| `schemaRegistry` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)_ | A reference to a schema Registry. |
+| `subject` _string_ | An expression that computes the schema registry subject of the output data's schema. |
+| `version` _string_ | An expression that computes the schema registry version of the output data's schema. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination represents a union type for schema_ref_destination.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestinationtype)_ | Type designates the type of configuration. |
+| `confluentFormat` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationConfluentFormat](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationconfluentformat)_ | ConfluentFormat configuration. |
+| `none` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationNone](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationnone)_ | None configuration. |
+| `recordHeader` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationRecordHeader](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationrecordheader)_ | RecordHeader configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType represents the type of schema_ref_destination.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `confluentFormat` |  |
+| `none` |  |
+| `recordHeader` |  |
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry represents a union type for schema_registry.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistrytype)_ | Type designates the type of configuration. |
+| `id` _[SchemaRegistryReferenceByID](#configuration-konghq-com-v1alpha1-types-schemaregistryreferencebyid)_ | ID configuration. |
+| `name` _[SchemaRegistryReferenceByName](#configuration-konghq-com-v1alpha1-types-schemaregistryreferencebyname)_ | Name configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType represents the type of schema_registry.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `id` |  |
+| `name` |  |
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceType represents the type of EventGatewayParsedRecordTranscodeProtobufSchemaSource.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `inline` |  |
+| `reference` |  |
 
 
 
@@ -15390,6 +15951,7 @@ the structured data bytes with a reference to the schema.
 
 _Appears in:_
 
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -15404,6 +15966,7 @@ schema anywhere.
 
 _Appears in:_
 
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -15421,6 +15984,7 @@ schema reference in a record header.
 
 _Appears in:_
 
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -15679,6 +16243,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigkeytype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -15703,6 +16268,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue
 
@@ -15717,6 +16283,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigvaluetype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -15741,6 +16308,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayProduceSchemaValidationPolicyJSONConfig
 
@@ -18535,6 +19103,7 @@ _Appears in:_
 - [EventGatewayParsedRecordEncryptFieldsConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordencryptfieldsconfig)
 - [EventGatewayParsedRecordMaskFieldsProduceConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordmaskfieldsproduceconfig)
 - [EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)
 - [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfig)
 - [EventGatewayProduceSchemaValidationPolicyJSONConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyjsonconfig)
 - [EventGatewayProduceSchemaValidationPolicySchemaRegistryConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyschemaregistryconfig)
@@ -18680,7 +19249,7 @@ Registry](https://github.com/confluentinc/schema-registry)
 | --- | --- |
 | `authentication` _[SchemaRegistryConfluentConfigAuthentication](#configuration-konghq-com-v1alpha1-types-schemaregistryconfluentconfigauthentication)_ | The authentication configuration for the schema registry. The Event Gateway only requires read-only access to the schema registry to fetch schemas for validation, so we recommend using credentials with read-only scope. |
 | `endpoint` _string_ | The endpoint of the Confluent schema registry. |
-| `schemaType` _string_ | The format of the message.<br /><br />**`any` requires a minimum runtime version of `1.3`**. |
+| `schemaType` _string_ | The format of the message.<br /><br />**`any` requires a minimum runtime version of `1.3`**.<br /><br />**`protobuf` requires a minimum runtime version of `1.4`**. |
 | `timeoutSeconds` _int_ | Total time in seconds from establishing connection to receive a response from schema registry. |
 
 _Appears in:_
@@ -18725,6 +19294,35 @@ Allowed values:
 
 
 
+#### SchemaRegistryReferenceByID
+
+
+SchemaRegistryReferenceByID is a type alias.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
+
+#### SchemaRegistryReferenceByName
+
+
+SchemaRegistryReferenceByName Reference a schema registry by its unique name.
+
+
+
+| Field | Description |
+| --- | --- |
+| `name` _string_ | The unique name of the schema registry. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
+
+
+
 #### SchemaValidationInlineSchemaConfigAvro
 
 
@@ -18765,6 +19363,27 @@ _Appears in:_
 - [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigvalue)
 - [SchemaValidationInlineSchemaConfig](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfig)
 
+#### SchemaValidationInlineSchemaConfigProtobuf
+
+
+SchemaValidationInlineSchemaConfigProtobuf The configuration of an inline
+schema when using Protobuf.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `messageName` _string_ | Fully-qualified protobuf message name. |
+| `schema` _string_ | A schema that applies according to `schema_type`. |
+
+_Appears in:_
+
+- [EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigkey)
+- [EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigvalue)
+- [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigkey)
+- [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigvalue)
+- [SchemaValidationInlineSchemaConfig](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfig)
+
 #### SchemaValidationInlineSchemaConfigType
 
 _Underlying type:_ `string`
@@ -18784,6 +19403,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 
 
@@ -19016,7 +19636,9 @@ _Appears in:_
 
 - [EventGatewayParsedRecordTranscodeConsumeConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigavro)
 - [EventGatewayParsedRecordTranscodeConsumeConfigJSON](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigjson)
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)
 - [EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)
 
 #### VirtualClusterACLMode
 

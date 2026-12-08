@@ -2633,75 +2633,85 @@ spec:
                             type: string
                           route:
                             properties:
-                              headers:
-                                x-kubernetes-preserve-unknown-fields: true
-                              hosts:
-                                items:
-                                  type: string
-                                type: array
-                              httpsRedirectStatusCode:
-                                maximum: 599
-                                minimum: 100
-                                type: integer
-                              methods:
-                                items:
-                                  type: string
-                                type: array
-                              model:
+                              aiGatewayModelRoute:
                                 properties:
-                                  bodyParam:
-                                    maxLength: 253
-                                    minLength: 1
+                                  headers:
+                                    x-kubernetes-preserve-unknown-fields: true
+                                  hosts:
+                                    items:
+                                      type: string
+                                    type: array
+                                  httpsRedirectStatusCode:
+                                    maximum: 599
+                                    minimum: 100
+                                    type: integer
+                                  methods:
+                                    items:
+                                      type: string
+                                    type: array
+                                  model:
+                                    properties:
+                                      bodyParam:
+                                        maxLength: 253
+                                        minLength: 1
+                                        type: string
+                                      headerParam:
+                                        maxLength: 253
+                                        minLength: 1
+                                        type: string
+                                      pathParam:
+                                        maxLength: 253
+                                        minLength: 1
+                                        type: string
+                                      values:
+                                        items:
+                                          type: string
+                                        type: array
+                                    type: object
+                                  paths:
+                                    items:
+                                      type: string
+                                    type: array
+                                  preserveHost:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
                                     type: string
-                                  headerParam:
-                                    maxLength: 253
-                                    minLength: 1
+                                  protocols:
+                                    items:
+                                      type: string
+                                    type: array
+                                  regexPriority:
+                                    maximum: 2147483647
+                                    minimum: -2147483648
+                                    type: integer
+                                  requestBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
                                     type: string
-                                  pathParam:
-                                    maxLength: 253
-                                    minLength: 1
+                                  responseBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
                                     type: string
-                                  values:
+                                  stripPath:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  tags:
                                     items:
                                       type: string
                                     type: array
                                 type: object
-                              paths:
-                                items:
-                                  type: string
-                                type: array
-                              preserveHost:
+                              type:
                                 enum:
-                                - Enabled
-                                - Disabled
+                                - aiGatewayModelRoute
+                                minLength: 1
                                 type: string
-                              protocols:
-                                items:
-                                  type: string
-                                type: array
-                              regexPriority:
-                                maximum: 2147483647
-                                minimum: -2147483648
-                                type: integer
-                              requestBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              responseBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              stripPath:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              tags:
-                                items:
-                                  type: string
-                                type: array
+                            required:
+                            - type
                             type: object
                         required:
                         - route
@@ -9206,75 +9216,85 @@ spec:
                             type: string
                           route:
                             properties:
-                              headers:
-                                x-kubernetes-preserve-unknown-fields: true
-                              hosts:
-                                items:
-                                  type: string
-                                type: array
-                              httpsRedirectStatusCode:
-                                maximum: 599
-                                minimum: 100
-                                type: integer
-                              methods:
-                                items:
-                                  type: string
-                                type: array
-                              model:
+                              aiGatewayModelRoute:
                                 properties:
-                                  bodyParam:
-                                    maxLength: 253
-                                    minLength: 1
+                                  headers:
+                                    x-kubernetes-preserve-unknown-fields: true
+                                  hosts:
+                                    items:
+                                      type: string
+                                    type: array
+                                  httpsRedirectStatusCode:
+                                    maximum: 599
+                                    minimum: 100
+                                    type: integer
+                                  methods:
+                                    items:
+                                      type: string
+                                    type: array
+                                  model:
+                                    properties:
+                                      bodyParam:
+                                        maxLength: 253
+                                        minLength: 1
+                                        type: string
+                                      headerParam:
+                                        maxLength: 253
+                                        minLength: 1
+                                        type: string
+                                      pathParam:
+                                        maxLength: 253
+                                        minLength: 1
+                                        type: string
+                                      values:
+                                        items:
+                                          type: string
+                                        type: array
+                                    type: object
+                                  paths:
+                                    items:
+                                      type: string
+                                    type: array
+                                  preserveHost:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
                                     type: string
-                                  headerParam:
-                                    maxLength: 253
-                                    minLength: 1
+                                  protocols:
+                                    items:
+                                      type: string
+                                    type: array
+                                  regexPriority:
+                                    maximum: 2147483647
+                                    minimum: -2147483648
+                                    type: integer
+                                  requestBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
                                     type: string
-                                  pathParam:
-                                    maxLength: 253
-                                    minLength: 1
+                                  responseBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
                                     type: string
-                                  values:
+                                  stripPath:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  tags:
                                     items:
                                       type: string
                                     type: array
                                 type: object
-                              paths:
-                                items:
-                                  type: string
-                                type: array
-                              preserveHost:
+                              type:
                                 enum:
-                                - Enabled
-                                - Disabled
+                                - aiGatewayModelRoute
+                                minLength: 1
                                 type: string
-                              protocols:
-                                items:
-                                  type: string
-                                type: array
-                              regexPriority:
-                                maximum: 2147483647
-                                minimum: -2147483648
-                                type: integer
-                              requestBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              responseBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              stripPath:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              tags:
-                                items:
-                                  type: string
-                                type: array
+                            required:
+                            - type
                             type: object
                         required:
                         - route

@@ -33,38 +33,6 @@ var AIGatewayAgentSDKOpsBoolFields = []AIGatewayAgentSDKOpsBoolField{
 		},
 	},
 	{
-		Label: "config.route.preserve_host",
-		Path: []string{
-			"config",
-			"route",
-			"preserve_host",
-		},
-	},
-	{
-		Label: "config.route.request_buffering",
-		Path: []string{
-			"config",
-			"route",
-			"request_buffering",
-		},
-	},
-	{
-		Label: "config.route.response_buffering",
-		Path: []string{
-			"config",
-			"route",
-			"response_buffering",
-		},
-	},
-	{
-		Label: "config.route.strip_path",
-		Path: []string{
-			"config",
-			"route",
-			"strip_path",
-		},
-	},
-	{
 		Label: "config.targets.[].failover",
 		Path: []string{
 			"config",

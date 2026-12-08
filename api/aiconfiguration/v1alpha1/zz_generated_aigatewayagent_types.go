@@ -221,10 +221,10 @@ type AIGatewayAgentConfig struct {
 	//
 	// +optional
 	Proxy AIGatewayProxyConfig `json:"proxy,omitzero"`
-	// Configuration for an AI Gateway route.
+	// The route of the agent.
 	//
 	// +optional
-	Route AIGatewayRouteConfig `json:"route,omitzero"`
+	Route *AIGatewayAgentConfigRoute `json:"route,omitempty"`
 	// List of targets the upstream load balances requests across.
 	// Replaces `url`: set exactly one of `url` or `targets`.
 	//
@@ -413,6 +413,84 @@ func (u *AIGatewayAgentConfigBalancer) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// AIGatewayAgentConfigRoute represents a union type for route.
+// Only one of the fields should be set based on the Type.
+type AIGatewayAgentConfigRoute struct {
+	// Type designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=aiGatewayRoute
+	Type AIGatewayAgentConfigRouteType `json:"type,omitempty"`
+
+	// AIGatewayRoute configuration.
+	//
+	// +optional
+	AIGatewayRoute *AIGatewayRouteConfig `json:"aiGatewayRoute,omitempty"`
+}
+
+// AIGatewayAgentConfigRouteType represents the type of route.
+type AIGatewayAgentConfigRouteType string
+
+// AIGatewayAgentConfigRouteType values.
+const (
+	AIGatewayAgentConfigRouteTypeAIGatewayRoute AIGatewayAgentConfigRouteType = "aiGatewayRoute"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u AIGatewayAgentConfigRoute) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Type {
+	case AIGatewayAgentConfigRouteTypeAIGatewayRoute:
+		if u.AIGatewayRoute != nil {
+			raw, err := json.Marshal(u.AIGatewayRoute)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewayAgentConfigRoute AIGatewayRoute: %w", err)
+			}
+			m["aiGatewayRoute"] = raw
+		}
+	}
+	if u.Type != "" {
+		typeBytes, err := json.Marshal(string(u.Type))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling AIGatewayAgentConfigRoute type: %w", err)
+		}
+		m["type"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *AIGatewayAgentConfigRoute) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling AIGatewayAgentConfigRoute: nil receiver")
+	}
+	var probe struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Type = AIGatewayAgentConfigRouteType(probe.Type)
+	switch probe.Type {
+	case "aiGatewayRoute":
+		payload, ok := raw["aiGatewayRoute"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewayRouteConfig
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewayAgentConfigRoute AIGatewayRoute: %w", err)
+		}
+		u.AIGatewayRoute = &val
+	}
+	return nil
+}
+
 // UnmarshalJSON implements json.Unmarshaler.
 func (s *AIGatewayAgentConfig) UnmarshalJSON(data []byte) error {
 	if s == nil {
@@ -421,11 +499,15 @@ func (s *AIGatewayAgentConfig) UnmarshalJSON(data []byte) error {
 	type alias AIGatewayAgentConfig
 	aux := alias{}
 	aux.Balancer = &AIGatewayAgentConfigBalancer{}
+	aux.Route = &AIGatewayAgentConfigRoute{}
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling AIGatewayAgentConfig: %w", err)
 	}
 	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.RoundRobin == nil {
 		aux.Balancer = nil
+	}
+	if aux.Route != nil && aux.Route.Type == "" && aux.Route.AIGatewayRoute == nil {
+		aux.Route = nil
 	}
 	*s = AIGatewayAgentConfig(aux)
 	return nil

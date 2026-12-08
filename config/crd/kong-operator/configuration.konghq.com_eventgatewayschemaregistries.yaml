@@ -181,10 +181,13 @@ spec:
                               The format of the message.
 
                               **`any` requires a minimum runtime version of `1.3`**.
+
+                              **`protobuf` requires a minimum runtime version of `1.4`**.
                             enum:
                             - avro
                             - json
                             - any
+                            - protobuf
                             maxLength: 253
                             minLength: 1
                             type: string

@@ -1328,12 +1328,13 @@ type EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfig struct {
 //
 // +kubebuilder:validation:XValidation:rule="self.schemaType == 'avro' ? has(self.avro) : !has(self.avro)",message="avro must be set when schemaType is avro, and only then"
 // +kubebuilder:validation:XValidation:rule="self.schemaType == 'json' ? has(self.json) : !has(self.json)",message="json must be set when schemaType is json, and only then"
+// +kubebuilder:validation:XValidation:rule="self.schemaType == 'protobuf' ? has(self.protobuf) : !has(self.protobuf)",message="protobuf must be set when schemaType is protobuf, and only then"
 type EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey struct {
 	// SchemaType designates the type of configuration.
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=avro;json
+	// +kubebuilder:validation:Enum=avro;json;protobuf
 	SchemaType EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType `json:"schemaType,omitempty"`
 
 	// Avro configuration.
@@ -1344,6 +1345,10 @@ type EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey struct {
 	//
 	// +optional
 	JSON *SchemaValidationInlineSchemaConfigJSON `json:"json,omitempty"`
+	// Protobuf configuration.
+	//
+	// +optional
+	Protobuf *SchemaValidationInlineSchemaConfigProtobuf `json:"protobuf,omitempty"`
 }
 
 // EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType represents the type of key.
@@ -1351,8 +1356,9 @@ type EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType string
 
 // EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType values.
 const (
-	EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyTypeAvro EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType = "avro"
-	EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyTypeJSON EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType = "json"
+	EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyTypeAvro     EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType = "avro"
+	EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyTypeJSON     EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType = "json"
+	EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyTypeProtobuf EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType = "protobuf"
 )
 
 // MarshalJSON implements json.Marshaler.
@@ -1374,6 +1380,14 @@ func (u EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey) MarshalJ
 				return nil, fmt.Errorf("marshaling EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey json: %w", err)
 			}
 			m["json"] = raw
+		}
+	case EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyTypeProtobuf:
+		if u.Protobuf != nil {
+			raw, err := json.Marshal(u.Protobuf)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey protobuf: %w", err)
+			}
+			m["protobuf"] = raw
 		}
 	}
 	if u.SchemaType != "" {
@@ -1423,6 +1437,16 @@ func (u *EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey) Unmarsh
 			return fmt.Errorf("unmarshaling EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey json: %w", err)
 		}
 		u.JSON = &val
+	case "protobuf":
+		payload, ok := raw["protobuf"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val SchemaValidationInlineSchemaConfigProtobuf
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey protobuf: %w", err)
+		}
+		u.Protobuf = &val
 	}
 	return nil
 }
@@ -1432,12 +1456,13 @@ func (u *EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey) Unmarsh
 //
 // +kubebuilder:validation:XValidation:rule="self.schemaType == 'avro' ? has(self.avro) : !has(self.avro)",message="avro must be set when schemaType is avro, and only then"
 // +kubebuilder:validation:XValidation:rule="self.schemaType == 'json' ? has(self.json) : !has(self.json)",message="json must be set when schemaType is json, and only then"
+// +kubebuilder:validation:XValidation:rule="self.schemaType == 'protobuf' ? has(self.protobuf) : !has(self.protobuf)",message="protobuf must be set when schemaType is protobuf, and only then"
 type EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue struct {
 	// SchemaType designates the type of configuration.
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=avro;json
+	// +kubebuilder:validation:Enum=avro;json;protobuf
 	SchemaType EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType `json:"schemaType,omitempty"`
 
 	// Avro configuration.
@@ -1448,6 +1473,10 @@ type EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue struct {
 	//
 	// +optional
 	JSON *SchemaValidationInlineSchemaConfigJSON `json:"json,omitempty"`
+	// Protobuf configuration.
+	//
+	// +optional
+	Protobuf *SchemaValidationInlineSchemaConfigProtobuf `json:"protobuf,omitempty"`
 }
 
 // EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType represents the type of value.
@@ -1455,8 +1484,9 @@ type EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType string
 
 // EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType values.
 const (
-	EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueTypeAvro EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType = "avro"
-	EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueTypeJSON EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType = "json"
+	EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueTypeAvro     EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType = "avro"
+	EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueTypeJSON     EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType = "json"
+	EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueTypeProtobuf EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType = "protobuf"
 )
 
 // MarshalJSON implements json.Marshaler.
@@ -1478,6 +1508,14 @@ func (u EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue) Marsha
 				return nil, fmt.Errorf("marshaling EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue json: %w", err)
 			}
 			m["json"] = raw
+		}
+	case EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueTypeProtobuf:
+		if u.Protobuf != nil {
+			raw, err := json.Marshal(u.Protobuf)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue protobuf: %w", err)
+			}
+			m["protobuf"] = raw
 		}
 	}
 	if u.SchemaType != "" {
@@ -1527,6 +1565,16 @@ func (u *EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue) Unmar
 			return fmt.Errorf("unmarshaling EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue json: %w", err)
 		}
 		u.JSON = &val
+	case "protobuf":
+		payload, ok := raw["protobuf"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val SchemaValidationInlineSchemaConfigProtobuf
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue protobuf: %w", err)
+		}
+		u.Protobuf = &val
 	}
 	return nil
 }
@@ -1543,10 +1591,10 @@ func (s *EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfig) UnmarshalJ
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfig: %w", err)
 	}
-	if aux.Key != nil && aux.Key.SchemaType == "" && aux.Key.Avro == nil && aux.Key.JSON == nil {
+	if aux.Key != nil && aux.Key.SchemaType == "" && aux.Key.Avro == nil && aux.Key.JSON == nil && aux.Key.Protobuf == nil {
 		aux.Key = nil
 	}
-	if aux.Value != nil && aux.Value.SchemaType == "" && aux.Value.Avro == nil && aux.Value.JSON == nil {
+	if aux.Value != nil && aux.Value.SchemaType == "" && aux.Value.Avro == nil && aux.Value.JSON == nil && aux.Value.Protobuf == nil {
 		aux.Value = nil
 	}
 	*s = EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfig(aux)
@@ -4379,12 +4427,13 @@ func (s *EventGatewayParsedRecordMaskSelector) UnmarshalJSON(data []byte) error 
 //
 // +kubebuilder:validation:XValidation:rule="self.outputFormat == 'avro' ? has(self.avro) : !has(self.avro)",message="avro must be set when outputFormat is avro, and only then"
 // +kubebuilder:validation:XValidation:rule="self.outputFormat == 'json' ? has(self.json) : !has(self.json)",message="json must be set when outputFormat is json, and only then"
+// +kubebuilder:validation:XValidation:rule="self.outputFormat == 'protobuf' ? has(self.protobuf) : !has(self.protobuf)",message="protobuf must be set when outputFormat is protobuf, and only then"
 type EventGatewayParsedRecordTranscodeConsumeConfig struct {
 	// OutputFormat designates the type of configuration.
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=avro;json
+	// +kubebuilder:validation:Enum=avro;json;protobuf
 	OutputFormat EventGatewayParsedRecordTranscodeConsumeConfigType `json:"outputFormat,omitempty"`
 
 	// Avro configuration.
@@ -4395,6 +4444,10 @@ type EventGatewayParsedRecordTranscodeConsumeConfig struct {
 	//
 	// +optional
 	JSON *EventGatewayParsedRecordTranscodeConsumeConfigJSON `json:"json,omitempty"`
+	// Protobuf configuration.
+	//
+	// +optional
+	Protobuf *EventGatewayParsedRecordTranscodeConsumeConfigProtobuf `json:"protobuf,omitempty"`
 }
 
 // EventGatewayParsedRecordTranscodeConsumeConfigType represents the type of EventGatewayParsedRecordTranscodeConsumeConfig.
@@ -4402,8 +4455,9 @@ type EventGatewayParsedRecordTranscodeConsumeConfigType string
 
 // EventGatewayParsedRecordTranscodeConsumeConfigType values.
 const (
-	EventGatewayParsedRecordTranscodeConsumeConfigTypeAvro EventGatewayParsedRecordTranscodeConsumeConfigType = "avro"
-	EventGatewayParsedRecordTranscodeConsumeConfigTypeJSON EventGatewayParsedRecordTranscodeConsumeConfigType = "json"
+	EventGatewayParsedRecordTranscodeConsumeConfigTypeAvro     EventGatewayParsedRecordTranscodeConsumeConfigType = "avro"
+	EventGatewayParsedRecordTranscodeConsumeConfigTypeJSON     EventGatewayParsedRecordTranscodeConsumeConfigType = "json"
+	EventGatewayParsedRecordTranscodeConsumeConfigTypeProtobuf EventGatewayParsedRecordTranscodeConsumeConfigType = "protobuf"
 )
 
 // MarshalJSON implements json.Marshaler.
@@ -4425,6 +4479,14 @@ func (u EventGatewayParsedRecordTranscodeConsumeConfig) MarshalJSON() ([]byte, e
 				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeConsumeConfig json: %w", err)
 			}
 			m["json"] = raw
+		}
+	case EventGatewayParsedRecordTranscodeConsumeConfigTypeProtobuf:
+		if u.Protobuf != nil {
+			raw, err := json.Marshal(u.Protobuf)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeConsumeConfig protobuf: %w", err)
+			}
+			m["protobuf"] = raw
 		}
 	}
 	if u.OutputFormat != "" {
@@ -4474,6 +4536,16 @@ func (u *EventGatewayParsedRecordTranscodeConsumeConfig) UnmarshalJSON(data []by
 			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeConsumeConfig json: %w", err)
 		}
 		u.JSON = &val
+	case "protobuf":
+		payload, ok := raw["protobuf"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeConsumeConfigProtobuf
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeConsumeConfig protobuf: %w", err)
+		}
+		u.Protobuf = &val
 	}
 	return nil
 }
@@ -4824,6 +4896,185 @@ func (s *EventGatewayParsedRecordTranscodeConsumeConfigJSON) UnmarshalJSON(data 
 	return nil
 }
 
+// EventGatewayParsedRecordTranscodeConsumeConfigProtobuf The configuration of
+// the transcode parsed record policy when converting consumed records to
+// Protobuf.
+// Protobuf requires a schema to serialize the record value, so `schema_source`
+// must be set.
+//
+// **Requires a minimum runtime version of `1.4`**.
+type EventGatewayParsedRecordTranscodeConsumeConfigProtobuf struct {
+	// Describes how to handle a failure in a policy applied to consumed records.
+	// * `error` - the batch is not delivered to the client.
+	// Use sparingly: erroring on a batch causes clients to get stuck on the
+	// problematic offset and requires manual intervention to skip it.
+	// A single record that always fails the policy, for example one written by a
+	// producer with access to the topic, pins every consumer group on that offset.
+	// The error the client receives contains the policy failure reason, which can
+	// include runtime-specific configuration details.
+	// * `skip` - the record is not delivered to the client.
+	// * `passthrough` - passes the record to the client even though policy
+	// execution failed.
+	// * `mark` - passes the record to the client but marks it with a
+	// `kong/policy-failure-<id>` header whose value is the reason for the policy
+	// failure (truncated to 512 characters).
+	// The failure reason can contain runtime-specific configuration details, such
+	// as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error
+	// text, JWT issuer and audience data, or expression snippets.
+	// If you don't want to share this information with clients, remove the header
+	// with a Modify Headers consume policy.
+	//
+	// **Requires a minimum runtime version of `1.2`**.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Enum=error;skip;passthrough;mark
+	FailureMode ConsumeFailureMode `json:"failureMode,omitzero"`
+	// Describes how to handle JSON fields that are not defined in the target
+	// schema.
+	// * `fail` - the transcoding fails.
+	// The policy `failure_mode` determines how the failure is handled.
+	// * `drop` - the unknown fields are removed from the transcoded value.
+	//
+	// **Requires a minimum runtime version of `1.3`**.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Enum=fail;drop
+	OnUnknownField TranscodeOnUnknownField `json:"onUnknownField,omitzero"`
+	// Determines how to look up the Protobuf schema to use for the transcoded
+	// output data.
+	// A schema source is required for Protobuf output.
+	//
+	// **Requires a minimum runtime version of `1.4`**.
+	//
+	// +required
+	SchemaSource *EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource `json:"schemaSource,omitempty"`
+}
+
+// EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource represents a union type for schema_source.
+// Only one of the fields should be set based on the Type.
+//
+// +kubebuilder:validation:XValidation:rule="self.type == 'inline' ? has(self.inline) : !has(self.inline)",message="inline must be set when type is inline, and only then"
+// +kubebuilder:validation:XValidation:rule="self.type == 'reference' ? has(self.reference) : !has(self.reference)",message="reference must be set when type is reference, and only then"
+type EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource struct {
+	// Type designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=inline;reference
+	Type EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType `json:"type,omitempty"`
+
+	// Inlin configuration.
+	//
+	// +optional
+	Inlin *EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline `json:"inline,omitempty"`
+	// Referenc configuration.
+	//
+	// +optional
+	Referenc *EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference `json:"reference,omitempty"`
+}
+
+// EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType represents the type of schema_source.
+type EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType string
+
+// EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType values.
+const (
+	EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceTypeInlin    EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType = "inline"
+	EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceTypeReferenc EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType = "reference"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Type {
+	case EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceTypeInlin:
+		if u.Inlin != nil {
+			raw, err := json.Marshal(u.Inlin)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource inline: %w", err)
+			}
+			m["inline"] = raw
+		}
+	case EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceTypeReferenc:
+		if u.Referenc != nil {
+			raw, err := json.Marshal(u.Referenc)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource reference: %w", err)
+			}
+			m["reference"] = raw
+		}
+	}
+	if u.Type != "" {
+		typeBytes, err := json.Marshal(string(u.Type))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource type: %w", err)
+		}
+		m["type"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource: nil receiver")
+	}
+	var probe struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Type = EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType(probe.Type)
+	switch probe.Type {
+	case "inline":
+		payload, ok := raw["inline"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource inline: %w", err)
+		}
+		u.Inlin = &val
+	case "reference":
+		payload, ok := raw["reference"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource reference: %w", err)
+		}
+		u.Referenc = &val
+	}
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (s *EventGatewayParsedRecordTranscodeConsumeConfigProtobuf) UnmarshalJSON(data []byte) error {
+	if s == nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeConsumeConfigProtobuf: nil receiver")
+	}
+	type alias EventGatewayParsedRecordTranscodeConsumeConfigProtobuf
+	aux := alias{}
+	aux.SchemaSource = &EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource{}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeConsumeConfigProtobuf: %w", err)
+	}
+	if aux.SchemaSource != nil && aux.SchemaSource.Type == "" && aux.SchemaSource.Inlin == nil && aux.SchemaSource.Referenc == nil {
+		aux.SchemaSource = nil
+	}
+	*s = EventGatewayParsedRecordTranscodeConsumeConfigProtobuf(aux)
+	return nil
+}
+
 // EventGatewayParsedRecordTranscodeConsumePolicyCreate Converts an already
 // schema-validated record value into a different serialization
 // format before it is returned to the consumer.
@@ -4880,12 +5131,13 @@ type EventGatewayParsedRecordTranscodeConsumePolicyCreate struct {
 //
 // +kubebuilder:validation:XValidation:rule="self.outputFormat == 'avro' ? has(self.avro) : !has(self.avro)",message="avro must be set when outputFormat is avro, and only then"
 // +kubebuilder:validation:XValidation:rule="self.outputFormat == 'json' ? has(self.json) : !has(self.json)",message="json must be set when outputFormat is json, and only then"
+// +kubebuilder:validation:XValidation:rule="self.outputFormat == 'protobuf' ? has(self.protobuf) : !has(self.protobuf)",message="protobuf must be set when outputFormat is protobuf, and only then"
 type EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig struct {
 	// OutputFormat designates the type of configuration.
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=avro;json
+	// +kubebuilder:validation:Enum=avro;json;protobuf
 	OutputFormat EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType `json:"outputFormat,omitempty"`
 
 	// Avro configuration.
@@ -4896,6 +5148,10 @@ type EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig struct {
 	//
 	// +optional
 	JSON *EventGatewayParsedRecordTranscodeConsumeConfigJSON `json:"json,omitempty"`
+	// Protobuf configuration.
+	//
+	// +optional
+	Protobuf *EventGatewayParsedRecordTranscodeConsumeConfigProtobuf `json:"protobuf,omitempty"`
 }
 
 // EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType represents the type of config.
@@ -4903,8 +5159,9 @@ type EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType string
 
 // EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType values.
 const (
-	EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigTypeAvro EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType = "avro"
-	EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigTypeJSON EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType = "json"
+	EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigTypeAvro     EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType = "avro"
+	EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigTypeJSON     EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType = "json"
+	EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigTypeProtobuf EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType = "protobuf"
 )
 
 // MarshalJSON implements json.Marshaler.
@@ -4926,6 +5183,14 @@ func (u EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig) MarshalJSON(
 				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig json: %w", err)
 			}
 			m["json"] = raw
+		}
+	case EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigTypeProtobuf:
+		if u.Protobuf != nil {
+			raw, err := json.Marshal(u.Protobuf)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig protobuf: %w", err)
+			}
+			m["protobuf"] = raw
 		}
 	}
 	if u.OutputFormat != "" {
@@ -4975,6 +5240,16 @@ func (u *EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig) UnmarshalJS
 			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig json: %w", err)
 		}
 		u.JSON = &val
+	case "protobuf":
+		payload, ok := raw["protobuf"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeConsumeConfigProtobuf
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig protobuf: %w", err)
+		}
+		u.Protobuf = &val
 	}
 	return nil
 }
@@ -4990,7 +5265,7 @@ func (s *EventGatewayParsedRecordTranscodeConsumePolicyCreate) UnmarshalJSON(dat
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeConsumePolicyCreate: %w", err)
 	}
-	if aux.Config != nil && aux.Config.OutputFormat == "" && aux.Config.Avro == nil && aux.Config.JSON == nil {
+	if aux.Config != nil && aux.Config.OutputFormat == "" && aux.Config.Avro == nil && aux.Config.JSON == nil && aux.Config.Protobuf == nil {
 		aux.Config = nil
 	}
 	*s = EventGatewayParsedRecordTranscodeConsumePolicyCreate(aux)
@@ -5001,18 +5276,23 @@ func (s *EventGatewayParsedRecordTranscodeConsumePolicyCreate) UnmarshalJSON(dat
 // Only one of the fields should be set based on the OutputFormat.
 //
 // +kubebuilder:validation:XValidation:rule="self.outputFormat == 'avro' ? has(self.avro) : !has(self.avro)",message="avro must be set when outputFormat is avro, and only then"
+// +kubebuilder:validation:XValidation:rule="self.outputFormat == 'protobuf' ? has(self.protobuf) : !has(self.protobuf)",message="protobuf must be set when outputFormat is protobuf, and only then"
 type EventGatewayParsedRecordTranscodeProduceConfig struct {
 	// OutputFormat designates the type of configuration.
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=avro
+	// +kubebuilder:validation:Enum=avro;protobuf
 	OutputFormat EventGatewayParsedRecordTranscodeProduceConfigType `json:"outputFormat,omitempty"`
 
-	// EventGatewayParsedRecordTranscodeProduceConfigAvro configuration.
+	// Avro configuration.
 	//
 	// +optional
-	EventGatewayParsedRecordTranscodeProduceConfigAvro *EventGatewayParsedRecordTranscodeProduceConfigAvro `json:"avro,omitempty"`
+	Avro *EventGatewayParsedRecordTranscodeProduceConfigAvro `json:"avro,omitempty"`
+	// Protobuf configuration.
+	//
+	// +optional
+	Protobuf *EventGatewayParsedRecordTranscodeProduceConfigProtobuf `json:"protobuf,omitempty"`
 }
 
 // EventGatewayParsedRecordTranscodeProduceConfigType represents the type of EventGatewayParsedRecordTranscodeProduceConfig.
@@ -5020,20 +5300,29 @@ type EventGatewayParsedRecordTranscodeProduceConfigType string
 
 // EventGatewayParsedRecordTranscodeProduceConfigType values.
 const (
-	EventGatewayParsedRecordTranscodeProduceConfigTypeEventGatewayParsedRecordTranscodeProduceConfigAvro EventGatewayParsedRecordTranscodeProduceConfigType = "avro"
+	EventGatewayParsedRecordTranscodeProduceConfigTypeAvro     EventGatewayParsedRecordTranscodeProduceConfigType = "avro"
+	EventGatewayParsedRecordTranscodeProduceConfigTypeProtobuf EventGatewayParsedRecordTranscodeProduceConfigType = "protobuf"
 )
 
 // MarshalJSON implements json.Marshaler.
 func (u EventGatewayParsedRecordTranscodeProduceConfig) MarshalJSON() ([]byte, error) {
 	m := map[string]json.RawMessage{}
 	switch u.OutputFormat {
-	case EventGatewayParsedRecordTranscodeProduceConfigTypeEventGatewayParsedRecordTranscodeProduceConfigAvro:
-		if u.EventGatewayParsedRecordTranscodeProduceConfigAvro != nil {
-			raw, err := json.Marshal(u.EventGatewayParsedRecordTranscodeProduceConfigAvro)
+	case EventGatewayParsedRecordTranscodeProduceConfigTypeAvro:
+		if u.Avro != nil {
+			raw, err := json.Marshal(u.Avro)
 			if err != nil {
 				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProduceConfig avro: %w", err)
 			}
 			m["avro"] = raw
+		}
+	case EventGatewayParsedRecordTranscodeProduceConfigTypeProtobuf:
+		if u.Protobuf != nil {
+			raw, err := json.Marshal(u.Protobuf)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProduceConfig protobuf: %w", err)
+			}
+			m["protobuf"] = raw
 		}
 	}
 	if u.OutputFormat != "" {
@@ -5072,7 +5361,17 @@ func (u *EventGatewayParsedRecordTranscodeProduceConfig) UnmarshalJSON(data []by
 		if err := json.Unmarshal(payload, &val); err != nil {
 			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProduceConfig avro: %w", err)
 		}
-		u.EventGatewayParsedRecordTranscodeProduceConfigAvro = &val
+		u.Avro = &val
+	case "protobuf":
+		payload, ok := raw["protobuf"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeProduceConfigProtobuf
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProduceConfig protobuf: %w", err)
+		}
+		u.Protobuf = &val
 	}
 	return nil
 }
@@ -5249,6 +5548,183 @@ func (s *EventGatewayParsedRecordTranscodeProduceConfigAvro) UnmarshalJSON(data 
 	return nil
 }
 
+// EventGatewayParsedRecordTranscodeProduceConfigProtobuf The configuration of
+// the transcode parsed record policy when converting produced records to
+// Protobuf.
+// Protobuf requires a schema to serialize the record value, so `schema_source`
+// must be set.
+//
+// **Requires a minimum runtime version of `1.4`**.
+type EventGatewayParsedRecordTranscodeProduceConfigProtobuf struct {
+	// Describes how to handle a failure in a policy applied to produced records.
+	// * `reject` - rejects the record batch.
+	// * `passthrough` - passes the record silently to the backend cluster even
+	// though policy execution failed.
+	// * `mark` - passes the record to the backend cluster but marks it with a
+	// `kong/policy-failure-<id>` header whose value is the reason for the policy
+	// failure (truncated to 512 characters).
+	// The header is stored with the record in the backend cluster, so every
+	// consumer of the topic sees it, including systems that never pass through the
+	// Event Gateway.
+	// The failure reason can contain runtime-specific configuration details, such
+	// as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error
+	// text, JWT issuer and audience data, or expression snippets, and a producer
+	// with access to the topic can trigger policy failures on purpose to expose
+	// it.
+	// If you don't want to share this information, remove the header with a Modify
+	// Headers produce policy, or use a different failure mode.
+	//
+	// **Requires a minimum runtime version of `1.2`**.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Enum=reject;passthrough;mark
+	FailureMode ProduceFailureMode `json:"failureMode,omitzero"`
+	// Describes how to handle JSON fields that are not defined in the target
+	// schema.
+	// * `fail` - the transcoding fails.
+	// The policy `failure_mode` determines how the failure is handled.
+	// * `drop` - the unknown fields are removed from the transcoded value.
+	//
+	// **Requires a minimum runtime version of `1.3`**.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Enum=fail;drop
+	OnUnknownField TranscodeOnUnknownField `json:"onUnknownField,omitzero"`
+	// Determines how to look up the Protobuf schema to use for the transcoded
+	// output data.
+	// A schema source is required for Protobuf output.
+	//
+	// **Requires a minimum runtime version of `1.4`**.
+	//
+	// +required
+	SchemaSource *EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource `json:"schemaSource,omitempty"`
+}
+
+// EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource represents a union type for schema_source.
+// Only one of the fields should be set based on the Type.
+//
+// +kubebuilder:validation:XValidation:rule="self.type == 'inline' ? has(self.inline) : !has(self.inline)",message="inline must be set when type is inline, and only then"
+// +kubebuilder:validation:XValidation:rule="self.type == 'reference' ? has(self.reference) : !has(self.reference)",message="reference must be set when type is reference, and only then"
+type EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource struct {
+	// Type designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=inline;reference
+	Type EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType `json:"type,omitempty"`
+
+	// Inlin configuration.
+	//
+	// +optional
+	Inlin *EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline `json:"inline,omitempty"`
+	// Referenc configuration.
+	//
+	// +optional
+	Referenc *EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference `json:"reference,omitempty"`
+}
+
+// EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType represents the type of schema_source.
+type EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType string
+
+// EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType values.
+const (
+	EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceTypeInlin    EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType = "inline"
+	EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceTypeReferenc EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType = "reference"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Type {
+	case EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceTypeInlin:
+		if u.Inlin != nil {
+			raw, err := json.Marshal(u.Inlin)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource inline: %w", err)
+			}
+			m["inline"] = raw
+		}
+	case EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceTypeReferenc:
+		if u.Referenc != nil {
+			raw, err := json.Marshal(u.Referenc)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource reference: %w", err)
+			}
+			m["reference"] = raw
+		}
+	}
+	if u.Type != "" {
+		typeBytes, err := json.Marshal(string(u.Type))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource type: %w", err)
+		}
+		m["type"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource: nil receiver")
+	}
+	var probe struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Type = EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType(probe.Type)
+	switch probe.Type {
+	case "inline":
+		payload, ok := raw["inline"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource inline: %w", err)
+		}
+		u.Inlin = &val
+	case "reference":
+		payload, ok := raw["reference"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource reference: %w", err)
+		}
+		u.Referenc = &val
+	}
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (s *EventGatewayParsedRecordTranscodeProduceConfigProtobuf) UnmarshalJSON(data []byte) error {
+	if s == nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProduceConfigProtobuf: nil receiver")
+	}
+	type alias EventGatewayParsedRecordTranscodeProduceConfigProtobuf
+	aux := alias{}
+	aux.SchemaSource = &EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource{}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProduceConfigProtobuf: %w", err)
+	}
+	if aux.SchemaSource != nil && aux.SchemaSource.Type == "" && aux.SchemaSource.Inlin == nil && aux.SchemaSource.Referenc == nil {
+		aux.SchemaSource = nil
+	}
+	*s = EventGatewayParsedRecordTranscodeProduceConfigProtobuf(aux)
+	return nil
+}
+
 // EventGatewayParsedRecordTranscodeProducePolicyCreate Converts an already
 // schema-validated record value into a different serialization
 // format before it is produced to the backend cluster.
@@ -5304,18 +5780,23 @@ type EventGatewayParsedRecordTranscodeProducePolicyCreate struct {
 // Only one of the fields should be set based on the OutputFormat.
 //
 // +kubebuilder:validation:XValidation:rule="self.outputFormat == 'avro' ? has(self.avro) : !has(self.avro)",message="avro must be set when outputFormat is avro, and only then"
+// +kubebuilder:validation:XValidation:rule="self.outputFormat == 'protobuf' ? has(self.protobuf) : !has(self.protobuf)",message="protobuf must be set when outputFormat is protobuf, and only then"
 type EventGatewayParsedRecordTranscodeProducePolicyCreateConfig struct {
 	// OutputFormat designates the type of configuration.
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=avro
+	// +kubebuilder:validation:Enum=avro;protobuf
 	OutputFormat EventGatewayParsedRecordTranscodeProducePolicyCreateConfigType `json:"outputFormat,omitempty"`
 
-	// EventGatewayParsedRecordTranscodeProduceConfigAvro configuration.
+	// Avro configuration.
 	//
 	// +optional
-	EventGatewayParsedRecordTranscodeProduceConfigAvro *EventGatewayParsedRecordTranscodeProduceConfigAvro `json:"avro,omitempty"`
+	Avro *EventGatewayParsedRecordTranscodeProduceConfigAvro `json:"avro,omitempty"`
+	// Protobuf configuration.
+	//
+	// +optional
+	Protobuf *EventGatewayParsedRecordTranscodeProduceConfigProtobuf `json:"protobuf,omitempty"`
 }
 
 // EventGatewayParsedRecordTranscodeProducePolicyCreateConfigType represents the type of config.
@@ -5323,20 +5804,29 @@ type EventGatewayParsedRecordTranscodeProducePolicyCreateConfigType string
 
 // EventGatewayParsedRecordTranscodeProducePolicyCreateConfigType values.
 const (
-	EventGatewayParsedRecordTranscodeProducePolicyCreateConfigTypeEventGatewayParsedRecordTranscodeProduceConfigAvro EventGatewayParsedRecordTranscodeProducePolicyCreateConfigType = "avro"
+	EventGatewayParsedRecordTranscodeProducePolicyCreateConfigTypeAvro     EventGatewayParsedRecordTranscodeProducePolicyCreateConfigType = "avro"
+	EventGatewayParsedRecordTranscodeProducePolicyCreateConfigTypeProtobuf EventGatewayParsedRecordTranscodeProducePolicyCreateConfigType = "protobuf"
 )
 
 // MarshalJSON implements json.Marshaler.
 func (u EventGatewayParsedRecordTranscodeProducePolicyCreateConfig) MarshalJSON() ([]byte, error) {
 	m := map[string]json.RawMessage{}
 	switch u.OutputFormat {
-	case EventGatewayParsedRecordTranscodeProducePolicyCreateConfigTypeEventGatewayParsedRecordTranscodeProduceConfigAvro:
-		if u.EventGatewayParsedRecordTranscodeProduceConfigAvro != nil {
-			raw, err := json.Marshal(u.EventGatewayParsedRecordTranscodeProduceConfigAvro)
+	case EventGatewayParsedRecordTranscodeProducePolicyCreateConfigTypeAvro:
+		if u.Avro != nil {
+			raw, err := json.Marshal(u.Avro)
 			if err != nil {
 				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProducePolicyCreateConfig avro: %w", err)
 			}
 			m["avro"] = raw
+		}
+	case EventGatewayParsedRecordTranscodeProducePolicyCreateConfigTypeProtobuf:
+		if u.Protobuf != nil {
+			raw, err := json.Marshal(u.Protobuf)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProducePolicyCreateConfig protobuf: %w", err)
+			}
+			m["protobuf"] = raw
 		}
 	}
 	if u.OutputFormat != "" {
@@ -5375,7 +5865,17 @@ func (u *EventGatewayParsedRecordTranscodeProducePolicyCreateConfig) UnmarshalJS
 		if err := json.Unmarshal(payload, &val); err != nil {
 			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProducePolicyCreateConfig avro: %w", err)
 		}
-		u.EventGatewayParsedRecordTranscodeProduceConfigAvro = &val
+		u.Avro = &val
+	case "protobuf":
+		payload, ok := raw["protobuf"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeProduceConfigProtobuf
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProducePolicyCreateConfig protobuf: %w", err)
+		}
+		u.Protobuf = &val
 	}
 	return nil
 }
@@ -5391,10 +5891,422 @@ func (s *EventGatewayParsedRecordTranscodeProducePolicyCreate) UnmarshalJSON(dat
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProducePolicyCreate: %w", err)
 	}
-	if aux.Config != nil && aux.Config.OutputFormat == "" && aux.Config.EventGatewayParsedRecordTranscodeProduceConfigAvro == nil {
+	if aux.Config != nil && aux.Config.OutputFormat == "" && aux.Config.Avro == nil && aux.Config.Protobuf == nil {
 		aux.Config = nil
 	}
 	*s = EventGatewayParsedRecordTranscodeProducePolicyCreate(aux)
+	return nil
+}
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSource represents a union type for EventGatewayParsedRecordTranscodeProtobufSchemaSource.
+// Only one of the fields should be set based on the Type.
+//
+// +kubebuilder:validation:XValidation:rule="self.type == 'inline' ? has(self.inline) : !has(self.inline)",message="inline must be set when type is inline, and only then"
+// +kubebuilder:validation:XValidation:rule="self.type == 'reference' ? has(self.reference) : !has(self.reference)",message="reference must be set when type is reference, and only then"
+type EventGatewayParsedRecordTranscodeProtobufSchemaSource struct {
+	// Type designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=inline;reference
+	Type EventGatewayParsedRecordTranscodeProtobufSchemaSourceType `json:"type,omitempty"`
+
+	// Inlin configuration.
+	//
+	// +optional
+	Inlin *EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline `json:"inline,omitempty"`
+	// Referenc configuration.
+	//
+	// +optional
+	Referenc *EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference `json:"reference,omitempty"`
+}
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSourceType represents the type of EventGatewayParsedRecordTranscodeProtobufSchemaSource.
+type EventGatewayParsedRecordTranscodeProtobufSchemaSourceType string
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSourceType values.
+const (
+	EventGatewayParsedRecordTranscodeProtobufSchemaSourceTypeInlin    EventGatewayParsedRecordTranscodeProtobufSchemaSourceType = "inline"
+	EventGatewayParsedRecordTranscodeProtobufSchemaSourceTypeReferenc EventGatewayParsedRecordTranscodeProtobufSchemaSourceType = "reference"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u EventGatewayParsedRecordTranscodeProtobufSchemaSource) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Type {
+	case EventGatewayParsedRecordTranscodeProtobufSchemaSourceTypeInlin:
+		if u.Inlin != nil {
+			raw, err := json.Marshal(u.Inlin)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProtobufSchemaSource inline: %w", err)
+			}
+			m["inline"] = raw
+		}
+	case EventGatewayParsedRecordTranscodeProtobufSchemaSourceTypeReferenc:
+		if u.Referenc != nil {
+			raw, err := json.Marshal(u.Referenc)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProtobufSchemaSource reference: %w", err)
+			}
+			m["reference"] = raw
+		}
+	}
+	if u.Type != "" {
+		typeBytes, err := json.Marshal(string(u.Type))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProtobufSchemaSource type: %w", err)
+		}
+		m["type"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *EventGatewayParsedRecordTranscodeProtobufSchemaSource) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSource: nil receiver")
+	}
+	var probe struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Type = EventGatewayParsedRecordTranscodeProtobufSchemaSourceType(probe.Type)
+	switch probe.Type {
+	case "inline":
+		payload, ok := raw["inline"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSource inline: %w", err)
+		}
+		u.Inlin = &val
+	case "reference":
+		payload, ok := raw["reference"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSource reference: %w", err)
+		}
+		u.Referenc = &val
+	}
+	return nil
+}
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline A Protobuf schema
+// embedded directly in the policy configuration.
+//
+// **Requires a minimum runtime version of `1.4`**.
+type EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline struct {
+	// The raw schema text to use for the transcoded output data.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	Inline string `json:"inline,omitzero"`
+	// Fully-qualified protobuf message name.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	MessageName string `json:"messageName,omitzero"`
+}
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference Looks up an
+// existing Protobuf schema in a schema registry using a computed subject and
+// version.
+//
+// **Requires a minimum runtime version of `1.4`**.
+type EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference struct {
+	// Fully-qualified protobuf message name.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	MessageName string `json:"messageName,omitzero"`
+	// Defines how to record the schema id for the transcoded output data. See the
+	// [Confluent
+	// docs](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#wire-format)
+	// for more about the wire format.
+	//
+	//
+	// +required
+	SchemaRefDestination *EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination `json:"schemaRefDestination,omitempty"`
+	// A reference to a schema Registry.
+	//
+	// +required
+	SchemaRegistry *EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry `json:"schemaRegistry,omitempty"`
+	// An expression that computes the schema registry subject of the output data's
+	// schema.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	Subject string `json:"subject,omitzero"`
+	// An expression that computes the schema registry version of the output data's
+	// schema.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	Version string `json:"version,omitzero"`
+}
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination represents a union type for schema_ref_destination.
+// Only one of the fields should be set based on the Type.
+//
+// +kubebuilder:validation:XValidation:rule="!has(self.confluentFormat) || self.type == 'confluentFormat'",message="confluentFormat must be set only when type is confluentFormat"
+// +kubebuilder:validation:XValidation:rule="!has(self.none) || self.type == 'none'",message="none must be set only when type is none"
+// +kubebuilder:validation:XValidation:rule="!has(self.recordHeader) || self.type == 'recordHeader'",message="recordHeader must be set only when type is recordHeader"
+type EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination struct {
+	// Type designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=confluentFormat;none;recordHeader
+	Type EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType `json:"type,omitempty"`
+
+	// ConfluentFormat configuration.
+	//
+	// +optional
+	ConfluentFormat *EventGatewayParsedRecordTranscodeSchemaRefDestinationConfluentFormat `json:"confluentFormat,omitempty"`
+	// None configuration.
+	//
+	// +optional
+	None *EventGatewayParsedRecordTranscodeSchemaRefDestinationNone `json:"none,omitempty"`
+	// RecordHeader configuration.
+	//
+	// +optional
+	RecordHeader *EventGatewayParsedRecordTranscodeSchemaRefDestinationRecordHeader `json:"recordHeader,omitempty"`
+}
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType represents the type of schema_ref_destination.
+type EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType string
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType values.
+const (
+	EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationTypeConfluentFormat EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType = "confluentFormat"
+	EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationTypeNone            EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType = "none"
+	EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationTypeRecordHeader    EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType = "recordHeader"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Type {
+	case EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationTypeConfluentFormat:
+		if u.ConfluentFormat != nil {
+			raw, err := json.Marshal(u.ConfluentFormat)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination confluent_format: %w", err)
+			}
+			m["confluentFormat"] = raw
+		}
+	case EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationTypeNone:
+		if u.None != nil {
+			raw, err := json.Marshal(u.None)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination none: %w", err)
+			}
+			m["none"] = raw
+		}
+	case EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationTypeRecordHeader:
+		if u.RecordHeader != nil {
+			raw, err := json.Marshal(u.RecordHeader)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination record_header: %w", err)
+			}
+			m["recordHeader"] = raw
+		}
+	}
+	if u.Type != "" {
+		typeBytes, err := json.Marshal(string(u.Type))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination type: %w", err)
+		}
+		m["type"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination: nil receiver")
+	}
+	var probe struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Type = EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType(probe.Type)
+	switch probe.Type {
+	case "confluentFormat":
+		payload, ok := raw["confluentFormat"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeSchemaRefDestinationConfluentFormat
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination confluent_format: %w", err)
+		}
+		u.ConfluentFormat = &val
+	case "none":
+		payload, ok := raw["none"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeSchemaRefDestinationNone
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination none: %w", err)
+		}
+		u.None = &val
+	case "recordHeader":
+		payload, ok := raw["recordHeader"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val EventGatewayParsedRecordTranscodeSchemaRefDestinationRecordHeader
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination record_header: %w", err)
+		}
+		u.RecordHeader = &val
+	}
+	return nil
+}
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry represents a union type for schema_registry.
+// Only one of the fields should be set based on the Type.
+//
+// +kubebuilder:validation:XValidation:rule="self.type == 'id' ? has(self.id) : !has(self.id)",message="id must be set when type is id, and only then"
+// +kubebuilder:validation:XValidation:rule="self.type == 'name' ? has(self.name) : !has(self.name)",message="name must be set when type is name, and only then"
+type EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry struct {
+	// Type designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=id;name
+	Type EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType `json:"type,omitempty"`
+
+	// ID configuration.
+	//
+	// +optional
+	ID *SchemaRegistryReferenceByID `json:"id,omitempty"`
+	// Name configuration.
+	//
+	// +optional
+	Name *SchemaRegistryReferenceByName `json:"name,omitempty"`
+}
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType represents the type of schema_registry.
+type EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType string
+
+// EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType values.
+const (
+	EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryTypeID   EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType = "id"
+	EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryTypeName EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType = "name"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Type {
+	case EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryTypeID:
+		if u.ID != nil {
+			raw, err := json.Marshal(u.ID)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry Id: %w", err)
+			}
+			m["id"] = raw
+		}
+	case EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryTypeName:
+		if u.Name != nil {
+			raw, err := json.Marshal(u.Name)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry Name: %w", err)
+			}
+			m["name"] = raw
+		}
+	}
+	if u.Type != "" {
+		typeBytes, err := json.Marshal(string(u.Type))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry type: %w", err)
+		}
+		m["type"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry: nil receiver")
+	}
+	var probe struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Type = EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType(probe.Type)
+	switch probe.Type {
+	case "id":
+		payload, ok := raw["id"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val SchemaRegistryReferenceByID
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry Id: %w", err)
+		}
+		u.ID = &val
+	case "name":
+		payload, ok := raw["name"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val SchemaRegistryReferenceByName
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry Name: %w", err)
+		}
+		u.Name = &val
+	}
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (s *EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference) UnmarshalJSON(data []byte) error {
+	if s == nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference: nil receiver")
+	}
+	type alias EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference
+	aux := alias{}
+	aux.SchemaRefDestination = &EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination{}
+	aux.SchemaRegistry = &EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry{}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return fmt.Errorf("unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference: %w", err)
+	}
+	if aux.SchemaRefDestination != nil && aux.SchemaRefDestination.Type == "" && aux.SchemaRefDestination.ConfluentFormat == nil && aux.SchemaRefDestination.None == nil && aux.SchemaRefDestination.RecordHeader == nil {
+		aux.SchemaRefDestination = nil
+	}
+	if aux.SchemaRegistry != nil && aux.SchemaRegistry.Type == "" && aux.SchemaRegistry.ID == nil && aux.SchemaRegistry.Name == nil {
+		aux.SchemaRegistry = nil
+	}
+	*s = EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference(aux)
 	return nil
 }
 
@@ -6159,12 +7071,13 @@ type EventGatewayProduceSchemaValidationPolicyInlineSchemaConfig struct {
 //
 // +kubebuilder:validation:XValidation:rule="self.schemaType == 'avro' ? has(self.avro) : !has(self.avro)",message="avro must be set when schemaType is avro, and only then"
 // +kubebuilder:validation:XValidation:rule="self.schemaType == 'json' ? has(self.json) : !has(self.json)",message="json must be set when schemaType is json, and only then"
+// +kubebuilder:validation:XValidation:rule="self.schemaType == 'protobuf' ? has(self.protobuf) : !has(self.protobuf)",message="protobuf must be set when schemaType is protobuf, and only then"
 type EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey struct {
 	// SchemaType designates the type of configuration.
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=avro;json
+	// +kubebuilder:validation:Enum=avro;json;protobuf
 	SchemaType EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType `json:"schemaType,omitempty"`
 
 	// Avro configuration.
@@ -6175,6 +7088,10 @@ type EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey struct {
 	//
 	// +optional
 	JSON *SchemaValidationInlineSchemaConfigJSON `json:"json,omitempty"`
+	// Protobuf configuration.
+	//
+	// +optional
+	Protobuf *SchemaValidationInlineSchemaConfigProtobuf `json:"protobuf,omitempty"`
 }
 
 // EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType represents the type of key.
@@ -6182,8 +7099,9 @@ type EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType string
 
 // EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType values.
 const (
-	EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyTypeAvro EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType = "avro"
-	EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyTypeJSON EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType = "json"
+	EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyTypeAvro     EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType = "avro"
+	EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyTypeJSON     EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType = "json"
+	EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyTypeProtobuf EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType = "protobuf"
 )
 
 // MarshalJSON implements json.Marshaler.
@@ -6205,6 +7123,14 @@ func (u EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey) MarshalJ
 				return nil, fmt.Errorf("marshaling EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey json: %w", err)
 			}
 			m["json"] = raw
+		}
+	case EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyTypeProtobuf:
+		if u.Protobuf != nil {
+			raw, err := json.Marshal(u.Protobuf)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey protobuf: %w", err)
+			}
+			m["protobuf"] = raw
 		}
 	}
 	if u.SchemaType != "" {
@@ -6254,6 +7180,16 @@ func (u *EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey) Unmarsh
 			return fmt.Errorf("unmarshaling EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey json: %w", err)
 		}
 		u.JSON = &val
+	case "protobuf":
+		payload, ok := raw["protobuf"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val SchemaValidationInlineSchemaConfigProtobuf
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey protobuf: %w", err)
+		}
+		u.Protobuf = &val
 	}
 	return nil
 }
@@ -6263,12 +7199,13 @@ func (u *EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey) Unmarsh
 //
 // +kubebuilder:validation:XValidation:rule="self.schemaType == 'avro' ? has(self.avro) : !has(self.avro)",message="avro must be set when schemaType is avro, and only then"
 // +kubebuilder:validation:XValidation:rule="self.schemaType == 'json' ? has(self.json) : !has(self.json)",message="json must be set when schemaType is json, and only then"
+// +kubebuilder:validation:XValidation:rule="self.schemaType == 'protobuf' ? has(self.protobuf) : !has(self.protobuf)",message="protobuf must be set when schemaType is protobuf, and only then"
 type EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue struct {
 	// SchemaType designates the type of configuration.
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=avro;json
+	// +kubebuilder:validation:Enum=avro;json;protobuf
 	SchemaType EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType `json:"schemaType,omitempty"`
 
 	// Avro configuration.
@@ -6279,6 +7216,10 @@ type EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue struct {
 	//
 	// +optional
 	JSON *SchemaValidationInlineSchemaConfigJSON `json:"json,omitempty"`
+	// Protobuf configuration.
+	//
+	// +optional
+	Protobuf *SchemaValidationInlineSchemaConfigProtobuf `json:"protobuf,omitempty"`
 }
 
 // EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType represents the type of value.
@@ -6286,8 +7227,9 @@ type EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType string
 
 // EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType values.
 const (
-	EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueTypeAvro EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType = "avro"
-	EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueTypeJSON EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType = "json"
+	EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueTypeAvro     EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType = "avro"
+	EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueTypeJSON     EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType = "json"
+	EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueTypeProtobuf EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType = "protobuf"
 )
 
 // MarshalJSON implements json.Marshaler.
@@ -6309,6 +7251,14 @@ func (u EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue) Marsha
 				return nil, fmt.Errorf("marshaling EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue json: %w", err)
 			}
 			m["json"] = raw
+		}
+	case EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueTypeProtobuf:
+		if u.Protobuf != nil {
+			raw, err := json.Marshal(u.Protobuf)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue protobuf: %w", err)
+			}
+			m["protobuf"] = raw
 		}
 	}
 	if u.SchemaType != "" {
@@ -6358,6 +7308,16 @@ func (u *EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue) Unmar
 			return fmt.Errorf("unmarshaling EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue json: %w", err)
 		}
 		u.JSON = &val
+	case "protobuf":
+		payload, ok := raw["protobuf"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val SchemaValidationInlineSchemaConfigProtobuf
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue protobuf: %w", err)
+		}
+		u.Protobuf = &val
 	}
 	return nil
 }
@@ -6374,10 +7334,10 @@ func (s *EventGatewayProduceSchemaValidationPolicyInlineSchemaConfig) UnmarshalJ
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling EventGatewayProduceSchemaValidationPolicyInlineSchemaConfig: %w", err)
 	}
-	if aux.Key != nil && aux.Key.SchemaType == "" && aux.Key.Avro == nil && aux.Key.JSON == nil {
+	if aux.Key != nil && aux.Key.SchemaType == "" && aux.Key.Avro == nil && aux.Key.JSON == nil && aux.Key.Protobuf == nil {
 		aux.Key = nil
 	}
-	if aux.Value != nil && aux.Value.SchemaType == "" && aux.Value.Avro == nil && aux.Value.JSON == nil {
+	if aux.Value != nil && aux.Value.SchemaType == "" && aux.Value.Avro == nil && aux.Value.JSON == nil && aux.Value.Protobuf == nil {
 		aux.Value = nil
 	}
 	*s = EventGatewayProduceSchemaValidationPolicyInlineSchemaConfig(aux)
@@ -7786,10 +8746,12 @@ type SchemaRegistryConfluentConfig struct {
 	//
 	// **`any` requires a minimum runtime version of `1.3`**.
 	//
+	// **`protobuf` requires a minimum runtime version of `1.4`**.
+	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Enum=avro;json;any
+	// +kubebuilder:validation:Enum=avro;json;any;protobuf
 	SchemaType string `json:"schemaType,omitzero"`
 	// Total time in seconds from establishing connection to receive a response
 	// from schema registry.
@@ -7898,17 +8860,35 @@ func (s *SchemaRegistryConfluentConfig) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// SchemaRegistryReference A reference to a schema Registry.
+type SchemaRegistryReference map[string]string
+
+// SchemaRegistryReferenceByID is a type alias.
+type SchemaRegistryReferenceByID struct {
+}
+
+// SchemaRegistryReferenceByName Reference a schema registry by its unique name.
+type SchemaRegistryReferenceByName struct {
+	// The unique name of the schema registry.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=255
+	Name string `json:"name,omitzero"`
+}
+
 // SchemaValidationInlineSchemaConfig represents a union type for SchemaValidationInlineSchemaConfig.
 // Only one of the fields should be set based on the SchemaType.
 //
 // +kubebuilder:validation:XValidation:rule="self.schemaType == 'avro' ? has(self.avro) : !has(self.avro)",message="avro must be set when schemaType is avro, and only then"
 // +kubebuilder:validation:XValidation:rule="self.schemaType == 'json' ? has(self.json) : !has(self.json)",message="json must be set when schemaType is json, and only then"
+// +kubebuilder:validation:XValidation:rule="self.schemaType == 'protobuf' ? has(self.protobuf) : !has(self.protobuf)",message="protobuf must be set when schemaType is protobuf, and only then"
 type SchemaValidationInlineSchemaConfig struct {
 	// SchemaType designates the type of configuration.
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=avro;json
+	// +kubebuilder:validation:Enum=avro;json;protobuf
 	SchemaType SchemaValidationInlineSchemaConfigType `json:"schemaType,omitempty"`
 
 	// Avro configuration.
@@ -7919,6 +8899,10 @@ type SchemaValidationInlineSchemaConfig struct {
 	//
 	// +optional
 	JSON *SchemaValidationInlineSchemaConfigJSON `json:"json,omitempty"`
+	// Protobuf configuration.
+	//
+	// +optional
+	Protobuf *SchemaValidationInlineSchemaConfigProtobuf `json:"protobuf,omitempty"`
 }
 
 // SchemaValidationInlineSchemaConfigType represents the type of SchemaValidationInlineSchemaConfig.
@@ -7926,8 +8910,9 @@ type SchemaValidationInlineSchemaConfigType string
 
 // SchemaValidationInlineSchemaConfigType values.
 const (
-	SchemaValidationInlineSchemaConfigTypeAvro SchemaValidationInlineSchemaConfigType = "avro"
-	SchemaValidationInlineSchemaConfigTypeJSON SchemaValidationInlineSchemaConfigType = "json"
+	SchemaValidationInlineSchemaConfigTypeAvro     SchemaValidationInlineSchemaConfigType = "avro"
+	SchemaValidationInlineSchemaConfigTypeJSON     SchemaValidationInlineSchemaConfigType = "json"
+	SchemaValidationInlineSchemaConfigTypeProtobuf SchemaValidationInlineSchemaConfigType = "protobuf"
 )
 
 // MarshalJSON implements json.Marshaler.
@@ -7949,6 +8934,14 @@ func (u SchemaValidationInlineSchemaConfig) MarshalJSON() ([]byte, error) {
 				return nil, fmt.Errorf("marshaling SchemaValidationInlineSchemaConfig json: %w", err)
 			}
 			m["json"] = raw
+		}
+	case SchemaValidationInlineSchemaConfigTypeProtobuf:
+		if u.Protobuf != nil {
+			raw, err := json.Marshal(u.Protobuf)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling SchemaValidationInlineSchemaConfig protobuf: %w", err)
+			}
+			m["protobuf"] = raw
 		}
 	}
 	if u.SchemaType != "" {
@@ -7998,6 +8991,16 @@ func (u *SchemaValidationInlineSchemaConfig) UnmarshalJSON(data []byte) error {
 			return fmt.Errorf("unmarshaling SchemaValidationInlineSchemaConfig json: %w", err)
 		}
 		u.JSON = &val
+	case "protobuf":
+		payload, ok := raw["protobuf"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val SchemaValidationInlineSchemaConfigProtobuf
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling SchemaValidationInlineSchemaConfig protobuf: %w", err)
+		}
+		u.Protobuf = &val
 	}
 	return nil
 }
@@ -8019,6 +9022,23 @@ type SchemaValidationInlineSchemaConfigAvro struct {
 //
 // **Requires a minimum runtime version of `1.3`**.
 type SchemaValidationInlineSchemaConfigJSON struct {
+	// A schema that applies according to `schema_type`.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	Schema string `json:"schema,omitzero"`
+}
+
+// SchemaValidationInlineSchemaConfigProtobuf The configuration of an inline
+// schema when using Protobuf.
+//
+// **Requires a minimum runtime version of `1.4`**.
+type SchemaValidationInlineSchemaConfigProtobuf struct {
+	// Fully-qualified protobuf message name.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	MessageName string `json:"messageName,omitzero"`
 	// A schema that applies according to `schema_type`.
 	//
 	// +required

@@ -754,56 +754,66 @@ spec:
                             type: string
                           route:
                             properties:
-                              headers:
-                                x-kubernetes-preserve-unknown-fields: true
-                              hosts:
-                                items:
-                                  type: string
-                                type: array
-                              httpsRedirectStatusCode:
-                                maximum: 599
-                                minimum: 100
-                                type: integer
-                              methods:
-                                items:
-                                  type: string
-                                type: array
-                              paths:
-                                items:
-                                  type: string
-                                type: array
-                              preserveHost:
+                              aiGatewayMCPServerRouteWithMatcher:
+                                properties:
+                                  headers:
+                                    x-kubernetes-preserve-unknown-fields: true
+                                  hosts:
+                                    items:
+                                      type: string
+                                    type: array
+                                  httpsRedirectStatusCode:
+                                    maximum: 599
+                                    minimum: 100
+                                    type: integer
+                                  methods:
+                                    items:
+                                      type: string
+                                    type: array
+                                  paths:
+                                    items:
+                                      type: string
+                                    type: array
+                                  preserveHost:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  protocols:
+                                    items:
+                                      type: string
+                                    type: array
+                                  regexPriority:
+                                    maximum: 2147483647
+                                    minimum: -2147483648
+                                    type: integer
+                                  requestBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  responseBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  stripPath:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  tags:
+                                    items:
+                                      type: string
+                                    type: array
+                                type: object
+                              type:
                                 enum:
-                                - Enabled
-                                - Disabled
+                                - aiGatewayMCPServerRouteWithMatcher
+                                minLength: 1
                                 type: string
-                              protocols:
-                                items:
-                                  type: string
-                                type: array
-                              regexPriority:
-                                maximum: 2147483647
-                                minimum: -2147483648
-                                type: integer
-                              requestBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              responseBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              stripPath:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              tags:
-                                items:
-                                  type: string
-                                type: array
+                            required:
+                            - type
                             type: object
                           server:
                             properties:
@@ -1819,56 +1829,66 @@ spec:
                             type: string
                           route:
                             properties:
-                              headers:
-                                x-kubernetes-preserve-unknown-fields: true
-                              hosts:
-                                items:
-                                  type: string
-                                type: array
-                              httpsRedirectStatusCode:
-                                maximum: 599
-                                minimum: 100
-                                type: integer
-                              methods:
-                                items:
-                                  type: string
-                                type: array
-                              paths:
-                                items:
-                                  type: string
-                                type: array
-                              preserveHost:
+                              aiGatewayMCPServerRouteWithMatcher:
+                                properties:
+                                  headers:
+                                    x-kubernetes-preserve-unknown-fields: true
+                                  hosts:
+                                    items:
+                                      type: string
+                                    type: array
+                                  httpsRedirectStatusCode:
+                                    maximum: 599
+                                    minimum: 100
+                                    type: integer
+                                  methods:
+                                    items:
+                                      type: string
+                                    type: array
+                                  paths:
+                                    items:
+                                      type: string
+                                    type: array
+                                  preserveHost:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  protocols:
+                                    items:
+                                      type: string
+                                    type: array
+                                  regexPriority:
+                                    maximum: 2147483647
+                                    minimum: -2147483648
+                                    type: integer
+                                  requestBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  responseBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  stripPath:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  tags:
+                                    items:
+                                      type: string
+                                    type: array
+                                type: object
+                              type:
                                 enum:
-                                - Enabled
-                                - Disabled
+                                - aiGatewayMCPServerRouteWithMatcher
+                                minLength: 1
                                 type: string
-                              protocols:
-                                items:
-                                  type: string
-                                type: array
-                              regexPriority:
-                                maximum: 2147483647
-                                minimum: -2147483648
-                                type: integer
-                              requestBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              responseBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              stripPath:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              tags:
-                                items:
-                                  type: string
-                                type: array
+                            required:
+                            - type
                             type: object
                           targets:
                             items:
@@ -3054,56 +3074,66 @@ spec:
                             type: integer
                           route:
                             properties:
-                              headers:
-                                x-kubernetes-preserve-unknown-fields: true
-                              hosts:
-                                items:
-                                  type: string
-                                type: array
-                              httpsRedirectStatusCode:
-                                maximum: 599
-                                minimum: 100
-                                type: integer
-                              methods:
-                                items:
-                                  type: string
-                                type: array
-                              paths:
-                                items:
-                                  type: string
-                                type: array
-                              preserveHost:
+                              aiGatewayMCPServerRouteWithMatcher:
+                                properties:
+                                  headers:
+                                    x-kubernetes-preserve-unknown-fields: true
+                                  hosts:
+                                    items:
+                                      type: string
+                                    type: array
+                                  httpsRedirectStatusCode:
+                                    maximum: 599
+                                    minimum: 100
+                                    type: integer
+                                  methods:
+                                    items:
+                                      type: string
+                                    type: array
+                                  paths:
+                                    items:
+                                      type: string
+                                    type: array
+                                  preserveHost:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  protocols:
+                                    items:
+                                      type: string
+                                    type: array
+                                  regexPriority:
+                                    maximum: 2147483647
+                                    minimum: -2147483648
+                                    type: integer
+                                  requestBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  responseBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  stripPath:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  tags:
+                                    items:
+                                      type: string
+                                    type: array
+                                type: object
+                              type:
                                 enum:
-                                - Enabled
-                                - Disabled
+                                - aiGatewayMCPServerRouteWithMatcher
+                                minLength: 1
                                 type: string
-                              protocols:
-                                items:
-                                  type: string
-                                type: array
-                              regexPriority:
-                                maximum: 2147483647
-                                minimum: -2147483648
-                                type: integer
-                              requestBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              responseBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              stripPath:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              tags:
-                                items:
-                                  type: string
-                                type: array
+                            required:
+                            - type
                             type: object
                           server:
                             properties:
@@ -4468,56 +4498,66 @@ spec:
                             type: object
                           route:
                             properties:
-                              headers:
-                                x-kubernetes-preserve-unknown-fields: true
-                              hosts:
-                                items:
-                                  type: string
-                                type: array
-                              httpsRedirectStatusCode:
-                                maximum: 599
-                                minimum: 100
-                                type: integer
-                              methods:
-                                items:
-                                  type: string
-                                type: array
-                              paths:
-                                items:
-                                  type: string
-                                type: array
-                              preserveHost:
+                              aiGatewayMCPServerRouteWithMatcher:
+                                properties:
+                                  headers:
+                                    x-kubernetes-preserve-unknown-fields: true
+                                  hosts:
+                                    items:
+                                      type: string
+                                    type: array
+                                  httpsRedirectStatusCode:
+                                    maximum: 599
+                                    minimum: 100
+                                    type: integer
+                                  methods:
+                                    items:
+                                      type: string
+                                    type: array
+                                  paths:
+                                    items:
+                                      type: string
+                                    type: array
+                                  preserveHost:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  protocols:
+                                    items:
+                                      type: string
+                                    type: array
+                                  regexPriority:
+                                    maximum: 2147483647
+                                    minimum: -2147483648
+                                    type: integer
+                                  requestBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  responseBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  stripPath:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  tags:
+                                    items:
+                                      type: string
+                                    type: array
+                                type: object
+                              type:
                                 enum:
-                                - Enabled
-                                - Disabled
+                                - aiGatewayMCPServerRouteWithMatcher
+                                minLength: 1
                                 type: string
-                              protocols:
-                                items:
-                                  type: string
-                                type: array
-                              regexPriority:
-                                maximum: 2147483647
-                                minimum: -2147483648
-                                type: integer
-                              requestBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              responseBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              stripPath:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              tags:
-                                items:
-                                  type: string
-                                type: array
+                            required:
+                            - type
                             type: object
                           server:
                             properties:
@@ -5567,56 +5607,66 @@ spec:
                             type: string
                           route:
                             properties:
-                              headers:
-                                x-kubernetes-preserve-unknown-fields: true
-                              hosts:
-                                items:
-                                  type: string
-                                type: array
-                              httpsRedirectStatusCode:
-                                maximum: 599
-                                minimum: 100
-                                type: integer
-                              methods:
-                                items:
-                                  type: string
-                                type: array
-                              paths:
-                                items:
-                                  type: string
-                                type: array
-                              preserveHost:
+                              aiGatewayMCPServerRouteWithMatcher:
+                                properties:
+                                  headers:
+                                    x-kubernetes-preserve-unknown-fields: true
+                                  hosts:
+                                    items:
+                                      type: string
+                                    type: array
+                                  httpsRedirectStatusCode:
+                                    maximum: 599
+                                    minimum: 100
+                                    type: integer
+                                  methods:
+                                    items:
+                                      type: string
+                                    type: array
+                                  paths:
+                                    items:
+                                      type: string
+                                    type: array
+                                  preserveHost:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  protocols:
+                                    items:
+                                      type: string
+                                    type: array
+                                  regexPriority:
+                                    maximum: 2147483647
+                                    minimum: -2147483648
+                                    type: integer
+                                  requestBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  responseBuffering:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  stripPath:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  tags:
+                                    items:
+                                      type: string
+                                    type: array
+                                type: object
+                              type:
                                 enum:
-                                - Enabled
-                                - Disabled
+                                - aiGatewayMCPServerRouteWithMatcher
+                                minLength: 1
                                 type: string
-                              protocols:
-                                items:
-                                  type: string
-                                type: array
-                              regexPriority:
-                                maximum: 2147483647
-                                minimum: -2147483648
-                                type: integer
-                              requestBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              responseBuffering:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              stripPath:
-                                enum:
-                                - Enabled
-                                - Disabled
-                                type: string
-                              tags:
-                                items:
-                                  type: string
-                                type: array
+                            required:
+                            - type
                             type: object
                           server:
                             properties:
