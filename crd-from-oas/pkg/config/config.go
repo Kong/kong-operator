@@ -542,6 +542,24 @@ func (rc *ReconcilerConfig) ParentEntityKind() string {
 	return rc.ParentEntityType
 }
 
+// ConfigScopeEntityKind returns the kind of the Konnect entity whose config
+// version scopes this entity: the outermost ancestor when one is configured,
+// otherwise the immediate parent. For example, an Event Gateway virtual
+// cluster is referenced by an EventGatewayBackendCluster but scoped by the
+// KonnectEventGateway.
+func (rc *ReconcilerConfig) ConfigScopeEntityKind() string {
+	if rc == nil {
+		return ""
+	}
+	if len(rc.AncestorEntityGVKs) > 0 && rc.AncestorEntityGVKs[0].Kind != "" {
+		return rc.AncestorEntityGVKs[0].Kind
+	}
+	if len(rc.AncestorEntityTypes) > 0 && rc.AncestorEntityTypes[0] != "" {
+		return rc.AncestorEntityTypes[0]
+	}
+	return rc.ParentEntityKind()
+}
+
 // ParentEntityGroup returns the configured parent API group override, or the
 // current API group when no override is provided.
 func (rc *ReconcilerConfig) ParentEntityGroup(currentGroup string) string {

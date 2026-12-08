@@ -118,7 +118,7 @@ func TestUpdateEventGatewayListener_UsesSDKOpsConversion(t *testing.T) {
 		Return(&sdkkonnectops.UpdateEventGatewayListenerResponse{}, nil).
 		Once()
 
-	require.NoError(t, updateEventGatewayListener(ctx, sdk, obj))
+	require.NoError(t, updateEventGatewayListener(ctx, sdk, nil, obj))
 }
 
 func TestUpdateEventGatewayListener_PropagatesSDKError(t *testing.T) {
@@ -147,7 +147,7 @@ func TestUpdateEventGatewayListener_PropagatesSDKError(t *testing.T) {
 		Return(nil, sdkErr).
 		Once()
 
-	err = updateEventGatewayListener(ctx, sdk, obj)
+	err = updateEventGatewayListener(ctx, sdk, nil, obj)
 	require.ErrorContains(t, err, sdkErr.Error())
 }
 

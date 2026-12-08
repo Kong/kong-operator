@@ -120,7 +120,7 @@ func TestUpdateEventGatewayTLSTrustBundle_UsesSDKOpsConversion(t *testing.T) {
 		Return(&sdkkonnectops.UpdateEventGatewayTLSTrustBundleResponse{}, nil).
 		Once()
 
-	require.NoError(t, updateEventGatewayTLSTrustBundle(ctx, cl, sdk, obj))
+	require.NoError(t, updateEventGatewayTLSTrustBundle(ctx, cl, sdk, nil, obj))
 }
 
 func TestUpdateEventGatewayTLSTrustBundle_PropagatesSDKError(t *testing.T) {
@@ -148,7 +148,7 @@ func TestUpdateEventGatewayTLSTrustBundle_PropagatesSDKError(t *testing.T) {
 		Return(nil, sdkErr).
 		Once()
 
-	err = updateEventGatewayTLSTrustBundle(ctx, cl, sdk, obj)
+	err = updateEventGatewayTLSTrustBundle(ctx, cl, sdk, nil, obj)
 	require.ErrorContains(t, err, sdkErr.Error())
 }
 

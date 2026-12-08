@@ -3576,6 +3576,12 @@ func update{{.Entity}}(
 {{- end}}
 {{- if .SkipUnchanged}}
 {{- $parentID := (index .Parents 0).VarName}}
+{{- if .UpdateFullyWrapped}}
+{{- range .Parents}}
+	req.{{.SDKFieldName}} = {{.VarName}}
+{{- end}}
+	req.{{.EntityIDField}} = id
+{{- end}}
 {{- if .Associations}}
 
 	// Associations are not part of the entity, so their resolved state is part
@@ -3589,6 +3595,8 @@ func update{{.Entity}}(
 		payload.Associations["{{.GoFieldName}}"] = state
 	}
 {{- end}}
+{{- else if .UpdateFullyWrapped}}
+	payload := *req
 {{- else}}
 	payload := req
 {{- end}}
@@ -3602,11 +3610,15 @@ func update{{.Entity}}(
 			return resp.{{.GetRespField}}, nil
 		},
 		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
+{{- if .UpdateFullyWrapped}}
+			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, *req)
+{{- else}}
 			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, sdkkonnectops.{{.UpdateSDKMethod}}Request{
 				{{.ParentIDField}}: {{$parentID}},
 				{{.EntityIDField}}: id,
 				{{.UpdateBodyField}}: {{if .UpdateReqBodyPointer}}req{{else}}*req{{end}},
 			})
+{{- end}}
 			if err != nil || resp == nil {
 				return nil, err
 			}
@@ -3858,7 +3870,23 @@ func UpdateGeneratedOps[
 func generatedAIGatewaySyncScope(e any) (string, bool) {
 	switch e.(type) {
 {{- range .Cases}}
-{{- if .SkipUnchanged}}
+{{- if and .SkipUnchanged (eq .SkipUnchangedParent "KonnectAIGateway")}}
+	case *{{.APIAlias}}.{{.Entity}}:
+		return e.(*{{.APIAlias}}.{{.Entity}}).{{.ParentIDGetter}}(), true
+{{- end}}
+{{- end}}
+	default:
+		return "", false
+	}
+}
+
+// generatedEventGatewaySyncScope returns the ID of the Event Gateway that scopes
+// the sync guard of an entity whose generated update skips unchanged periodic
+// updates (ops.skipUnchangedUpdates). It returns false for other entities.
+func generatedEventGatewaySyncScope(e any) (string, bool) {
+	switch e.(type) {
+{{- range .Cases}}
+{{- if and .SkipUnchanged (eq .SkipUnchangedParent "KonnectEventGateway")}}
 	case *{{.APIAlias}}.{{.Entity}}:
 		return e.(*{{.APIAlias}}.{{.Entity}}).{{.ParentIDGetter}}(), true
 {{- end}}

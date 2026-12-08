@@ -10,8 +10,9 @@ import (
 // WriteObserver is notified of the operator's writes to Konnect config scopes.
 //
 // A config scope is a Konnect entity with its own expected config version: a
-// Kong Gateway control plane, identified by its ID, or an AI Gateway,
-// identified by AIGatewayWriteScope.
+// Kong Gateway control plane, identified by its ID, an AI Gateway, identified
+// by AIGatewayWriteScope, or an Event Gateway, identified by
+// EventGatewayWriteScope.
 type WriteObserver interface {
 	// BeforeWrite is called before sending a write request to the config scope.
 	BeforeWrite(ctx context.Context, scope string)
@@ -33,9 +34,24 @@ func AIGatewayIDFromWriteScope(scope string) (string, bool) {
 	return id, ok && id != ""
 }
 
+const eventGatewayWriteScopePrefix = "event-gateways/"
+
+// EventGatewayWriteScope returns the config scope of the Event Gateway with the given ID.
+func EventGatewayWriteScope(gatewayID string) string {
+	return eventGatewayWriteScopePrefix + gatewayID
+}
+
+// EventGatewayIDFromWriteScope returns the Event Gateway ID of a config scope
+// returned by EventGatewayWriteScope.
+func EventGatewayIDFromWriteScope(scope string) (string, bool) {
+	id, ok := strings.CutPrefix(scope, eventGatewayWriteScopePrefix)
+	return id, ok && id != ""
+}
+
 var (
 	controlPlanePathRegex = regexp.MustCompile(`/v2/control-planes/([^/]+)(?:/|$)`)
 	aiGatewayPathRegex    = regexp.MustCompile(`/v1/ai-gateways/([^/]+)(?:/|$)`)
+	eventGatewayPathRegex = regexp.MustCompile(`/v1/event-gateways/([^/]+)(?:/|$)`)
 )
 
 // writeScope returns the config scope a request path belongs to.
@@ -46,6 +62,9 @@ func writeScope(path string) (string, bool) {
 	if m := aiGatewayPathRegex.FindStringSubmatch(path); m != nil {
 		return AIGatewayWriteScope(m[1]), true
 	}
+	if m := eventGatewayPathRegex.FindStringSubmatch(path); m != nil {
+		return EventGatewayWriteScope(m[1]), true
+	}
 	return "", false
 }
 
@@ -55,7 +74,8 @@ type writeObservingTransport struct {
 }
 
 // NewWriteObservingTransport returns an [http.RoundTripper] that sends requests through base and reports
-// every write request to a Konnect control plane or AI Gateway, or any of its entities, to observer.
+// every write request to a Konnect control plane, AI Gateway, or Event Gateway, or any of its entities,
+// to observer.
 func NewWriteObservingTransport(base http.RoundTripper, observer WriteObserver) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport

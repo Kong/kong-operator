@@ -213,6 +213,7 @@ func (g *Generator) generateEntityOpsFile(
 		}
 		if updateData.SkipUnchanged {
 			updateInfo.ParentIDGetter = updateData.Parents[0].IDGetter
+			updateInfo.SkipUnchangedParent = updateData.SkipUnchangedParent
 		}
 	} else {
 		// No update stanza in config: emit a no-op case in the dispatcher so
@@ -322,13 +323,14 @@ func buildDispatcherFile(
 	sort.Slice(infos, func(i, j int) bool { return infos[i].Entity < infos[j].Entity })
 
 	type dispatchCase struct {
-		Entity         string
-		APIAlias       string
-		SDKGetter      string
-		NeedsClient    bool
-		SkipUpdate     bool
-		SkipUnchanged  bool
-		ParentIDGetter string
+		Entity              string
+		APIAlias            string
+		SDKGetter           string
+		NeedsClient         bool
+		SkipUpdate          bool
+		SkipUnchanged       bool
+		ParentIDGetter      string
+		SkipUnchangedParent string
 	}
 
 	importSet := map[string]string{}
@@ -336,13 +338,14 @@ func buildDispatcherFile(
 	for _, info := range infos {
 		importSet[info.APIPackagePath] = info.APIAlias
 		cases = append(cases, dispatchCase{
-			Entity:         info.Entity,
-			APIAlias:       info.APIAlias,
-			SDKGetter:      info.SDKGetter,
-			NeedsClient:    info.NeedsClient,
-			SkipUpdate:     info.SkipUpdate,
-			SkipUnchanged:  info.SkipUnchanged,
-			ParentIDGetter: info.ParentIDGetter,
+			Entity:              info.Entity,
+			APIAlias:            info.APIAlias,
+			SDKGetter:           info.SDKGetter,
+			NeedsClient:         info.NeedsClient,
+			SkipUpdate:          info.SkipUpdate,
+			SkipUnchanged:       info.SkipUnchanged,
+			ParentIDGetter:      info.ParentIDGetter,
+			SkipUnchangedParent: info.SkipUnchangedParent,
 		})
 	}
 

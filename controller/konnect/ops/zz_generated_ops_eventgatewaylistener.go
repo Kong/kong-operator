@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
+	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
@@ -42,6 +43,7 @@ func createEventGatewayListener(
 func updateEventGatewayListener(
 	ctx context.Context,
 	sdk sdkkonnectgo.EventGatewayListenersSDK,
+	g *syncGuard,
 	obj *configurationv1alpha1.EventGatewayListener,
 ) error {
 	parentID := obj.GetGatewayID()
@@ -54,12 +56,28 @@ func updateEventGatewayListener(
 		return fmt.Errorf("failed building %s SDK update request: %w", obj.GetTypeName(), err)
 	}
 	req.Labels = WithKubernetesMetadataLabels(obj, req.Labels)
+	payload := req
 
-	_, err = sdk.UpdateEventGatewayListener(ctx, sdkkonnectops.UpdateEventGatewayListenerRequest{
-		GatewayID:                         parentID,
-		EventGatewayListenerID:            id,
-		UpdateEventGatewayListenerRequest: req,
-	})
+	err = upsertUnlessInSync(ctx, g, id, payload,
+		func(ctx context.Context) (*sdkkonnectcomp.EventGatewayListener, error) {
+			resp, err := sdk.GetEventGatewayListener(ctx, parentID, id)
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.EventGatewayListener, nil
+		},
+		func(ctx context.Context) (*sdkkonnectcomp.EventGatewayListener, error) {
+			resp, err := sdk.UpdateEventGatewayListener(ctx, sdkkonnectops.UpdateEventGatewayListenerRequest{
+				GatewayID:                         parentID,
+				EventGatewayListenerID:            id,
+				UpdateEventGatewayListenerRequest: req,
+			})
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.EventGatewayListener, nil
+		},
+	)
 	if errWrap := wrapErrIfKonnectOpFailed(err, UpdateOp, obj); errWrap != nil {
 		return handleUpdateError(ctx, err, obj, func(ctx context.Context) error {
 			return createEventGatewayListener(ctx, sdk, obj)
