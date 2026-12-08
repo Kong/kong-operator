@@ -91,6 +91,13 @@
   the same and its data planes no longer resync periodically.
   [#6945](https://github.com/Kong/kong-operator/pull/6945)
   [#7047](https://github.com/Kong/kong-operator/pull/7047)
+- Konnect: when the expected config version of a Kong Gateway control plane
+  cannot be read, unchanged entities are now verified with a GET instead of
+  being sent to Konnect. A failed version read is retried after a short
+  backoff, rate limits requeue with their `Retry-After`, and a GET error
+  other than `404` requeues instead of sending the entity.
+  [#6942](https://github.com/Kong/kong-operator/pull/6942)
+  [#7135](https://github.com/Kong/kong-operator/pull/7135)
 - Hybrid Gateway route controllers no longer reconcile all routes after each
   periodic Konnect sync. They now ignore updates of generated Kong entities
   in which only the `lastTransitionTime` of a condition changed.
