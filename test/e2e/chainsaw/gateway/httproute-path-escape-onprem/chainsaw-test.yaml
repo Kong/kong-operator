@@ -35,6 +35,8 @@ spec:
       value: "GET"
     - name: host_header
       value: ""
+    - name: request_headers
+      value: ""
 
   steps:
     - name: Create-gateway-configuration

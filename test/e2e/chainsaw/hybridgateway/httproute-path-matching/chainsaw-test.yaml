@@ -331,14 +331,14 @@ spec:
 
   # Step 11a: Create HTTPRoute with an Exact path containing a regex metacharacter
   - name: 11a-create-httproute-pathexact-literal
-    description: Create HTTPRoute with Exact path /hi/a.b
+    description: Create HTTPRoute with Exact path /anything/a.b
     bindings:
       - name: httproute_name
         value: ($httproute_name_escape)
       - name: gateway_name
         value: ($gateway_name)
       - name: route_path
-        value: "/hi/a.b"
+        value: "/anything/a.b"
     try:
       - apply:
           file: 10-httproute-pathexact-literal.yaml
@@ -347,14 +347,14 @@ spec:
 
   # Step 11b: Verify the literal path matches
   - name: 11b-verify-pathexact-literal
-    description: Verify /hi/a.b matches the Exact path and returns 200
+    description: Verify /anything/a.b matches the Exact path and returns 200
     use:
       template: ../../common/_step_templates/verify-header-match-routing.yaml
     bindings:
       - name: gateway_name
         value: ($gateway_name)
       - name: route_path
-        value: "/hi/a.b"
+        value: "/anything/a.b"
       - name: http_method
         value: "GET"
       - name: host_header
@@ -364,14 +364,14 @@ spec:
 
   # Step 11c: Verify the dot does not match any character
   - name: 11c-verify-pathexact-literal-near-miss
-    description: Verify /hi/aXb does NOT match the Exact path /hi/a.b and returns 404
+    description: Verify /anything/aXb does NOT match the Exact path /anything/a.b and returns 404
     use:
       template: ../../common/_step_templates/verify-header-match-routing.yaml
     bindings:
       - name: gateway_name
         value: ($gateway_name)
       - name: route_path
-        value: "/hi/aXb"
+        value: "/anything/aXb"
       - name: http_method
         value: "GET"
       - name: host_header
