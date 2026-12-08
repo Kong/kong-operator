@@ -106,6 +106,13 @@
   Gateways that are still starting, or have no running data plane, are only
   used when no ready Gateway can validate.
   [#6893](https://github.com/Kong/kong-operator/pull/6893)
+- Konnect: when the expected config version of a Kong Gateway control plane
+  cannot be read, unchanged entities are now verified with a GET instead of
+  being sent to Konnect. A failed version read is retried after a short
+  backoff, rate limits requeue with their `Retry-After`, and a GET error other
+  than `404` requeues instead of sending the entity.
+  [#6942](https://github.com/Kong/kong-operator/pull/6942)
+  [#7046](https://github.com/Kong/kong-operator/pull/7046)
 - `AIGatewayModelProvider`: a `gemini` provider with GCP workload identity
   federation now works. On-prem, the operator no longer drops the auth JSON
   and the AWS credentials from the rendered configuration. On Konnect, the
