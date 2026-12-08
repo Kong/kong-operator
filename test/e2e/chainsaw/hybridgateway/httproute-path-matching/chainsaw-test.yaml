@@ -65,6 +65,8 @@ spec:
       value: (join('-', [($namespace), 'multipaths']))
     - name: httproute_name_strippath
       value: (join('-', [($namespace), 'strippath']))
+    - name: httproute_name_escape
+      value: (join('-', [($namespace), 'pathescape']))
 
   steps:
   # Step 1: Create test namespace
@@ -326,6 +328,56 @@ spec:
         value: ""
       - name: expected_status
         value: "200"
+
+  # Step 11a: Create HTTPRoute with an Exact path containing a regex metacharacter
+  - name: 11a-create-httproute-pathexact-literal
+    description: Create HTTPRoute with Exact path /anything/a.b
+    bindings:
+      - name: httproute_name
+        value: ($httproute_name_escape)
+      - name: gateway_name
+        value: ($gateway_name)
+      - name: route_path
+        value: "/anything/a.b"
+    try:
+      - apply:
+          file: 10-httproute-pathexact-literal.yaml
+      - assert:
+          file: 10-assert-httproute-pathexact-literal.yaml
+
+  # Step 11b: Verify the literal path matches
+  - name: 11b-verify-pathexact-literal
+    description: Verify /anything/a.b matches the Exact path and returns 200
+    use:
+      template: ../../common/_step_templates/verify-header-match-routing.yaml
+    bindings:
+      - name: gateway_name
+        value: ($gateway_name)
+      - name: route_path
+        value: "/anything/a.b"
+      - name: http_method
+        value: "GET"
+      - name: host_header
+        value: ""
+      - name: expected_status
+        value: "200"
+
+  # Step 11c: Verify the dot does not match any character
+  - name: 11c-verify-pathexact-literal-near-miss
+    description: Verify /anything/aXb does NOT match the Exact path /anything/a.b and returns 404
+    use:
+      template: ../../common/_step_templates/verify-header-match-routing.yaml
+    bindings:
+      - name: gateway_name
+        value: ($gateway_name)
+      - name: route_path
+        value: "/anything/aXb"
+      - name: http_method
+        value: "GET"
+      - name: host_header
+        value: ""
+      - name: expected_status
+        value: "404"
 
   catch:
     # Capture debug snapshot on test failure for CI debugging.
