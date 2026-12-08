@@ -302,6 +302,34 @@ func TestGenerateKongRoutePathFromHTTPRouteMatch_RegexPriorityFollowsSpecificity
 		},
 		false,
 	)
+	exactMetacharacterPaths, _ := GenerateKongRoutePathFromHTTPRouteMatch(
+		&gatewayv1.HTTPPathMatch{
+			Type:  new(gatewayv1.PathMatchExact),
+			Value: new("/a.b+c(d)"),
+		},
+		false,
+	)
+	prefixMetacharacterPaths, _ := GenerateKongRoutePathFromHTTPRouteMatch(
+		&gatewayv1.HTTPPathMatch{
+			Type:  new(gatewayv1.PathMatchPathPrefix),
+			Value: new("/a.b"),
+		},
+		false,
+	)
+	prefixMetacharacterCapturePaths, _ := GenerateKongRoutePathFromHTTPRouteMatch(
+		&gatewayv1.HTTPPathMatch{
+			Type:  new(gatewayv1.PathMatchPathPrefix),
+			Value: new("/a.b"),
+		},
+		true,
+	)
+	regexPaths, _ := GenerateKongRoutePathFromHTTPRouteMatch(
+		&gatewayv1.HTTPPathMatch{
+			Type:  new(gatewayv1.PathMatchRegularExpression),
+			Value: new("/a.b"),
+		},
+		false,
+	)
 
 	require.Equal(t, []string{"~/match$", "/match/"}, shortPrefixPaths)
 	require.Equal(t, []string{"~/match/prefix/one$", "/match/prefix/one/"}, longPrefixPaths)
@@ -312,6 +340,10 @@ func TestGenerateKongRoutePathFromHTTPRouteMatch_RegexPriorityFollowsSpecificity
 
 	assert.Greater(t, *longPrefixPriority, *shortPrefixPriority)
 	assert.Greater(t, *exactPriority, *shortPrefixPriority)
+	require.Equal(t, []string{`~/a\.b\+c\(d\)$`}, exactMetacharacterPaths)
+	require.Equal(t, []string{`~/a\.b$`, "/a.b/"}, prefixMetacharacterPaths)
+	require.Equal(t, []string{`~/a\.b$`, `~/a\.b(/.*)`}, prefixMetacharacterCapturePaths)
+	require.Equal(t, []string{"~/a.b"}, regexPaths)
 }
 
 func TestKongRouteBuilder_WithKongService(t *testing.T) {
