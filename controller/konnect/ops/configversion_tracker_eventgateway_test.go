@@ -140,18 +140,21 @@ func TestConfigVersionTrackerEventGatewayScope(t *testing.T) {
 		source := newEventGatewayVersionSource(f.sdk, testEventGatewayID)
 		scope := sdkops.EventGatewayWriteScope(testEventGatewayID)
 
-		changedAt, ok := tracker.lastExternalChange(t.Context(), source, scope)
+		changedAt, ok, err := tracker.lastExternalChange(t.Context(), source, scope)
+		require.NoError(t, err)
 		require.True(t, ok)
 		assert.True(t, changedAt.IsZero())
 		assert.Equal(t, 1, f.calls)
 
-		_, ok = tracker.lastExternalChange(t.Context(), source, scope)
+		_, ok, err = tracker.lastExternalChange(t.Context(), source, scope)
+		require.NoError(t, err)
 		require.True(t, ok)
 		assert.Equal(t, 1, f.calls, "the version is not read again within the TTL")
 
 		clock.Advance(testVersionTTL)
 		f.version = "v1.5.0+builder.0.1"
-		changedAt, ok = tracker.lastExternalChange(t.Context(), source, scope)
+		changedAt, ok, err = tracker.lastExternalChange(t.Context(), source, scope)
+		require.NoError(t, err)
 		require.True(t, ok)
 		assert.False(t, changedAt.IsZero(), "a version change is an external change")
 		assert.Equal(t, 2, f.calls)
@@ -163,7 +166,8 @@ func TestConfigVersionTrackerEventGatewayScope(t *testing.T) {
 		source := newEventGatewayVersionSource(f.sdk, testEventGatewayID)
 		scope := sdkops.EventGatewayWriteScope(testEventGatewayID)
 
-		_, ok := tracker.lastExternalChange(t.Context(), source, scope)
+		_, ok, err := tracker.lastExternalChange(t.Context(), source, scope)
+		require.NoError(t, err)
 		require.True(t, ok)
 
 		tracker.BeforeWrite(t.Context(), scope)
@@ -172,7 +176,8 @@ func TestConfigVersionTrackerEventGatewayScope(t *testing.T) {
 		tracker.waitForRebaseline()
 		clock.Advance(testVersionTTL)
 
-		changedAt, ok := tracker.lastExternalChange(t.Context(), source, scope)
+		changedAt, ok, err := tracker.lastExternalChange(t.Context(), source, scope)
+		require.NoError(t, err)
 		require.True(t, ok)
 		assert.True(t, changedAt.IsZero(), "the operator write must not be reported as external")
 	})
@@ -183,7 +188,8 @@ func TestConfigVersionTrackerEventGatewayScope(t *testing.T) {
 		egSource := newEventGatewayVersionSource(eg.sdk, testEventGatewayID)
 		egScope := sdkops.EventGatewayWriteScope(testEventGatewayID)
 
-		_, ok := tracker.lastExternalChange(t.Context(), egSource, egScope)
+		_, ok, err := tracker.lastExternalChange(t.Context(), egSource, egScope)
+		require.NoError(t, err)
 		require.True(t, ok)
 
 		cpVersion := "1"
@@ -198,16 +204,19 @@ func TestConfigVersionTrackerEventGatewayScope(t *testing.T) {
 			},
 		).Maybe()
 		cpSource := newDPNodesVersionSource(cpSDK, testEventGatewayID)
-		_, ok = tracker.lastExternalChange(t.Context(), cpSource, testEventGatewayID)
+		_, ok, err = tracker.lastExternalChange(t.Context(), cpSource, testEventGatewayID)
+		require.NoError(t, err)
 		require.True(t, ok)
 		cpVersion = "2"
 		clock.Advance(testVersionTTL)
-		changedAt, ok := tracker.lastExternalChange(t.Context(), cpSource, testEventGatewayID)
+		changedAt, ok, err := tracker.lastExternalChange(t.Context(), cpSource, testEventGatewayID)
+		require.NoError(t, err)
 		require.True(t, ok)
 		require.False(t, changedAt.IsZero(), "the control plane scope records its own change")
 
 		clock.Advance(testVersionTTL)
-		changedAt, ok = tracker.lastExternalChange(t.Context(), egSource, egScope)
+		changedAt, ok, err = tracker.lastExternalChange(t.Context(), egSource, egScope)
+		require.NoError(t, err)
 		require.True(t, ok)
 		assert.True(t, changedAt.IsZero(), "the Event Gateway scope is unaffected")
 	})

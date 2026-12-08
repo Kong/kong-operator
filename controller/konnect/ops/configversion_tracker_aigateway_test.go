@@ -325,11 +325,13 @@ func TestConfigVersionTrackerAIGatewayScope(t *testing.T) {
 		// sees an external change.
 		cp := newFakeConfigVersion(t)
 		source := newDPNodesVersionSource(cp.sdk, testCPID)
-		_, ok := s.tracker.lastExternalChange(t.Context(), source, testAIGatewayID)
+		_, ok, err := s.tracker.lastExternalChange(t.Context(), source, testAIGatewayID)
+		require.NoError(t, err)
 		require.True(t, ok)
 		cp.version = "2"
 		s.clock.Advance(testVersionTTL)
-		changedAt, ok := s.tracker.lastExternalChange(t.Context(), source, testAIGatewayID)
+		changedAt, ok, err := s.tracker.lastExternalChange(t.Context(), source, testAIGatewayID)
+		require.NoError(t, err)
 		require.True(t, ok)
 		require.False(t, changedAt.IsZero(), "the control plane scope must record the external change")
 

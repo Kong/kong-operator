@@ -218,6 +218,18 @@ The write observer transport reports writes to `/v2/control-planes/{id}`, `/v1/a
 `/v1/event-gateways/{id}`, and the paths below them, to the matching scope. The operator's own writes are therefore
 not mistaken for external changes.
 
+### Version Read and Verification Failures
+
+A periodic update whose payload hash matches the recorded hash is skipped only when the expected config version was read successfully and no external change was observed.
+When the version read fails, `upsertUnlessInSync` verifies the entity with a GET instead of sending it. GETs cost Konnect much less than writes and the entity is only sent when the GET shows that it changed.
+The same fallback applies to the first reconcile after a restart, where the persisted `status.sync` provides a record but the in-memory config version state is empty.
+
+- A failed version read is cached for a short retry interval (`versionReadRetryInterval`, 5 seconds) and then retried. It is not cached for the whole sync period, so a scope returns to skipping unchanged entities quickly. At most one version read is in flight per config scope.
+- A `429` from the version read or from the GET verification returns a `RateLimitError` carrying the `Retry-After` of the response. The entity is requeued and is neither verified nor sent.
+- A GET `404` means the entity no longer exists in Konnect: it is sent as before.
+- Any other GET error is returned so the entity is requeued. It is not sent, because the write would likely fail too.
+- An update with a changed payload, or an entity without a record, is still sent when the version read fails. Only skipping and verification depend on the version read.
+
 ### Generated Guard
 
 `ops.skipUnchangedUpdates` in `crd-from-oas/config.yaml` makes the generated `update<Entity>` function take the sync guard from `UpdateGeneratedOps`:

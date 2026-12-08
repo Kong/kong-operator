@@ -21,6 +21,10 @@ const (
 	// versionReadTimeout bounds the config version read performed around a write.
 	// It is deliberately independent from the write request's timeout.
 	versionReadTimeout = 2 * time.Second
+	// versionReadRetryInterval bounds how long a failed config version read is
+	// cached. It is much shorter than the sync period so a config scope returns
+	// to skipping unchanged entities quickly after a transient failure.
+	versionReadRetryInterval = 5 * time.Second
 )
 
 // ConfigVersionTracker avoids enforcing unchanged Kong Gateway, AI Gateway, and Event Gateway entities in Konnect
@@ -42,7 +46,9 @@ const (
 type ConfigVersionTracker struct {
 	versionTTL       time.Duration
 	driftCheckPeriod time.Duration
-	now              func() time.Time
+	// versionRetryInterval is how long a failed config version read is cached.
+	versionRetryInterval time.Duration
+	now                  func() time.Time
 
 	mu            sync.Mutex
 	rebaselineWG  sync.WaitGroup
@@ -58,12 +64,17 @@ func NewConfigVersionTracker(versionTTL, driftCheckPeriod time.Duration) *Config
 	if driftCheckPeriod < 0 {
 		driftCheckPeriod = 0
 	}
+	retryInterval := versionReadRetryInterval
+	if versionTTL > 0 && versionTTL < retryInterval {
+		retryInterval = versionTTL
+	}
 	return &ConfigVersionTracker{
-		versionTTL:       versionTTL,
-		driftCheckPeriod: driftCheckPeriod,
-		now:              time.Now,
-		controlPlanes:    map[string]*controlPlaneConfigVersion{},
-		entities:         map[types.UID]entitySyncRecord{},
+		versionTTL:           versionTTL,
+		driftCheckPeriod:     driftCheckPeriod,
+		versionRetryInterval: retryInterval,
+		now:                  time.Now,
+		controlPlanes:        map[string]*controlPlaneConfigVersion{},
+		entities:             map[types.UID]entitySyncRecord{},
 	}
 }
 
@@ -71,14 +82,15 @@ type controlPlaneConfigVersion struct {
 	fetchMu sync.Mutex
 
 	// Fields below are guarded by ConfigVersionTracker.mu.
-	serverURL      string
-	source         versionSource
-	fetchedAt      time.Time
-	fetchErr       bool
-	version        string
-	changedAt      time.Time
-	ownWrite       bool
-	writesInFlight int
+	serverURL             string
+	source                versionSource
+	fetchedAt             time.Time
+	fetchErr              error
+	fetchErrRetryInterval time.Duration
+	version               string
+	changedAt             time.Time
+	ownWrite              bool
+	writesInFlight        int
 }
 
 type entitySyncRecord struct {
@@ -127,7 +139,7 @@ func (t *ConfigVersionTracker) BeforeWrite(ctx context.Context, scope string) {
 	var ok bool
 	if clean {
 		versionCtx, cancel := versionReadContext(ctx)
-		_, ok = t.refresh(versionCtx, cp, scope, source)
+		_, ok, _ = t.refresh(versionCtx, cp, scope, source)
 		cancel()
 	}
 
@@ -180,7 +192,7 @@ func (t *ConfigVersionTracker) AfterWrite(ctx context.Context, scope string) {
 
 		versionCtx, cancel := versionReadContext(ctx)
 		defer cancel()
-		_, _ = t.refresh(versionCtx, cp, scope, source)
+		_, _, _ = t.refresh(versionCtx, cp, scope, source)
 	})
 }
 
@@ -208,7 +220,8 @@ func (t *ConfigVersionTracker) observeCurrentSDK(ctx context.Context, scope stri
 		cp.version = ""
 		cp.changedAt = time.Time{}
 		cp.fetchedAt = time.Time{}
-		cp.fetchErr = false
+		cp.fetchErr = nil
+		cp.fetchErrRetryInterval = 0
 	}
 	cp.serverURL = serverURL
 	if id, ok := sdkops.AIGatewayIDFromWriteScope(scope); ok {
@@ -255,12 +268,15 @@ func (t *ConfigVersionTracker) controlPlane(scope string) *controlPlaneConfigVer
 
 // lastExternalChange returns the time of the last observed external change of the config scope's
 // configuration, refreshing the config version when it is older than versionTTL.
-// The returned bool is false when the config version could not be retrieved.
+// The returned bool is false when the config version could not be retrieved,
+// in which case the error is returned too. A failed read is cached for
+// versionRetryInterval instead of versionTTL, or for the Retry-After of a rate
+// limit response.
 func (t *ConfigVersionTracker) lastExternalChange(
 	ctx context.Context,
 	source versionSource,
 	scope string,
-) (time.Time, bool) {
+) (time.Time, bool, error) {
 	t.mu.Lock()
 	cp := t.controlPlane(scope)
 	t.observeCurrentSDK(ctx, scope, cp)
@@ -269,7 +285,7 @@ func (t *ConfigVersionTracker) lastExternalChange(
 	}
 	if cp.source == nil {
 		t.mu.Unlock()
-		return time.Time{}, false
+		return time.Time{}, false, errNoVersionSource
 	}
 	source = cp.source
 	t.mu.Unlock()
@@ -277,15 +293,37 @@ func (t *ConfigVersionTracker) lastExternalChange(
 	cp.fetchMu.Lock()
 	defer cp.fetchMu.Unlock()
 
-	t.mu.Lock()
-	if !cp.fetchedAt.IsZero() && t.now().Sub(cp.fetchedAt) < t.versionTTL {
-		changedAt, ok := cp.changedAt, !cp.fetchErr
-		t.mu.Unlock()
-		return changedAt, ok
+	if changedAt, versionOK, err, cached := t.cachedExternalChange(cp); cached {
+		return changedAt, versionOK, err
 	}
-	t.mu.Unlock()
 
 	return t.refresh(ctx, cp, scope, source)
+}
+
+// cachedExternalChange returns the cached config version state of the scope
+// when it is still fresh. The last bool reports whether the cache is fresh.
+func (t *ConfigVersionTracker) cachedExternalChange(
+	cp *controlPlaneConfigVersion,
+) (changedAt time.Time, versionOK bool, err error, cached bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if cp.fetchedAt.IsZero() {
+		return time.Time{}, false, nil, false
+	}
+	age := t.now().Sub(cp.fetchedAt)
+	if cp.fetchErr != nil {
+		// A failed read is retried after a short interval, not after the
+		// whole sync period, so the scope returns to skipping quickly.
+		if age < cp.fetchErrRetryInterval {
+			return cp.changedAt, false, cp.fetchErr, true
+		}
+		return time.Time{}, false, nil, false
+	}
+	if age < t.versionTTL {
+		return cp.changedAt, true, nil, true
+	}
+	return time.Time{}, false, nil, false
 }
 
 // refresh reads the config version of the config scope and records an external change when it differs from
@@ -296,7 +334,7 @@ func (t *ConfigVersionTracker) refresh(
 	cp *controlPlaneConfigVersion,
 	scope string,
 	source versionSource,
-) (time.Time, bool) {
+) (time.Time, bool, error) {
 	version, err := fetchExpectedConfigVersion(ctx, source)
 
 	t.mu.Lock()
@@ -313,17 +351,29 @@ func (t *ConfigVersionTracker) refresh(
 		log.Debug(ctrllog.FromContext(ctx), "failed to get Konnect expected config version",
 			"scope", scope, "error", err.Error(),
 		)
-		cp.fetchErr = true
-		return time.Time{}, false
+		cp.fetchErr = err
+		cp.fetchErrRetryInterval = t.failedReadRetryInterval(err)
+		return time.Time{}, false, err
 	}
 
 	if cp.version != "" && cp.version != version && !ownWrite {
 		cp.changedAt = now
 	}
-	cp.fetchErr = false
+	cp.fetchErr = nil
+	cp.fetchErrRetryInterval = 0
 	cp.version = version
 
-	return cp.changedAt, true
+	return cp.changedAt, true, nil
+}
+
+// failedReadRetryInterval returns how long a failed config version read is
+// cached. A rate limit response is honored for its Retry-After, other failures
+// are retried after a short interval.
+func (t *ConfigVersionTracker) failedReadRetryInterval(err error) time.Duration {
+	if rateLimitErr, ok := asRateLimitError(err); ok {
+		return rateLimitErr.RetryAfter
+	}
+	return t.versionRetryInterval
 }
 
 // versionSource reads the expected config version of a config scope.
@@ -412,7 +462,7 @@ func (s eventGatewayVersionSource) expectedConfigVersion(ctx context.Context) (s
 
 func fetchExpectedConfigVersion(ctx context.Context, source versionSource) (string, error) {
 	if source == nil {
-		return "", errors.New("no expected config version source")
+		return "", errNoVersionSource
 	}
 	version, err := source.expectedConfigVersion(ctx)
 	if err != nil {
@@ -422,6 +472,26 @@ func fetchExpectedConfigVersion(ctx context.Context, source versionSource) (stri
 		return "", errors.New("empty expected config version")
 	}
 	return version, nil
+}
+
+// errNoVersionSource is returned when no expected config version source is
+// available, for example when no SDK is configured.
+var errNoVersionSource = errors.New("no expected config version source")
+
+// asRateLimitError returns err as a RateLimitError when it is a Konnect rate
+// limit error, keeping its Retry-After.
+func asRateLimitError(err error) (RateLimitError, bool) {
+	if err == nil {
+		return RateLimitError{}, false
+	}
+	if rateLimitErr, ok := errors.AsType[RateLimitError](err); ok {
+		return rateLimitErr, true
+	}
+	retryAfter, ok := GetRetryAfterFromRateLimitError(err)
+	if !ok {
+		return RateLimitError{}, false
+	}
+	return RateLimitError{Err: err, RetryAfter: retryAfter}, true
 }
 
 func (t *ConfigVersionTracker) record(uid types.UID) (entitySyncRecord, bool) {
@@ -736,7 +806,15 @@ func upsertUnlessInSync[E any](
 
 	// Fetching the config version before sending ensures a baseline exists before
 	// the first write, so that the write is attributed to the operator.
-	changedAt, versionOK := t.lastExternalChange(ctx, g.source, g.scope)
+	changedAt, versionOK, versionErr := t.lastExternalChange(ctx, g.source, g.scope)
+	if versionErr != nil {
+		// A rate limited version read must requeue the entity instead of
+		// verifying or sending it, so that the Retry-After is honored for the
+		// whole config scope.
+		if rateLimitErr, ok := asRateLimitError(versionErr); ok {
+			return rateLimitErr
+		}
+	}
 
 	rec, verifyHasher, ok := g.knownRecord()
 	// Hashes persisted with the previous key are compared with hashes computed
@@ -748,9 +826,12 @@ func upsertUnlessInSync[E any](
 			ok = false
 		}
 	}
-	if g.periodic && versionOK && ok && rec.payloadHash == comparedPayloadHash {
+	if g.periodic && ok && rec.payloadHash == comparedPayloadHash {
 		logger := ctrllog.FromContext(ctx)
-		if !migrating && !t.driftCheckDue(g.uid, rec) && changedAt.Before(rec.checkedAt) {
+		// Skipping without a GET requires a successful version read. When the
+		// version is unknown, verify the entity with a GET instead of sending
+		// it: GETs cost Konnect much less than writes.
+		if versionOK && !migrating && !t.driftCheckDue(g.uid, rec) && changedAt.Before(rec.checkedAt) {
 			log.Debug(logger, "entity unchanged and no external change in Konnect, skipping update")
 			g.outcome = syncOutcomeSkipped
 			return nil
@@ -759,7 +840,22 @@ func upsertUnlessInSync[E any](
 		checkedAt := t.now()
 
 		ent, err := get(ctx)
-		if err == nil && ent != nil {
+		switch {
+		case err != nil:
+			if rateLimitErr, ok := asRateLimitError(err); ok {
+				return rateLimitErr
+			}
+			if !ErrIsNotFound(err) {
+				// Without a reliable GET we cannot tell whether the entity
+				// changed in Konnect. Requeue instead of sending it, because
+				// the write would likely fail too.
+				log.Debug(logger, "failed to verify entity in Konnect, requeueing",
+					"error", err.Error(),
+				)
+				return err
+			}
+			log.Debug(logger, "entity not found in Konnect, updating it")
+		case ent != nil:
 			reprHash, err := representationHash(verifyHasher, ent)
 			if err == nil && reprHash == rec.reprHash {
 				verified := entitySyncRecord{
@@ -786,8 +882,10 @@ func upsertUnlessInSync[E any](
 					return nil
 				}
 			}
+			log.Debug(logger, "entity changed in Konnect, updating it")
+		default:
+			log.Debug(logger, "entity not found in Konnect, updating it")
 		}
-		log.Debug(logger, "entity changed in Konnect or failed to get it, updating it")
 	}
 
 	sentAt := t.now()
