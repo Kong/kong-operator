@@ -21,10 +21,10 @@ const (
 	// versionReadTimeout bounds the config version read performed around a write.
 	// It is deliberately independent from the write request's timeout.
 	versionReadTimeout = 2 * time.Second
-	// versionReadRetryBackoff bounds how long a failed config version read is
+	// versionReadRetryInterval bounds how long a failed config version read is
 	// cached. It is much shorter than the sync period so a config scope returns
 	// to skipping unchanged entities quickly after a transient failure.
-	versionReadRetryBackoff = 5 * time.Second
+	versionReadRetryInterval = 5 * time.Second
 )
 
 // ConfigVersionTracker avoids enforcing unchanged Kong Gateway, AI Gateway, and Event Gateway entities in Konnect
@@ -46,9 +46,9 @@ const (
 type ConfigVersionTracker struct {
 	versionTTL       time.Duration
 	driftCheckPeriod time.Duration
-	// versionRetryBackoff is how long a failed config version read is cached.
-	versionRetryBackoff time.Duration
-	now                 func() time.Time
+	// versionRetryInterval is how long a failed config version read is cached.
+	versionRetryInterval time.Duration
+	now                  func() time.Time
 
 	mu            sync.Mutex
 	rebaselineWG  sync.WaitGroup
@@ -64,17 +64,17 @@ func NewConfigVersionTracker(versionTTL, driftCheckPeriod time.Duration) *Config
 	if driftCheckPeriod < 0 {
 		driftCheckPeriod = 0
 	}
-	retryBackoff := versionReadRetryBackoff
-	if versionTTL > 0 && versionTTL < retryBackoff {
-		retryBackoff = versionTTL
+	retryInterval := versionReadRetryInterval
+	if versionTTL > 0 && versionTTL < retryInterval {
+		retryInterval = versionTTL
 	}
 	return &ConfigVersionTracker{
-		versionTTL:          versionTTL,
-		driftCheckPeriod:    driftCheckPeriod,
-		versionRetryBackoff: retryBackoff,
-		now:                 time.Now,
-		controlPlanes:       map[string]*controlPlaneConfigVersion{},
-		entities:            map[types.UID]entitySyncRecord{},
+		versionTTL:           versionTTL,
+		driftCheckPeriod:     driftCheckPeriod,
+		versionRetryInterval: retryInterval,
+		now:                  time.Now,
+		controlPlanes:        map[string]*controlPlaneConfigVersion{},
+		entities:             map[types.UID]entitySyncRecord{},
 	}
 }
 
@@ -82,15 +82,15 @@ type controlPlaneConfigVersion struct {
 	fetchMu sync.Mutex
 
 	// Fields below are guarded by ConfigVersionTracker.mu.
-	serverURL       string
-	source          versionSource
-	fetchedAt       time.Time
-	fetchErr        error
-	fetchErrBackoff time.Duration
-	version         string
-	changedAt       time.Time
-	ownWrite        bool
-	writesInFlight  int
+	serverURL             string
+	source                versionSource
+	fetchedAt             time.Time
+	fetchErr              error
+	fetchErrRetryInterval time.Duration
+	version               string
+	changedAt             time.Time
+	ownWrite              bool
+	writesInFlight        int
 }
 
 type entitySyncRecord struct {
@@ -221,7 +221,7 @@ func (t *ConfigVersionTracker) observeCurrentSDK(ctx context.Context, scope stri
 		cp.changedAt = time.Time{}
 		cp.fetchedAt = time.Time{}
 		cp.fetchErr = nil
-		cp.fetchErrBackoff = 0
+		cp.fetchErrRetryInterval = 0
 	}
 	cp.serverURL = serverURL
 	if id, ok := sdkops.AIGatewayIDFromWriteScope(scope); ok {
@@ -270,7 +270,7 @@ func (t *ConfigVersionTracker) controlPlane(scope string) *controlPlaneConfigVer
 // configuration, refreshing the config version when it is older than versionTTL.
 // The returned bool is false when the config version could not be retrieved,
 // in which case the error is returned too. A failed read is cached for
-// versionRetryBackoff instead of versionTTL, or for the Retry-After of a rate
+// versionRetryInterval instead of versionTTL, or for the Retry-After of a rate
 // limit response.
 func (t *ConfigVersionTracker) lastExternalChange(
 	ctx context.Context,
@@ -293,26 +293,37 @@ func (t *ConfigVersionTracker) lastExternalChange(
 	cp.fetchMu.Lock()
 	defer cp.fetchMu.Unlock()
 
-	t.mu.Lock()
-	if !cp.fetchedAt.IsZero() {
-		age := t.now().Sub(cp.fetchedAt)
-		if cp.fetchErr != nil {
-			// A failed read is retried after a short backoff, not after the
-			// whole sync period, so the scope returns to skipping quickly.
-			if age < cp.fetchErrBackoff {
-				changedAt, err := cp.changedAt, cp.fetchErr
-				t.mu.Unlock()
-				return changedAt, false, err
-			}
-		} else if age < t.versionTTL {
-			changedAt := cp.changedAt
-			t.mu.Unlock()
-			return changedAt, true, nil
-		}
+	if changedAt, versionOK, err, cached := t.cachedExternalChange(cp); cached {
+		return changedAt, versionOK, err
 	}
-	t.mu.Unlock()
 
 	return t.refresh(ctx, cp, scope, source)
+}
+
+// cachedExternalChange returns the cached config version state of the scope
+// when it is still fresh. The last bool reports whether the cache is fresh.
+func (t *ConfigVersionTracker) cachedExternalChange(
+	cp *controlPlaneConfigVersion,
+) (changedAt time.Time, versionOK bool, err error, cached bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	if cp.fetchedAt.IsZero() {
+		return time.Time{}, false, nil, false
+	}
+	age := t.now().Sub(cp.fetchedAt)
+	if cp.fetchErr != nil {
+		// A failed read is retried after a short interval, not after the
+		// whole sync period, so the scope returns to skipping quickly.
+		if age < cp.fetchErrRetryInterval {
+			return cp.changedAt, false, cp.fetchErr, true
+		}
+		return time.Time{}, false, nil, false
+	}
+	if age < t.versionTTL {
+		return cp.changedAt, true, nil, true
+	}
+	return time.Time{}, false, nil, false
 }
 
 // refresh reads the config version of the config scope and records an external change when it differs from
@@ -341,7 +352,7 @@ func (t *ConfigVersionTracker) refresh(
 			"scope", scope, "error", err.Error(),
 		)
 		cp.fetchErr = err
-		cp.fetchErrBackoff = t.failedReadBackoff(err)
+		cp.fetchErrRetryInterval = t.failedReadRetryInterval(err)
 		return time.Time{}, false, err
 	}
 
@@ -349,20 +360,20 @@ func (t *ConfigVersionTracker) refresh(
 		cp.changedAt = now
 	}
 	cp.fetchErr = nil
-	cp.fetchErrBackoff = 0
+	cp.fetchErrRetryInterval = 0
 	cp.version = version
 
 	return cp.changedAt, true, nil
 }
 
-// failedReadBackoff returns how long a failed config version read is cached.
-// A rate limit response is honored for its Retry-After, other failures are
-// retried after a short backoff.
-func (t *ConfigVersionTracker) failedReadBackoff(err error) time.Duration {
+// failedReadRetryInterval returns how long a failed config version read is
+// cached. A rate limit response is honored for its Retry-After, other failures
+// are retried after a short interval.
+func (t *ConfigVersionTracker) failedReadRetryInterval(err error) time.Duration {
 	if rateLimitErr, ok := asRateLimitError(err); ok {
 		return rateLimitErr.RetryAfter
 	}
-	return t.versionRetryBackoff
+	return t.versionRetryInterval
 }
 
 // versionSource reads the expected config version of a config scope.

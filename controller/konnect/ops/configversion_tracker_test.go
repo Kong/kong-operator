@@ -501,7 +501,7 @@ func TestConfigVersionTrackerUpdateService(t *testing.T) {
 		assert.Equal(t, 0, upserts)
 
 		// After the backoff the version is read again and skipping resumes.
-		e.clock.Advance(versionReadRetryBackoff + time.Millisecond)
+		e.clock.Advance(versionReadRetryInterval + time.Millisecond)
 		assert.Equal(t, syncOutcomeSkipped, update(t, e, true))
 		assert.Equal(t, 2, e.version.calls)
 		gets, upserts = e.services.calls()
@@ -526,7 +526,7 @@ func TestConfigVersionTrackerUpdateService(t *testing.T) {
 		assert.Equal(t, 1, e.version.calls, "the failed read must be cached for the backoff")
 
 		e.version.err = nil
-		e.clock.Advance(versionReadRetryBackoff + time.Millisecond)
+		e.clock.Advance(versionReadRetryInterval + time.Millisecond)
 		assert.Equal(t, syncOutcomeSkipped, update(t, e, true))
 	})
 
