@@ -2417,14 +2417,14 @@ func TestGenerateRequestRedirectUsingRedirectKongPlugin(t *testing.T) {
 func TestGenerateKongRoutePathFromHTTPRouteMatchEscapesLiterals(t *testing.T) {
 	testCases := []struct {
 		name  string
-		match gwtypes.HTTPRouteMatch
+		match gatewayapi.HTTPRouteMatch
 		out   []string
 	}{
 		{
 			name: "Exact escapes regex metacharacters",
-			match: gwtypes.HTTPRouteMatch{
-				Path: &gwtypes.HTTPPathMatch{
-					Type:  new(gwtypes.PathMatchExact),
+			match: gatewayapi.HTTPRouteMatch{
+				Path: &gatewayapi.HTTPPathMatch{
+					Type:  new(gatewayapi.PathMatchExact),
 					Value: new("/a1/a.b+c(d)"),
 				},
 			},
@@ -2432,9 +2432,9 @@ func TestGenerateKongRoutePathFromHTTPRouteMatchEscapesLiterals(t *testing.T) {
 		},
 		{
 			name: "Exact escapes a literal dollar sign",
-			match: gwtypes.HTTPRouteMatch{
-				Path: &gwtypes.HTTPPathMatch{
-					Type:  new(gwtypes.PathMatchExact),
+			match: gatewayapi.HTTPRouteMatch{
+				Path: &gatewayapi.HTTPPathMatch{
+					Type:  new(gatewayapi.PathMatchExact),
 					Value: new("/price$"),
 				},
 			},
@@ -2442,9 +2442,9 @@ func TestGenerateKongRoutePathFromHTTPRouteMatchEscapesLiterals(t *testing.T) {
 		},
 		{
 			name: "PathPrefix escapes the exact match and keeps the literal prefix",
-			match: gwtypes.HTTPRouteMatch{
-				Path: &gwtypes.HTTPPathMatch{
-					Type:  new(gwtypes.PathMatchPathPrefix),
+			match: gatewayapi.HTTPRouteMatch{
+				Path: &gatewayapi.HTTPPathMatch{
+					Type:  new(gatewayapi.PathMatchPathPrefix),
 					Value: new("/a.b"),
 				},
 			},
@@ -2452,9 +2452,9 @@ func TestGenerateKongRoutePathFromHTTPRouteMatchEscapesLiterals(t *testing.T) {
 		},
 		{
 			name: "PathPrefix with a trailing slash",
-			match: gwtypes.HTTPRouteMatch{
-				Path: &gwtypes.HTTPPathMatch{
-					Type:  new(gwtypes.PathMatchPathPrefix),
+			match: gatewayapi.HTTPRouteMatch{
+				Path: &gatewayapi.HTTPPathMatch{
+					Type:  new(gatewayapi.PathMatchPathPrefix),
 					Value: new("/a.b/"),
 				},
 			},
@@ -2462,9 +2462,9 @@ func TestGenerateKongRoutePathFromHTTPRouteMatchEscapesLiterals(t *testing.T) {
 		},
 		{
 			name: "RegularExpression is left as a pattern",
-			match: gwtypes.HTTPRouteMatch{
-				Path: &gwtypes.HTTPPathMatch{
-					Type:  new(gwtypes.PathMatchRegularExpression),
+			match: gatewayapi.HTTPRouteMatch{
+				Path: &gatewayapi.HTTPPathMatch{
+					Type:  new(gatewayapi.PathMatchRegularExpression),
 					Value: new("/a.b"),
 				},
 			},
