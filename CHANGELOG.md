@@ -94,6 +94,11 @@
   sets the `Programmed` condition to `False` with the `ParentNotFound` reason.
   [#6798](https://github.com/Kong/kong-operator/pull/6798)
   [#6815](https://github.com/Kong/kong-operator/pull/6815)
+- `HTTPRoute` and `Ingress` paths with the `Exact` or `PathPrefix` match type
+  now match literally when they contain regex metacharacters such as `.`, `(`,
+  `)`, `*`, `+` or `$`.
+  [#6966](https://github.com/Kong/kong-operator/pull/6966)
+  [#6973](https://github.com/Kong/kong-operator/pull/6973)
 
 ## [v2.3.4]
 
