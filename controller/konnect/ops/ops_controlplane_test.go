@@ -172,6 +172,15 @@ func TestCreateControlPlane(t *testing.T) {
 						nil,
 					)
 
+				sdkGroups.EXPECT().
+					GetControlPlanesIDGroupMemberships(mock.Anything, sdkkonnectops.GetControlPlanesIDGroupMembershipsRequest{
+						ControlPlaneID: cpgID,
+						PageSize:       new(listPageSize),
+					}).
+					Return(&sdkkonnectops.GetControlPlanesIDGroupMembershipsResponse{
+						ListGroupMemberships: &sdkkonnectcomp.ListGroupMemberships{},
+					}, nil)
+
 				sdkGroups.
 					EXPECT().
 					PutControlPlanesIDGroupMemberships(ctx, cpgID, &sdkkonnectcomp.GroupMembership{
@@ -243,6 +252,15 @@ func TestCreateControlPlane(t *testing.T) {
 						},
 						nil,
 					)
+
+				sdkGroups.EXPECT().
+					GetControlPlanesIDGroupMemberships(mock.Anything, sdkkonnectops.GetControlPlanesIDGroupMembershipsRequest{
+						ControlPlaneID: cpgID,
+						PageSize:       new(listPageSize),
+					}).
+					Return(&sdkkonnectops.GetControlPlanesIDGroupMembershipsResponse{
+						ListGroupMemberships: &sdkkonnectcomp.ListGroupMemberships{},
+					}, nil)
 
 				sdkGroups.
 					EXPECT().
@@ -671,6 +689,8 @@ func TestSetGroupMembers(t *testing.T) {
 			},
 			sdk: func(t *testing.T) *mocks.MockControlPlaneGroupsSDK {
 				sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+				// Konnect holds a member that is not in the spec: it must be removed.
+				expectListGroupMembers(sdk, "cp-stale")
 				sdk.EXPECT().
 					PutControlPlanesIDGroupMemberships(
 						mock.Anything,
@@ -722,6 +742,7 @@ func TestSetGroupMembers(t *testing.T) {
 			},
 			sdk: func(t *testing.T) *mocks.MockControlPlaneGroupsSDK {
 				sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+				expectListGroupMembers(sdk)
 				sdk.EXPECT().
 					PutControlPlanesIDGroupMemberships(
 						mock.Anything,
@@ -837,6 +858,7 @@ func TestSetGroupMembers(t *testing.T) {
 			},
 			sdk: func(t *testing.T) *mocks.MockControlPlaneGroupsSDK {
 				sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+				expectListGroupMembers(sdk)
 				sdk.EXPECT().
 					PutControlPlanesIDGroupMemberships(
 						mock.Anything,
@@ -917,6 +939,268 @@ func TestSetGroupMembers(t *testing.T) {
 			memberRefResolvedStatus: metav1.ConditionFalse,
 			memberRefResolvedReason: ControlPlaneGroupMembersReferenceResolvedReasonPartialNotResolved,
 		},
+		{
+			name: "unchanged membership is not sent",
+			group: &konnectv1alpha2.KonnectGatewayControlPlane{
+				Name:      "cp-group",
+				Namespace: "default",
+				Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+					CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+						ClusterType: new(sdkkonnectcomp.CreateControlPlaneRequestClusterTypeClusterTypeControlPlaneGroup),
+						Name:        "cp-group",
+					},
+					Source: new(commonv1alpha1.EntitySourceOrigin),
+					Members: []corev1.LocalObjectReference{
+						{
+							Name: "cp-1",
+						},
+					},
+				},
+			},
+			cps: []client.Object{
+				&konnectv1alpha2.KonnectGatewayControlPlane{
+					Name:      "cp-1",
+					Namespace: "default",
+					Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+						CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+							Name: "cp-1",
+						},
+						Source: new(commonv1alpha1.EntitySourceOrigin),
+					},
+					Status: konnectv1alpha2.KonnectGatewayControlPlaneStatus{
+						KonnectEntityStatus: konnectv1alpha2.KonnectEntityStatus{
+							ID: "cp-12345",
+						},
+					},
+				},
+			},
+			sdk: func(t *testing.T) *mocks.MockControlPlaneGroupsSDK {
+				sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+				// Konnect already holds the desired membership: no PUT is expected.
+				expectListGroupMembers(sdk, "cp-12345")
+				return sdk
+			},
+			memberRefResolvedStatus: metav1.ConditionTrue,
+			memberRefResolvedReason: ControlPlaneGroupMembersReferenceResolvedReasonResolved,
+		},
+		{
+			name: "membership drifted in Konnect is sent",
+			group: &konnectv1alpha2.KonnectGatewayControlPlane{
+				Name:      "cp-group",
+				Namespace: "default",
+				Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+					CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+						ClusterType: new(sdkkonnectcomp.CreateControlPlaneRequestClusterTypeClusterTypeControlPlaneGroup),
+						Name:        "cp-group",
+					},
+					Source: new(commonv1alpha1.EntitySourceOrigin),
+					Members: []corev1.LocalObjectReference{
+						{
+							Name: "cp-1",
+						},
+					},
+				},
+			},
+			cps: []client.Object{
+				&konnectv1alpha2.KonnectGatewayControlPlane{
+					Name:      "cp-1",
+					Namespace: "default",
+					Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+						CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+							Name: "cp-1",
+						},
+						Source: new(commonv1alpha1.EntitySourceOrigin),
+					},
+					Status: konnectv1alpha2.KonnectGatewayControlPlaneStatus{
+						KonnectEntityStatus: konnectv1alpha2.KonnectEntityStatus{
+							ID: "cp-12345",
+						},
+					},
+				},
+			},
+			sdk: func(t *testing.T) *mocks.MockControlPlaneGroupsSDK {
+				sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+				// Konnect holds a different membership: it must be reverted.
+				expectListGroupMembers(sdk, "cp-other")
+				sdk.EXPECT().
+					PutControlPlanesIDGroupMemberships(
+						mock.Anything,
+						"cpg-12345",
+						&sdkkonnectcomp.GroupMembership{
+							Members: []sdkkonnectcomp.Members{
+								{
+									ID: "cp-12345",
+								},
+							},
+						},
+					).
+					Return(&sdkkonnectops.PutControlPlanesIDGroupMembershipsResponse{}, nil)
+				return sdk
+			},
+			memberRefResolvedStatus: metav1.ConditionTrue,
+			memberRefResolvedReason: ControlPlaneGroupMembersReferenceResolvedReasonResolved,
+		},
+		{
+			name: "unchanged membership in a different order is not sent",
+			group: &konnectv1alpha2.KonnectGatewayControlPlane{
+				Name:      "cp-group",
+				Namespace: "default",
+				Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+					CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+						ClusterType: new(sdkkonnectcomp.CreateControlPlaneRequestClusterTypeClusterTypeControlPlaneGroup),
+						Name:        "cp-group",
+					},
+					Source: new(commonv1alpha1.EntitySourceOrigin),
+					Members: []corev1.LocalObjectReference{
+						{
+							Name: "cp-1",
+						},
+						{
+							Name: "cp-2",
+						},
+					},
+				},
+			},
+			cps: []client.Object{
+				&konnectv1alpha2.KonnectGatewayControlPlane{
+					Name:      "cp-1",
+					Namespace: "default",
+					Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+						CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+							Name: "cp-1",
+						},
+						Source: new(commonv1alpha1.EntitySourceOrigin),
+					},
+					Status: konnectv1alpha2.KonnectGatewayControlPlaneStatus{
+						KonnectEntityStatus: konnectv1alpha2.KonnectEntityStatus{
+							ID: "cp-12345",
+						},
+					},
+				},
+				&konnectv1alpha2.KonnectGatewayControlPlane{
+					Name:      "cp-2",
+					Namespace: "default",
+					Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+						CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+							Name: "cp-2",
+						},
+						Source: new(commonv1alpha1.EntitySourceOrigin),
+					},
+					Status: konnectv1alpha2.KonnectGatewayControlPlaneStatus{
+						KonnectEntityStatus: konnectv1alpha2.KonnectEntityStatus{
+							ID: "cp-12346",
+						},
+					},
+				},
+			},
+			sdk: func(t *testing.T) *mocks.MockControlPlaneGroupsSDK {
+				sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+				// Konnect returns the same members in the opposite order: no PUT is expected.
+				expectListGroupMembers(sdk, "cp-12346", "cp-12345")
+				return sdk
+			},
+			memberRefResolvedStatus: metav1.ConditionTrue,
+			memberRefResolvedReason: ControlPlaneGroupMembersReferenceResolvedReasonResolved,
+		},
+		{
+			name: "duplicate member references are not sent when Konnect holds the member once",
+			group: &konnectv1alpha2.KonnectGatewayControlPlane{
+				Name:      "cp-group",
+				Namespace: "default",
+				Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+					CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+						ClusterType: new(sdkkonnectcomp.CreateControlPlaneRequestClusterTypeClusterTypeControlPlaneGroup),
+						Name:        "cp-group",
+					},
+					Source: new(commonv1alpha1.EntitySourceOrigin),
+					Members: []corev1.LocalObjectReference{
+						{
+							Name: "cp-1",
+						},
+						{
+							Name: "cp-1",
+						},
+					},
+				},
+			},
+			cps: []client.Object{
+				&konnectv1alpha2.KonnectGatewayControlPlane{
+					Name:      "cp-1",
+					Namespace: "default",
+					Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+						CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+							Name: "cp-1",
+						},
+						Source: new(commonv1alpha1.EntitySourceOrigin),
+					},
+					Status: konnectv1alpha2.KonnectGatewayControlPlaneStatus{
+						KonnectEntityStatus: konnectv1alpha2.KonnectEntityStatus{
+							ID: "cp-12345",
+						},
+					},
+				},
+			},
+			sdk: func(t *testing.T) *mocks.MockControlPlaneGroupsSDK {
+				sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+				expectListGroupMembers(sdk, "cp-12345")
+				return sdk
+			},
+			memberRefResolvedStatus: metav1.ConditionTrue,
+			memberRefResolvedReason: ControlPlaneGroupMembersReferenceResolvedReasonResolved,
+		},
+		{
+			name: "failed list of current members",
+			group: &konnectv1alpha2.KonnectGatewayControlPlane{
+				Name:      "cp-group",
+				Namespace: "default",
+				Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+					CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+						ClusterType: new(sdkkonnectcomp.CreateControlPlaneRequestClusterTypeClusterTypeControlPlaneGroup),
+						Name:        "cp-group",
+					},
+					Source: new(commonv1alpha1.EntitySourceOrigin),
+					Members: []corev1.LocalObjectReference{
+						{
+							Name: "cp-1",
+						},
+					},
+				},
+			},
+			cps: []client.Object{
+				&konnectv1alpha2.KonnectGatewayControlPlane{
+					Name:      "cp-1",
+					Namespace: "default",
+					Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+						CreateControlPlaneRequest: &sdkkonnectcomp.CreateControlPlaneRequest{
+							Name: "cp-1",
+						},
+						Source: new(commonv1alpha1.EntitySourceOrigin),
+					},
+					Status: konnectv1alpha2.KonnectGatewayControlPlaneStatus{
+						KonnectEntityStatus: konnectv1alpha2.KonnectEntityStatus{
+							ID: "cp-12345",
+						},
+					},
+				},
+			},
+			sdk: func(t *testing.T) *mocks.MockControlPlaneGroupsSDK {
+				sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+				// No PUT may be sent when the current membership cannot be read.
+				sdk.EXPECT().
+					GetControlPlanesIDGroupMemberships(
+						mock.Anything,
+						sdkkonnectops.GetControlPlanesIDGroupMembershipsRequest{
+							ControlPlaneID: "cpg-12345",
+							PageSize:       new(listPageSize),
+						},
+					).
+					Return(nil, errors.New("failed to list group members"))
+				return sdk
+			},
+			expectedErr:             true,
+			memberRefResolvedStatus: metav1.ConditionFalse,
+			memberRefResolvedReason: ControlPlaneGroupMembersReferenceResolvedReasonFailedToSet,
+		},
 	}
 
 	for _, tc := range testcases {
@@ -931,9 +1215,9 @@ func TestSetGroupMembers(t *testing.T) {
 			err := setGroupMembers(t.Context(), fakeClient, tc.group, "cpg-12345", sdk)
 			if tc.expectedErr {
 				assert.Error(t, err)
-				return
+			} else {
+				require.NoError(t, err)
 			}
-			require.NoError(t, err)
 			assert.True(t, sdk.AssertExpectations(t))
 
 			membersRefResolvedCondition, conditionFound := lo.Find(tc.group.Status.Conditions, func(c metav1.Condition) bool {
@@ -944,4 +1228,89 @@ func TestSetGroupMembers(t *testing.T) {
 			assert.Equal(t, string(tc.memberRefResolvedReason), membersRefResolvedCondition.Reason, "Should have expected MembersReferenceResolved reason")
 		})
 	}
+}
+
+// expectListGroupMembers sets up the expectation for listing the members of a
+// control plane group, returning a single page with the provided member IDs.
+func expectListGroupMembers(
+	sdk *mocks.MockControlPlaneGroupsSDK,
+	memberIDs ...string,
+) {
+	members := make([]sdkkonnectcomp.ControlPlane, 0, len(memberIDs))
+	for _, memberID := range memberIDs {
+		members = append(members, sdkkonnectcomp.ControlPlane{ID: memberID})
+	}
+	sdk.EXPECT().
+		GetControlPlanesIDGroupMemberships(mock.Anything, sdkkonnectops.GetControlPlanesIDGroupMembershipsRequest{
+			ControlPlaneID: "cpg-12345",
+			PageSize:       new(listPageSize),
+		}).
+		Return(&sdkkonnectops.GetControlPlanesIDGroupMembershipsResponse{
+			ListGroupMemberships: &sdkkonnectcomp.ListGroupMemberships{
+				Data: members,
+			},
+		}, nil)
+}
+
+func TestListControlPlaneGroupMemberIDs(t *testing.T) {
+	page := func(next *string, ids ...string) *sdkkonnectops.GetControlPlanesIDGroupMembershipsResponse {
+		data := make([]sdkkonnectcomp.ControlPlane, 0, len(ids))
+		for _, id := range ids {
+			data = append(data, sdkkonnectcomp.ControlPlane{ID: id})
+		}
+		return &sdkkonnectops.GetControlPlanesIDGroupMembershipsResponse{
+			ListGroupMemberships: &sdkkonnectcomp.ListGroupMemberships{
+				Data: data,
+				Meta: sdkkonnectcomp.CursorPaginatedMetaWithSizeAndTotal{
+					Page: sdkkonnectcomp.CursorMetaWithSizeAndTotal{Next: next},
+				},
+			},
+		}
+	}
+	listMembers := func(
+		sdk *mocks.MockControlPlaneGroupsSDK,
+		after *string,
+	) *mocks.MockControlPlaneGroupsSDK_GetControlPlanesIDGroupMemberships_Call {
+		return sdk.EXPECT().
+			GetControlPlanesIDGroupMemberships(mock.Anything, sdkkonnectops.GetControlPlanesIDGroupMembershipsRequest{
+				ControlPlaneID: "cpg-12345",
+				PageSize:       new(listPageSize),
+				PageAfter:      after,
+			})
+	}
+
+	t.Run("follows pagination", func(t *testing.T) {
+		sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+		next := "/v2/control-planes/cpg-12345/group-memberships?page%5Bafter%5D=cursor-1"
+		listMembers(sdk, nil).
+			Return(page(new(next), "cp-1"), nil).
+			Once()
+		listMembers(sdk, new("cursor-1")).
+			Return(page(nil, "cp-2", "cp-3"), nil).
+			Once()
+
+		ids, err := listControlPlaneGroupMemberIDs(t.Context(), sdk, "cpg-12345")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"cp-1", "cp-2", "cp-3"}, ids)
+	})
+
+	t.Run("list error", func(t *testing.T) {
+		sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+		listMembers(sdk, nil).
+			Return(nil, errors.New("failed to list group members")).
+			Once()
+
+		_, err := listControlPlaneGroupMemberIDs(t.Context(), sdk, "cpg-12345")
+		require.Error(t, err)
+	})
+
+	t.Run("nil response", func(t *testing.T) {
+		sdk := mocks.NewMockControlPlaneGroupsSDK(t)
+		listMembers(sdk, nil).
+			Return(&sdkkonnectops.GetControlPlanesIDGroupMembershipsResponse{}, nil).
+			Once()
+
+		_, err := listControlPlaneGroupMemberIDs(t.Context(), sdk, "cpg-12345")
+		require.ErrorIs(t, err, ErrNilResponse)
+	})
 }
