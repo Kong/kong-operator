@@ -153,7 +153,7 @@ func TestAIGatewayModel_PlainStringSecretAfterCRDUpgrade(t *testing.T) {
 
 	t.Run("server-side apply of the unchanged legacy manifest is rejected", func(t *testing.T) {
 		manifest := legacyModel(t, ns.Name, "existing", "old-secret")
-		err := cl.Patch(ctx, manifest, client.Apply, client.FieldOwner("gitops"), client.ForceOwnership)
+		err := cl.Apply(ctx, client.ApplyConfigurationFromUnstructured(manifest), client.FieldOwner("gitops"), client.ForceOwnership)
 		require.ErrorContains(t, err, "expected map")
 		require.Equal(t, "old-secret", storedSecret(t))
 	})
