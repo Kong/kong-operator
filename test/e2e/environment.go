@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/kong/kubernetes-testing-framework/pkg/clusters"
-	"github.com/kong/kubernetes-testing-framework/pkg/clusters/addons/certmanager"
 	"github.com/kong/kubernetes-testing-framework/pkg/clusters/addons/loadimage"
 	"github.com/kong/kubernetes-testing-framework/pkg/clusters/addons/metallb"
 	"github.com/kong/kubernetes-testing-framework/pkg/clusters/types/gke"
@@ -99,7 +98,7 @@ func CreateEnvironment(t *testing.T, ctx context.Context) TestEnvironment {
 			builder.WithExistingCluster(cluster)
 
 			if !test.IsCertManagerDisabled() {
-				builder.WithAddons(certmanager.New())
+				builder.WithAddons(test.CertManagerAddon())
 			}
 			if !test.IsMetalLBDisabled() {
 				builder.WithAddons(metallb.New())
@@ -109,7 +108,7 @@ func CreateEnvironment(t *testing.T, ctx context.Context) TestEnvironment {
 			require.NoError(t, err)
 			builder.WithExistingCluster(cluster)
 			if !test.IsCertManagerDisabled() {
-				builder.WithAddons(certmanager.New())
+				builder.WithAddons(test.CertManagerAddon())
 			}
 		default:
 			t.Fatal(fmt.Errorf("unknown cluster type: %s", clusterType))
@@ -117,7 +116,7 @@ func CreateEnvironment(t *testing.T, ctx context.Context) TestEnvironment {
 	} else {
 		t.Log("no existing cluster found, deploying using Kubernetes In Docker (KIND)")
 		if !test.IsCertManagerDisabled() {
-			builder.WithAddons(certmanager.New())
+			builder.WithAddons(test.CertManagerAddon())
 		}
 		if !test.IsMetalLBDisabled() {
 			builder.WithAddons(metallb.New())

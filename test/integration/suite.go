@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/kong/kubernetes-testing-framework/pkg/clusters"
-	"github.com/kong/kubernetes-testing-framework/pkg/clusters/addons/certmanager"
 	"github.com/kong/kubernetes-testing-framework/pkg/clusters/addons/metallb"
 	"github.com/kong/kubernetes-testing-framework/pkg/clusters/types/kind"
 	"github.com/kong/kubernetes-testing-framework/pkg/environments"
@@ -98,7 +97,7 @@ func Suite(m *testing.M) {
 				b.WithCalicoCNI()
 			}
 			if !test.IsCertManagerDisabled() {
-				b.WithAddons(certmanager.New())
+				b.WithAddons(test.CertManagerAddon())
 			}
 			if !test.IsMetalLBDisabled() && ct == kind.KindClusterType {
 				b.WithAddons(metallb.New())
