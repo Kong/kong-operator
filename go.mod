@@ -27,7 +27,7 @@ require (
 	github.com/gruntwork-io/terratest v1.0.1
 	github.com/hashicorp/go-cleanhttp v0.5.2
 	github.com/hashicorp/go-retryablehttp v0.7.8
-	github.com/kong/go-database-reconciler v1.43.3
+	github.com/kong/go-database-reconciler v1.43.4
 	github.com/kong/go-kong v0.80.2
 	github.com/kong/kubernetes-telemetry v0.1.14
 	github.com/kong/kubernetes-testing-framework v0.53.0
