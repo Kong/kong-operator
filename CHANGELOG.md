@@ -234,6 +234,12 @@
 
 ### Fixes
 
+- `AIGatewayMCPServer` prompt and resource ACLs (`defaultPromptAcls`,
+  `defaultResourceAcls`, and each prompt's or resource's `access.acls`) are now
+  resolved to the referenced consumer groups' names before being sent to
+  Konnect, and return an explicit unsupported error on `OnPremAIGateway` until
+  `ai-deck-converter` supports them.
+  [#6866](https://github.com/Kong/kong-operator/pull/6866)
 - `HTTPRoute` and `Ingress` paths with the `Exact` or `PathPrefix` match type
   now match literally when they contain regex metacharacters such as `.`, `(`,
   `)`, `*`, `+` or `$`.
@@ -351,16 +357,6 @@
   Kong entities, gw-admin, MCP servers, and the status of `OnPremEventGateway`s
   and `OnPremAIGateway`s.
   [#6895](https://github.com/Kong/kong-operator/pull/6895)
-
-## [Unreleased]
-
-### Fixes
-
-- `AIGatewayMCPServer` prompt and resource ACLs (`defaultPromptAcls`,
-  `defaultResourceAcls`, and each prompt's or resource's `access.acls`) are now
-  resolved to the referenced consumer groups' names before being sent to
-  Konnect. A server that used them previously failed to reconcile.
-  ([#6779](https://github.com/Kong/kong-operator/issues/6779))
 
 ## [v2.4.0]
 
@@ -5361,7 +5357,6 @@ leftovers from previous operator deployments in the cluster. The user needs to d
 (clusterrole, clusterrolebinding, validatingWebhookConfiguration) before
 re-installing the operator through the bundle.
 
-[unreleased]: https://github.com/Kong/kong-operator/compare/v2.4.0..HEAD
 [v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.1..v2.4.0
 [v2.4.0-rapid.3.1]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.0..v2.4.0-rapid.3.1
 [v2.4.0-rapid.3.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.2.0..v2.4.0-rapid.3.0
