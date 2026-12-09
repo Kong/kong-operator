@@ -57,6 +57,12 @@ func TestGenerateMatcherFromHTTPRouteMatch(t *testing.T) {
 			expression: `(http.path == "/prefix") || (http.path ~ "^/prefix(/.*)")`,
 		},
 		{
+			name:  "prefix match with regex metacharacters and ReplacePrefixMatch URLRewrite filter",
+			match: builder.NewHTTPRouteMatch().WithPathPrefix("/prefix/a.b").Build(),
+			containReplacePrefixMatchURLRewriteFilter: true,
+			expression: `(http.path == "/prefix/a.b") || (http.path ~ "^/prefix/a\\.b(/.*)")`,
+		},
+		{
 			name: "exact path and method and a single header",
 			match: builder.NewHTTPRouteMatch().WithPathExact("/exact/0").
 				WithMethod(gatewayapi.HTTPMethodGet).
@@ -1190,6 +1196,46 @@ func TestKongExpressionRouteFromHTTPRouteMatchWithPriority(t *testing.T) {
 			routeExpression: `(http.host == "foo.com") && ((http.path == "/foo") || (http.path ~ "^/foo(/.*)"))`,
 			tags: []string{
 				"k8s-name:prefix-path-match-with-url-rewrite",
+				"k8s-namespace:default",
+			},
+		},
+		{
+			name: "prefix match with regex metacharacters and ReplaceMatchPrefix URLRewrite filter",
+			httproute: &gatewayapi.HTTPRoute{
+				ObjectMeta: metav1.ObjectMeta{
+					Namespace: "default",
+					Name:      "prefix-path-match-with-url-rewrite-metacharacters",
+				},
+				Spec: gatewayapi.HTTPRouteSpec{
+					Hostnames: []gatewayapi.Hostname{"foo.com", "bar.us"},
+					Rules: []gatewayapi.HTTPRouteRule{
+						{
+							Matches:     builder.NewHTTPRouteMatch().WithPathPrefix("/prefix/a.b").ToSlice(),
+							BackendRefs: builder.NewHTTPBackendRef("svc1").ToSlice(),
+							Filters: []gatewayapi.HTTPRouteFilter{
+								{
+									Type: gatewayapi.HTTPRouteFilterURLRewrite,
+									URLRewrite: &gatewayapi.HTTPURLRewriteFilter{
+										Path: &gatewayapi.HTTPPathModifier{
+											Type:               gatewayapi.PrefixMatchHTTPPathModifier,
+											ReplacePrefixMatch: new("/bar"),
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			hostname:   "foo.com",
+			ruleIndex:  0,
+			matchIndex: 0,
+			priority:   RoutePriorityType(2048),
+
+			routeName:       "httproute.default.prefix-path-match-with-url-rewrite-metacharacters.foo.com.0.0",
+			routeExpression: `(http.host == "foo.com") && ((http.path == "/prefix/a.b") || (http.path ~ "^/prefix/a\\.b(/.*)"))`,
+			tags: []string{
+				"k8s-name:prefix-path-match-with-url-rewrite-metacharacters",
 				"k8s-namespace:default",
 			},
 		},

@@ -2524,6 +2524,78 @@ func TestGenerateRequestRedirectUsingRedirectKongPlugin(t *testing.T) {
 	}
 }
 
+func TestGenerateKongRoutePathFromHTTPRouteMatchEscapesLiterals(t *testing.T) {
+	testCases := []struct {
+		name  string
+		match gatewayapi.HTTPRouteMatch
+		out   []string
+	}{
+		{
+			name: "Exact escapes regex metacharacters",
+			match: gatewayapi.HTTPRouteMatch{
+				Path: &gatewayapi.HTTPPathMatch{
+					Type:  new(gatewayapi.PathMatchExact),
+					Value: new("/a1/a.b+c(d)"),
+				},
+			},
+			out: []string{`~/a1/a\.b\+c\(d\)$`},
+		},
+		{
+			name: "Exact escapes a literal dollar sign",
+			match: gatewayapi.HTTPRouteMatch{
+				Path: &gatewayapi.HTTPPathMatch{
+					Type:  new(gatewayapi.PathMatchExact),
+					Value: new("/price$"),
+				},
+			},
+			out: []string{`~/price\$$`},
+		},
+		{
+			name: "PathPrefix escapes the exact match and keeps the literal prefix",
+			match: gatewayapi.HTTPRouteMatch{
+				Path: &gatewayapi.HTTPPathMatch{
+					Type:  new(gatewayapi.PathMatchPathPrefix),
+					Value: new("/a.b"),
+				},
+			},
+			out: []string{`~/a\.b$`, "/a.b/"},
+		},
+		{
+			name: "PathPrefix with a trailing slash",
+			match: gatewayapi.HTTPRouteMatch{
+				Path: &gatewayapi.HTTPPathMatch{
+					Type:  new(gatewayapi.PathMatchPathPrefix),
+					Value: new("/a.b/"),
+				},
+			},
+			out: []string{`~/a\.b/$`, "/a.b/"},
+		},
+		{
+			name: "RegularExpression is left as a pattern",
+			match: gatewayapi.HTTPRouteMatch{
+				Path: &gatewayapi.HTTPPathMatch{
+					Type:  new(gatewayapi.PathMatchRegularExpression),
+					Value: new("/a.b"),
+				},
+			},
+			out: []string{"~/a.b"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.out, generateKongRoutePathFromHTTPRouteMatch(tc.match))
+		})
+	}
+}
+
+func TestGenerateKongRouteModifierForURLRewritePrefixMatchEscapesPath(t *testing.T) {
+	route := kongstate.Route{}
+	generateKongRouteModifierForURLRewritePrefixMatch("/a.b", false)(&route)
+
+	assert.Equal(t, kong.StringSlice(`~/a\.b$`, `~/a\.b(/.*)`), route.Paths)
+}
+
 func TestProtocolsFromHTTPRoutesGatewayListeners(t *testing.T) {
 	testCases := []struct {
 		name                 string
