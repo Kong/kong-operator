@@ -56,6 +56,9 @@ type Reconciler struct {
 	LoggingMode            logging.Mode
 	ValidateDataPlaneImage bool
 	CertTTL                time.Duration
+	// KongPluginInstallationEnabled is true when the KongPluginInstallation controller runs.
+	// It adds the watch on KongPluginInstallations that use ImageVolume delivery.
+	KongPluginInstallationEnabled bool
 	// DataPlaneIPFamily controls which IP family (or families) DataPlanes'
 	// Kong listens bind to.
 	DataPlaneIPFamily ipfamily.IPFamily
@@ -65,7 +68,7 @@ type Reconciler struct {
 func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
 	r.eventRecorder = mgr.GetEventRecorder("dataplane")
 
-	return DataPlaneWatchBuilder(mgr, r.KonnectEnabled).
+	return DataPlaneWatchBuilder(mgr, r.KonnectEnabled, r.KongPluginInstallationEnabled).
 		WithOptions(r.ControllerOptions).
 		Complete(reconcile.AsReconciler[*operatorv1beta1.DataPlane](r.Client, r))
 }
