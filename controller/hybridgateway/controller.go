@@ -14,7 +14,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"sigs.k8s.io/controller-runtime/pkg/handler"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
@@ -100,6 +99,8 @@ type HybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjectPt
 	// ReferenceGrantVersion is the ReferenceGrant API GroupVersion (v1 or v1beta1)
 	// served by the cluster. It's done this way to be able to support GWAPI < v1.5.
 	referenceGrantVersion schema.GroupVersion
+	// endpointSlicePriority gives a higher queue priority to routes enqueued by EndpointSlice events.
+	endpointSlicePriority bool
 }
 
 // NewHybridGatewayReconciler creates a new instance of GatewayAPIHybridReconciler for the specified
@@ -110,6 +111,7 @@ func NewHybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjec
 	clusterDomain string,
 	typeConverter k8smanagedfields.TypeConverter,
 	referenceGrantVersion schema.GroupVersion,
+	endpointSlicePriority bool,
 ) *HybridGatewayReconciler[t, tPtr] {
 	return &HybridGatewayReconciler[t, tPtr]{
 		Client:                mgr.GetClient(),
@@ -118,6 +120,7 @@ func NewHybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjec
 		clusterDomain:         clusterDomain,
 		typeConverter:         typeConverter,
 		referenceGrantVersion: referenceGrantVersion,
+		endpointSlicePriority: endpointSlicePriority,
 	}
 }
 
@@ -154,7 +157,7 @@ func (r *HybridGatewayReconciler[t, tPtr]) SetupWithManager(ctx context.Context,
 	// Add watches for other resources. Generated entities that are not owned,
 	// such as client-certificate KongCertificates, are only watched here.
 	for _, w := range watch.Watches(obj, r.Client, r.referenceGrantVersion) {
-		b = b.Watches(w.Object, handler.EnqueueRequestsFromMapFunc(w.MapFunc), ignoreConditionTimestampOnly)
+		b = b.Watches(w.Object, w.Handler(r.endpointSlicePriority), ignoreConditionTimestampOnly)
 	}
 
 	return b.Complete(reconcile.AsReconciler[tPtr](r.Client, r))

@@ -149,6 +149,10 @@ rows:
     type: '`bool`'
     description: "Enable the Gateway API experimental features."
     default: '`false`'
+  - flag: '`--enable-hybrid-gateway-endpointslice-priority`'
+    type: '`bool`'
+    description: "Reconcile Hybrid Gateway routes affected by an EndpointSlice change before other queued routes."
+    default: '`true`'
   - flag: '`--enable-read-your-own-writes-consistency`'
     type: '`bool`'
     description: "Make cached reads wait until the cache has observed the operator's own preceding writes. Disable only if the cache does not watch every object the operator writes to."
