@@ -88,13 +88,14 @@ func (r *Reconciler) ensureDataPlaneAddressesStatus(
 
 // ensureCustomPluginsForDataPlane resolves the KongPluginInstallations that the DataPlane lists in
 // spec.pluginsToInstall, in the same order. For ConfigMap delivery it also makes sure the DataPlane
-// has its own copy of the plugin ConfigMap, and deletes the copies that it no longer uses.
+// has its own copy of the plugin ConfigMap. It returns the copies the DataPlane no longer uses;
+// deleteUnusedConfigMaps deletes them once no Deployment mounts them.
 func ensureCustomPluginsForDataPlane(
 	ctx context.Context, logger logr.Logger, c client.Client, dataplane *operatorv1beta1.DataPlane, configMapLabelSelector string,
-) (plugins []customPlugin, requeue bool, err error) {
+) (plugins []customPlugin, unusedConfigMaps []corev1.ConfigMap, requeue bool, err error) {
 	configMapsOwned, err := findCustomPluginConfigMapsOwnedByDataPlane(ctx, c, dataplane)
 	if err != nil {
-		return nil, false, err
+		return nil, nil, false, err
 	}
 	usedConfigMaps := make(map[types.NamespacedName]struct{}, len(configMapsOwned))
 
@@ -106,7 +107,7 @@ func ensureCustomPluginsForDataPlane(
 
 		kpi, ready, err := verifyKPIReadinessForDataPlane(ctx, logger, c, dataplane, kpiNN)
 		if err != nil || !ready {
-			return nil, !ready, err
+			return nil, nil, !ready, err
 		}
 
 		switch kpi.Spec.Delivery {
@@ -116,7 +117,7 @@ func ensureCustomPluginsForDataPlane(
 				ctx, logger, c, configMapsOwned, &kpi, dataplane, configMapLabelSelector,
 			)
 			if err != nil || requeue {
-				return nil, requeue, err
+				return nil, nil, requeue, err
 			}
 			usedConfigMaps[plugin.ConfigMapNN] = struct{}{}
 			plugins = append(plugins, plugin)
@@ -130,18 +131,53 @@ func ensureCustomPluginsForDataPlane(
 			})
 
 		default:
-			return nil, false, fmt.Errorf("kongplugininstallation %s has an unsupported delivery: %q", kpiNN, kpi.Spec.Delivery)
+			return nil, nil, false, fmt.Errorf("kongplugininstallation %s has an unsupported delivery: %q", kpiNN, kpi.Spec.Delivery)
 		}
 	}
 
-	for _, cm := range configMapsOwned {
-		if _, used := usedConfigMaps[client.ObjectKeyFromObject(&cm)]; !used {
-			if err := c.Delete(ctx, &cm); client.IgnoreNotFound(err) != nil {
-				return nil, false, err
+	unusedConfigMaps = lo.Reject(configMapsOwned, func(cm corev1.ConfigMap, _ int) bool {
+		_, used := usedConfigMaps[client.ObjectKeyFromObject(&cm)]
+		return used
+	})
+	return plugins, unusedConfigMaps, false, nil
+}
+
+// deleteUnusedConfigMaps deletes the plugin ConfigMap copies that the DataPlane no longer uses, once no
+// Deployment of the DataPlane mounts them. Until a rollout completes, pods of the previous ReplicaSet
+// may still mount them. With --enforce-config=false, a Deployment keeps mounting a copy until the
+// DataPlane spec changes.
+func deleteUnusedConfigMaps(
+	ctx context.Context, logger logr.Logger, c client.Client, dataplane *operatorv1beta1.DataPlane, configMaps []corev1.ConfigMap,
+) error {
+	if len(configMaps) == 0 {
+		return nil
+	}
+	deployments, err := k8sutils.ListDeploymentsForOwner(ctx, c, dataplane.Namespace, dataplane.UID)
+	if err != nil {
+		return fmt.Errorf("failed listing Deployments for DataPlane %s/%s: %w", dataplane.Namespace, dataplane.Name, err)
+	}
+	mounted := make(map[string]struct{})
+	for _, d := range deployments {
+		if !deploymentRolledOut(&d) {
+			return nil
+		}
+		for _, v := range d.Spec.Template.Spec.Volumes {
+			if v.ConfigMap != nil {
+				mounted[v.ConfigMap.Name] = struct{}{}
 			}
 		}
 	}
-	return plugins, false, nil
+	unmounted := lo.Reject(configMaps, func(cm corev1.ConfigMap, _ int) bool {
+		_, ok := mounted[cm.Name]
+		return ok
+	})
+	for i := range unmounted {
+		log.Trace(logger, fmt.Sprintf("Delete ConfigMap %s that the DataPlane no longer uses", client.ObjectKeyFromObject(&unmounted[i])))
+		if err := c.Delete(ctx, &unmounted[i]); client.IgnoreNotFound(err) != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func findCustomPluginConfigMapsOwnedByDataPlane(

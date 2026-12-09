@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-logr/logr"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -16,6 +17,7 @@ import (
 	kcfgdataplane "github.com/kong/kong-operator/v2/api/gateway-operator/dataplane"
 	operatorv1alpha1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1alpha1"
 	operatorv1beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1beta1"
+	"github.com/kong/kong-operator/v2/pkg/consts"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 )
 
@@ -34,9 +36,10 @@ func TestEnsureCustomPluginsForDataPlane(t *testing.T) {
 	t.Run("resolves plugins in spec order", func(t *testing.T) {
 		cl := testClient(dataPlane, pluginA, pluginB, testConfigMap("plugin-a-plugin"))
 
-		plugins, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
+		plugins, unusedConfigMaps, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
 		require.NoError(t, err)
 		require.False(t, requeue)
+		require.Empty(t, unusedConfigMaps)
 		require.Len(t, plugins, 2)
 
 		require.Equal(t, "plugin-a", plugins[0].Name)
@@ -59,7 +62,7 @@ func TestEnsureCustomPluginsForDataPlane(t *testing.T) {
 		})
 		cl := testClient(dataPlane, failedPlugin, pluginB, testConfigMap("plugin-a-plugin"))
 
-		_, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
+		_, _, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
 		require.NoError(t, err)
 		require.True(t, requeue)
 		require.Contains(t, dataPlaneReadyMessage(t, cl, dataPlane), "something wrong with referenced KongPluginInstallation")
@@ -69,7 +72,7 @@ func TestEnsureCustomPluginsForDataPlane(t *testing.T) {
 		unknownPlugin := testKPI("plugin-a", "Unknown", "registry.example.com/plugin-a:1", readyCondition())
 		cl := testClient(dataPlane, unknownPlugin, pluginB, testConfigMap("plugin-a-plugin"))
 
-		_, _, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
+		_, _, _, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
 		require.ErrorContains(t, err, `unsupported delivery: "Unknown"`)
 	})
 
@@ -79,13 +82,114 @@ func TestEnsureCustomPluginsForDataPlane(t *testing.T) {
 		legacyPlugin.Status.UnderlyingConfigMapName = "plugin-a-plugin"
 		cl := testClient(dataPlane, legacyPlugin, pluginB, testConfigMap("plugin-a-plugin"))
 
-		plugins, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
+		plugins, _, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
 		require.NoError(t, err)
 		require.False(t, requeue)
 		require.Len(t, plugins, 2)
 		require.Equal(t, operatorv1alpha1.KongPluginInstallationDeliveryConfigMap, plugins[0].Delivery)
 		require.NotEmpty(t, plugins[0].ConfigMapNN.Name, "the plugin copy should have been created")
 	})
+
+	t.Run("copies that are no longer used are reported", func(t *testing.T) {
+		outdatedCopy := testConfigMap("dp-outdated")
+		outdatedCopy.Annotations = map[string]string{
+			consts.AnnotationMappedToKongPluginInstallation: testNamespace + "/removed-plugin",
+		}
+		k8sutils.SetOwnerForObject(outdatedCopy, dataPlane)
+		cl := testClient(dataPlane, pluginA, pluginB, testConfigMap("plugin-a-plugin"), outdatedCopy)
+
+		plugins, unusedConfigMaps, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
+		require.NoError(t, err)
+		require.False(t, requeue)
+		require.Len(t, plugins, 2)
+		require.Len(t, unusedConfigMaps, 1)
+		require.Equal(t, "dp-outdated", unusedConfigMaps[0].Name)
+
+		// Deleting them is the caller's job, once no Deployment mounts them.
+		var stillThere corev1.ConfigMap
+		require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: testNamespace, Name: "dp-outdated"}, &stillThere))
+	})
+}
+
+func TestDeleteUnusedConfigMaps(t *testing.T) {
+	logger := logr.Discard()
+	dataPlane := testDataPlane()
+
+	// newDeployment returns a one replica Deployment of the DataPlane at the given generation,
+	// whose pod template mounts the given ConfigMaps.
+	newDeployment := func(generation int64, status appsv1.DeploymentStatus, mountedConfigMaps ...string) *appsv1.Deployment {
+		deployment := &appsv1.Deployment{
+			Name:       "dp",
+			Namespace:  testNamespace,
+			Generation: generation,
+			Spec: appsv1.DeploymentSpec{
+				Replicas: new(int32(1)),
+			},
+			Status: status,
+		}
+		for _, name := range mountedConfigMaps {
+			deployment.Spec.Template.Spec.Volumes = append(deployment.Spec.Template.Spec.Volumes, corev1.Volume{
+				Name:      name,
+				ConfigMap: &corev1.ConfigMapVolumeSource{Name: name},
+			})
+		}
+		k8sutils.SetOwnerForObject(deployment, dataPlane)
+		return deployment
+	}
+	rolledOut := appsv1.DeploymentStatus{ObservedGeneration: 1, Replicas: 1, UpdatedReplicas: 1, AvailableReplicas: 1}
+
+	testCases := []struct {
+		name               string
+		deployment         *appsv1.Deployment
+		configMapIsDeleted bool
+	}{
+		{
+			name:               "pods of the previous ReplicaSet keep the copy",
+			deployment:         newDeployment(1, appsv1.DeploymentStatus{ObservedGeneration: 1, Replicas: 2, UpdatedReplicas: 1, AvailableReplicas: 1}),
+			configMapIsDeleted: false,
+		},
+		{
+			// Right after the pod template changes, the status still describes the previous rollout.
+			name:               "status of the previous generation keeps the copy",
+			deployment:         newDeployment(2, rolledOut),
+			configMapIsDeleted: false,
+		},
+		{
+			// With --enforce-config=false, the Deployment isn't updated until the DataPlane spec changes.
+			name:               "copy that the Deployment still mounts is kept",
+			deployment:         newDeployment(1, rolledOut, "dp-unused"),
+			configMapIsDeleted: false,
+		},
+		{
+			name:               "completed rollout deletes the copy",
+			deployment:         newDeployment(1, rolledOut),
+			configMapIsDeleted: true,
+		},
+		{
+			name:               "no Deployment deletes the copy",
+			configMapIsDeleted: true,
+		},
+	}
+
+	for _, tt := range testCases {
+		t.Run(tt.name, func(t *testing.T) {
+			unusedConfigMap := testConfigMap("dp-unused")
+			objects := []client.Object{dataPlane, unusedConfigMap}
+			if tt.deployment != nil {
+				objects = append(objects, tt.deployment)
+			}
+			cl := testClient(objects...)
+
+			require.NoError(t, deleteUnusedConfigMaps(t.Context(), logger, cl, dataPlane, []corev1.ConfigMap{*unusedConfigMap}))
+
+			err := cl.Get(t.Context(), types.NamespacedName{Namespace: testNamespace, Name: "dp-unused"}, &corev1.ConfigMap{})
+			if tt.configMapIsDeleted {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
 }
 
 func TestImageVolumePluginPredicate(t *testing.T) {
