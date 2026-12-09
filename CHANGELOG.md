@@ -85,7 +85,7 @@
   sets `secretAccessKey: x` must use `secretAccessKey: {type: inline, value: x}`.
   Stored objects still decode, because a bare string reads as an inline value,
   but any update must use the object shape.**
-  [#TBD](https://github.com/Kong/kong-operator/pull/TBD)
+  [#6955](https://github.com/Kong/kong-operator/pull/6955)
 - `AIGatewayModel` `spec.apiSpec.api.targets` and `spec.apiSpec.model.targets`
   hold at most 64 entries, which keeps the CRD's CEL validation within the
   Kubernetes cost budget. Split a model with more targets into several models
