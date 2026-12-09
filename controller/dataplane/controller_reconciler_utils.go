@@ -281,22 +281,19 @@ func verifyKPIReadinessForDataPlane(
 		}
 	}
 
-	if len(kpi.Status.Conditions) == 0 || lo.ContainsBy(kpi.Status.Conditions, func(c metav1.Condition) bool {
-		return c.Type == string(operatorv1alpha1.KongPluginInstallationConditionStatusAccepted) &&
-			c.Status == metav1.ConditionFalse &&
-			c.Reason == string(operatorv1alpha1.KongPluginInstallationReasonPending)
-	}) {
+	// A condition observed at an older generation describes the previous spec. For example, an
+	// installation that just switched from ImageVolume to ConfigMap still reads Ready, but has no
+	// ConfigMap yet.
+	accepted, found := acceptedCondition(&kpi)
+	if !found || accepted.ObservedGeneration < kpi.Generation ||
+		(accepted.Status == metav1.ConditionFalse && accepted.Reason == string(operatorv1alpha1.KongPluginInstallationReasonPending)) {
 		msgPending := fmt.Sprintf("please wait, referenced KongPluginInstallation %s has not been fully reconciled yet", kpiNN)
 		markErr := ensureDataPlaneIsMarkedNotReady(
 			ctx, logger, c, dataplane, kcfgdataplane.DataPlaneConditionReferencedResourcesNotAvailable, msgPending,
 		)
 		return kpi, false, markErr
 	}
-	if lo.ContainsBy(kpi.Status.Conditions, func(c metav1.Condition) bool {
-		return c.Type == string(operatorv1alpha1.KongPluginInstallationConditionStatusAccepted) &&
-			c.Status == metav1.ConditionFalse &&
-			c.Reason == string(operatorv1alpha1.KongPluginInstallationReasonFailed)
-	}) {
+	if accepted.Status == metav1.ConditionFalse && accepted.Reason == string(operatorv1alpha1.KongPluginInstallationReasonFailed) {
 		msgFailed := fmt.Sprintf("something wrong with referenced KongPluginInstallation %s, please check it", kpiNN)
 		markErr := ensureDataPlaneIsMarkedNotReady(
 			ctx, logger, c, dataplane, kcfgdataplane.DataPlaneConditionReferencedResourcesNotAvailable, msgFailed,
