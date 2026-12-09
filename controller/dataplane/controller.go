@@ -242,7 +242,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, dataplane *operatorv1beta1.D
 	}
 
 	log.Trace(logger, "ensuring generation of deployment configuration for KongPluginInstallations configured for DataPlane")
-	plugins, requeue, err := ensureCustomPluginsForDataPlane(ctx, logger, r.Client, dataplane, r.ConfigMapLabelSelector)
+	plugins, unusedConfigMaps, requeue, err := ensureCustomPluginsForDataPlane(ctx, logger, r.Client, dataplane, r.ConfigMapLabelSelector)
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("cannot ensure KongPluginInstallation for DataPlane: %w", err)
 	}
@@ -266,6 +266,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, dataplane *operatorv1beta1.D
 	}
 	if res != op.Noop {
 		return ctrl.Result{}, nil
+	}
+
+	// Runs every reconcile so the copies converge once the rollout no longer needs them.
+	if err := deleteUnusedConfigMaps(ctx, logger, r.Client, dataplane, unusedConfigMaps); err != nil {
+		return ctrl.Result{}, err
 	}
 
 	if adminAPIDisabled {
