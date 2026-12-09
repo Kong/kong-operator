@@ -663,13 +663,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 			return ctrl.Result{}, errors.New("unexpected error, controlplane is nil. Returning to avoid panic")
 		}
 	}
-	// If the dataplane has not been marked as ready yet, clear any stale addresses
-	// and return to wait for the next reconciliation loop.
-	// Clearing addresses prevents the Gateway from advertising an IP for a service
-	// that may no longer exist (e.g. after DataPlane deletion and recreation).
+	// Addresses come from the ingress Service, which exists at this point. They are
+	// kept while the DataPlane is degraded (e.g. 1/2 replicas) so that DNS records
+	// for the Gateway are not deleted. A recreated DataPlane gets a new Service with
+	// no address yet, so stale addresses are cleared here as well.
+	gateway.Status.Addresses, err = r.getGatewayAddresses(ctx, dataplane)
+	// If the dataplane has not been marked as ready yet, return to wait for the next reconciliation loop.
 	if !k8sutils.HasConditionTrue(kcfggateway.DataPlaneReadyType, gwConditionAware) {
 		log.Debug(logger, "dataplane is not ready yet")
-		gateway.Status.Addresses = nil
 		if err := r.applyStatusPatch(ctx, logger, gateway, oldGateway); err != nil {
 			return requeueOnConflict(err)
 		}
@@ -677,7 +678,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	}
 
 	log.Trace(logger, "ensuring DataPlane connectivity for Gateway")
-	gateway.Status.Addresses, err = r.getGatewayAddresses(ctx, dataplane)
 	if err == nil {
 		k8sutils.SetCondition(k8sutils.NewConditionWithGeneration(kcfggateway.GatewayServiceType, metav1.ConditionTrue, kcfgdataplane.ResourceReadyReason, "", gateway.Generation),
 			gatewayConditionsAndListenersAware(gateway))
