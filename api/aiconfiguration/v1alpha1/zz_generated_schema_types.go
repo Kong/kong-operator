@@ -8615,7 +8615,7 @@ type AIGatewayModelBalancerConsistentHashingConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// The header to use for consistent-hashing.
 	//
 	// +optional
@@ -9049,7 +9049,7 @@ type AIGatewayModelBalancerIntelligentConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -9227,7 +9227,7 @@ type AIGatewayModelBalancerLeastConnectionsConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -9303,7 +9303,7 @@ type AIGatewayModelBalancerLowestLatencyConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// What metrics to use for latency.
 	// Available values are: `tpot` (time-per-output-token) and `e2e`.
 	//
@@ -9387,7 +9387,7 @@ type AIGatewayModelBalancerLowestUsageConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -9470,7 +9470,7 @@ type AIGatewayModelBalancerPriorityConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -9546,7 +9546,7 @@ type AIGatewayModelBalancerRoundRobinConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -9626,7 +9626,7 @@ type AIGatewayModelBalancerSemanticConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -10212,6 +10212,12 @@ func (s *AIGatewayModelBalancerSessionAffinity) UnmarshalJSON(data []byte) error
 	*s = AIGatewayModelBalancerSessionAffinity(aux)
 	return nil
 }
+
+// AIGatewayModelFailoverCriteria Specifies in which cases an upstream response
+// should be failover to the next target.
+// Each option in the array is equivalent to the function of
+// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
+type AIGatewayModelFailoverCriteria []string
 
 // AIGatewayModelFormat Request and response format supported by this model.
 type AIGatewayModelFormat struct {
