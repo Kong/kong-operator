@@ -200,6 +200,32 @@ GitHub Actions workflows and composite actions.
 - Follow the standard Go conventions (gofmt, goimports).
 - Use `new()` for literal initialization, for example `new("dummy-string")` instead of `ptrTo("dummy-string")`, and `new(true)` instead of `ptrTo(true)`.
 
+### YAML Conventions
+
+When a YAML document that you produce has more than one line, write every mapping and sequence in block style. Use flow style (`{...}` or `[...]`) only for an empty collection or a one-line document.
+
+Instead of:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata: {name: shop, namespace: default}
+spec: {ports: [{port: 8080}]}
+```
+
+Do this:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+  namespace: default
+spec:
+  ports:
+  - port: 8080
+```
+
 ### Naming (Enforced by Linter)
 
 - Use `DataPlane` not `Dataplane`.
