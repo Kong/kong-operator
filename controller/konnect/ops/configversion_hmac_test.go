@@ -327,6 +327,21 @@ func TestSyncPlanSecretBearingWithoutKey(t *testing.T) {
 	assert.Equal(t, 1, calls.upserts)
 }
 
+func TestSyncPlanSecretBearingWithoutKeyRejectsUnkeyedHashes(t *testing.T) {
+	// No write path produces unkeyed hashes of a secret-bearing entity, so they
+	// are produced here with the same entity treated as unkeyed.
+	s := newServiceSync(t)
+	s.update(true)
+	require.Regexp(t, `^sha256:`, s.svc.GetSyncStatus().PayloadHash)
+
+	keyless := keyedOptions(nil, nil)
+	g := newSyncPlan(keyless, s.svc.GetUID(), testCPID, true, s.svc.GetSyncStatus(), true)
+	require.NoError(t, updateService(t.Context(), s.services.sdk, g, s.svc))
+	assert.Equal(t, syncOutcomeSent, g.outcome, "unkeyed hashes of a secret-bearing entity must not be trusted")
+	assert.Equal(t, syncCalls{upserts: 1}, s.services.calls())
+	assert.Nil(t, g.pendingStatus(), "the unkeyed hashes must be cleared from status")
+}
+
 func TestSyncPlanRejectsMismatchedPersistedHashKind(t *testing.T) {
 	key := newTestSyncHashKey(t, 1)
 

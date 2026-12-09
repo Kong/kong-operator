@@ -131,7 +131,7 @@ func newSyncPlan(
 // hashes of a secret-bearing entity, and keyed hashes computed with a key that
 // is neither the current nor the previous one.
 func (p *syncPlan) readStatus(persisted *configurationv1alpha1.SyncStatus) {
-	if persisted == nil || persisted.HashVersion != SyncHashVersion {
+	if persisted == nil || !p.persistable || persisted.HashVersion != SyncHashVersion {
 		return
 	}
 	payloadHash, payloadKeyed, payloadOK := parseHash(persisted.PayloadHash)
