@@ -23,24 +23,15 @@ type Listener struct {
 	Ports     []Range
 }
 
-// Parse returns the ranges of the ports of a listener. A port is a number from
-// 1 to 65535, and a range two of them, the first no later than the last: keg
-// refuses the whole configuration otherwise.
+// Parse returns the ranges of the ports of a listener, read as keg reads
+// them. A port is a number from 1 to 65535, of at most 5 digits, and a range
+// two of them, the first no later than the last: keg refuses the whole
+// configuration otherwise. A port may start with zeros, read as the port it
+// is: the CRD refuses them since, but a listener stored before may hold one.
 func Parse(ports []intstr.IntOrString) ([]Range, error) {
-	return parsePorts(ports, false)
-}
-
-// ParseHeld returns, like Parse, the ranges of the ports of a listener
-// already sent, as keg may hold it: a port written with leading zeros, which
-// the CRD refuses since, is read as the port it is.
-func ParseHeld(ports []intstr.IntOrString) ([]Range, error) {
-	return parsePorts(ports, true)
-}
-
-func parsePorts(ports []intstr.IntOrString, leadingZeros bool) ([]Range, error) {
 	ranges := make([]Range, 0, len(ports))
 	for _, p := range ports {
-		r, err := parsePort(p, leadingZeros)
+		r, err := parsePort(p)
 		if err != nil {
 			return nil, err
 		}
@@ -49,7 +40,7 @@ func parsePorts(ports []intstr.IntOrString, leadingZeros bool) ([]Range, error) 
 	return ranges, nil
 }
 
-func parsePort(p intstr.IntOrString, leadingZeros bool) (Range, error) {
+func parsePort(p intstr.IntOrString) (Range, error) {
 	if p.Type == intstr.Int {
 		n := int(p.IntVal)
 		if !inBounds(n) {
@@ -61,8 +52,8 @@ func parsePort(p intstr.IntOrString, leadingZeros bool) (Range, error) {
 	if !isRange {
 		last = first
 	}
-	a, okA := number(first, leadingZeros)
-	b, okB := number(last, leadingZeros)
+	a, okA := number(first)
+	b, okB := number(last)
 	if !okA || !okB || !inBounds(a) || !inBounds(b) {
 		return Range{}, fmt.Errorf("port %q isn't a port or a range of ports between 1 and 65535", p.StrVal)
 	}
@@ -72,10 +63,9 @@ func parsePort(p intstr.IntOrString, leadingZeros bool) (Range, error) {
 	return Range{First: a, Last: b}, nil
 }
 
-// number reads a port as the CRD writes it: digits, the first not 0, unless
-// leadingZeros.
-func number(s string, leadingZeros bool) (int, bool) {
-	if s == "" || len(s) > 5 || (s[0] == '0' && !leadingZeros) || strings.TrimLeft(s, "0123456789") != "" {
+// number reads a port of at most 5 digits.
+func number(s string) (int, bool) {
+	if s == "" || len(s) > 5 || strings.TrimLeft(s, "0123456789") != "" {
 		return 0, false
 	}
 	n, err := strconv.Atoi(s)

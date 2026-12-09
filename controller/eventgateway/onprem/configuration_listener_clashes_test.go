@@ -72,6 +72,32 @@ func TestListenerPortRange(t *testing.T) {
 	assert.Empty(t, cfg.entities.Listeners)
 }
 
+// TestListenerPortLeadingZero checks a listener stored before the CRD refused
+// ports with leading zeros is sent: keg reads "09092" as 9092, and so does the
+// check of its clashes.
+func TestListenerPortLeadingZero(t *testing.T) {
+	f := newUniqueFixture(t)
+
+	t.Run("never sent", func(t *testing.T) {
+		cfg := f.build(nil, f.listenerOn("a", `["0.0.0.0"]`, `["09092", "09093-09095"]`, 1))
+		assert.Empty(t, excludedMessages(cfg))
+		require.NoError(t, cfg.blocked())
+		require.Len(t, cfg.entities.Listeners, 1)
+	})
+
+	t.Run("sent, it keeps its port", func(t *testing.T) {
+		older := f.listenerOn("b", `["0.0.0.0"]`, `[9092]`, 1)
+		a := f.listenerOn("a", `["0.0.0.0"]`, `["09092"]`, 2)
+		cfg := f.build(f.sent(a), older, a)
+		assert.Equal(t, map[string]string{
+			"EventGatewayListener b": `its port "9092 on every address" is already the one of EventGatewayListener ` + ns + "/a",
+		}, excludedMessages(cfg))
+		assert.Equal(t, map[string]bool{"EventGatewayListener b": false}, excludedBlocking(cfg))
+		require.NoError(t, cfg.blocked())
+		require.Len(t, cfg.entities.Listeners, 1)
+	})
+}
+
 // TestListenerPortClashes checks two listeners of a gateway on a port, on
 // overlapping addresses, as unique values: keg serves only the first.
 func TestListenerPortClashes(t *testing.T) {

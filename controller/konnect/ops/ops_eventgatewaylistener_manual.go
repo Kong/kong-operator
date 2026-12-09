@@ -112,13 +112,7 @@ func checkEventGatewayListener(ctx context.Context, cl client.Client, l *configu
 	}
 	var claims []claim
 	for _, obj := range ordered {
-		parse := listenerports.Parse
-		if obj.GetKonnectID() != "" {
-			// Its ports may have been sent before the CRD refused leading
-			// zeros: it claims them as keg reads them.
-			parse = listenerports.ParseHeld
-		}
-		ports, err := parse(obj.Spec.APISpec.Ports)
+		ports, err := listenerports.Parse(obj.Spec.APISpec.Ports)
 		if err != nil {
 			// Its ports aren't ports keg reads: never sent, it never will
 			// be; in Konnect, keg refuses the configuration holding it, and

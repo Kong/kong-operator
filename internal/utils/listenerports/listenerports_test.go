@@ -27,42 +27,19 @@ func TestParse(t *testing.T) {
 		{name: "range end 70000", ports: []intstr.IntOrString{intstr.FromString("9092-70000")}, wantErr: `port "9092-70000" isn't`},
 		{name: "not a number", ports: []intstr.IntOrString{intstr.FromString("abc")}, wantErr: `port "abc" isn't`},
 		{name: "a sign", ports: []intstr.IntOrString{intstr.FromString("+9092")}, wantErr: `port "+9092" isn't`},
-		{name: "a leading zero", ports: []intstr.IntOrString{intstr.FromString("09092")}, wantErr: `port "09092" isn't`},
-		{name: "a leading zero in a range", ports: []intstr.IntOrString{intstr.FromString("9092-09095")}, wantErr: `port "9092-09095" isn't`},
+		{name: "a leading zero", ports: []intstr.IntOrString{intstr.FromString("09092")}, want: []Range{{9092, 9092}}},
+		{name: "leading zeros in a range", ports: []intstr.IntOrString{intstr.FromString("0009-09095")}, want: []Range{{9, 9095}}},
+		{name: "a range of one port with a leading zero", ports: []intstr.IntOrString{intstr.FromString("09092-9092")}, want: []Range{{9092, 9092}}},
+		{name: "reversed range with a leading zero", ports: []intstr.IntOrString{intstr.FromString("09095-9092")}, wantErr: `port range "09095-9092" starts after it ends`},
+		{name: "six digits", ports: []intstr.IntOrString{intstr.FromString("019092")}, wantErr: `port "019092" isn't`},
+		{name: "string 0", ports: []intstr.IntOrString{intstr.FromString("00")}, wantErr: `port "00" isn't`},
+		{name: "string 65536", ports: []intstr.IntOrString{intstr.FromString("65536")}, wantErr: `port "65536" isn't`},
 		{name: "a space", ports: []intstr.IntOrString{intstr.FromString(" 9092")}, wantErr: `port " 9092" isn't`},
 		{name: "open range", ports: []intstr.IntOrString{intstr.FromString("9092-")}, wantErr: `port "9092-" isn't`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := Parse(tc.ports)
-			if tc.wantErr != "" {
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), tc.wantErr)
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tc.want, got)
-		})
-	}
-}
-
-func TestParseHeld(t *testing.T) {
-	tests := []struct {
-		name    string
-		ports   []intstr.IntOrString
-		want    []Range
-		wantErr string
-	}{
-		{name: "a leading zero", ports: []intstr.IntOrString{intstr.FromString("09092")}, want: []Range{{9092, 9092}}},
-		{name: "leading zeros in a range", ports: []intstr.IntOrString{intstr.FromString("0009-09095")}, want: []Range{{9, 9095}}},
-		{name: "as the CRD writes it", ports: []intstr.IntOrString{intstr.FromInt32(9092), intstr.FromString("9093-9095")}, want: []Range{{9092, 9092}, {9093, 9095}}},
-		{name: "0", ports: []intstr.IntOrString{intstr.FromString("00")}, wantErr: `port "00" isn't`},
-		{name: "reversed range", ports: []intstr.IntOrString{intstr.FromString("09095-9092")}, wantErr: `port range "09095-9092" starts after it ends`},
-		{name: "a sign", ports: []intstr.IntOrString{intstr.FromString("+9092")}, wantErr: `port "+9092" isn't`},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := ParseHeld(tc.ports)
 			if tc.wantErr != "" {
 				require.Error(t, err)
 				assert.Contains(t, err.Error(), tc.wantErr)

@@ -310,6 +310,18 @@ func TestCheckEventGatewayListener(t *testing.T) {
 			want:   clash("9092 on every address", "EventGatewayListener default/a"),
 		},
 		{
+			// Stored before the CRD refused leading zeros, never sent: keg
+			// reads its port as 9092.
+			name:  "a port with a leading zero",
+			check: listenerObject(t, "a", `["0.0.0.0"]`, `["09092"]`, 1),
+		},
+		{
+			name:   "a port with a leading zero next to an older one on that port",
+			check:  listenerObject(t, "b", `["0.0.0.0"]`, `["09092"]`, 2),
+			others: []client.Object{listenerObject(t, "a", `["0.0.0.0"]`, `[9092]`, 1)},
+			want:   clash("9092 on every address", "EventGatewayListener default/a"),
+		},
+		{
 			// It will never be created.
 			name:   "next to an older one never sent, being deleted",
 			check:  listenerObject(t, "b", `["0.0.0.0"]`, `[19092]`, 2),
