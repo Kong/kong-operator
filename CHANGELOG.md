@@ -332,7 +332,7 @@
   a listener or a policy never sent is only left out, with the policies and
   policy chain of the listener, or from the policy chain listing the policy;
   one already sent, or with ports keg can't read, stops the push.
-  [#TODO](https://github.com/Kong/kong-operator/pull/TODO)
+  [#6996](https://github.com/Kong/kong-operator/pull/6996)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that
