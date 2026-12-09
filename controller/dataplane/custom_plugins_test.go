@@ -54,6 +54,24 @@ func TestEnsureCustomPluginsForDataPlane(t *testing.T) {
 		require.NoError(t, cl.Get(t.Context(), plugins[0].ConfigMapNN, &copyOfPluginA))
 	})
 
+	t.Run("installation that isn't reconciled yet stops the resolution", func(t *testing.T) {
+		stalePlugin := testKPI("plugin-a", operatorv1alpha1.KongPluginInstallationDeliveryConfigMap, "registry.example.com/plugin-a:1", metav1.Condition{
+			Status:             metav1.ConditionTrue,
+			Reason:             string(operatorv1alpha1.KongPluginInstallationReasonReady),
+			ObservedGeneration: 0,
+		})
+		cl := testClient(dataPlane, stalePlugin, pluginB, testConfigMap("plugin-a-plugin"))
+
+		plugins, _, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
+		require.NoError(t, err)
+		require.True(t, requeue)
+		require.Empty(t, plugins)
+
+		notReady := dataPlaneReadyMessage(t, cl, dataPlane)
+		require.Contains(t, notReady, "plugin-a")
+		require.Contains(t, notReady, "has not been fully reconciled yet")
+	})
+
 	t.Run("failed installation stops the resolution", func(t *testing.T) {
 		failedPlugin := testKPI("plugin-a", operatorv1alpha1.KongPluginInstallationDeliveryConfigMap, "registry.example.com/plugin-a:1", metav1.Condition{
 			Status:             metav1.ConditionFalse,
@@ -234,6 +252,7 @@ func testDataPlane(plugins ...operatorv1beta1.NamespacedName) *operatorv1beta1.D
 }
 
 // testKPI returns a KongPluginInstallation whose Accepted condition is the one provided.
+// A condition observed at a generation below 2 is stale, whichever generation the client stores.
 func testKPI(
 	name string,
 	delivery operatorv1alpha1.KongPluginInstallationDelivery,
