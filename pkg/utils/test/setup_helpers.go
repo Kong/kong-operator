@@ -16,6 +16,7 @@ import (
 	"github.com/kong/kubernetes-testing-framework/pkg/environments"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/klog/v2"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
@@ -54,7 +55,14 @@ func SetupControllerLogger(controllerManagerOut string) (func() error, error) {
 		DestWriter:  destWriter,
 	}
 
-	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
+	logger := zap.New(zap.UseFlagOptions(&opts))
+	ctrl.SetLogger(logger)
+	// Route klog through the same logger. Packages such as e2e-framework call
+	// ctrl.SetLogger(klog.NewKlogr()) from init(), and controller-runtime keeps
+	// the first logger it is given, so the controllers may log through klog.
+	// By default klog writes to os.Stderr, which testing.M.Run reassigns when
+	// tests run with -json (gotestsum), and that is a data race.
+	klog.SetLogger(logger)
 	secrets.SetCALogger(ctrl.Log)
 
 	closeLogFile := func() error {
