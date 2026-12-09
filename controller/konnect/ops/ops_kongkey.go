@@ -52,7 +52,7 @@ func createKey(
 func updateKey(
 	ctx context.Context,
 	sdk sdkkonnectgo.KeysSDK,
-	g *syncGuard,
+	g *syncPlan,
 	key *configurationv1alpha1.KongKey,
 ) error {
 	cpID := key.GetControlPlaneID()

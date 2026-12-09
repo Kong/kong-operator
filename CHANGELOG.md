@@ -176,29 +176,27 @@
   turn this off, set `--enable-hybrid-gateway-endpointslice-priority=false`.
   [#6886](https://github.com/Kong/kong-operator/pull/6886)
 - Konnect: Kong Gateway entities are no longer PUT to Konnect on every sync
-  period. The operator sends a PUT only when the entity's desired state changes
-  in Kubernetes, including referenced objects such as KongPlugins and Secrets.
-  Otherwise it polls the control plane's expected config version once per sync
-  period. When the version changes because of a write the operator didn't make,
-  it GETs each entity and sends a PUT only if the entity drifted.
-  [#6741](https://github.com/Kong/kong-operator/pull/6741)
-- Konnect: the per-entity sync state is now persisted in the status of Kong
-  Gateway configuration entities. After a restart or leader change the
-  operator verifies unchanged entities with a GET instead of sending one PUT
-  per entity, while keeping the in-memory tracker as the fast path.
-  [#6768](https://github.com/Kong/kong-operator/pull/6768)
+  period. The operator sends a PUT only when the entity's desired state
+  changes in Kubernetes, including referenced objects such as KongPlugins and
+  Secrets. An unchanged entity is read with a GET one time per drift check
+  period (one hour by default). This check finds a change made outside the
+  operator, and the operator sends a PUT to revert it.
+  [#6741](https://github.com/kong/kong-operator/pull/6741)
+- Konnect: the per-entity sync state is persisted in `status.sync` of Kong
+  Gateway configuration entities. The status is the only sync state. After a
+  restart or a leader change, the operator sends no PUT for an entity that is in
+  sync. `status.sync` has a new field, `lastVerifiedAt`.
+  [#6768](https://github.com/kong/kong-operator/pull/6768)
 - Konnect: AI Gateway entities are no longer sent to Konnect on every sync
   period. Like Kong Gateway entities, they are sent only when their desired
   state, including the consumer group membership of `AIGatewayConsumer`s,
-  changes, or when the AI Gateway expected config version shows a change made
-  outside the operator.
-  [#6841](https://github.com/Kong/kong-operator/pull/6841)
+  changes, or when the drift check shows a change made outside the operator.
+  [#6841](https://github.com/kong/kong-operator/pull/6841)
 - Konnect: unchanged Event Gateway backend clusters, listeners, virtual
   clusters, schema registries, and TLS trust bundles are no longer written on
-  every sync period. The operator reads the Event Gateway `version` at most
-  once per sync period and verifies each entity periodically to revert drift
-  made outside the operator.
-  [#6951](https://github.com/Kong/kong-operator/pull/6951)
+  every sync period. The operator verifies each entity one time per drift check
+  period to revert drift made outside the operator.
+  [#6951](https://github.com/kong/kong-operator/pull/6951)
 - Konnect: Event Gateway listener, cluster-level, produce, and consume policy
   chains are no longer PUT to Konnect on every sync period. The operator
   compares the complete remote order with the desired one and writes only when
@@ -217,7 +215,7 @@
   The key is stored in an operator-managed `Secret` named by
   `--konnect-sync-hash-key-secret`, created on first start, and can be rotated
   without a PUT of every entity by moving it to the `previousKey` data key.
-  [#6833](https://github.com/Kong/kong-operator/pull/6833)
+  [#6833](https://github.com/kong/kong-operator/pull/6833)
 - A `TCP`, `TLS` or `UDP` `Gateway` listener on a port below 1024, or on a port
   Kong itself uses (8000, 8100, 8443, 8444), now gets a Kong port computed from
   its listener port alone: `16384 + port` below 1024, and 17408 to 17411 for
@@ -231,10 +229,9 @@
   status entry, so the refusal is silent until ListenerSets get status.
   [#6847](https://github.com/Kong/kong-operator/issues/6847),
   [#6848](https://github.com/Kong/kong-operator/issues/6848)
-- Konnect: `KongVault` now uses the control plane config version tracker and
-  persists sync state in `status.sync`, skipping periodic PUT requests for
-  unchanged vaults and verifying them with a GET across restarts or leader
-  changes.
+- Konnect: `KongVault` now persists its sync state in `status.sync`, skipping
+  periodic PUT requests for unchanged vaults and verifying them with a GET
+  across restarts or leader changes.
   [#6828](https://github.com/Kong/kong-operator/pull/6828)
 - `AIGatewayModel` Gemini targets no longer require
   `spec.apiSpec.model.targets[].config.gemini.gcpEnvironment.apiEndpoint`.

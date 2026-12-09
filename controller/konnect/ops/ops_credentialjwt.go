@@ -54,7 +54,7 @@ func createKongCredentialJWT(
 func updateKongCredentialJWT(
 	ctx context.Context,
 	sdk sdkkonnectgo.JWTsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	cred *configurationv1alpha1.KongCredentialJWT,
 ) error {
 	cpID := cred.GetControlPlaneID()

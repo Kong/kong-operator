@@ -151,71 +151,56 @@ func TestSyncHasher(t *testing.T) {
 	assert.Equal(t, first, second, "keyed digests must be deterministic")
 }
 
-func TestConfigVersionTrackerSetSyncHashKeys(t *testing.T) {
-	var nilTracker *ConfigVersionTracker
-	nilTracker.SetSyncHashKeys(SyncHashKeys{})
-
-	tracker, _ := newTestConfigVersionTracker()
-	k := newTestSyncHashKey(t, 1)
-	// A previous key equal to the current one is ignored.
-	tracker.SetSyncHashKeys(SyncHashKeys{Current: k, Previous: &k})
-	keys := tracker.syncHashKeys()
-	require.NotNil(t, keys.current)
-	assert.Equal(t, k.ID(), keys.current.ID())
-	assert.Nil(t, keys.previous)
+// keyedOptions returns options holding the given current and previous sync hash keys.
+func keyedOptions(current, previous *SyncHashKey) *SyncOptions {
+	opts := testSyncOptions()
+	if current != nil {
+		opts.HashKeys = &SyncHashKeys{Current: *current, Previous: previous}
+	}
+	return opts
 }
 
-// secretBearingSync runs updates of a test entity guarded as secret-bearing
-// against the fake services SDK, simulating the reconciler's status handling.
+// secretBearingSync runs updates of a test entity whose payload is treated as
+// secret-bearing, and writes the sync state an update produced to its status.
 type secretBearingSync struct {
 	t        *testing.T
-	version  *fakeConfigVersion
+	opts     *SyncOptions
 	services *fakeKonnectServices
 	svc      *configurationv1alpha1.KongService
 }
 
-func newSecretBearingSync(t *testing.T) *secretBearingSync {
+func newSecretBearingSync(t *testing.T, opts *SyncOptions) *secretBearingSync {
 	return &secretBearingSync{
 		t:        t,
-		version:  newFakeConfigVersion(t),
+		opts:     opts,
 		services: newFakeKonnectServices(t),
 		svc:      newTestKongService(),
 	}
 }
 
-func newKeyedTracker(t *testing.T, current *SyncHashKey, previous *SyncHashKey) *ConfigVersionTracker {
-	t.Helper()
-	tracker, _ := newTestConfigVersionTracker()
-	if current != nil {
-		tracker.SetSyncHashKeys(SyncHashKeys{Current: *current, Previous: previous})
-	}
-	return tracker
-}
-
-// update runs a periodic update and, like the reconciler, persists the pending
-// status and commits the pending record. It returns the guard and the number
-// of GET and upsert requests.
-func (s *secretBearingSync) update(tracker *ConfigVersionTracker) (*syncGuard, int, int) {
+// update runs a periodic update and returns its plan and the requests it made.
+func (s *secretBearingSync) update() (*syncPlan, syncCalls) {
 	s.t.Helper()
-	g := tracker.guard(s.version.sdk, s.svc.GetUID(), testCPID, true, s.svc.GetSyncStatus()).withSecretBearingPayload()
+	g := newSyncPlan(s.opts, s.svc.GetUID(), testCPID, true, s.svc.GetSyncStatus(), true)
 	require.NoError(s.t, updateService(s.t.Context(), s.services.sdk, g, s.svc))
 	if g.pendingStatusWrite() {
 		s.svc.SetSyncStatus(g.pendingStatus())
-		if rec, ok := g.pendingRecord(); ok {
-			tracker.store(s.svc.GetUID(), rec)
-		}
 	}
-	gets, upserts := s.services.calls()
-	return g, gets, upserts
+	return g, s.services.calls()
 }
 
-func TestSyncGuardSecretBearingPersistsKeyedHashes(t *testing.T) {
-	key := newTestSyncHashKey(t, 1)
-	s := newSecretBearingSync(t)
+// makeDueForDriftCheck moves the last verification of the entity out of its drift window.
+func (s *secretBearingSync) makeDueForDriftCheck() {
+	s.svc.GetSyncStatus().LastVerifiedAt = verifiedAgo(testDriftCheckPeriod + testDriftCheckPeriod/10)
+}
 
-	g, _, upserts := s.update(newKeyedTracker(t, &key, nil))
+func TestSyncPlanSecretBearingPersistsKeyedHashes(t *testing.T) {
+	key := newTestSyncHashKey(t, 1)
+	s := newSecretBearingSync(t, keyedOptions(&key, nil))
+
+	g, calls := s.update()
 	require.Equal(t, syncOutcomeSent, g.outcome)
-	require.Equal(t, 1, upserts)
+	require.Equal(t, 1, calls.upserts)
 
 	status := s.svc.GetSyncStatus()
 	require.NotNil(t, status)
@@ -223,117 +208,126 @@ func TestSyncGuardSecretBearingPersistsKeyedHashes(t *testing.T) {
 	assert.Regexp(t, `^hmac-sha256:[0-9a-f]{64}$`, status.RepresentationHash)
 	assert.Equal(t, key.ID(), status.KeyID)
 	assert.Equal(t, SyncHashVersion, status.HashVersion)
+	assert.NotNil(t, status.LastVerifiedAt)
 
 	unkeyed, err := entityPayloadHash(syncHasher{}, testCPID, s.svc.GetKonnectStatus().GetKonnectID(), "x")
 	require.NoError(t, err)
 	assert.NotEqual(t, unkeyed.String(), status.PayloadHash)
 
-	t.Run("restart with the same key verifies with a GET and does not PUT", func(t *testing.T) {
+	t.Run("with the same key the entity skips, then verifies with a GET and is not sent", func(t *testing.T) {
+		g, calls := s.update()
+		assert.Equal(t, syncOutcomeSkipped, g.outcome)
+		assert.Equal(t, syncCalls{}, calls)
+
 		before := *s.svc.GetSyncStatus()
-		g, gets, upserts := s.update(newKeyedTracker(t, &key, nil))
+		s.makeDueForDriftCheck()
+		g, calls = s.update()
 		assert.Equal(t, syncOutcomeVerified, g.outcome)
-		assert.False(t, g.pendingStatusWrite(), "a verified GET must not write status")
-		assert.Equal(t, 1, gets)
-		assert.Equal(t, 0, upserts)
-		assert.Equal(t, before, *s.svc.GetSyncStatus())
+		assert.Equal(t, 1, calls.gets)
+		assert.Equal(t, 0, calls.upserts)
+		after := s.svc.GetSyncStatus()
+		assert.Equal(t, before.PayloadHash, after.PayloadHash)
+		assert.Equal(t, before.RepresentationHash, after.RepresentationHash)
+		assert.Equal(t, before.KeyID, after.KeyID)
 	})
 }
 
-func TestSyncGuardSecretBearingKeyRotation(t *testing.T) {
+func TestSyncPlanSecretBearingKeyRotation(t *testing.T) {
 	oldKey, newKey := newTestSyncHashKey(t, 1), newTestSyncHashKey(t, 2)
 
 	t.Run("previous key: verify with a GET, rewrite hashes, no PUT", func(t *testing.T) {
-		s := newSecretBearingSync(t)
-		_, _, upserts := s.update(newKeyedTracker(t, &oldKey, nil))
-		require.Equal(t, 1, upserts)
+		s := newSecretBearingSync(t, keyedOptions(&oldKey, nil))
+		_, calls := s.update()
+		require.Equal(t, 1, calls.upserts)
 		require.Equal(t, oldKey.ID(), s.svc.GetSyncStatus().KeyID)
 
-		rotated := newKeyedTracker(t, &newKey, &oldKey)
-		g, gets, upserts := s.update(rotated)
-		assert.Equal(t, syncOutcomeVerified, g.outcome)
-		assert.True(t, g.pendingStatusWrite(), "a verification with the previous key must rewrite status")
-		assert.Equal(t, 1, gets)
-		assert.Equal(t, 0, upserts)
+		rotated := keyedOptions(&newKey, &oldKey)
+		s.opts = rotated
+		g, calls := s.update()
+		assert.Equal(t, syncOutcomeVerified, g.outcome, "a state hashed with the previous key is verified at once")
+		assert.Equal(t, 1, calls.gets)
+		assert.Equal(t, 0, calls.upserts)
 		status := s.svc.GetSyncStatus()
 		require.NotNil(t, status)
 		assert.Equal(t, newKey.ID(), status.KeyID)
 		assert.Regexp(t, `^hmac-sha256:[0-9a-f]{64}$`, status.PayloadHash)
 
-		// The rewritten record is the fast path: the next periodic update skips.
-		g, gets, upserts = s.update(rotated)
+		// The rewritten state is trusted again: the next periodic update skips.
+		g, calls = s.update()
 		assert.Equal(t, syncOutcomeSkipped, g.outcome)
-		assert.Equal(t, 0, gets)
-		assert.Equal(t, 0, upserts)
+		assert.Equal(t, syncCalls{}, calls)
 
-		// Once the previous key is removed, the rewritten status still verifies.
-		g, gets, upserts = s.update(newKeyedTracker(t, &newKey, nil))
+		// Once the previous key is removed, the rewritten status is still usable.
+		s.opts = keyedOptions(&newKey, nil)
+		s.makeDueForDriftCheck()
+		g, calls = s.update()
 		assert.Equal(t, syncOutcomeVerified, g.outcome)
-		assert.False(t, g.pendingStatusWrite())
-		assert.Equal(t, 1, gets)
-		assert.Equal(t, 0, upserts)
+		assert.Equal(t, 1, calls.gets)
+		assert.Equal(t, 0, calls.upserts)
 	})
 
 	t.Run("previous key: drift in Konnect is sent", func(t *testing.T) {
-		s := newSecretBearingSync(t)
-		s.update(newKeyedTracker(t, &oldKey, nil))
+		s := newSecretBearingSync(t, keyedOptions(&oldKey, nil))
+		s.update()
 		s.services.stored.Host = "changed.example.com"
 
-		g, gets, upserts := s.update(newKeyedTracker(t, &newKey, &oldKey))
+		s.opts = keyedOptions(&newKey, &oldKey)
+		g, calls := s.update()
 		assert.Equal(t, syncOutcomeSent, g.outcome)
-		assert.Equal(t, 1, gets)
-		assert.Equal(t, 1, upserts)
+		assert.Equal(t, 1, calls.gets)
+		assert.Equal(t, 1, calls.upserts)
 		assert.Equal(t, newKey.ID(), s.svc.GetSyncStatus().KeyID)
 	})
 
 	t.Run("previous key: changed payload is sent without a GET", func(t *testing.T) {
-		s := newSecretBearingSync(t)
-		s.update(newKeyedTracker(t, &oldKey, nil))
+		s := newSecretBearingSync(t, keyedOptions(&oldKey, nil))
+		s.update()
 		s.svc.Spec.Host = "changed.example.com"
 
-		g, gets, upserts := s.update(newKeyedTracker(t, &newKey, &oldKey))
+		s.opts = keyedOptions(&newKey, &oldKey)
+		g, calls := s.update()
 		assert.Equal(t, syncOutcomeSent, g.outcome)
-		assert.Equal(t, 0, gets)
-		assert.Equal(t, 1, upserts)
+		assert.Equal(t, 0, calls.gets)
+		assert.Equal(t, 1, calls.upserts)
 		assert.Equal(t, newKey.ID(), s.svc.GetSyncStatus().KeyID)
 	})
 
 	t.Run("unknown key: one-time re-sync without comparing hashes", func(t *testing.T) {
-		s := newSecretBearingSync(t)
-		s.update(newKeyedTracker(t, &oldKey, nil))
+		s := newSecretBearingSync(t, keyedOptions(&oldKey, nil))
+		s.update()
 
-		g, gets, upserts := s.update(newKeyedTracker(t, &newKey, nil))
+		s.opts = keyedOptions(&newKey, nil)
+		g, calls := s.update()
 		assert.Equal(t, syncOutcomeSent, g.outcome)
-		assert.Equal(t, 0, gets)
-		assert.Equal(t, 1, upserts)
+		assert.Equal(t, 0, calls.gets)
+		assert.Equal(t, 1, calls.upserts)
 		assert.Equal(t, newKey.ID(), s.svc.GetSyncStatus().KeyID)
 	})
 }
 
-func TestSyncGuardSecretBearingWithoutKey(t *testing.T) {
+func TestSyncPlanSecretBearingWithoutKey(t *testing.T) {
 	key := newTestSyncHashKey(t, 1)
-	s := newSecretBearingSync(t)
-	s.update(newKeyedTracker(t, &key, nil))
+	s := newSecretBearingSync(t, keyedOptions(&key, nil))
+	s.update()
 	require.NotNil(t, s.svc.GetSyncStatus())
 
 	// Without a key, the PUT clears status.sync instead of persisting unkeyed
 	// hashes of secret material, and the stale keyed hashes are not trusted.
-	tracker := newKeyedTracker(t, nil, nil)
-	g, gets, upserts := s.update(tracker)
+	s.opts = keyedOptions(nil, nil)
+	g, calls := s.update()
 	assert.Equal(t, syncOutcomeSent, g.outcome)
-	assert.Equal(t, 0, gets)
-	assert.Equal(t, 1, upserts)
-	assert.True(t, g.pendingStatusWrite())
-	assert.Nil(t, g.pendingStatus())
+	assert.Equal(t, 0, calls.gets)
+	assert.Equal(t, 1, calls.upserts)
 	assert.Nil(t, s.svc.GetSyncStatus(), "unkeyed hashes of a secret-bearing entity must not be persisted")
 
-	// The in-memory record still avoids periodic PUTs.
-	g, gets, upserts = s.update(tracker)
-	assert.Equal(t, syncOutcomeSkipped, g.outcome)
-	assert.Equal(t, 0, gets)
-	assert.Equal(t, 0, upserts)
+	// Without a sync state the entity is sent on every periodic update.
+	g, calls = s.update()
+	assert.Equal(t, syncOutcomeSent, g.outcome)
+	assert.Equal(t, 0, calls.gets)
+	assert.Equal(t, 1, calls.upserts)
 }
 
-func TestSyncGuardRejectsMismatchedPersistedHashKind(t *testing.T) {
+func TestSyncPlanRejectsMismatchedPersistedHashKind(t *testing.T) {
 	key := newTestSyncHashKey(t, 1)
 
 	testCases := []struct {
@@ -389,18 +383,14 @@ func TestSyncGuardRejectsMismatchedPersistedHashKind(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			version := newFakeConfigVersion(t)
+			opts := keyedOptions(&key, nil)
 			services := newFakeKonnectServices(t)
 			svc := newTestKongService()
-			newGuard := func(tracker *ConfigVersionTracker) *syncGuard {
-				g := tracker.guard(version.sdk, svc.GetUID(), testCPID, true, svc.GetSyncStatus())
-				if tc.secretBearing {
-					g = g.withSecretBearingPayload()
-				}
-				return g
+			newPlan := func() *syncPlan {
+				return newSyncPlan(opts, svc.GetUID(), testCPID, true, svc.GetSyncStatus(), tc.secretBearing)
 			}
 
-			g := newGuard(newKeyedTracker(t, &key, nil))
+			g := newPlan()
 			require.NoError(t, updateService(t.Context(), services.sdk, g, svc))
 			status := g.pendingStatus()
 			require.NotNil(t, status)
@@ -408,24 +398,23 @@ func TestSyncGuardRejectsMismatchedPersistedHashKind(t *testing.T) {
 			svc.SetSyncStatus(status)
 			services.calls()
 
-			g = newGuard(newKeyedTracker(t, &key, nil))
+			g = newPlan()
 			require.NoError(t, updateService(t.Context(), services.sdk, g, svc))
 			assert.Equal(t, syncOutcomeSent, g.outcome)
-			gets, upserts := services.calls()
-			assert.Equal(t, 0, gets, "hashes of another kind must never be compared")
-			assert.Equal(t, 1, upserts)
+			calls := services.calls()
+			assert.Equal(t, 0, calls.gets, "hashes of another kind must never be compared")
+			assert.Equal(t, 1, calls.upserts)
 		})
 	}
 }
 
-func TestSyncGuardUnkeyedEntityIgnoresSyncHashKeys(t *testing.T) {
+func TestSyncPlanUnkeyedEntityIgnoresSyncHashKeys(t *testing.T) {
 	key := newTestSyncHashKey(t, 1)
-	tracker := newKeyedTracker(t, &key, nil)
-	version := newFakeConfigVersion(t)
+	opts := keyedOptions(&key, nil)
 	services := newFakeKonnectServices(t)
 	svc := newTestKongService()
 
-	g := tracker.guard(version.sdk, svc.GetUID(), testCPID, true, nil)
+	g := newSyncPlan(opts, svc.GetUID(), testCPID, true, nil, false)
 	require.NoError(t, updateService(t.Context(), services.sdk, g, svc))
 	status := g.pendingStatus()
 	require.NotNil(t, status)
@@ -563,17 +552,14 @@ func TestUpdateSecretBearingEntityPersistsKeyedSyncStatus(t *testing.T) {
 	sdk := sdkmocks.NewMockSDKWrapperWithT(t)
 	certs := newFakeKonnectCertificates(t)
 	sdk.CertificatesSDK = certs.sdk
-	version := newFakeConfigVersion(t)
-	sdk.DPNodesSDK = version.sdk
 	cert, secret := newTestKongCertificateFromSecret()
 	cl := fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(secret).Build()
 	syncPeriod := time.Minute
 
-	_, syncResult, err := Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, cert, newKeyedTracker(t, &oldKey, nil))
+	_, err := Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, cert, keyedOptions(&oldKey, nil))
 	require.NoError(t, err)
-	require.NotNil(t, syncResult)
 	_, upserts := certs.calls()
-	require.Equal(t, 1, upserts)
+	assert.Equal(t, 1, upserts)
 	status := cert.GetSyncStatus()
 	require.NotNil(t, status)
 	assert.Regexp(t, `^hmac-sha256:[0-9a-f]{64}$`, status.PayloadHash)
@@ -581,25 +567,18 @@ func TestUpdateSecretBearingEntityPersistsKeyedSyncStatus(t *testing.T) {
 	assert.Equal(t, oldKey.ID(), status.KeyID)
 
 	// After a key rotation and a restart, the periodic update verifies the
-	// entity with the previous key, rewrites its status with the current key,
-	// and returns the record to commit after the status patch.
-	rotated := newKeyedTracker(t, &newKey, &oldKey)
+	// entity with the previous key and rewrites its status with the current key.
+	rotated := keyedOptions(&newKey, &oldKey)
 	cert.Status.Conditions[0].LastTransitionTime = metav1.NewTime(time.Now().Add(-2 * syncPeriod).Truncate(time.Second))
 	programmed := cert.Status.Conditions[0]
-	_, syncResult, err = Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, cert, rotated)
+	res, err := Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, cert, rotated)
 	require.NoError(t, err)
-	require.NotNil(t, syncResult, "a status rewrite must return its record to commit")
+	assert.Equal(t, syncPeriod, res.RequeueAfter)
 	gets, upserts := certs.calls()
 	assert.Equal(t, 1, gets)
 	assert.Equal(t, 0, upserts)
 	assert.Equal(t, newKey.ID(), cert.GetSyncStatus().KeyID)
 	assert.Equal(t, programmed, cert.Status.Conditions[0], "a verification must not touch the Programmed condition")
-
-	_, ok := rotated.record(cert.GetUID())
-	assert.False(t, ok, "memory must not advance before the status patch succeeds")
-	syncResult.Commit()
-	_, ok = rotated.record(cert.GetUID())
-	assert.True(t, ok)
 }
 
 // TestUpdateGeneratedSecretBearingEntityPersistsKeyedSyncStatus covers a
@@ -614,9 +593,7 @@ func TestUpdateGeneratedSecretBearingEntityPersistsKeyedSyncStatus(t *testing.T)
 	)
 	key := newTestSyncHashKey(t, 1)
 	sdk := sdkmocks.NewMockSDKWrapperWithT(t)
-	version := newFakeEventGatewayVersion(t)
 	registries := mocks.NewMockEventGatewaySchemaRegistriesSDK(t)
-	sdk.EventGatewaysSDK = version.sdk
 	sdk.EventGatewaySchemaRegistriesSDK = registries
 
 	secret := &corev1.Secret{
@@ -676,34 +653,35 @@ func TestUpdateGeneratedSecretBearingEntityPersistsKeyedSyncStatus(t *testing.T)
 
 	syncPeriod := time.Minute
 	markProgrammed()
-	_, syncResult, err := Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, registry, newKeyedTracker(t, &key, nil))
+	_, err := Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, registry, keyedOptions(&key, nil))
 	require.NoError(t, err)
-	require.NotNil(t, syncResult)
 	require.Equal(t, 1, updates)
 	status := registry.GetSyncStatus()
 	require.NotNil(t, status)
 	assert.Regexp(t, `^hmac-sha256:[0-9a-f]{64}$`, status.PayloadHash)
 	assert.Regexp(t, `^hmac-sha256:[0-9a-f]{64}$`, status.RepresentationHash)
 	assert.Equal(t, key.ID(), status.KeyID)
-	syncResult.Commit()
 
-	// A restart with the same key verifies the persisted hashes with a GET and
-	// does not send a PUT or rewrite status.sync.
+	// After the drift window, a restart with the same key verifies the persisted
+	// hashes with a GET and does not send a PUT or change the hashes.
 	before := *registry.GetSyncStatus()
+	before.LastVerifiedAt = verifiedAgo(2 * time.Hour)
+	registry.SetSyncStatus(&before)
 	markProgrammed()
-	_, syncResult, err = Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, registry, newKeyedTracker(t, &key, nil))
+	_, err = Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, registry, keyedOptions(&key, nil))
 	require.NoError(t, err)
-	assert.Nil(t, syncResult, "a GET verification must not produce a status write")
 	assert.Equal(t, 1, gets)
 	assert.Equal(t, 1, updates, "no PUT must be sent when the representation matches")
-	assert.Equal(t, before, *registry.GetSyncStatus())
+	after := registry.GetSyncStatus()
+	require.NotNil(t, after)
+	assert.Equal(t, before.PayloadHash, after.PayloadHash)
+	assert.Equal(t, before.RepresentationHash, after.RepresentationHash)
 
 	// Without a key, secret-bearing entities must not persist unkeyed hashes:
 	// the entity is sent once and status.sync is cleared.
 	markProgrammed()
-	_, syncResult, err = Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, registry, NewConfigVersionTracker(syncPeriod, 0))
+	_, err = Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, registry, testSyncOptions())
 	require.NoError(t, err)
-	assert.NotNil(t, syncResult)
 	assert.Equal(t, 2, updates)
 	assert.Nil(t, registry.GetSyncStatus(), "status.sync must not hold an unkeyed hash of a Secret-bearing payload")
 }
@@ -715,16 +693,13 @@ func TestUpdateCredentialPersistsUnkeyedSyncStatus(t *testing.T) {
 	sdk := sdkmocks.NewMockSDKWrapperWithT(t)
 	apiKeys := newFakeKonnectAPIKeys(t)
 	sdk.KongCredentialsAPIKeySDK = apiKeys.sdk
-	version := newFakeConfigVersion(t)
-	sdk.DPNodesSDK = version.sdk
 	cl := fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get()).Build()
 	cred := newTestKongCredentialAPIKey()
 
-	_, syncResult, err := Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, cred, newKeyedTracker(t, &key, nil))
+	_, err := Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, cred, keyedOptions(&key, nil))
 	require.NoError(t, err)
-	require.NotNil(t, syncResult)
 	_, upserts := apiKeys.calls()
-	require.Equal(t, 1, upserts)
+	assert.Equal(t, 1, upserts)
 	status := cred.GetSyncStatus()
 	require.NotNil(t, status)
 	assert.Regexp(t, `^sha256:[0-9a-f]{64}$`, status.PayloadHash)

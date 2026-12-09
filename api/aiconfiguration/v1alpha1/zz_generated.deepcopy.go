@@ -355,7 +355,7 @@ func (in *AIGatewayAgentStatus) DeepCopyInto(out *AIGatewayAgentStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -1733,7 +1733,7 @@ func (in *AIGatewayAuthStrategyStatus) DeepCopyInto(out *AIGatewayAuthStrategySt
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -1917,7 +1917,7 @@ func (in *AIGatewayCACertificateStatus) DeepCopyInto(out *AIGatewayCACertificate
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -2089,7 +2089,7 @@ func (in *AIGatewayCertificateStatus) DeepCopyInto(out *AIGatewayCertificateStat
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -2447,7 +2447,7 @@ func (in *AIGatewayConsumerGroupStatus) DeepCopyInto(out *AIGatewayConsumerGroup
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -2534,7 +2534,7 @@ func (in *AIGatewayConsumerStatus) DeepCopyInto(out *AIGatewayConsumerStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -2718,7 +2718,7 @@ func (in *AIGatewayCustomPolicyStatus) DeepCopyInto(out *AIGatewayCustomPolicySt
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -3066,7 +3066,7 @@ func (in *AIGatewayDatastoreStatus) DeepCopyInto(out *AIGatewayDatastoreStatus) 
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -4336,7 +4336,7 @@ func (in *AIGatewayMCPServerStatus) DeepCopyInto(out *AIGatewayMCPServerStatus) 
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -7621,7 +7621,7 @@ func (in *AIGatewayModelProviderStatus) DeepCopyInto(out *AIGatewayModelProvider
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -8013,7 +8013,7 @@ func (in *AIGatewayModelStatus) DeepCopyInto(out *AIGatewayModelStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -8481,7 +8481,7 @@ func (in *AIGatewayPolicyStatus) DeepCopyInto(out *AIGatewayPolicyStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -8968,7 +8968,7 @@ func (in *AIGatewaySNIStatus) DeepCopyInto(out *AIGatewaySNIStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -11099,7 +11099,7 @@ func (in *AIGatewayVaultStatus) DeepCopyInto(out *AIGatewayVaultStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 

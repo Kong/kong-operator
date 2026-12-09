@@ -68,7 +68,7 @@ func createRoute(
 func updateRoute(
 	ctx context.Context,
 	sdk sdkkonnectgo.RoutesSDK,
-	g *syncGuard,
+	g *syncPlan,
 	route *configurationv1alpha1.KongRoute,
 ) error {
 	cpID := route.GetControlPlaneID()

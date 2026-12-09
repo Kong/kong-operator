@@ -25,7 +25,7 @@ func UpdateGeneratedOps[
 	ctx context.Context,
 	sdk sdkops.SDKWrapper,
 	cl client.Client,
-	g *syncGuard,
+	g *syncPlan,
 	e TEnt,
 ) error {
 	switch ent := any(e).(type) {

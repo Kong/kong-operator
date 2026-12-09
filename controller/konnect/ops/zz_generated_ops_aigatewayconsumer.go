@@ -50,7 +50,7 @@ func updateAIGatewayConsumer(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayConsumersSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *aiconfigurationv1alpha1.AIGatewayConsumer,
 ) error {
 	parentID := obj.GetGatewayID()

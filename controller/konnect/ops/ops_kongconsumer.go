@@ -74,7 +74,7 @@ func updateConsumer(
 	sdk sdkkonnectgo.ConsumersSDK,
 	cgSDK sdkkonnectgo.ConsumerGroupsSDK,
 	cl client.Client,
-	g *syncGuard,
+	g *syncPlan,
 	consumer *configurationv1.KongConsumer,
 ) error {
 	cpID := consumer.GetControlPlaneID()
@@ -115,7 +115,6 @@ func updateConsumer(
 	}
 
 	if err = handleConsumerGroupAssignments(ctx, consumer, cl, sdk, cgSDK, cpID); err != nil {
-		g.invalidate()
 		return KonnectEntityCreatedButRelationsFailedError{
 			KonnectID: id,
 			Reason:    kcfgkonnect.FailedToAttachConsumerToConsumerGroupReason,

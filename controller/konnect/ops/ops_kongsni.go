@@ -52,7 +52,7 @@ func createSNI(
 func updateSNI(
 	ctx context.Context,
 	sdk sdkkonnectgo.SNIsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	sni *configurationv1alpha1.KongSNI,
 ) error {
 	cpID := sni.GetControlPlaneID()

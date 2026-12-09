@@ -46,7 +46,7 @@ func createConsumerGroup(
 func updateConsumerGroup(
 	ctx context.Context,
 	sdk sdkkonnectgo.ConsumerGroupsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	group *configurationv1beta1.KongConsumerGroup,
 ) error {
 	cpID := group.GetControlPlaneID()

@@ -49,7 +49,7 @@ func createTarget(
 func updateTarget(
 	ctx context.Context,
 	sdk sdkkonnectgo.TargetsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	target *configurationv1alpha1.KongTarget,
 ) error {
 	cpID := target.GetControlPlaneID()
