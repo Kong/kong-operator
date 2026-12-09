@@ -146,6 +146,13 @@ func SetupCacheIndexes(ctx context.Context, mgr manager.Manager, cfg Config) err
 	if cfg.ControlPlaneControllerEnabled || cfg.GatewayControllerEnabled {
 		indexOptions = slices.Concat(indexOptions,
 			index.OptionsForControlPlane(cfg.KonnectControllersEnabled),
+		)
+	}
+
+	// The DataPlane indexes are used by the DataPlane controllers, whatever enables them.
+	if cfg.ControlPlaneControllerEnabled || cfg.GatewayControllerEnabled ||
+		cfg.DataPlaneControllerEnabled || cfg.DataPlaneBlueGreenControllerEnabled {
+		indexOptions = slices.Concat(indexOptions,
 			index.OptionsForDataPlane(index.DataPlaneFlags{
 				KongPluginInstallationControllerEnabled: cfg.KongPluginInstallationControllerEnabled,
 				KonnectControllersEnabled:               cfg.KonnectControllersEnabled,
