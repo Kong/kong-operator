@@ -239,14 +239,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, dataplane *operatorv1beta1.D
 	}
 
 	log.Trace(logger, "ensuring generation of deployment configuration for KongPluginInstallations configured for DataPlane")
-	kpisForDeployment, requeue, err := ensureMappedConfigMapToKongPluginInstallationForDataPlane(ctx, logger, r.Client, dataplane, r.ConfigMapLabelSelector)
+	plugins, requeue, err := ensureCustomPluginsForDataPlane(ctx, logger, r.Client, dataplane, r.ConfigMapLabelSelector)
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("cannot ensure KongPluginInstallation for DataPlane: %w", err)
 	}
 	if requeue {
 		return ctrl.Result{Requeue: true}, nil
 	}
-	deploymentOpts = append(deploymentOpts, withCustomPlugins(kpisForDeployment...))
+	deploymentOpts = append(deploymentOpts, withCustomPlugins(plugins...))
 
 	deploymentBuilder := NewDeploymentBuilder(logger.WithName("deployment_builder"), r.Client).
 		WithClusterCertificate(certSecretName).
