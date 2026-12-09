@@ -14535,8 +14535,7 @@ type AIGatewayRedisAWSAuthentication struct {
 	//
 	//
 	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	SecretAccessKey string `json:"secretAccessKey,omitzero"`
+	SecretAccessKey SensitiveDataSource `json:"secretAccessKey,omitzero"`
 }
 
 // AIGatewayRedisAzureAuthentication Azure specific configs for connecting to a
@@ -14556,8 +14555,7 @@ type AIGatewayRedisAzureAuthentication struct {
 	//
 	//
 	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	ClientSecret string `json:"clientSecret,omitzero"`
+	ClientSecret SensitiveDataSource `json:"clientSecret,omitzero"`
 	// Azure Tenant ID.
 	// This field is
 	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
@@ -15069,8 +15067,7 @@ type AIGatewayRedisGCPAuthentication struct {
 	//
 	//
 	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	ServiceAccountJSON string `json:"serviceAccountJSON,omitzero"`
+	ServiceAccountJSON SensitiveDataSource `json:"serviceAccountJSON,omitzero"`
 }
 
 // AIGatewayRouteConfig Configuration for an AI Gateway route.

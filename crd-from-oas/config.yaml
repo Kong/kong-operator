@@ -205,6 +205,106 @@ apiGroupVersions:
             type: Secret
           - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.sentinel.password
             type: Secret
+          # Redis cloud-authentication secrets. The AWS/Azure/GCP auth types are
+          # shared by every Redis config (vectordb, session affinity, token-vault
+          # cache, MCP session), and a leaf is recorded per type, so every path
+          # reaching them must be listed for the secretRef to be resolved.
+          - path: spec.apiSpec.api.config.balancer.semantic.vectordb.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.vectordb.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.vectordb.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.vectordb.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.vectordb.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.vectordb.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
           - path: spec.apiSpec.api.config.proxy.auth.password
             type: Secret
           - path: spec.apiSpec.model.config.proxy.auth.password
@@ -331,6 +431,12 @@ apiGroupVersions:
           - path: spec.apiSpec.*.tokenVault.cache.redis.password
             type: Secret
           - path: spec.apiSpec.*.tokenVault.cache.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
             type: Secret
         # datastores are AIGatewayDatastore references (by metadata.name in the
         # same namespace, resolved to their Konnect names). A provider holds one
@@ -636,6 +742,18 @@ apiGroupVersions:
           - path: spec.apiSpec.*.tokenVault.cache.redis.password
             type: Secret
           - path: spec.apiSpec.*.tokenVault.cache.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.*.config.server.session.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.*.config.server.session.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.*.config.server.session.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
             type: Secret
           - path: spec.apiSpec.*.config.proxy.auth.password
             type: Secret

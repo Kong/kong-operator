@@ -437,6 +437,27 @@ func TestAIGatewayModel(t *testing.T) {
 				},
 			},
 			{
+				Name: "secretRef cloud authentication secret is valid",
+				TestObject: withRedisStorage(aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis{
+					Host: "redis.example.com",
+					CloudAuthentication: &aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedisCloudAuthentication{
+						Type: aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAWS,
+						AWS: &aiconfigurationv1alpha1.AIGatewayRedisAWSAuthentication{
+							AccessKeyID: "AKIAEXAMPLE",
+							SecretAccessKey: aiconfigurationv1alpha1.SensitiveDataSource{
+								Type:      aiconfigurationv1alpha1.SensitiveDataSourceTypeSecretRef,
+								SecretRef: &aiconfigurationv1alpha1.SensitiveDataSecretRef{Name: "redis-credentials", Key: "aws-secret-access-key"},
+							},
+						},
+					},
+				}),
+				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
+					aws := redisOf(obj).CloudAuthentication.AWS
+					assert.Equal(t, "AKIAEXAMPLE", aws.AccessKeyID)
+					assert.Equal(t, "aws-secret-access-key", aws.SecretAccessKey.SecretRef.Key)
+				},
+			},
+			{
 				Name: "secretRef password without secretRef is invalid",
 				TestObject: withRedisStorage(aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis{
 					Host: "redis.example.com",
