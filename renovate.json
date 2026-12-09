@@ -251,7 +251,6 @@
     },
     {
       "description": "Strip kustomize/ version prefix",
-      "matchBaseBranches": ["$default"],
       "matchPackageNames": ["kubernetes-sigs/kustomize"],
       "extractVersion": "^kustomize/(?<version>.*)$"
     },
@@ -274,11 +273,10 @@
       "enabled": false
     },
     {
-      "description": "Disable sdk-konnect-go require bumps on the default branch: go.mod replaces it with sdk-konnect-go-internal, which Renovate bumps through the replace directive",
+      "description": "Disable sdk-konnect-go require bumps: go.mod replaces it with sdk-konnect-go-internal, which Renovate bumps through the replace directive",
       "matchManagers": ["gomod"],
       "matchDepTypes": ["require"],
       "matchPackageNames": ["github.com/Kong/sdk-konnect-go", "github.com/kong/sdk-konnect-go"],
-      "matchBaseBranches": ["$default"],
       "enabled": false
     },
     {
