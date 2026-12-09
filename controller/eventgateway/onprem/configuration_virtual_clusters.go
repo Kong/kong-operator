@@ -54,7 +54,7 @@ func (c *configuration) addVirtualClusters(ctx context.Context, cl uidResolver, 
 		name: func(e gwadminapi.EventGatewayVirtualClusterOnPrem) string { return e.Name },
 		// Clients reach a virtual cluster by its DNS label: Konnect refuses two
 		// with the same one.
-		unique: func(e gwadminapi.EventGatewayVirtualClusterOnPrem) []uniqueValue {
+		unique: func(_ *configurationv1alpha1.EventGatewayVirtualCluster, e gwadminapi.EventGatewayVirtualClusterOnPrem) []uniqueValue {
 			return []uniqueValue{{scope: "spec.apiSpec.dnsLabel", value: e.DnsLabel}}
 		},
 		// A policy chain owning a virtual cluster left out holds back the
@@ -89,7 +89,7 @@ func (c *configuration) convertVirtualClusterPolicies(ctx context.Context, cl ui
 		nil,
 		entityKind[*configurationv1alpha1.EventGatewayVirtualClusterPolicy, gwadminapi.EventGatewayClusterPolicyOnPrem]{
 			kind:   "EventGatewayVirtualClusterPolicy",
-			unique: policyName[gwadminapi.EventGatewayClusterPolicyOnPrem],
+			policy: true,
 			request: func(_ context.Context, _ client.Client, p *configurationv1alpha1.EventGatewayVirtualClusterPolicy) (any, error) {
 				req, err := p.Spec.APISpec.ToCreateEventGatewayVirtualClusterClusterLevelPolicyRequest()
 				if err != nil {
@@ -110,7 +110,7 @@ func (c *configuration) convertVirtualClusterPolicies(ctx context.Context, cl ui
 		consumeParentOf,
 		entityKind[*configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy, gwadminapi.EventGatewayConsumePolicyOnPrem]{
 			kind:   "EventGatewayVirtualClusterConsumePolicy",
-			unique: policyName[gwadminapi.EventGatewayConsumePolicyOnPrem],
+			policy: true,
 			request: func(ctx context.Context, cl client.Client, p *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy) (any, error) {
 				if err := checkPolicyReferences(ctx, cl, p); err != nil {
 					return nil, err
@@ -135,7 +135,7 @@ func (c *configuration) convertVirtualClusterPolicies(ctx context.Context, cl ui
 		produceParentOf,
 		entityKind[*configurationv1alpha1.EventGatewayVirtualClusterProducePolicy, gwadminapi.EventGatewayProducePolicyOnPrem]{
 			kind:   "EventGatewayVirtualClusterProducePolicy",
-			unique: policyName[gwadminapi.EventGatewayProducePolicyOnPrem],
+			policy: true,
 			request: func(ctx context.Context, cl client.Client, p *configurationv1alpha1.EventGatewayVirtualClusterProducePolicy) (any, error) {
 				if err := checkPolicyReferences(ctx, cl, p); err != nil {
 					return nil, err

@@ -144,3 +144,58 @@ func TestSimplifyAllOf(t *testing.T) {
 		})
 	}
 }
+
+func TestIntOrStringItemsPattern(t *testing.T) {
+	const pattern = "^[1-9][0-9]*$"
+	ref := "#/definitions/IntOrString"
+	tests := []struct {
+		name    string
+		schema  apiext.JSONSchemaProps
+		wantErr bool
+	}{
+		{
+			name:   "items of integers or strings",
+			schema: apiext.JSONSchemaProps{Type: "array", Items: &apiext.JSONSchemaPropsOrArray{Schema: &apiext.JSONSchemaProps{XIntOrString: true}}},
+		},
+		{
+			name:   "items still referencing their type",
+			schema: apiext.JSONSchemaProps{Type: "array", Items: &apiext.JSONSchemaPropsOrArray{Schema: &apiext.JSONSchemaProps{Ref: &ref}}},
+		},
+		{
+			name:    "not an array",
+			schema:  apiext.JSONSchemaProps{Type: "string"},
+			wantErr: true,
+		},
+		{
+			name:    "an array without items",
+			schema:  apiext.JSONSchemaProps{Type: "array"},
+			wantErr: true,
+		},
+		{
+			name:    "items of strings",
+			schema:  apiext.JSONSchemaProps{Type: "array", Items: &apiext.JSONSchemaPropsOrArray{Schema: &apiext.JSONSchemaProps{Type: "string"}}},
+			wantErr: true,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			schema := tc.schema
+			err := IntOrStringItemsPattern(pattern).ApplyToSchema(nil, &schema)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatal("expected an error")
+				}
+				if schema.Items != nil && schema.Items.Schema != nil && schema.Items.Schema.Pattern != "" {
+					t.Fatalf("pattern set on an error: %q", schema.Items.Schema.Pattern)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %s", err)
+			}
+			if got := schema.Items.Schema.Pattern; got != pattern {
+				t.Fatalf("pattern = %q, want %q", got, pattern)
+			}
+		})
+	}
+}

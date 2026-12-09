@@ -1,0 +1,14 @@
+# The policy chain of the listener, listing forward-first and forward-second.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayListenerPolicyChain
+metadata:
+  name: listener-chain
+spec:
+  eventGatewayListenerRef:
+    type: namespacedRef
+    namespacedRef:
+      name: listener
+  apiSpec:
+    policies:
+      - name: forward-first
+      - name: forward-second

@@ -80,10 +80,13 @@ func TestBuildClusterPolicyChainExcludedParentOwnership(t *testing.T) {
 		name        string
 		claim       func(*configurationv1alpha1.EventGatewayVirtualClusterPolicyChain) string
 		terminating bool
-		blocked     bool
+		// kept tells the claim of the owner is kept.
+		kept bool
 	}{
 		{name: "unclaimed"},
-		{name: "live owner and competitor", claim: policychain.ClaimValue[*configurationv1alpha1.EventGatewayVirtualClusterPolicyChain], blocked: true},
+		// The parent, never sent, is only left out for its name: its chain,
+		// which never applied, goes along with it.
+		{name: "live owner and competitor", claim: policychain.ClaimValue[*configurationv1alpha1.EventGatewayVirtualClusterPolicyChain], kept: true},
 		{name: "recreated owner", claim: func(c *configurationv1alpha1.EventGatewayVirtualClusterPolicyChain) string {
 			return c.Name + "/" + uuid.NewString()
 		}},
@@ -120,23 +123,16 @@ func TestBuildClusterPolicyChainExcludedParentOwnership(t *testing.T) {
 			require.Len(t, cfg.entities.VirtualClusters, 1)
 			require.Equal(t, string(validParent.UID), cfg.entities.VirtualClusters[0].Id.String())
 			require.Empty(t, cfg.orderedPolicies)
-			if tt.blocked {
-				require.Equal(t, []string{client.ObjectKeyFromObject(chain).String() + ": its EventGatewayVirtualCluster " +
-					client.ObjectKeyFromObject(parent).String() + " isn't in the configuration"}, cfg.invalidChains,
-					"only the UID-bound owner may block, not its competitor")
+			require.Empty(t, cfg.invalidChains)
+			if tt.kept {
 				require.Equal(t, policychain.ClaimValue(chain), read(t, cl, parent).Annotations[policychain.OwnerAnnotation])
 			} else {
-				require.Empty(t, cfg.invalidChains)
 				require.NotContains(t, read(t, cl, parent).Annotations, policychain.OwnerAnnotation,
 					"an excluded parent must not acquire a new claim after releasing an inactive owner")
 			}
 			_, err = f.r.Reconcile(t.Context(), read(t, cl, f.gateway))
 			require.NoError(t, err)
-			if tt.blocked {
-				require.NotContains(t, f.pod().recorded(), callEntities, "the entities are frozen: only the gateway and its certificates are pushed")
-			} else {
-				require.Contains(t, f.pod().recorded(), callEntities, "an unowned excluded scope must not block the gateway")
-			}
+			require.Contains(t, f.pod().recorded(), callEntities, "the chain of a parent only left out must not block the gateway")
 			condition := apimeta.FindStatusCondition(read(t, cl, competitor).Status.Conditions, "Programmed")
 			require.NotNil(t, condition)
 			require.Equal(t, metav1.ConditionFalse, condition.Status)

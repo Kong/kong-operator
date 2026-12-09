@@ -98,7 +98,9 @@ spec:
 	}
 	// The policies it lists don't exist yet.
 	expectCondition(chain, "Programmed", metav1.ConditionFalse, "Invalid")
-	policy := func(name string) *configurationv1alpha1.EventGatewayListenerPolicy {
+	// A listener has one policy forwarding by port mapping: the other forwards
+	// by SNI.
+	policy := func(name, config string) *configurationv1alpha1.EventGatewayListenerPolicy {
 		return objectFromYAML[configurationv1alpha1.EventGatewayListenerPolicy](t, ns.Name, fmt.Sprintf(`
 metadata: {name: %s}
 spec:
@@ -107,14 +109,11 @@ spec:
     type: forwardToVirtualCluster
     forwardToVirtualCluster:
       name: %s
-      config:
-        type: portMapping
-        portMapping:
-          advertisedHost: localhost
-          destination: {name: vc}
-`, name, name))
+      config: %s
+`, name, name, config))
 	}
-	first, second := policy("a-first"), policy("z-second")
+	first := policy("a-first", "{type: portMapping, portMapping: {advertisedHost: localhost, destination: {name: vc}}}")
+	second := policy("z-second", "{type: sni, sni: {advertisedPort: 19092, sniSuffix: .example.com, brokerHostFormat: {type: shared_suffix}}}")
 	for _, obj := range []client.Object{first, second} {
 		require.NoError(t, cl.Create(ctx, obj))
 	}

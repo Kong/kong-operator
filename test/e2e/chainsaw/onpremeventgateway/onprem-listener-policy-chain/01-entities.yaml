@@ -87,10 +87,11 @@ spec:
     type: forwardToVirtualCluster
     forwardToVirtualCluster:
       name: second
+      # A listener has one policy forwarding by port mapping.
       config:
-        type: portMapping
-        portMapping:
-          bootstrapPort: at_start
-          advertisedHost: localhost
-          destination:
-            name: vcluster
+        type: sni
+        sni:
+          advertisedPort: 19092
+          sniSuffix: .example.com
+          brokerHostFormat:
+            type: shared_suffix

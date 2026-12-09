@@ -1,0 +1,15 @@
+# A listener named listener_name on the address and the ports given.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayListener
+metadata:
+  name: ($listener_name)
+spec:
+  parentRef:
+    group: eventgateway.konghq.com
+    kind: OnPremEventGateway
+    name: ($gateway_name)
+  apiSpec:
+    name: ($listener_name)
+    addresses:
+      - ($listener_address)
+    ports: ($listener_ports)

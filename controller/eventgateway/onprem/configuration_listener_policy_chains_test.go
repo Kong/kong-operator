@@ -11,6 +11,7 @@ import (
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
@@ -61,6 +62,12 @@ spec:
 `)
 	policies := make([]*configurationv1alpha1.EventGatewayListenerPolicy, 0, 2)
 	objects := []client.Object{gateway, backend, vc, listener}
+	// A listener has one policy forwarding by port mapping: the other
+	// forwards by SNI.
+	configs := map[string]string{
+		"a-first":  "{type: portMapping, portMapping: {advertisedHost: localhost, destination: {name: vc}}}",
+		"z-second": "{type: sni, sni: {advertisedPort: 19092, sniSuffix: .example.com, brokerHostFormat: {type: shared_suffix}}}",
+	}
 	for i, name := range []string{"a-first", "z-second"} {
 		policy := fromYAML[configurationv1alpha1.EventGatewayListenerPolicy](t, created.Add(time.Duration(i)*time.Minute), `
 metadata: {name: `+name+`}
@@ -70,11 +77,7 @@ spec:
     type: forwardToVirtualCluster
     forwardToVirtualCluster:
       name: `+name+`
-      config:
-        type: portMapping
-        portMapping:
-          advertisedHost: localhost
-          destination: {name: vc}
+      config: `+configs[name]+`
 `)
 		policies = append(policies, policy)
 		objects = append(objects, policy)
@@ -303,6 +306,9 @@ func TestBuildListenerPolicyChainWithPolicyOfAnotherNamespace(t *testing.T) {
 	foreign.Name, foreign.Namespace, foreign.UID = "foreign", "other", types.UID(uuid.NewString())
 	foreign.Spec.APISpec.ForwardToVirtualClust.Name = "foreign"
 	foreign.Spec.EventGatewayListenerRef.NamespacedRef.Namespace = new(ns)
+	// It forwards by port mapping: the policy it was copied from forwards by
+	// SNI, as a listener has one policy forwarding by port mapping.
+	policies[0].Spec.APISpec.ForwardToVirtualClust.Config = policies[1].Spec.APISpec.ForwardToVirtualClust.Config.DeepCopy()
 	// Its destination, a virtual cluster of its namespace, of the backend
 	// cluster of the gateway.
 	foreignVC := fromYAML[configurationv1alpha1.EventGatewayVirtualCluster](t, foreign.CreationTimestamp.Time, `
@@ -383,13 +389,14 @@ func TestBuildListenerPolicyChainExcludedParentOwnership(t *testing.T) {
 				owner.DeletionTimestamp = new(metav1.Now())
 				owner.Finalizers = []string{"test.example/finalizer"}
 			}
-			// An older listener of the same name leaves the listener out, which
-			// holds back the configuration by itself: unlike for a virtual
-			// cluster, whether the gateway pushes doesn't tell about its chain.
+			// A port range keg can't read leaves the listener out, which holds
+			// back the configuration by itself: unlike for a virtual cluster,
+			// whether the gateway pushes doesn't tell about its chain.
 			validParent := parent.DeepCopy()
 			validParent.Name, validParent.UID = "valid-listener", types.UID(uuid.NewString())
+			validParent.Spec.APISpec.Name = "valid-listener"
 			validParent.Annotations = nil
-			validParent.CreationTimestamp = metav1.NewTime(parent.CreationTimestamp.Add(-time.Hour))
+			parent.Spec.APISpec.Ports = []intstr.IntOrString{intstr.FromString("19095-19092")}
 			f := newPushFixture(t, interceptor.Funcs{}, func(f *pushFixture) []client.Object {
 				return append(append(f.gwAdmin.Objects(), f.gateway), append(objects[1:], validParent, owner, competitor)...)
 			})

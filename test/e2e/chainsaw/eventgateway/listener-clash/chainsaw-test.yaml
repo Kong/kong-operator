@@ -1,0 +1,283 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: eventgateway-listener-clash
+spec:
+  description: |
+    Listeners and listener policies keg can't run aren't sent to Konnect, and
+    report why with the reason Invalid:
+
+    1. A listener on the port of another one of its gateway isn't created:
+       Konnect holds the other one only, on its port.
+    2. A listener with a range of ports that starts after it ends isn't
+       created; fixed, it is.
+    3. A second policy forwarding by port mapping on a listener isn't
+       created, and one forwarding by SNI is: Konnect holds those two.
+    4. Once the listener holding the port is deleted, the other one is
+       created; once the policy holding the port mapping is deleted, the
+       other one is.
+
+    No data plane is needed.
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: konnect_token
+      value: (env('KONNECT_TOKEN'))
+    - name: konnect_url
+      value: (env('KONNECT_SERVER_URL') || 'eu.api.konghq.tech')
+    - name: auth_secret_name
+      value: (join('-', [($test_name), 'konnect-auth-secret']))
+    - name: auth_secret_namespace
+      value: ($namespace)
+    - name: konnect_auth_name
+      value: (join('-', [($test_name), 'konnect-api-auth']))
+    - name: konnect_auth_namespace
+      value: ($namespace)
+    - name: keg_cp_name
+      value: (join('-', [($test_name), 'keg']))
+  steps:
+    - name: Create-auth-secret
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAuthSecret.yaml
+    - name: Create-konnect-api-auth
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAPIAuthConfiguration-secretref.yaml
+    - name: Create-konnect-eventgateway
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectEventGateway.yaml
+    - name: Create-backend-cluster
+      bindings:
+        - name: backend_cluster_name
+          value: clash-backend-cluster
+      use:
+        template: ../../common/_step_templates/apply-assert-eventGatewayBackendCluster.yaml
+    - name: Create-virtual-cluster
+      bindings:
+        - name: backend_cluster_name
+          value: clash-backend-cluster
+        - name: virtual_cluster_name
+          value: clash-virtual-cluster
+        - name: dns_label
+          value: clashvc
+      use:
+        template: ../../common/_step_templates/apply-assert-eventGatewayVirtualCluster.yaml
+    - name: Create-listener
+      bindings:
+        - name: listener_name
+          value: first
+        - name: listener_ports
+          value:
+            - '19092'
+      use:
+        template: ../../common/_step_templates/apply-assert-eventGatewayListener.yaml
+
+    - name: 1-Listener-on-a-port-taken
+      try:
+        - apply:
+            file: listener.yaml
+            bindings:
+              - name: listener_name
+                value: second
+              - name: listener_ports
+                value: ['19090-19095']
+        - assert:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              metadata:
+                name: second
+              status:
+                (id || ''): ''
+                (conditions[?type == 'Programmed']):
+                  - status: 'False'
+                    reason: Invalid
+                    (contains(message, 'its port "19092 on every address" is already the one of EventGatewayListener')): true
+                    (contains(message, '/first')): true
+        # Konnect holds first only, on its port.
+        - script:
+            env:
+              - name: RESOURCE_TYPE
+                value: eventgatewaylisteners.configuration.konghq.com
+              - name: RESOURCE_NAME
+                value: first
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: COLLECTION_PATH_JQ
+                value: '"/v1/event-gateways/" + .status.gatewayID.id + "/listeners"'
+            content: |
+              bash ../../common/scripts/konnect_entity_of_resource.sh
+            outputs:
+              - name: first_listener
+                value: (json_parse($stdout))
+        - script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: API_PATH
+                value: ($first_listener.collection_path)
+              - name: EXPECTED_JQ
+                value: '(.data | map(.name)) == ["first"] and (.data[0].ports | map(tostring)) == ["19092"]'
+              - name: RETRY_COUNT
+                value: "5"
+            content: |
+              bash ../../common/scripts/konnect_api_request.sh
+
+    - name: 2-Listener-with-a-reversed-range
+      try:
+        - apply:
+            file: listener.yaml
+            bindings:
+              - name: listener_name
+                value: reversed
+              - name: listener_ports
+                value: ['19099-19097']
+        - assert:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              metadata:
+                name: reversed
+              status:
+                (id || ''): ''
+                (conditions[?type == 'Programmed']):
+                  - status: 'False'
+                    reason: Invalid
+                    message: port range "19099-19097" starts after it ends
+        # Never sent, its ports can still change: fixed, it is created.
+        - patch:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              metadata:
+                name: reversed
+              spec:
+                apiSpec:
+                  ports: ['19097-19099']
+        - assert:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              metadata:
+                name: reversed
+              status:
+                (id != null): true
+                (conditions[?type == 'Programmed']):
+                  - status: 'True'
+
+    - name: 3-Second-port-mapping-on-a-listener
+      try:
+        - apply:
+            file: forward-policy.yaml
+            bindings:
+              - name: policy_name
+                value: forward-first
+              - name: sni
+                value: false
+        - assert:
+            file: assert-policy-programmed.yaml
+            bindings:
+              - name: policy_name
+                value: forward-first
+        - apply:
+            file: forward-policy.yaml
+            bindings:
+              - name: policy_name
+                value: forward-second
+              - name: sni
+                value: false
+        - assert:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListenerPolicy
+              metadata:
+                name: forward-second
+              status:
+                (id || ''): ''
+                (conditions[?type == 'Programmed']):
+                  - status: 'False'
+                    reason: Invalid
+                    (contains(message, 'its port mapping forwarding on the EventGatewayListener')): true
+                    (contains(message, 'is already the one of EventGatewayListenerPolicy')): true
+                    (contains(message, '/forward-first')): true
+        - apply:
+            file: forward-policy.yaml
+            bindings:
+              - name: policy_name
+                value: forward-by-sni
+              - name: sni
+                value: true
+        - assert:
+            file: assert-policy-programmed.yaml
+            bindings:
+              - name: policy_name
+                value: forward-by-sni
+        # Konnect holds forward-first and forward-by-sni only.
+        - script:
+            env:
+              - name: RESOURCE_TYPE
+                value: eventgatewaylisteners.configuration.konghq.com
+              - name: RESOURCE_NAME
+                value: first
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: COLLECTION_PATH_JQ
+                value: '"/v1/event-gateways/" + .status.gatewayID.id + "/listeners"'
+            content: |
+              bash ../../common/scripts/konnect_entity_of_resource.sh
+            outputs:
+              - name: first_listener
+                value: (json_parse($stdout))
+        - script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: API_PATH
+                value: (join('', [$first_listener.entity_path, '/policies']))
+              - name: EXPECTED_JQ
+                value: '((if type == "array" then . else .data end) | map(.name) | sort) == ["forward-by-sni", "forward-first"]'
+              - name: RETRY_COUNT
+                value: "5"
+            content: |
+              bash ../../common/scripts/konnect_api_request.sh
+
+    - name: 4-Sent-once-the-other-one-goes
+      try:
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListenerPolicy
+              name: forward-first
+        - assert:
+            file: assert-policy-programmed.yaml
+            bindings:
+              - name: policy_name
+                value: forward-second
+        # The policies first: they hold their listener until they are gone.
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListenerPolicy
+              name: forward-second
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListenerPolicy
+              name: forward-by-sni
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              name: first
+        - assert:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              metadata:
+                name: second
+              status:
+                (conditions[?type == 'Programmed']):
+                  - status: 'True'
