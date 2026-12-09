@@ -1702,6 +1702,25 @@ func TestPathsFromIngressPaths(t *testing.T) {
 			out: kong.StringSlice("~/$"),
 		},
 		{
+			name: "path type prefix escapes regex metacharacters in the exact match",
+			in: netv1.HTTPIngressPath{
+				Path:     "/a.b",
+				PathType: &pathTypePrefix,
+			},
+			out: kong.StringSlice(
+				"/a.b/",
+				`~/a\.b$`,
+			),
+		},
+		{
+			name: "path type exact escapes regex metacharacters",
+			in: netv1.HTTPIngressPath{
+				Path:     "/a+b",
+				PathType: &pathTypeExact,
+			},
+			out: kong.StringSlice(`~/a\+b$`),
+		},
+		{
 			name: "path type implementation-specific will leave the path alone",
 			in: netv1.HTTPIngressPath{
 				Path:     "/asdfasd9jhf09432$",

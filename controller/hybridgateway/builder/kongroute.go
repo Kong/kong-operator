@@ -319,10 +319,12 @@ func GenerateKongRoutePathFromHTTPRouteMatch(pathMatch *gatewayv1.HTTPPathMatch,
 	// If the prefix of the path in the request matches the request, the path is matched, as '^' prefix is added to the regex but '$' suffix is not.
 	// For example, '~/api/[a-z]+' matches '/api/a', '/api/abc', '/api/abc/123' but not '/api/', '/api/123'.
 	// So we need to translate the path match to the paths in KongRoute by its type and value.
+	// Exact and PathPrefix values are literals in Gateway API, so escape their metacharacters
+	// before splicing them into a regex path.
 	switch matchType {
 	// Since the path matches request in prefix way, we need to use a regex with the '$' suffix to do the exact match.
 	case gatewayv1.PathMatchExact:
-		return []string{KongPathRegexPrefix + value + "$"}
+		return []string{KongPathRegexPrefix + regexp.QuoteMeta(value) + "$"}
 
 	// In HTTPRoute, the prefix match is specified in the "directory" manner but not simple string prefix.
 	// For example, '/abc' should match '/abc', '/abc/', '/abc/123' but not '/abcd'.
@@ -338,7 +340,7 @@ func GenerateKongRoutePathFromHTTPRouteMatch(pathMatch *gatewayv1.HTTPPathMatch,
 		paths := make([]string, 0, 2)
 		path := value
 		// Match the exact path without the trailing '/'.
-		paths = append(paths, fmt.Sprintf("%s%s$", KongPathRegexPrefix, path))
+		paths = append(paths, fmt.Sprintf("%s%s$", KongPathRegexPrefix, regexp.QuoteMeta(path)))
 
 		// In case the rule has a RequestRedirect or URLRewrite filter with a ReplacePrefixMatch path,
 		// we need to add a capture group in the KongRoute to pass the rest of the path to the filter.
@@ -348,7 +350,7 @@ func GenerateKongRoutePathFromHTTPRouteMatch(pathMatch *gatewayv1.HTTPPathMatch,
 				return append(paths, fmt.Sprintf("%s/(.*)", KongPathRegexPrefix))
 			}
 			// When there is a prefix in the route path, we capture the slash and the rest of the path after the prefix.
-			return append(paths, fmt.Sprintf("%s%s%s", KongPathRegexPrefix, path, "(/.*)"))
+			return append(paths, fmt.Sprintf("%s%s%s", KongPathRegexPrefix, regexp.QuoteMeta(path), "(/.*)"))
 		}
 
 		if !strings.HasSuffix(path, "/") {
