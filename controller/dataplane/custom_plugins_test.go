@@ -1,0 +1,161 @@
+package dataplane
+
+import (
+	"testing"
+
+	"github.com/go-logr/logr"
+	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/kubernetes/scheme"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	fakectrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
+
+	kcfgdataplane "github.com/kong/kong-operator/v2/api/gateway-operator/dataplane"
+	operatorv1alpha1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1alpha1"
+	operatorv1beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1beta1"
+	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
+)
+
+const testNamespace = "test"
+
+func TestEnsureCustomPluginsForDataPlane(t *testing.T) {
+	logger := logr.Discard()
+
+	dataPlane := testDataPlane(
+		operatorv1beta1.NamespacedName{Name: "plugin-a"},
+		operatorv1beta1.NamespacedName{Name: "plugin-b"},
+	)
+	pluginA := testKPI("plugin-a", operatorv1alpha1.KongPluginInstallationDeliveryConfigMap, "registry.example.com/plugin-a:1", readyCondition())
+	pluginB := testKPI("plugin-b", operatorv1alpha1.KongPluginInstallationDeliveryImageVolume, "registry.example.com/plugin-b:1", readyCondition())
+
+	t.Run("resolves plugins in spec order", func(t *testing.T) {
+		cl := testClient(dataPlane, pluginA, pluginB, testConfigMap("plugin-a-plugin"))
+
+		plugins, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
+		require.NoError(t, err)
+		require.False(t, requeue)
+		require.Len(t, plugins, 2)
+
+		require.Equal(t, "plugin-a", plugins[0].Name)
+		require.Equal(t, operatorv1alpha1.KongPluginInstallationDeliveryConfigMap, plugins[0].Delivery)
+		require.NotEmpty(t, plugins[0].ConfigMapNN.Name, "the plugin copy should have been created")
+
+		require.Equal(t, "plugin-b", plugins[1].Name)
+		require.Equal(t, operatorv1alpha1.KongPluginInstallationDeliveryImageVolume, plugins[1].Delivery)
+		require.Equal(t, "registry.example.com/plugin-b:1", plugins[1].Reference)
+
+		var copyOfPluginA corev1.ConfigMap
+		require.NoError(t, cl.Get(t.Context(), plugins[0].ConfigMapNN, &copyOfPluginA))
+	})
+
+	t.Run("failed installation stops the resolution", func(t *testing.T) {
+		failedPlugin := testKPI("plugin-a", operatorv1alpha1.KongPluginInstallationDeliveryConfigMap, "registry.example.com/plugin-a:1", metav1.Condition{
+			Status:             metav1.ConditionFalse,
+			Reason:             string(operatorv1alpha1.KongPluginInstallationReasonFailed),
+			ObservedGeneration: 99,
+		})
+		cl := testClient(dataPlane, failedPlugin, pluginB, testConfigMap("plugin-a-plugin"))
+
+		_, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
+		require.NoError(t, err)
+		require.True(t, requeue)
+		require.Contains(t, dataPlaneReadyMessage(t, cl, dataPlane), "something wrong with referenced KongPluginInstallation")
+	})
+
+	t.Run("unknown delivery is an error", func(t *testing.T) {
+		unknownPlugin := testKPI("plugin-a", "Unknown", "registry.example.com/plugin-a:1", readyCondition())
+		cl := testClient(dataPlane, unknownPlugin, pluginB, testConfigMap("plugin-a-plugin"))
+
+		_, _, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
+		require.ErrorContains(t, err, `unsupported delivery: "Unknown"`)
+	})
+
+	t.Run("empty delivery is ConfigMap", func(t *testing.T) {
+		// A CRD that predates the delivery field leaves it empty.
+		legacyPlugin := testKPI("plugin-a", "", "registry.example.com/plugin-a:1", readyCondition())
+		legacyPlugin.Status.UnderlyingConfigMapName = "plugin-a-plugin"
+		cl := testClient(dataPlane, legacyPlugin, pluginB, testConfigMap("plugin-a-plugin"))
+
+		plugins, requeue, err := ensureCustomPluginsForDataPlane(t.Context(), logger, cl, dataPlane, "konghq.com/plugin")
+		require.NoError(t, err)
+		require.False(t, requeue)
+		require.Len(t, plugins, 2)
+		require.Equal(t, operatorv1alpha1.KongPluginInstallationDeliveryConfigMap, plugins[0].Delivery)
+		require.NotEmpty(t, plugins[0].ConfigMapNN.Name, "the plugin copy should have been created")
+	})
+}
+
+func testDataPlane(plugins ...operatorv1beta1.NamespacedName) *operatorv1beta1.DataPlane {
+	return &operatorv1beta1.DataPlane{
+		Name:      "dp",
+		Namespace: testNamespace,
+		UID:       types.UID("dp-uid"),
+		Spec: operatorv1beta1.DataPlaneSpec{
+			DataPlaneOptions: operatorv1beta1.DataPlaneOptions{
+				PluginsToInstall: plugins,
+			},
+		},
+	}
+}
+
+// testKPI returns a KongPluginInstallation whose Accepted condition is the one provided.
+func testKPI(
+	name string,
+	delivery operatorv1alpha1.KongPluginInstallationDelivery,
+	image string,
+	condition metav1.Condition,
+) *operatorv1alpha1.KongPluginInstallation {
+	kpi := &operatorv1alpha1.KongPluginInstallation{
+		Name:       name,
+		Namespace:  testNamespace,
+		Generation: 2,
+		Spec: operatorv1alpha1.KongPluginInstallationSpec{
+			Image:    image,
+			Delivery: delivery,
+		},
+	}
+	if delivery == operatorv1alpha1.KongPluginInstallationDeliveryConfigMap {
+		kpi.Status.UnderlyingConfigMapName = name + "-plugin"
+	}
+	condition.Type = string(operatorv1alpha1.KongPluginInstallationConditionStatusAccepted)
+	condition.LastTransitionTime = metav1.Now()
+	kpi.Status.Conditions = []metav1.Condition{condition}
+	return kpi
+}
+
+// readyCondition is ready at a generation high enough to be current for any test object.
+func readyCondition() metav1.Condition {
+	return metav1.Condition{
+		Status:             metav1.ConditionTrue,
+		Reason:             string(operatorv1alpha1.KongPluginInstallationReasonReady),
+		ObservedGeneration: 99,
+	}
+}
+
+func testConfigMap(name string) *corev1.ConfigMap {
+	return &corev1.ConfigMap{
+		Name:      name,
+		Namespace: testNamespace,
+		Data:      map[string]string{"handler.lua": "--"},
+	}
+}
+
+func testClient(objects ...client.Object) client.Client {
+	return fakectrlruntimeclient.NewClientBuilder().
+		WithScheme(scheme.Scheme).
+		WithStatusSubresource(&operatorv1beta1.DataPlane{}).
+		WithObjects(objects...).
+		Build()
+}
+
+// dataPlaneReadyMessage returns the message of the Ready condition stored for the DataPlane.
+func dataPlaneReadyMessage(t *testing.T, cl client.Client, dataPlane *operatorv1beta1.DataPlane) string {
+	var current operatorv1beta1.DataPlane
+	require.NoError(t, cl.Get(t.Context(), client.ObjectKeyFromObject(dataPlane), &current))
+
+	ready, found := k8sutils.GetCondition(kcfgdataplane.ReadyType, &current)
+	require.True(t, found, "the DataPlane should have a Ready condition")
+	return ready.Message
+}
