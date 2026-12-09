@@ -667,7 +667,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	// kept while the DataPlane is degraded (e.g. 1/2 replicas) so that DNS records
 	// for the Gateway are not deleted. A recreated DataPlane gets a new Service with
 	// no address yet, so stale addresses are cleared here as well.
-	gateway.Status.Addresses, err = r.getGatewayAddresses(ctx, dataplane)
+	gateway.Status.Addresses, err = gatewayAddressesFromService(ingressServices[0])
 	// If the dataplane has not been marked as ready yet, return to wait for the next reconciliation loop.
 	if !k8sutils.HasConditionTrue(kcfggateway.DataPlaneReadyType, gwConditionAware) {
 		log.Debug(logger, "dataplane is not ready yet")
