@@ -14,8 +14,9 @@ const (
 	kongPluginsEnvVarName   = "KONG_PLUGINS"
 	kongPluginsDefaultValue = "bundled"
 
-	kongLuaPackagePathVarName      = "KONG_LUA_PACKAGE_PATH"
-	kongLuaPackagePathDefaultValue = "/opt/?.lua;;"
+	kongLuaPackagePathVarName          = "KONG_LUA_PACKAGE_PATH"
+	kongLuaPackagePathDefaultValue     = "/opt/?.lua;;"
+	kongLuaPackagePathWithInitLuaValue = "/opt/?.lua;/opt/?/init.lua;;"
 )
 
 // -----------------------------------------------------------------------------
@@ -63,7 +64,10 @@ func EnvVarMapToSlice(envMap map[string]string) []corev1.EnvVar {
 // needed for configuring the Kong Gateway with the provided Kong Plugin
 // names. If kongPluginNames is nil or empty, nil is returned. Kong will use bundled
 // plugins by default if we do not override `KONG_PLUGINS`.
-func ConfigureKongPluginRelatedEnvVars(kongPluginNames []string) []corev1.EnvVar {
+//
+// When withInitLua is true, the Lua package path also resolves modules that are
+// directories holding an init.lua. Multi-module plugins use those.
+func ConfigureKongPluginRelatedEnvVars(kongPluginNames []string, withInitLua bool) []corev1.EnvVar {
 	if len(kongPluginNames) == 0 {
 		return nil
 	}
@@ -71,6 +75,13 @@ func ConfigureKongPluginRelatedEnvVars(kongPluginNames []string) []corev1.EnvVar
 	// Const "bundled" is required to have the default plugins enabled.
 	kpiNames = append(kpiNames, kongPluginsDefaultValue)
 	kpiNames = append(kpiNames, kongPluginNames...)
+
+	// The path only changes when asked, so DataPlanes without such plugins keep the same pod
+	// template, and don't roll when the operator is upgraded.
+	luaPackagePath := kongLuaPackagePathDefaultValue
+	if withInitLua {
+		luaPackagePath = kongLuaPackagePathWithInitLuaValue
+	}
 	return []corev1.EnvVar{
 		{
 			Name:  kongPluginsEnvVarName,
@@ -78,7 +89,7 @@ func ConfigureKongPluginRelatedEnvVars(kongPluginNames []string) []corev1.EnvVar
 		},
 		{
 			Name:  kongLuaPackagePathVarName,
-			Value: kongLuaPackagePathDefaultValue,
+			Value: luaPackagePath,
 		},
 	}
 }

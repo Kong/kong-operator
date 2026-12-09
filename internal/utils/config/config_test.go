@@ -165,3 +165,39 @@ func TestFillDataPlaneProxyContainerEnvs(t *testing.T) {
 		})
 	}
 }
+
+func TestConfigureKongPluginRelatedEnvVars(t *testing.T) {
+	testCases := []struct {
+		name            string
+		pluginNames     []string
+		withInitLua     bool
+		expectedEnvVars []corev1.EnvVar
+	}{
+		{
+			name: "no plugins",
+		},
+		{
+			name:        "plugins resolved from /opt/?.lua",
+			pluginNames: []string{"plugin1", "plugin2"},
+			expectedEnvVars: []corev1.EnvVar{
+				{Name: "KONG_PLUGINS", Value: "bundled,plugin1,plugin2"},
+				{Name: "KONG_LUA_PACKAGE_PATH", Value: "/opt/?.lua;;"},
+			},
+		},
+		{
+			name:        "modules with init.lua are resolved too",
+			pluginNames: []string{"plugin1"},
+			withInitLua: true,
+			expectedEnvVars: []corev1.EnvVar{
+				{Name: "KONG_PLUGINS", Value: "bundled,plugin1"},
+				{Name: "KONG_LUA_PACKAGE_PATH", Value: "/opt/?.lua;/opt/?/init.lua;;"},
+			},
+		},
+	}
+
+	for _, tt := range testCases {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.expectedEnvVars, ConfigureKongPluginRelatedEnvVars(tt.pluginNames, tt.withInitLua))
+		})
+	}
+}
