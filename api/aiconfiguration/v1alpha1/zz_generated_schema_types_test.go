@@ -1424,6 +1424,71 @@ func TestAIGatewaySessionAffinityStorageRedis_MarshalEmpty(t *testing.T) {
 	}
 }
 
+func TestAIGatewaySettingsAccessPolicyEngine_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySettingsAccessPolicyEngine
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySettingsBudgetStatus_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySettingsBudgetStatus
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySettingsObservability_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySettingsObservability
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySettingsObservabilityAccessLogs_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySettingsObservabilityAccessLogs
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySettingsObservabilityPayloadCapture_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySettingsObservabilityPayloadCapture
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
 func TestAIGatewayTarget_MarshalEmpty(t *testing.T) {
 	t.Parallel()
 

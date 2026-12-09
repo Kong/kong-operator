@@ -1571,6 +1571,22 @@ apiGroupVersions:
             typeName: AIGatewayRef
             supportsOnPremAIGateway: true
 
+      # AI Gateway settings are a singleton per AI Gateway: the API exposes only
+      # GET/PUT/PATCH, so the resource is created and updated with PUT.
+      - path: /v1/ai-gateways/{gatewayId}/settings
+        name: AIGatewaySetting
+        reconciler:
+          parentEntityGVK:
+            kind: KonnectAIGateway
+            group: konnect.konghq.com
+          parentRef:
+            fieldName: aiGatewayRef
+            typeName: AIGatewayRef
+            # ai-deck-converter does not translate settings yet, so only
+            # KonnectAIGateway parents are accepted for now. Allowing
+            # OnPremAIGateway later only loosens validation.
+            allowedKinds: [KonnectAIGateway]
+
   configuration.konghq.com/v1alpha1:
     categories:
       - kong
