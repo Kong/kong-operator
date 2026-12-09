@@ -143,9 +143,9 @@ const (
 	// used by DataPlanes, i.e. whether its plugin is available to them.
 	//
 	// With Delivery set to ConfigMap, Kong Operator fetches and unpacks the image itself and stores the
-	// plugin in a ConfigMap. With Delivery set to ImageVolume, Kong Operator does not fetch the image: the
-	// condition becomes True as soon as the KongPluginInstallation is reconciled, and the kubelet pulls the
-	// image when the DataPlane's pods start.
+	// plugin in a ConfigMap. With Delivery set to ImageVolume, Kong Operator does not fetch the image: it
+	// checks that the API server keeps image volumes, and the kubelet pulls the image when the DataPlane's
+	// pods start.
 	//
 	// It is a positive-polarity summary condition, and so should always be
 	// present on the resource with ObservedGeneration set.
@@ -162,7 +162,7 @@ const (
 	// Possible reasons for this condition to be "False" are:
 	//
 	// * "Pending" (only with Delivery set to ConfigMap)
-	// * "Failed" (only with Delivery set to ConfigMap)
+	// * "Failed"
 	//
 	// Possible reasons for this condition to be "Unknown" are:
 	//
@@ -172,21 +172,21 @@ const (
 
 	// KongPluginInstallationReasonReady indicates that the plugin is available for use by DataPlanes or
 	// Gateways. With Delivery set to ConfigMap this means the image has been downloaded and unpacked.
-	// With Delivery set to ImageVolume there was nothing to fetch: the image is left to the kubelet, which
-	// pulls it when the DataPlane's pods start.
+	// With Delivery set to ImageVolume the API server keeps image volumes, and the image is left to the
+	// kubelet, which pulls it when the DataPlane's pods start.
 	KongPluginInstallationReasonReady KongPluginInstallationConditionReason = "Ready"
 
 	// KongPluginInstallationReasonFailed is used with the "Accepted" condition type when the
 	// KongPluginInstallation can't be used, e.g. with Delivery set to ConfigMap the image can't be
-	// fetched due to lack of permissions or the image doesn't exist. It's a state that can't be
-	// recovered without manual intervention. With Delivery set to ImageVolume there is nothing to
-	// fetch, so this reason is not expected.
+	// fetched due to lack of permissions or the image doesn't exist. With Delivery set to ImageVolume
+	// it means that the API server drops image volumes: they need Kubernetes 1.35 or later, or the
+	// ImageVolume feature gate. It's a state that can't be recovered without manual intervention.
 	// More details can be obtained from the condition's message.
 	KongPluginInstallationReasonFailed KongPluginInstallationConditionReason = "Failed"
 
 	// KongPluginInstallationReasonPending is used with the "Accepted" condition type when the requested
 	// controller has started processing the KongPluginInstallation, but it hasn't finished yet, e.g.
 	// fetching and unpacking the image is in progress. It is only used with Delivery set to ConfigMap:
-	// with Delivery set to ImageVolume there is nothing to fetch, so the condition is True right away.
+	// with Delivery set to ImageVolume there is nothing to fetch.
 	KongPluginInstallationReasonPending KongPluginInstallationConditionReason = "Pending"
 )
