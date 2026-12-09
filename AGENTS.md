@@ -202,7 +202,7 @@ GitHub Actions workflows and composite actions.
 
 ### YAML Conventions
 
-When a YAML document that you produce has more than one line, write every mapping and sequence in block style. Do not use flow style (`{...}` or `[...]`) for a document that has more than one line. A one-line document can stay on one line.
+When a YAML document that you produce has more than one line, write every mapping and sequence in block style. Use flow style (`{...}` or `[...]`) only for an empty collection or a one-line document.
 
 Instead of:
 
