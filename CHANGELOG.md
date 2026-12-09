@@ -316,6 +316,10 @@
 
 ### Fixes
 
+- DataPlanes now react to changes of the KongPluginInstallations they reference when only the
+  DataPlane controllers are enabled. The DataPlane indexes were registered only when the
+  ControlPlane or Gateway controller was enabled, so those updates were missed.
+  [#6914](https://github.com/Kong/kong-operator/pull/6914)
 - AI Gateway, Event Gateway and Konnect entities no longer lose or move fields
   when a string value equals the name of a sibling field, both in the Konnect
   requests and in the on-prem AI Gateway configuration. Only real union types
