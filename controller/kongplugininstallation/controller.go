@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
-	"slices"
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -100,6 +100,24 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPluginInstallation) (ctrl.Result, error) {
 	logger := log.GetLogger(ctx, "kongplugininstallation", r.LoggingMode)
 
+	// ImageVolume delivery doesn't fetch the plugin. The kubelet pulls the image when the
+	// DataPlane's pods start, and the DataPlane reconciler mounts it.
+	if kpi.Spec.Delivery == operatorv1alpha1.KongPluginInstallationDeliveryImageVolume {
+		if err := r.deletePluginConfigMaps(ctx, kpi); err != nil {
+			return ctrl.Result{}, err
+		}
+		if kpi.Status.UnderlyingConfigMapName != "" {
+			kpi.Status.UnderlyingConfigMapName = ""
+			if err := r.Status().Update(ctx, kpi); err != nil {
+				return ctrl.Result{}, err
+			}
+		}
+		return ctrl.Result{}, setStatusConditionForKongPluginInstallation(
+			ctx, r.Client, kpi, metav1.ConditionTrue, operatorv1alpha1.KongPluginInstallationReasonReady,
+			"plugin image will be pulled by the kubelet when the DataPlane's pods start",
+		)
+	}
+
 	log.Trace(logger, "reconciling KongPluginInstallation resource")
 	if err := setStatusConditionForKongPluginInstallation(
 		ctx, r.Client, kpi, metav1.ConditionFalse, operatorv1alpha1.KongPluginInstallationReasonPending, "fetching plugin is in progress",
@@ -107,7 +125,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPl
 		return ctrl.Result{}, err
 	}
 
-	log.Trace(logger, "managing KongPluginInstallation resource")
+	log.Trace(logger, "managing KongPluginInstallation resource, with delivery ConfigMap")
 	var credentialsStore orascreds.Store
 	if kpi.Spec.ImagePullSecretRef != nil {
 		log.Trace(logger, "getting secret for KongPluginInstallation resource")
@@ -270,25 +288,30 @@ func setStatusConditionFailedForKongPluginInstallation(
 func setStatusConditionForKongPluginInstallation(
 	ctx context.Context, client client.Client, kpi *operatorv1alpha1.KongPluginInstallation, conditionStatus metav1.ConditionStatus, reason operatorv1alpha1.KongPluginInstallationConditionReason, msg string,
 ) error {
-	status := metav1.Condition{
+	changed := meta.SetStatusCondition(&kpi.Status.Conditions, metav1.Condition{
 		Type:               string(operatorv1alpha1.KongPluginInstallationConditionStatusAccepted),
 		Status:             conditionStatus,
 		ObservedGeneration: kpi.Generation,
-		LastTransitionTime: metav1.Now(),
 		Reason:             string(reason),
 		Message:            msg,
-	}
-	index := slices.IndexFunc(kpi.Status.Conditions, func(c metav1.Condition) bool {
-		return c.Type == string(operatorv1alpha1.KongPluginInstallationConditionStatusAccepted)
 	})
-	if index < 0 {
-		kpi.Status.Conditions = append(kpi.Status.Conditions, status)
-	} else {
-		// Nothing changed, condition doesn't need to be updated.
-		if c := kpi.Status.Conditions[index]; c.Status == status.Status && c.Reason == status.Reason && c.Message == status.Message {
-			return nil
-		}
-		kpi.Status.Conditions[index] = status
+	if !changed {
+		return nil
 	}
 	return client.Status().Update(ctx, kpi)
+}
+
+// deletePluginConfigMaps removes the ConfigMaps this installation created. An installation that
+// switches to ImageVolume doesn't use them any more.
+func (r *Reconciler) deletePluginConfigMaps(ctx context.Context, kpi *operatorv1alpha1.KongPluginInstallation) error {
+	cms, err := k8sutils.ListConfigMapsForOwner(ctx, r.Client, kpi.GetUID())
+	if err != nil {
+		return err
+	}
+	for i := range cms {
+		if err := r.Delete(ctx, &cms[i]); client.IgnoreNotFound(err) != nil {
+			return err
+		}
+	}
+	return nil
 }
