@@ -80,6 +80,13 @@
 - Operator now adds the Google Cloud Marketplace consumption tracking label `goog-partner-solution` to the pod template of every workload it creates when the operator runs on GKE. The label value is the Konnect hybrid or Kong Software listing value, depending on whether the workload consumes Konnect.
   [#7189](https://github.com/Kong/kong-operator/pull/7189)
 
+### Fixes
+
+- DataPlanes now react to changes of the KongPluginInstallations they reference when only the
+  DataPlane controllers are enabled. The DataPlane indexes were registered only when the
+  ControlPlane or Gateway controller was enabled, so those updates were missed.
+  [#6914](https://github.com/Kong/kong-operator/pull/6914)
+
 ## [v2.5.0-rapid.1.0]
 
 > Release date: 2026-12-18
