@@ -11,6 +11,7 @@ import (
 	"k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakectrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	kcfgdataplane "github.com/kong/kong-operator/v2/api/gateway-operator/dataplane"
 	operatorv1alpha1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1alpha1"
@@ -85,6 +86,34 @@ func TestEnsureCustomPluginsForDataPlane(t *testing.T) {
 		require.Equal(t, operatorv1alpha1.KongPluginInstallationDeliveryConfigMap, plugins[0].Delivery)
 		require.NotEmpty(t, plugins[0].ConfigMapNN.Name, "the plugin copy should have been created")
 	})
+}
+
+func TestImageVolumePluginPredicate(t *testing.T) {
+	configMapPlugin := testKPI("plugin", operatorv1alpha1.KongPluginInstallationDeliveryConfigMap, "image", readyCondition())
+	imageVolumePlugin := testKPI("plugin", operatorv1alpha1.KongPluginInstallationDeliveryImageVolume, "image", readyCondition())
+
+	newGeneration := imageVolumePlugin.DeepCopy()
+	newGeneration.Generation++
+
+	newStatus := imageVolumePlugin.DeepCopy()
+	ready := newStatus.Status.Conditions[0]
+	ready.ObservedGeneration++
+	newStatus.Status.Conditions[0] = ready
+
+	configMapPluginWithLabelChange := configMapPlugin.DeepCopy()
+	configMapPluginWithLabelChange.Labels = map[string]string{"changed": "true"}
+
+	predicate := imageVolumePluginPredicate()
+
+	require.False(t, predicate.Create(event.TypedCreateEvent[*operatorv1alpha1.KongPluginInstallation]{Object: configMapPlugin}))
+	require.True(t, predicate.Create(event.TypedCreateEvent[*operatorv1alpha1.KongPluginInstallation]{Object: imageVolumePlugin}))
+
+	require.False(t, predicate.Update(event.TypedUpdateEvent[*operatorv1alpha1.KongPluginInstallation]{ObjectOld: configMapPlugin, ObjectNew: configMapPluginWithLabelChange}))
+	require.True(t, predicate.Update(event.TypedUpdateEvent[*operatorv1alpha1.KongPluginInstallation]{ObjectOld: imageVolumePlugin, ObjectNew: newGeneration}))
+	require.True(t, predicate.Update(event.TypedUpdateEvent[*operatorv1alpha1.KongPluginInstallation]{ObjectOld: imageVolumePlugin, ObjectNew: newStatus}))
+
+	require.False(t, predicate.Delete(event.TypedDeleteEvent[*operatorv1alpha1.KongPluginInstallation]{Object: configMapPlugin}))
+	require.True(t, predicate.Delete(event.TypedDeleteEvent[*operatorv1alpha1.KongPluginInstallation]{Object: imageVolumePlugin}))
 }
 
 func testDataPlane(plugins ...operatorv1beta1.NamespacedName) *operatorv1beta1.DataPlane {
