@@ -63,7 +63,7 @@ func TestEventGatewayListenerPolicyChainReferenceWatchRecovery(t *testing.T) {
 	assertNoChainWrites(t, f.remote, before)
 	f.programPolicy(t, ctx, first, "first-id")
 	waitForListenerChainProgrammed(t, f.cl, chain)
-	assertChainWrites(t, f.remote, before, []string{"second-id", "first-id"})
+	assertNoChainWrites(t, f.remote, before)
 
 	foreignParent := f.listener.DeepCopy()
 	foreignParent.Name = "other-listener"
@@ -86,7 +86,7 @@ func TestEventGatewayListenerPolicyChainReferenceWatchRecovery(t *testing.T) {
 			assertNoChainWrites(t, f.remote, before)
 			setListenerChainPolicies(t, ctx, f.cl, chain, "second", "first")
 			waitForListenerChainProgrammed(t, f.cl, chain)
-			assertChainWrites(t, f.remote, before, []string{"second-id", "first-id"})
+			assertNoChainWrites(t, f.remote, before)
 		})
 	}
 }
@@ -104,7 +104,7 @@ func TestEventGatewayListenerPolicyChainParentWatchAndEmptyScope(t *testing.T) {
 	f.listener.Status.Conditions = []metav1.Condition{envtest.ProgrammedCondition(f.listener.Generation)}
 	require.NoError(t, f.cl.Status().Update(ctx, f.listener))
 	waitForListenerChainProgrammed(t, f.cl, chain)
-	assertChainWrites(t, f.remote, 0, []string{})
+	assertNoChainWrites(t, f.remote, 0)
 
 	oldUID := f.listener.UID
 	before := len(f.remote.writes())
@@ -127,7 +127,7 @@ func TestEventGatewayListenerPolicyChainParentWatchAndEmptyScope(t *testing.T) {
 	require.Equal(t, "recreated-listener-id", chain.GetEventGatewayListenerID())
 	require.NoError(t, f.cl.Get(ctx, client.ObjectKeyFromObject(recreated), recreated))
 	require.Equal(t, listenerChainClaim(chain), recreated.Annotations[listenerChainOwnerAnnotation])
-	assertChainWrites(t, f.remote, before, []string{})
+	assertNoChainWrites(t, f.remote, before)
 }
 
 func TestEventGatewayListenerPolicyChainPolicySetDriftAndRecreation(t *testing.T) {
@@ -195,14 +195,14 @@ func TestEventGatewayListenerPolicyChainConcurrentOwnership(t *testing.T) {
 		claims = &concurrentListenerChainClaims{Client: cl, ready: make(chan struct{})}
 		return claims
 	})
-	for _, name := range []string{"first", "second"} {
+	for _, name := range []string{"first", "second", "third"} {
 		policy := f.createPolicy(t, ctx, f.listener, name)
 		f.programPolicy(t, ctx, policy, name+"-id")
 	}
-	f.remote.setPolicies("first-id", "second-id")
+	f.remote.setPolicies("second-id", "third-id", "first-id")
 	chains := []*configurationv1alpha1.EventGatewayListenerPolicyChain{
-		newListenerChain(f.listener, "forward", "first", "second"),
-		newListenerChain(f.listener, "reverse", "second", "first"),
+		newListenerChain(f.listener, "forward", "first", "second", "third"),
+		newListenerChain(f.listener, "reverse", "third", "second", "first"),
 	}
 	for _, chain := range chains {
 		require.NoError(t, f.cl.Create(ctx, chain))

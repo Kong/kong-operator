@@ -278,3 +278,22 @@ Two kinds do not change it:
 The sync state is tracked in memory only, like AI Gateway entities. After a restart or a leader change, each entity
 is sent once more.
 
+## Event Gateway Policy Chains
+
+Konnect Event Gateway policy chains are orderings of existing policies, not entities with a sync hash. Four hand-written apply functions reconcile them:
+
+- `EventGatewayListenerPolicyChain`
+- `EventGatewayVirtualClusterPolicyChain` (cluster level)
+- `EventGatewayVirtualClusterProducePolicyChain`
+- `EventGatewayVirtualClusterConsumePolicyChain`
+
+Each function GETs the complete remote chain and validates that the desired list references every remote policy ID exactly once. Konnect only reorders a complete policy set, so a partial or empty list is rejected instead of clearing the chain. When the remote order already equals the desired order, the function sends no PUT and reports that it did not write.
+
+`ops.Update` handles that case uniformly for all four chains:
+
+- It refreshes `Programmed` only when the condition is missing, not `True`, or observed an older generation. A GET-only check therefore does not cause a status watch loop.
+- It requeues after the configured sync period. These chains are excluded from the `shouldUpdate` fast path and are checked on every reconciliation, including reference and scope watches within the sync period, so an external reorder or an incomplete remote set is detected without waiting for the period.
+- A real drift is still written. The next periodic check then sends a single GET instead of a GET and a PUT.
+
+These chains are not tracked in `ConfigVersionTracker`. The Event Gateway `version` field is not needed for them; only the periodic writes are removed.
+

@@ -160,7 +160,7 @@ spec:
 	require.NoError(t, cl.Update(ctx, parent))
 	programPolicy(parent, "parent-id")
 	waitForProduceChainCondition(t, cl, chain, "Programmed", metav1.ConditionTrue, "Programmed")
-	assertChainWrites(t, remote, before, want)
+	assertNoChainWrites(t, remote, before)
 
 	// With resync and periodic reconciliation disabled, unlisted policies must
 	// still invalidate and then restore the complete scope through watches.
@@ -174,7 +174,7 @@ spec:
 	remote.setPolicies(want...)
 	require.NoError(t, cl.Delete(ctx, extra))
 	waitForProduceChainCondition(t, cl, chain, "Programmed", metav1.ConditionTrue, "Programmed")
-	assertChainWrites(t, remote, before, want)
+	assertNoChainWrites(t, remote, before)
 
 	require.NoError(t, cl.Delete(ctx, auth))
 	require.NoError(t, cl.Delete(ctx, chain))

@@ -19,7 +19,6 @@ func applyEventGatewayVirtualClusterProducePolicyChain(
 	sdk sdkkonnectgo.EventGatewayVirtualClusterProducePoliciesSDK,
 	obj *configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain,
 	op Op,
-	forceUpdate bool,
 ) (bool, error) {
 	if obj.GetGatewayID() == "" {
 		return false, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "Gateway", Op: op}
@@ -49,7 +48,7 @@ func applyEventGatewayVirtualClusterProducePolicyChain(
 	if err := validateCompletePolicyChainForScope(desired, remote.EventGatewayPolicyChainResponse.Policies, "produce"); err != nil {
 		return false, err
 	}
-	if !forceUpdate && slices.Equal(desired, remote.EventGatewayPolicyChainResponse.Policies) {
+	if slices.Equal(desired, remote.EventGatewayPolicyChainResponse.Policies) {
 		return false, nil
 	}
 	resp, err := sdk.UpdateEventGatewayVirtualClusterProducePolicyChain(ctx, req)

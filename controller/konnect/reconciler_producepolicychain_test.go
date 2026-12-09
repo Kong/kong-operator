@@ -190,7 +190,14 @@ func TestProducePolicyChainReconcileSnapshots(t *testing.T) {
 	}
 	require.Len(t, applied, before, "old remote ID must block PUT")
 	remote = []string{"parent-id", "second-id", "recreated-first-id", "root-id"}
-	untilApplied(remote)
+	for range 20 {
+		require.NoError(t, run())
+		if entityHasProgrammedStatusTrue(chain) {
+			break
+		}
+	}
+	require.True(t, entityHasProgrammedStatusTrue(chain))
+	require.Len(t, applied, before, "an unchanged remote chain must not be PUT again")
 }
 
 func TestProducePolicyChainOwnershipAndRetention(t *testing.T) {
