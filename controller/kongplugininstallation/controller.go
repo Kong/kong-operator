@@ -101,7 +101,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPl
 	logger := log.GetLogger(ctx, "kongplugininstallation", r.LoggingMode)
 
 	// ImageVolume delivery doesn't fetch the plugin. The kubelet pulls the image when the
-	// DataPlane's pods start, and the DataPlane reconciler mounts it.
+	// DataPlane's pods start.
 	if kpi.Spec.Delivery == operatorv1alpha1.KongPluginInstallationDeliveryImageVolume {
 		if err := r.deletePluginConfigMaps(ctx, kpi); err != nil {
 			return ctrl.Result{}, err
