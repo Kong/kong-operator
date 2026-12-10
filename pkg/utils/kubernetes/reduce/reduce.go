@@ -30,6 +30,8 @@ func deleteObjectWithPreDeleteHooks(ctx context.Context, k8sClient client.Client
 			return fmt.Errorf("failed to execute pre delete hook: %w", err)
 		}
 	}
+	// Delete with a UID precondition so that a stale cache entry cannot delete an object
+	// that was deleted and re-created with the same name.
 	var opts []client.DeleteOption
 	if uid := obj.GetUID(); uid != "" {
 		opts = append(opts, client.Preconditions{UID: &uid})
