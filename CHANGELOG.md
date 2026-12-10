@@ -165,6 +165,8 @@
   `spec.resources.podDisruptionBudget`, so that a node drain leaves a gw-admin
   pod serving. Its `unhealthyPodEvictionPolicy` defaults to `AlwaysAllow`: a
   gw-admin pod that isn't Ready serves nothing, and doesn't stop a drain.
+  The `ValidatingAdmissionPolicy` warning about a `PodDisruptionBudget` set
+  while the replica floor is lower than 2 also covers a `GWAdmin`.
   [#7025](https://github.com/Kong/kong-operator/pull/7025)
 
 ### Changed

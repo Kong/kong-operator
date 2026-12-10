@@ -21395,7 +21395,8 @@ _Appears in:_
 
 
 GWAdminPodDisruptionBudgetSpec defines the specification of the
-PodDisruptionBudget of the gw-admin pods.
+PodDisruptionBudget of the gw-admin pods.<br /><br />With fewer than two gw-admin pods, a PodDisruptionBudget that keeps one
+available stops the drain of the node of the only pod.
 
 
 
