@@ -321,37 +321,6 @@ func (r *Reconciler) enforceKonnectExtensionSpec(
 	return true, nil
 }
 
-func (r *Reconciler) getGatewayAddresses(
-	ctx context.Context,
-	dataplane *operatorv1beta1.DataPlane,
-) ([]gwtypes.GatewayStatusAddress, error) {
-	services, err := k8sutils.ListServicesForOwner(
-		ctx,
-		r.Client,
-		dataplane.Namespace,
-		dataplane.UID,
-		client.MatchingLabels{
-			consts.GatewayOperatorManagedByLabel: consts.DataPlaneManagedLabelValue,
-			consts.DataPlaneServiceTypeLabel:     string(consts.DataPlaneIngressServiceLabelValue),
-		},
-	)
-	if err != nil {
-		return []gwtypes.GatewayStatusAddress{}, err
-	}
-
-	count := len(services)
-	// if too many dataplane services are found here, this is a temporary situation.
-	// the number of services will be reduced to 1 by the dataplane controller.
-	if count > 1 {
-		return []gwtypes.GatewayStatusAddress{}, fmt.Errorf("DataPlane %s/%s has multiple Services", dataplane.Namespace, dataplane.Name)
-	}
-
-	if count == 0 {
-		return []gwtypes.GatewayStatusAddress{}, fmt.Errorf("no Services found for DataPlane %s/%s", dataplane.Namespace, dataplane.Name)
-	}
-	return gatewayAddressesFromService(services[0])
-}
-
 func gatewayConfigDataPlaneOptionsToDataPlaneOptions(
 	gatewayConfigNamespace string,
 	opts GatewayConfigDataPlaneOptions,
