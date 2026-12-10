@@ -183,7 +183,7 @@ func ensureGoldenTestOutputIsAcceptedByKonnect(
 		wait := tick
 		if apiErr, ok := errors.AsType[*kong.APIError](err); ok && apiErr.Code() == http.StatusTooManyRequests {
 			if details, ok := apiErr.Details().(kong.ErrTooManyRequestsDetails); ok {
-				wait = details.RetryAfter
+				wait = max(details.RetryAfter, tick)
 			}
 		}
 		if remaining := max(time.Until(deadline), 0); wait >= remaining {
