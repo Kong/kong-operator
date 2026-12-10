@@ -147,9 +147,9 @@ if [ -d "$SRC_CRD_DIR" ]; then
 		[ "$("$YQ" '.kind' "$f" 2>/dev/null || true)" = "CustomResourceDefinition" ] || continue
 		src="$SRC_CRD_DIR/$(basename "$f")"
 		[ -f "$src" ] || continue
-		lost="$(comm -23 \
-			<(("$YQ" -r "$properties_query" "$src") | sort) \
-			<(("$YQ" -r "$properties_query" "$f") | sort) | tr '\n' ' ')"
+		lost="$(LC_ALL=C comm -23 \
+			<(("$YQ" -r "$properties_query" "$src") | LC_ALL=C sort) \
+			<(("$YQ" -r "$properties_query" "$f") | LC_ALL=C sort) | tr '\n' ' ')"
 		[ -z "$lost" ] || fail "$(basename "$f") lost schema properties in the bundle: $lost"
 	done
 fi

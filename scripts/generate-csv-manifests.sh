@@ -50,7 +50,7 @@ while IFS= read -r crd; do
 			"name": .metadata.name,
 			"version": ([.spec.versions[] | select(.storage == true) | .name][0]),
 			"displayName": .spec.names.kind,
-			"description": (([.spec.versions[] | select(.storage == true)][0].schema.openAPIV3Schema.description // "") | split("\n")[0])
+			"description": (([.spec.versions[] | select(.storage == true)][0].schema.openAPIV3Schema.description // "") | split("\n\n")[0] | split("\n") | join(" "))
 		}' "$crd")"
 	owned="${owned:+$owned,}$obj"
 	if [ "$("$YQ" -r '.description | length' <<< "$obj")" -eq 0 ]; then
@@ -68,7 +68,7 @@ examples=""
 missing_kinds=""
 # A sample that also mentions a kind the bundle does not carry (for example
 # OnPremAIGateway) does not work on an OLM install, so it is not an example.
-not_carried="$(comm -23 \
+not_carried="$(LC_ALL=C comm -23 \
 	<("$YQ" -r '.spec.names.kind' "$ALL_CRD_DIR"/*_*.yaml | grep -vx -- --- | LC_ALL=C sort -u) \
 	<("$YQ" -r '.[].kind' <<< "$owned_json" | LC_ALL=C sort -u) | paste -sd '|' -)"
 while IFS= read -r kind; do

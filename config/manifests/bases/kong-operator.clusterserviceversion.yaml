@@ -51,10 +51,8 @@ spec:
          `KONG_OPERATOR_ENABLE_CONTROLLER_ONPREMEVENTGATEWAY` and
          `KONG_OPERATOR_ENABLE_CONTROLLER_GWADMIN`.
        - MCP Server: set `KONG_OPERATOR_FEATURE_GATES` to `mcp-server`.
-       - Features that Konnect manages also need
-         `KONG_OPERATOR_ENABLE_CONTROLLER_KONNECT`.
     3. Make sure that the cluster can pull the images that these features
-       deploy: `kong/kong-ai-gateway`, `kong/kong-event-gateway` and
+       deploy: `kong/kong-ai-gateway-dev`, `kong/kong-event-gateway` and
        `kong/kong-gw-admin-cp`. They are not in the related images of this
        bundle, so a disconnected cluster does not mirror them.
   icon:
@@ -317,12 +315,12 @@ spec:
         name: kongreferencegrants.configuration.konghq.com
         version: v1alpha1
         displayName: KongReferenceGrant
-        description: KongReferenceGrant identifies kinds of resources in other namespaces that are
+        description: KongReferenceGrant identifies kinds of resources in other namespaces that are trusted to reference the specified kinds of resources in the same namespace as the policy.
       - kind: KongRoute
         name: kongroutes.configuration.konghq.com
         version: v1alpha1
         displayName: KongRoute
-        description: KongRoute is the schema for Routes API which defines a Kong Route.
+        description: KongRoute is the schema for Routes API which defines a Kong Route. Currently, KongRoute supports only the JSON flavor of Route configuration.
       - kind: KongService
         name: kongservices.configuration.konghq.com
         version: v1alpha1
@@ -342,7 +340,7 @@ spec:
         name: kongupstreampolicies.configuration.konghq.com
         version: v1beta1
         displayName: KongUpstreamPolicy
-        description: KongUpstreamPolicy allows configuring algorithm that should be used for load balancing traffic between Kong
+        description: KongUpstreamPolicy allows configuring algorithm that should be used for load balancing traffic between Kong Upstream's Targets. It also allows configuring health checks for Kong Upstream's Targets.
       - kind: KongUpstream
         name: kongupstreams.configuration.konghq.com
         version: v1alpha1
@@ -352,7 +350,7 @@ spec:
         name: kongvaults.configuration.konghq.com
         version: v1alpha1
         displayName: KongVault
-        description: KongVault is the schema for kongvaults API which defines a custom Kong vault.
+        description: 'KongVault is the schema for kongvaults API which defines a custom Kong vault. A Kong vault is a storage to store sensitive data, where the values can be referenced in configuration of plugins. See: https://docs.konghq.com/gateway/latest/kong-enterprise/secrets-management/'
       - kind: ControlPlane
         name: controlplanes.gateway-operator.konghq.com
         version: v2beta1
@@ -362,7 +360,7 @@ spec:
         name: dataplanemetricsextensions.gateway-operator.konghq.com
         version: v1alpha1
         displayName: DataPlaneMetricsExtension
-        description: DataPlaneMetricsExtension holds the configuration for the DataPlane metrics extension.
+        description: DataPlaneMetricsExtension holds the configuration for the DataPlane metrics extension. It can be attached to a ControlPlane using its spec.extensions. When attached it will make the ControlPlane configure its DataPlane with the specified metrics configuration. Additionally, it will also make the operator expose DataPlane's metrics enriched with metadata required for in-cluster Kubernetes autoscaling.
       - kind: DataPlane
         name: dataplanes.gateway-operator.konghq.com
         version: v1beta1
@@ -372,7 +370,7 @@ spec:
         name: dbbackedhybridcontrolplanes.gateway-operator.konghq.com
         version: v1alpha1
         displayName: DBBackedHybridControlPlane
-        description: DBBackedHybridControlPlane stands for a control plane role in the DB backed hybrid mode deployed on prem.
+        description: DBBackedHybridControlPlane stands for a control plane role in the DB backed hybrid mode deployed on prem. In the DB backed hybrid mode, the control plane is responsible for accepting configuration from KO spawned KIC instances and storing it in the database. The control plane is also responsible for propagating the configuration to the data plane instances. The control plane is not responsible for serving traffic, which is the responsibility of the data plane instances.
       - kind: GatewayConfiguration
         name: gatewayconfigurations.gateway-operator.konghq.com
         version: v2beta1
@@ -382,12 +380,12 @@ spec:
         name: kongplugininstallations.gateway-operator.konghq.com
         version: v1alpha1
         displayName: KongPluginInstallation
-        description: KongPluginInstallation allows using a custom Kong Plugin distributed as a container image available in a registry.
+        description: KongPluginInstallation allows using a custom Kong Plugin distributed as a container image available in a registry. Such a plugin can be associated with GatewayConfiguration or DataPlane to be available for particular Kong Gateway and configured with KongPlugin CRD.
       - kind: WatchNamespaceGrant
         name: watchnamespacegrants.gateway-operator.konghq.com
         version: v1alpha1
         displayName: WatchNamespaceGrant
-        description: WatchNamespaceGrant is a grant that allows a trusted namespace to watch
+        description: WatchNamespaceGrant is a grant that allows a trusted namespace to watch resources in the namespace this grant exists in.
       - kind: KonnectAPIAuthConfiguration
         name: konnectapiauthconfigurations.konnect.konghq.com
         version: v1alpha1
@@ -422,7 +420,7 @@ spec:
         name: konnectextensions.konnect.konghq.com
         version: v1alpha2
         displayName: KonnectExtension
-        description: KonnectExtension is the Schema for the KonnectExtension API, and is intended to be referenced as
+        description: KonnectExtension is the Schema for the KonnectExtension API, and is intended to be referenced as extension by the DataPlane, ControlPlane or GatewayConfiguration APIs.
       - kind: KonnectGatewayControlPlane
         name: konnectgatewaycontrolplanes.konnect.konghq.com
         version: v1alpha2
