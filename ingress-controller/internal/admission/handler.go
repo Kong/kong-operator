@@ -103,7 +103,13 @@ func (h *RequestHandler) pluginValidators() []KongValidator {
 	if len(ready) > 0 {
 		return ready
 	}
-	return notReady
+	if len(notReady) > 0 {
+		return notReady
+	}
+	// No validator can reach an Admin API. Such a validator cannot check the plugin
+	// against a Gateway, but it still resolves the plugin's config and configFrom
+	// references, so return the validators to reject an unresolvable configuration.
+	return h.matchingValidators(func(KongValidator) bool { return true })
 }
 
 // validateWithAny runs validate with each validator in order and accepts the object as soon as one
