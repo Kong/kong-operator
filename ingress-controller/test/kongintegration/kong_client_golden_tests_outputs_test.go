@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -14,17 +15,21 @@ import (
 
 	"github.com/blang/semver/v4"
 	"github.com/go-logr/logr"
+	"github.com/go-logr/zapr"
 	"github.com/kong/go-database-reconciler/pkg/dump"
 	"github.com/kong/go-database-reconciler/pkg/file"
 	"github.com/kong/go-kong/kong"
 	"github.com/samber/lo"
-	"github.com/samber/mo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/yaml"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/adminapi"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/sendconfig"
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/logging"
 	managercfg "github.com/kong/kong-operator/v2/ingress-controller/pkg/manager/config"
 	"github.com/kong/kong-operator/v2/ingress-controller/test/helpers/konnect"
 	"github.com/kong/kong-operator/v2/ingress-controller/test/kongintegration/containers"
@@ -43,6 +48,15 @@ const (
 	// only deadline is the long-lived parent test context.
 	requestTimeout = 15 * time.Second
 	tick           = 250 * time.Millisecond
+
+	// konnectTimeout is the total budget for a golden output to be accepted by Konnect,
+	// including waits requested by Konnect with 429 responses.
+	konnectTimeout = 2 * time.Minute
+	// konnectAttemptTimeout bounds a single sync attempt (reading the current state and
+	// applying the diff). The Konnect Admin API client has no http.Client.Timeout (see
+	// internal/adminapi/kong.go), so without it a Konnect request that gets no response
+	// blocks the attempt until the whole budget runs out.
+	konnectAttemptTimeout = 30 * time.Second
 )
 
 // TestKongClientGoldenTestsOutputs ensures that the KongClient's golden tests outputs are accepted by Kong.
@@ -101,12 +115,6 @@ func TestKongClientGoldenTestsOutputs(t *testing.T) {
 // TestKongClientGoldenTestsOutputs ensures that the KongClient's golden tests outputs are accepted by Konnect Control Plane
 // Admin API.
 func TestKongClientGoldenTestsOutputs_Konnect(t *testing.T) {
-	const (
-		// Use a longer timeout to account for potential Konnect Control Plane throttling
-		// and backoffs in case of too many requests.
-		timeout = 90 * time.Second
-	)
-
 	if test.KonnectAccessToken() == "" {
 		t.Skip("Konnect token is not available, skipping test")
 	}
@@ -128,66 +136,122 @@ func TestKongClientGoldenTestsOutputs_Konnect(t *testing.T) {
 	cpID := konnect.CreateTestControlPlane(ctx, t, token)
 	cert, key := konnect.CreateClientCertificate(ctx, t, cpID, token)
 	adminAPIClient := konnect.CreateKonnectAdminAPIClient(t, cpID, cert, key)
-	updateStrategy := sendconfig.NewUpdateStrategyDBModeKonnect(
-		adminAPIClient.AdminAPIClient(),
-		dump.Config{
-			KonnectControlPlane: cpID,
-		},
-		semver.MustParse(gatewayTag),
-		concurrency,
-		logr.Discard(),
-	)
+	baseLogger := newKonnectGoldenTestLogger(t)
 
 	for _, goldenTestOutputPath := range allGoldenTestsOutputsPaths(t) {
 		t.Run(goldenTestOutputPath, func(t *testing.T) {
-			goldenTestOutput, err := os.ReadFile(goldenTestOutputPath)
-			require.NoError(t, err)
-
-			require.EventuallyWithT(t, func(t *assert.CollectT) {
-				// NOTE: Content must be re-parsed on each attempt because file.Get()
-				// in go-database-reconciler mutates it (sets Service references on
-				// service-scoped plugins). Reusing a mutated Content causes retries
-				// to fail with "nesting service under service-scoped plugin".
-				content := &file.Content{}
-				if !assert.NoError(t, yaml.Unmarshal(goldenTestOutput, content)) {
-					return
-				}
-				configSize, err := updateStrategy.Update(ctx, sendconfig.ContentWithHash{Content: content})
-				if !assert.NoError(t, err) {
-					var (
-						apiErr, okAPIErr               = errors.AsType[*kong.APIError](err)
-						sendconfigErr, okSendConfigErr = errors.AsType[sendconfig.UpdateError](err)
-					)
-					switch {
-					case okAPIErr:
-						if apiErr.Code() == http.StatusTooManyRequests {
-							details, ok := apiErr.Details().(kong.ErrTooManyRequestsDetails)
-							if !ok {
-								t.Errorf("failed to extract details from 429 error: %v", err)
-								return
-							}
-							timer := time.NewTimer(details.RetryAfter)
-							defer timer.Stop()
-							select {
-							case <-timer.C:
-								t.Errorf("rate limited (429), retrying after %s", details.RetryAfter)
-								return
-							case <-ctx.Done():
-								t.Errorf("context done while waiting to retry after 429: %v", ctx.Err())
-								return
-							}
-						}
-					case okSendConfigErr:
-						t.Errorf("sendconfig error: %v", sendconfigErr.Error())
-						t.Errorf("sendconfig error failures: %v", sendconfigErr.ResourceFailures())
-						return
-					}
-				}
-
-				assert.Equal(t, mo.None[int](), configSize)
-			}, timeout, tick)
+			logger := baseLogger.WithValues("golden", goldenTestOutputPath)
+			updateStrategy := sendconfig.NewUpdateStrategyDBModeKonnect(
+				adminAPIClient.AdminAPIClient(),
+				dump.Config{
+					KonnectControlPlane: cpID,
+				},
+				semver.MustParse(gatewayTag),
+				concurrency,
+				logger,
+			)
+			ensureGoldenTestOutputIsAcceptedByKonnect(ctx, t, logger, goldenTestOutputPath, updateStrategy)
 		})
 	}
+}
+
+// ensureGoldenTestOutputIsAcceptedByKonnect syncs a golden output to the Konnect Control Plane, retrying
+// until it is accepted or konnectTimeout runs out. Attempts run one at a time and each is bounded by
+// konnectAttemptTimeout, so a Konnect request that gets no response fails its attempt instead of the
+// whole budget, and every failed attempt is logged.
+func ensureGoldenTestOutputIsAcceptedByKonnect(
+	ctx context.Context,
+	t *testing.T,
+	logger logr.Logger,
+	goldenTestOutputPath string,
+	updateStrategy *sendconfig.UpdateStrategyDBMode,
+) {
+	goldenTestOutput, err := os.ReadFile(goldenTestOutputPath)
+	require.NoError(t, err)
+	require.NoError(t, yaml.Unmarshal(goldenTestOutput, &file.Content{}))
+
+	deadline := time.Now().Add(konnectTimeout)
+	for attempt := 1; ; attempt++ {
+		start := time.Now()
+		err := updateKonnectWithGoldenTestOutput(ctx, logger, updateStrategy, goldenTestOutput, deadline)
+		if err == nil {
+			logger.Info("Golden output accepted by Konnect", "attempt", attempt, "duration", time.Since(start))
+			return
+		}
+		logger.Error(err, "Golden output not accepted by Konnect", "attempt", attempt, "duration", time.Since(start))
+
+		wait := tick
+		if apiErr, ok := errors.AsType[*kong.APIError](err); ok && apiErr.Code() == http.StatusTooManyRequests {
+			if details, ok := apiErr.Details().(kong.ErrTooManyRequestsDetails); ok {
+				wait = details.RetryAfter
+			}
+		}
+		if remaining := max(time.Until(deadline), 0); wait >= remaining {
+			t.Fatalf("golden output not accepted by Konnect within %s after %d attempts (next attempt in %s, %s left), last error: %v",
+				konnectTimeout, attempt, wait, remaining.Round(time.Millisecond), err)
+		}
+
+		timer := time.NewTimer(wait)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			t.Fatalf("test context done after %d attempts: %v, last error: %v", attempt, ctx.Err(), err)
+		}
+	}
+}
+
+// updateKonnectWithGoldenTestOutput runs a single sync attempt, bounded by konnectAttemptTimeout and by the
+// overall deadline.
+func updateKonnectWithGoldenTestOutput(
+	ctx context.Context,
+	logger logr.Logger,
+	updateStrategy *sendconfig.UpdateStrategyDBMode,
+	goldenTestOutput []byte,
+	deadline time.Time,
+) error {
+	attemptDeadline := time.Now().Add(konnectAttemptTimeout)
+	if deadline.Before(attemptDeadline) {
+		attemptDeadline = deadline
+	}
+	attemptCtx, cancel := context.WithDeadline(ctx, attemptDeadline)
+	defer cancel()
+	// The Konnect Admin API client logs every response (and Konnect trace IDs, when returned) with the context's logger.
+	attemptCtx = ctrllog.IntoContext(attemptCtx, logger)
+
+	// NOTE: Content must be re-parsed on each attempt because file.Get()
+	// in go-database-reconciler mutates it (sets Service references on
+	// service-scoped plugins). Reusing a mutated Content causes retries
+	// to fail with "nesting service under service-scoped plugin".
+	content := &file.Content{}
+	if err := yaml.Unmarshal(goldenTestOutput, content); err != nil {
+		return err
+	}
+	configSize, err := updateStrategy.Update(attemptCtx, sendconfig.ContentWithHash{Content: content})
+	if err != nil {
+		if sendconfigErr, ok := errors.AsType[sendconfig.UpdateError](err); ok {
+			return fmt.Errorf("%w (resource failures: %v)", err, sendconfigErr.ResourceFailures())
+		}
+		return err
+	}
+	if configSize.IsPresent() {
+		return fmt.Errorf("unexpected config size %d returned by DB-mode update", configSize.MustGet())
+	}
+	return nil
+}
+
+// newKonnectGoldenTestLogger returns a logger that writes at trace level, which includes every Konnect
+// Admin API response and every entity change go-database-reconciler makes.
+func newKonnectGoldenTestLogger(t *testing.T) logr.Logger {
+	t.Helper()
+	cfg := zap.NewDevelopmentConfig()
+	// zapr maps logr V-levels to negative zap levels.
+	cfg.Level = zap.NewAtomicLevelAt(zapcore.Level(-logging.TraceLevel))
+	cfg.DisableStacktrace = true
+	zapLogger, err := cfg.Build()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = zapLogger.Sync() })
+	return zapr.NewLoggerWithOptions(zapLogger, zapr.LogInfoLevel("v"))
 }
 
 func ensureGoldenTestOutputIsAccepted(ctx context.Context, t *testing.T, goldenTestOutputPath string, kongClient *kong.Client) {
