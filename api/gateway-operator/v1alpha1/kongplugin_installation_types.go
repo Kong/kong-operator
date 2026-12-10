@@ -103,8 +103,15 @@ type KongPluginInstallationSpec struct {
 	// image volume support in the cluster, on by default from Kubernetes 1.35,
 	// and in the container runtime.
 	//
+	// KongPluginInstallation objects require the operator to run the
+	// KongPluginInstallation controller (--enable-controller-kongplugininstallation,
+	// disabled by default): it is the only writer of the Accepted condition, which
+	// DataPlanes wait for before installing a plugin.
+	//
 	// Changing the delivery on an existing KongPluginInstallation is supported
-	// in both directions and rolls the DataPlane pods.
+	// in both directions and rolls the DataPlane pods. When the operator runs
+	// with --enforce-config=false, delivery changes and image updates are
+	// picked up only on the next change to the DataPlane's spec.
 	//
 	// +optional
 	// +kubebuilder:default=ConfigMap
@@ -147,7 +154,10 @@ const (
 	// and the kubelet pulls the image when the DataPlane's pods start.
 	//
 	// It is a positive-polarity summary condition, and so should always be
-	// present on the resource with ObservedGeneration set.
+	// present on the resource with ObservedGeneration set. Only the
+	// KongPluginInstallation controller writes this condition: on deployments
+	// where that controller is not enabled, the condition is absent and
+	// DataPlanes referencing the KongPluginInstallation stay not ready.
 	//
 	// It should be set to Unknown if the controller performs updates to the
 	// status before it has all the information it needs to be able to determine
