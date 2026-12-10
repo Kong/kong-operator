@@ -60,6 +60,26 @@ spec:
     - name: control-plane
       use:
         template: ../../common/_step_templates/apply-assert-konnectGatewayControlPlane.yaml
+    - name: client-ca
+      bindings:
+        - name: ca_secret_name
+          value: client-ca
+        - name: ca_secret_namespace
+          value: ($namespace)
+        - name: ca_common_name
+          value: upstream-client-ca
+      use:
+        template: ../../common/_step_templates/apply-assert-caKeypairSecret.yaml
+    - name: server-ca
+      bindings:
+        - name: ca_secret_name
+          value: server-ca
+        - name: ca_secret_namespace
+          value: ($backend_namespace)
+        - name: ca_common_name
+          value: upstream-server-ca
+      use:
+        template: ../../common/_step_templates/apply-assert-caKeypairSecret.yaml
     - name: certificates
       try:
         - apply:
