@@ -124,6 +124,10 @@
   the same Kong port rules, and a listener that collides with a Gateway listener
   is refused with `Accepted=False` instead of serving the wrong traffic.
   [#6910](https://github.com/Kong/kong-operator/pull/6910)
+- Added the `--max-concurrent-reconciles-hybrid-route-controller` flag. It
+  sets the number of workers for each Hybrid Gateway route controller. The
+  default is 1.
+  [#6890](https://github.com/Kong/kong-operator/pull/6890)
 - Added the `condition` field to `KongPlugin` and `KongClusterPlugin`. It sets the
   plugin's `condition`, an expression Kong Gateway evaluates for each request
   right before the plugin's `access` phase, skipping the plugin when it is false.
