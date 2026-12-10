@@ -166,18 +166,24 @@ func ListenerSetListenerStatuses(ls *gwtypes.ListenerSet) []gwtypes.ListenerStat
 	return statuses
 }
 
+// ParentRefGroup returns the group of a route parentRef, defaulting a missing
+// or empty group to gateway.networking.k8s.io. Every reader of a parentRef
+// group goes through here so that a route is never accepted by one component
+// and ignored by another.
+func ParentRefGroup(ref gwtypes.ParentReference) gwtypes.Group {
+	if ref.Group == nil || *ref.Group == "" {
+		return gwtypes.V1Group
+	}
+	return *ref.Group
+}
+
 // ParentRefKind returns the kind of the route parentRef, with the group
 // defaulted to gateway.networking.k8s.io when it is missing or empty and the
-// kind to Gateway when it is missing or empty. An empty group keeps the
-// pre-ListenerSet behaviour here; the normalizer that applies the same rule to
-// every reader is tracked separately.
-// It returns false unless the parentRef points to a Gateway or a ListenerSet in
-// the gateway.networking.k8s.io group.
+// kind to Gateway when it is missing or empty. It returns false unless the
+// parentRef points to a Gateway or a ListenerSet in the gateway.networking.k8s.io
+// group.
 func ParentRefKind(ref gwtypes.ParentReference) (gwtypes.Kind, bool) {
-	group := gwtypes.V1Group
-	if ref.Group != nil && *ref.Group != "" {
-		group = *ref.Group
-	}
+	group := ParentRefGroup(ref)
 	kind := gwtypes.KindGateway
 	if ref.Kind != nil && *ref.Kind != "" {
 		kind = *ref.Kind

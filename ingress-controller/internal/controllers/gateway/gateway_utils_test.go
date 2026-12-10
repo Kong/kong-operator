@@ -455,6 +455,37 @@ func TestGetAttachedRoutesForListener(t *testing.T) {
 			want:          0,
 		},
 		{
+			name: "route with an explicit empty parentRef group is attached",
+			routes: []gwtypes.HTTPRoute{
+				{
+					GenerateName: "http-empty-group-",
+					Namespace:    "default",
+					Spec: gwtypes.HTTPRouteSpec{
+						CommonRouteSpec: gwtypes.CommonRouteSpec{
+							ParentRefs: []gwtypes.ParentReference{{
+								Group: new(gwtypes.Group("")),
+								Kind:  new(gwtypes.Kind("Gateway")),
+								Name:  gwtypes.ObjectName(gatewayName),
+							}},
+						},
+					},
+					Status: gwtypes.HTTPRouteStatus{
+						RouteStatus: gwtypes.RouteStatus{
+							Parents: []gwtypes.RouteParentStatus{{
+								ParentRef: gwtypes.ParentReference{
+									Group: new(gwtypes.Group("")),
+									Kind:  new(gwtypes.Kind("Gateway")),
+									Name:  gwtypes.ObjectName(gatewayName),
+								},
+							}},
+						},
+					},
+				},
+			},
+			listenerIndex: 0,
+			want:          1,
+		},
+		{
 			name: "route not accepted by gateway",
 			routes: []gwtypes.HTTPRoute{
 				generateHTTPRoute(
@@ -572,7 +603,7 @@ func TestRouteAcceptedByGateways(t *testing.T) {
 								},
 							},
 							{
-								// An empty group is treated as the Gateway API group.
+								// An empty group defaults to the Gateway API group.
 								ParentRef: gwtypes.ParentReference{
 									Name:  "gateway-empty-group",
 									Group: new(gwtypes.Group("")),

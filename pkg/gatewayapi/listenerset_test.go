@@ -519,7 +519,7 @@ func TestParentRefKind(t *testing.T) {
 			expectedOK:   false,
 		},
 		{
-			name:         "empty group is treated as the gateway API group",
+			name:         "empty group defaults to the Gateway API group",
 			ref:          gwtypes.ParentReference{Name: "shared", Group: new(gwtypes.Group("")), Kind: new(gwtypes.KindGateway)},
 			expectedKind: gwtypes.KindGateway,
 			expectedOK:   true,
@@ -531,6 +531,36 @@ func TestParentRefKind(t *testing.T) {
 			kind, ok := ParentRefKind(tc.ref)
 			require.Equal(t, tc.expectedOK, ok)
 			require.Equal(t, tc.expectedKind, kind)
+		})
+	}
+}
+
+func TestParentRefGroup(t *testing.T) {
+	testCases := []struct {
+		name     string
+		ref      gwtypes.ParentReference
+		expected gwtypes.Group
+	}{
+		{
+			name:     "missing group defaults to the Gateway API group",
+			ref:      gwtypes.ParentReference{Name: "shared"},
+			expected: gwtypes.V1Group,
+		},
+		{
+			name:     "empty group defaults to the Gateway API group",
+			ref:      gwtypes.ParentReference{Name: "shared", Group: new(gwtypes.Group(""))},
+			expected: gwtypes.V1Group,
+		},
+		{
+			name:     "explicit group is kept",
+			ref:      gwtypes.ParentReference{Name: "shared", Group: new(gwtypes.Group("example.com"))},
+			expected: "example.com",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.expected, ParentRefGroup(tc.ref))
 		})
 	}
 }

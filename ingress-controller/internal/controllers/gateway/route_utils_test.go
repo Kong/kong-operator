@@ -3826,6 +3826,36 @@ func TestListenerSetNotAttachableCondition(t *testing.T) {
 	}
 }
 
+func TestParentRefWithDefaultGroupKind(t *testing.T) {
+	testCases := []struct {
+		name     string
+		ref      gwtypes.ParentReference
+		expected gwtypes.ParentReference
+	}{
+		{
+			name:     "missing group and kind default to the Gateway",
+			ref:      gwtypes.ParentReference{Name: "gw"},
+			expected: gwtypes.ParentReference{Name: "gw", Group: new(gwtypes.V1Group), Kind: new(gwtypes.KindGateway)},
+		},
+		{
+			name:     "empty group and kind default to the Gateway",
+			ref:      gwtypes.ParentReference{Name: "gw", Group: new(gwtypes.Group("")), Kind: new(gwtypes.Kind(""))},
+			expected: gwtypes.ParentReference{Name: "gw", Group: new(gwtypes.V1Group), Kind: new(gwtypes.KindGateway)},
+		},
+		{
+			name:     "explicit group and kind are kept",
+			ref:      gwtypes.ParentReference{Name: "ls", Group: new(gwtypes.V1Group), Kind: new(gwtypes.KindListenerSet)},
+			expected: gwtypes.ParentReference{Name: "ls", Group: new(gwtypes.V1Group), Kind: new(gwtypes.KindListenerSet)},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.expected, parentRefWithDefaultGroupKind(tc.ref))
+		})
+	}
+}
+
 func TestIsSupportedParentRefKind(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -3839,7 +3869,7 @@ func TestIsSupportedParentRefKind(t *testing.T) {
 			wantSupported: true,
 		},
 		{
-			name:          "empty group is treated as the Gateway API group",
+			name:          "empty group defaults to the Gateway API group",
 			ref:           gwtypes.ParentReference{Name: "gw", Group: new(gwtypes.Group("")), Kind: new(gwtypes.KindGateway)},
 			wantSupported: true,
 		},

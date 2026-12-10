@@ -14,6 +14,7 @@ import (
 	konnectv1alpha2 "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
 	hybridgatewayerrors "github.com/kong/kong-operator/v2/controller/hybridgateway/errors"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 	gatewayutils "github.com/kong/kong-operator/v2/pkg/utils/gateway"
 )
 
@@ -99,7 +100,7 @@ func GetListenersByParentRef[T gwtypes.SupportedRoute, TPtr gwtypes.SupportedRou
 	ctx context.Context, cl client.Client, route TPtr, pRef gwtypes.ParentReference,
 ) ([]gwtypes.Listener, error) {
 	var namespace string
-	if pRef.Group == nil || *pRef.Group != gwtypes.GroupName {
+	if gatewayapipkg.ParentRefGroup(pRef) != gwtypes.GroupName {
 		return nil, nil
 	}
 	if pRef.Kind == nil || *pRef.Kind != "Gateway" {

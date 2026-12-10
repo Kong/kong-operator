@@ -16,6 +16,7 @@ import (
 
 	ctrlref "github.com/kong/kong-operator/v2/ingress-controller/internal/controllers/reference"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 )
 
 // getBackendTLSPoliciesByHTTPRoute returns the list of BackendTLSPolicies that targets a service
@@ -67,6 +68,7 @@ func (r *BackendTLSPolicyReconciler) getBackendTLSPolicyAncestors(ctx context.Co
 
 		for _, httpRoute := range httpRoutes.Items {
 			for _, parentRef := range httpRoute.Spec.ParentRefs {
+				parentRef = parentRefWithDefaultGroupKind(parentRef)
 				if *parentRef.Group != gwtypes.V1Group || *parentRef.Kind != "Gateway" {
 					continue
 				}
@@ -81,7 +83,7 @@ func (r *BackendTLSPolicyReconciler) getBackendTLSPolicyAncestors(ctx context.Co
 				// and granted by ReferenceGrants.
 				for _, parentStatus := range httpRoute.Status.Parents {
 					if parentStatus.ControllerName == GetControllerName() &&
-						*parentStatus.ParentRef.Group == *parentRef.Group &&
+						gatewayapipkg.ParentRefGroup(parentStatus.ParentRef) == *parentRef.Group &&
 						*parentStatus.ParentRef.Kind == *parentRef.Kind &&
 						parentStatus.ParentRef.Name == parentRef.Name &&
 						*parentStatus.ParentRef.Namespace == gwtypes.Namespace(namespace) &&

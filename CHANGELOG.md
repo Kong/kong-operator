@@ -242,6 +242,14 @@
 
 ### Fixes
 
+- A route `parentRef` with an explicitly empty `group` keeps being served and
+  is now read the same way by every component: it inherits Gateway tags, gets
+  owner references, counts in `attachedRoutes`, and appears in BackendTLSPolicy
+  ancestors and in hybrid mode. This changes in v3.0, when an empty `group`
+  will be the core group as the Gateway API defines it and will no longer attach
+  the route to a `Gateway`; omitting `group` stays valid.
+  [#7002](https://github.com/Kong/kong-operator/pull/7002)
+  [#7000](https://github.com/Kong/kong-operator/issues/7000)
 - KIC picks the TLS mode of a `TLSRoute` per listener hostname: a route
   attached to both a Terminate and a Passthrough listener now emits separate
   `tls` and `tls_passthrough` routes instead of sending every hostname through

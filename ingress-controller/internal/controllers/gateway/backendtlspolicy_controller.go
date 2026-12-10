@@ -142,7 +142,7 @@ func indexHTTPRouteOnParentRef(obj client.Object) []string {
 
 	gateways := []string{}
 	for _, parentRef := range httpRoute.Spec.ParentRefs {
-		// no need to check group and kind nilness, as they have a default value in case not specified
+		parentRef = parentRefWithDefaultGroupKind(parentRef)
 		if *parentRef.Group == gwtypes.V1Group && *parentRef.Kind == "Gateway" {
 			namespace := httpRoute.Namespace
 			if parentRef.Namespace != nil {
