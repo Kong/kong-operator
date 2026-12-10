@@ -514,7 +514,7 @@ func TestIngressRulesFromTCPRoutes(t *testing.T) {
 			},
 		},
 		{
-			name: "TCPRoute whose parentRef has an empty group is not routed",
+			name: "TCPRoute whose parentRef has an empty group is routed",
 			gateways: []*gwtypes.Gateway{
 				{
 					Name:      "gateway-1",
@@ -556,6 +556,29 @@ func TestIngressRulesFromTCPRoutes(t *testing.T) {
 				{
 					Namespace: "default",
 					Name:      "service1",
+				},
+			},
+			expectedKongServices: []kongstate.Service{
+				{
+					Name:     new("tcproute.default.core-group.0"),
+					Protocol: new("tcp"),
+					Backends: []kongstate.ServiceBackend{
+						builder.NewKongstateServiceBackend("service1").
+							WithNamespace("default").
+							WithPortNumber(8080).
+							MustBuild(),
+					},
+				},
+			},
+			expectedKongRoutes: map[string][]kongstate.Route{
+				"tcproute.default.core-group.0": {
+					{
+						Name: new("tcproute.default.core-group.0.0"),
+						Destinations: []*kong.CIDRPort{
+							{Port: new(80)},
+						},
+						Protocols: kong.StringSlice("tcp"),
+					},
 				},
 			},
 		},

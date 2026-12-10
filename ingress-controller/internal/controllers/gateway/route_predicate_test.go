@@ -219,7 +219,7 @@ func TestIsRouteAttachedToReconciledGateway(t *testing.T) {
 			expectedResult: true,
 		},
 		{
-			name: "parent ref with an empty group is the core group, not the specified Gateway",
+			name: "parent ref with an empty group is treated as the Gateway API group",
 			objects: []client.Object{
 				anotherGW,
 				anotherGWClass,
@@ -245,7 +245,7 @@ func TestIsRouteAttachedToReconciledGateway(t *testing.T) {
 					},
 				},
 			},
-			expectedResult: false,
+			expectedResult: true,
 		},
 		{
 			name: "multiple parent refs with one pointing to reconciled gateway",

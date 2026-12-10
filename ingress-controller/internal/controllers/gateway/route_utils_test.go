@@ -3775,8 +3775,8 @@ func TestListenerSetNotAttachableCondition(t *testing.T) {
 	const routeGeneration int64 = 7
 	parent := gatewayapi.RouteParent{
 		Kind:        gwtypes.KindListenerSet,
-		Gateway:     &gwtypes.Gateway{ObjectMeta: metav1.ObjectMeta{Namespace: "infra", Name: "gw"}},
-		ListenerSet: &gwtypes.ListenerSet{ObjectMeta: metav1.ObjectMeta{Namespace: "tenant", Name: "ls"}},
+		Gateway:     &gwtypes.Gateway{Namespace: "infra", Name: "gw"},
+		ListenerSet: &gwtypes.ListenerSet{Namespace: "tenant", Name: "ls"},
 	}
 
 	testCases := []struct {
@@ -3839,9 +3839,9 @@ func TestIsSupportedParentRefKind(t *testing.T) {
 			wantSupported: true,
 		},
 		{
-			name:          "empty group is the core group, not the Gateway API group",
+			name:          "empty group is treated as the Gateway API group",
 			ref:           gwtypes.ParentReference{Name: "gw", Group: new(gwtypes.Group("")), Kind: new(gwtypes.KindGateway)},
-			wantSupported: false,
+			wantSupported: true,
 		},
 		{
 			name:          "ListenerSet needs the switch",

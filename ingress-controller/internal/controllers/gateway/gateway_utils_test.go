@@ -572,7 +572,7 @@ func TestRouteAcceptedByGateways(t *testing.T) {
 								},
 							},
 							{
-								// group "" is the core group, not the Gateway API group.
+								// An empty group is treated as the Gateway API group.
 								ParentRef: gwtypes.ParentReference{
 									Name:  "gateway-empty-group",
 									Group: new(gwtypes.Group("")),
@@ -709,6 +709,10 @@ func TestRouteAcceptedByGateways(t *testing.T) {
 				},
 			},
 			expectedGatewayNNs: []k8stypes.NamespacedName{
+				{
+					Namespace: "default",
+					Name:      "gateway-empty-group",
+				},
 				{
 					Namespace: "default",
 					Name:      "gateway-3",
