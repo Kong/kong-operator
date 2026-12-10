@@ -53,13 +53,28 @@
   },
   "customManagers": [
     {
-      "description": "Match dependencies in config/samples/.*.yaml that are properly annotated with `# renovate: datasource={} versioning={}.`",
+      "description": "Match container images in config/samples, chainsaw tests and the chart's helm test templates that are annotated with `# renovate: datasource={} versioning={}` on the line above an `image: <name>:<tag>` (or chainsaw binding `value: <name>:<tag>`) line.",
       "customType": "regex",
       "fileMatch": [
-        "^config/samples/.*\\.yaml$"
+        "^config/samples/.*\\.yaml$",
+        "^test/e2e/chainsaw/.+\\.ya?ml$",
+        "^charts/kong-operator/templates/tests/.+\\.ya?ml$"
       ],
       "matchStrings": [
-        "#\\s+renovate:\\s+datasource=(?<datasource>.*)\\s+versioning=(?<versioning>.*?)\\n.+image:\\s+(?<depName>.+?):(?<currentValue>.+)"
+        "#\\s+renovate:\\s+datasource=(?<datasource>\\S+)\\s+versioning=(?<versioning>\\S+)[^\\n]*\\n.+(?:image|value):\\s+['\"]?(?<depName>[^'\"\\s]+?):(?<currentValue>[^'\"\\s]+)"
+      ]
+    },
+    {
+      "description": "Match full container image references (`\"<name>:<tag>\"`) in Go test helpers that are annotated with a trailing `// renovate: datasource={} [versioning={}]` comment.",
+      "customType": "regex",
+      "fileMatch": [
+        "^pkg/utils/test/consts\\.go$",
+        "^ingress-controller/test/consts\\.go$",
+        "^ingress-controller/test/helpers/ktf\\.go$",
+        "^ingress-controller/test/kongintegration/containers/.+\\.go$"
+      ],
+      "matchStrings": [
+        "\"(?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[\\w.-]+)\",?\\s+//\\s+renovate:\\s+datasource=(?<datasource>\\S+)(\\s+versioning=(?<versioning>\\S+))?"
       ]
     },
     {
@@ -248,6 +263,27 @@
       ],
       "groupName": "kubernetes-testing-framework",
       "groupSlug": "kubernetes-testing-framework"
+    },
+    {
+      "description": "Group the third-party and Kong test/example workload images (samples, chainsaw, helm test, Go test helpers) into one PR",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["docker"],
+      "matchDepNames": [
+        "kong/httpbin",
+        "kong/go-echo",
+        "registry.k8s.io/e2e-test-images/agnhost",
+        "hasura/graphql-engine",
+        "nginx",
+        "postgres"
+      ],
+      "groupName": "test images",
+      "groupSlug": "test-images"
+    },
+    {
+      "description": "Keep test PostgreSQL on 16.x: the oldest Kong Gateway releases under test support PostgreSQL only up to 16",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["postgres"],
+      "allowedVersions": "/^16\\./"
     },
     {
       "description": "Strip kustomize/ version prefix",

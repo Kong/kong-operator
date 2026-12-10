@@ -3,6 +3,7 @@ package helpers
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/kong/kubernetes-testing-framework/pkg/clusters/addons/kong"
 
@@ -49,10 +50,7 @@ func GenerateKongBuilder(_ context.Context) (*kong.Builder, []string, error) {
 	}
 
 	if testenv.DBMode() == testenv.DBModePostgres {
-		kongbuilder = kongbuilder.WithPostgreSQL()
-		// Replace postgresql image to the image in the library/postgres since bitnami/postgresql repository is gone.
-		kongbuilder = kongbuilder.WithAdditionalValue("postgresql.image.repository", "postgres")
-		kongbuilder = kongbuilder.WithAdditionalValue("postgresql.image.tag", "13.22")
+		kongbuilder = withPostgreSQL(kongbuilder)
 	}
 
 	flavor := testenv.KongRouterFlavor()
@@ -100,10 +98,7 @@ func GenerateKongBuilderWithController() (*kong.Builder, error) {
 	}
 
 	if testenv.DBMode() == testenv.DBModePostgres {
-		kongbuilder = kongbuilder.WithPostgreSQL()
-		// Replace postgresql image to the image in the library/postgres since bitnami/postgresql repository is gone.
-		kongbuilder = kongbuilder.WithAdditionalValue("postgresql.image.repository", "postgres")
-		kongbuilder = kongbuilder.WithAdditionalValue("postgresql.image.tag", "13.22")
+		kongbuilder = withPostgreSQL(kongbuilder)
 	}
 
 	flavor := testenv.KongRouterFlavor()
@@ -115,4 +110,17 @@ func GenerateKongBuilderWithController() (*kong.Builder, error) {
 	kongbuilder.WithProxyAdminServiceTypeLoadBalancer()
 
 	return kongbuilder, nil
+}
+
+// postgresImage is the PostgreSQL image deployed by the Kong chart in DB-backed test runs.
+// Keep it on a major version that every tested Kong Gateway release supports.
+const postgresImage = "postgres:16.16" // renovate: datasource=docker versioning=docker
+
+// withPostgreSQL enables PostgreSQL in the Kong chart and replaces its image with
+// postgresImage, because the chart's default bitnami/postgresql repository is gone.
+func withPostgreSQL(b *kong.Builder) *kong.Builder {
+	repository, tag, _ := strings.Cut(postgresImage, ":")
+	return b.WithPostgreSQL().
+		WithAdditionalValue("postgresql.image.repository", repository).
+		WithAdditionalValue("postgresql.image.tag", tag)
 }

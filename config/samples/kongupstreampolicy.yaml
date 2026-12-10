@@ -62,7 +62,8 @@ spec:
     spec:
       containers:
         - name: httpbin
-          image: kong/httpbin:0.1.0
+          # renovate: datasource=docker versioning=docker
+          image: kong/httpbin:0.2.3
           ports:
             - containerPort: 80
 ---
@@ -84,7 +85,8 @@ spec:
     spec:
       containers:
         - name: httpbin
-          image: kong/httpbin:0.1.0
+          # renovate: datasource=docker versioning=docker
+          image: kong/httpbin:0.2.3
           ports:
             - containerPort: 80
 ---

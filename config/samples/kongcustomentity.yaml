@@ -21,7 +21,8 @@ spec:
         app: hasura
     spec:
       containers:
-      - image: hasura/graphql-engine:v2.38.0
+      # renovate: datasource=docker versioning=regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
+      - image: hasura/graphql-engine:v2.51.9
         imagePullPolicy: IfNotPresent
         name: hasura
         env:
@@ -38,7 +39,8 @@ spec:
           containerPort: 8080
           protocol: TCP
         resources: {}
-      - image: postgres:15
+      # renovate: datasource=docker versioning=docker
+      - image: postgres:16.16
         name: postgres
         env:
         - name: POSTGRES_USER

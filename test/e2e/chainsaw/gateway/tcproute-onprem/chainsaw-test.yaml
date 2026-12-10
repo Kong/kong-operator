@@ -19,7 +19,8 @@ spec:
     - name: gateway_image
       value: (env('GATEWAY_IMAGE'))
     - name: tcpecho_image
-      value: 'kong/go-echo:latest'
+      # renovate: datasource=docker versioning=docker
+      value: 'kong/go-echo:0.6.1'
     - name: tcp_route_name
       value: tcproute-onprem
     - name: echo_deployment_namespace

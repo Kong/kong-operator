@@ -43,7 +43,8 @@ spec:
     - name: echo_third_name
       value: udp-echo-third
     - name: echo_image
-      value: kong/go-echo:0.5.0
+      # renovate: datasource=docker versioning=docker
+      value: kong/go-echo:0.6.1
     - name: echo_pod_port
       value: "1026"
     - name: listener_udp_port
