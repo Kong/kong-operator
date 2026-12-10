@@ -77,6 +77,11 @@ func (*AIGatewaySNI) PersistsKonnectID() bool {
 	return true
 }
 
+// PersistsKonnectID reports whether AIGatewaySetting persists a Konnect ID in status.
+func (*AIGatewaySetting) PersistsKonnectID() bool {
+	return false
+}
+
 // PersistsKonnectID reports whether AIGatewayVault persists a Konnect ID in status.
 func (*AIGatewayVault) PersistsKonnectID() bool {
 	return true

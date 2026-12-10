@@ -39,6 +39,8 @@ func addKnownTypesGenerated(scheme *runtime.Scheme) error {
 		&AIGatewayPolicyList{},
 		&AIGatewaySNI{},
 		&AIGatewaySNIList{},
+		&AIGatewaySetting{},
+		&AIGatewaySettingList{},
 		&AIGatewayVault{},
 		&AIGatewayVaultList{},
 	)

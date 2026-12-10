@@ -1,0 +1,60 @@
+kind: KonnectAPIAuthConfiguration
+apiVersion: konnect.konghq.com/v1alpha1
+metadata:
+  name: konnect-api-auth-1
+  namespace: default
+spec:
+  type: token
+  token: kpat_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+  # For a complete list of available API URLs see: https://docs.konghq.com/konnect/network/#kong-gateway-hostnames
+  serverURL: us.api.konghq.com
+---
+kind: KonnectAIGateway
+apiVersion: konnect.konghq.com/v1alpha1
+metadata:
+  name: ai-gw-cp-1
+  namespace: default
+spec:
+  apiSpec:
+    name: ai-gw-cp-1
+    displayName: My AI Gateway
+    description: AI Gateway control plane
+    # AI Gateway settings require runtime version 2.4 or later: Konnect rejects
+    # them on an AI Gateway with an older minimum runtime version.
+    minRuntimeVersion: "2.4"
+  konnect:
+    authRef:
+      name: konnect-api-auth-1
+---
+kind: AIGatewaySetting
+apiVersion: aiconfiguration.konghq.com/v1alpha1
+metadata:
+  name: ai-gw-cp-1-settings
+  namespace: default
+spec:
+  # Settings are a singleton per AI Gateway: the Konnect API only exposes
+  # GET/PUT/PATCH, so this object is created and updated as a whole. Only
+  # KonnectAIGateway parents are supported for now.
+  aiGatewayRef:
+    namespacedRef:
+      name: ai-gw-cp-1
+  apiSpec:
+    # Evaluate the organization's access policies on every request.
+    accessPolicyEngine:
+      enabled: Enabled
+    # Let callers read the spend recorded for them and the budgets that apply
+    # to them.
+    budgetStatus:
+      exposed: Enabled
+    observability:
+      accessLogs:
+        enabled: Enabled
+      # Payload capture is disabled here; when enabled, only requests matching
+      # the sampling rule are captured. The rule is a CEL expression with the
+      # same variables as the allow_when and deny_when access rules. Omit
+      # samplingRule to capture every request.
+      payloadCapture:
+        enabled: Disabled
+        samplingRule: "consumer.username == 'support-bot'"
+    labels:
+      app: ai-gateway-settings
