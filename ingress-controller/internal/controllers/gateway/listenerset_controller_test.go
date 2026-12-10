@@ -184,6 +184,32 @@ func TestListenerSetReconciler_Reconcile(t *testing.T) {
 		assert.Equal(t, []string{setKey}, objectKeys(dp.deleted))
 	})
 
+	t.Run("set whose parentRef has an explicit empty group is refused with an error", func(t *testing.T) {
+		ls := newListenerSet("shared")
+		ls.Spec.ParentRef.Group = new(gwtypes.Group(""))
+		r, dp := newReconciler(gwc, sharedGW, ls, cert)
+
+		require.True(t, r.isListenerSetOfReconciledGateway(ls), "the predicate must queue the set so the refusal is reported")
+
+		_, err := r.Reconcile(t.Context(), req)
+		require.ErrorContains(t, err, "is the core API group")
+
+		assert.Empty(t, dp.updated)
+		assert.Equal(t, []string{setKey}, objectKeys(dp.deleted))
+	})
+
+	t.Run("set whose parentRef names another group is skipped quietly", func(t *testing.T) {
+		ls := newListenerSet("shared")
+		ls.Spec.ParentRef.Group = new(gwtypes.Group("example.com"))
+		r, dp := newReconciler(gwc, sharedGW, ls, cert)
+
+		_, err := r.Reconcile(t.Context(), req)
+		require.NoError(t, err)
+
+		assert.Empty(t, dp.updated)
+		assert.Equal(t, []string{setKey}, objectKeys(dp.deleted))
+	})
+
 	t.Run("deleted set is removed with its references", func(t *testing.T) {
 		ls := newListenerSet("shared")
 		r, dp := newReconciler(gwc, sharedGW, ls, cert)

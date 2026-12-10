@@ -473,7 +473,7 @@ func TestGetAttachedRoutesForListener(t *testing.T) {
 						RouteStatus: gwtypes.RouteStatus{
 							Parents: []gwtypes.RouteParentStatus{{
 								ParentRef: gwtypes.ParentReference{
-									Group: new(gwtypes.Group("")),
+									Group: new(gwtypes.V1Group),
 									Kind:  new(gwtypes.Kind("Gateway")),
 									Name:  gwtypes.ObjectName(gatewayName),
 								},

@@ -45,12 +45,25 @@ func SortListenerSets(sets []*gatewayv1.ListenerSet) {
 // ListenerSet's parentRef points to. The group defaults to
 // gateway.networking.k8s.io, the kind to Gateway and the namespace to the
 // ListenerSet's own namespace. It returns false when the parentRef does not
-// point to a Gateway.
+// point to a Gateway: an explicit empty group is the core API group, which the
+// Gateway API neither defaults nor treats as a Gateway.
 func ListenerSetParentNN(ls *gwtypes.ListenerSet) (k8stypes.NamespacedName, bool) {
-	ref := ls.Spec.ParentRef
-	if ref.Group != nil && *ref.Group != gwtypes.V1Group {
+	nn, ok := ListenerSetParentGatewayNN(ls)
+	if !ok {
 		return k8stypes.NamespacedName{}, false
 	}
+	if ref := ls.Spec.ParentRef; ref.Group != nil && *ref.Group != gwtypes.V1Group {
+		return k8stypes.NamespacedName{}, false
+	}
+	return nn, true
+}
+
+// ListenerSetParentGatewayNN returns the namespaced name the ListenerSet's
+// parentRef names, whatever its group, so that a reference ListenerSetParentNN
+// refuses can still be reported against the Gateway it names. It returns false
+// when the kind is not Gateway.
+func ListenerSetParentGatewayNN(ls *gwtypes.ListenerSet) (k8stypes.NamespacedName, bool) {
+	ref := ls.Spec.ParentRef
 	if ref.Kind != nil && *ref.Kind != "" && *ref.Kind != gwtypes.KindGateway {
 		return k8stypes.NamespacedName{}, false
 	}
@@ -63,7 +76,8 @@ func ListenerSetParentNN(ls *gwtypes.ListenerSet) (k8stypes.NamespacedName, bool
 
 // ListenerSetTargetsGateway returns true when the parentRef of the ListenerSet points to
 // the Gateway. The group of the parentRef defaults to gateway.networking.k8s.io, its kind
-// to Gateway and its namespace to the namespace of the ListenerSet.
+// to Gateway and its namespace to the namespace of the ListenerSet. An explicit empty
+// group is the core API group, so it does not point to a Gateway.
 func ListenerSetTargetsGateway(ls *gatewayv1.ListenerSet, gw *gatewayv1.Gateway) bool {
 	ref := ls.Spec.ParentRef
 	group := gatewayv1.Group(gatewayv1.GroupName)
@@ -167,7 +181,7 @@ func ListenerSetListenerStatuses(ls *gwtypes.ListenerSet) []gwtypes.ListenerStat
 }
 
 // ParentRefGroup returns the group of a route parentRef, defaulting a missing
-// or empty group to gateway.networking.k8s.io. Every reader of a parentRef
+// or empty group to gateway.networking.k8s.io. Every reader of a route parentRef
 // group goes through here so that a route is never accepted by one component
 // and ignored by another.
 func ParentRefGroup(ref gwtypes.ParentReference) gwtypes.Group {

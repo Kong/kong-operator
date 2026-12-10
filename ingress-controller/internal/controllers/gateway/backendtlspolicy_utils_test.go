@@ -164,7 +164,7 @@ func TestGetBackendTLSPolicyAncestors(t *testing.T) {
 								{
 									ControllerName: GetControllerName(),
 									ParentRef: gwtypes.ParentReference{
-										Group:     new(gwtypes.Group("")),
+										Group:     new(gwtypes.V1Group),
 										Kind:      new(gwtypes.Kind("Gateway")),
 										Name:      "example-gateway",
 										Namespace: new(gwtypes.Namespace("default")),

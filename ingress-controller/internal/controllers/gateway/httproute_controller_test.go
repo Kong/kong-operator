@@ -243,6 +243,38 @@ func TestEnsureNoStaleParentStatus(t *testing.T) {
 			},
 			expectedAnyStatusRemoved: false,
 		},
+		{
+			// The status writer always stores the Gateway API group, while a spec parentRef may
+			// carry an explicit empty one: the two must keep matching or the live entry is dropped.
+			name: "status with the Gateway API group for a spec parentRef with an empty group",
+			httproute: &gwtypes.HTTPRoute{
+				Spec: gwtypes.HTTPRouteSpec{
+					CommonRouteSpec: gwtypes.CommonRouteSpec{
+						ParentRefs: []gwtypes.ParentReference{
+							{Group: new(gwtypes.Group("")), Kind: new(gwtypes.KindGateway), Name: "gw"},
+						},
+					},
+				},
+				Status: gwtypes.HTTPRouteStatus{
+					RouteStatus: gwtypes.RouteStatus{
+						Parents: []gwtypes.RouteParentStatus{
+							{
+								ControllerName: GetControllerName(),
+								ParentRef: gwtypes.ParentReference{
+									Group: new(gwtypes.V1Group),
+									Kind:  new(gwtypes.KindGateway),
+									Name:  "gw",
+								},
+							},
+						},
+					},
+				},
+			},
+			expectedStatusesForRefs: []gwtypes.ParentReference{
+				{Group: new(gwtypes.Group("")), Kind: new(gwtypes.KindGateway), Name: "gw"},
+			},
+			expectedAnyStatusRemoved: false,
+		},
 	}
 
 	for _, tc := range testCases {
@@ -273,7 +305,7 @@ func TestParentReferenceKey(t *testing.T) {
 			ref: gwtypes.ParentReference{
 				Name: "foo",
 			},
-			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo//",
+			expected: "Gateway/route-ns/foo//",
 		},
 		{
 			name: "name with namespace",
@@ -281,7 +313,7 @@ func TestParentReferenceKey(t *testing.T) {
 				Name:      "foo",
 				Namespace: new(gwtypes.Namespace("bar")),
 			},
-			expected: "gateway.networking.k8s.io/Gateway/bar/foo//",
+			expected: "Gateway/bar/foo//",
 		},
 		{
 			name: "name with port number",
@@ -289,7 +321,7 @@ func TestParentReferenceKey(t *testing.T) {
 				Name: "foo",
 				Port: new(gwtypes.PortNumber(1234)),
 			},
-			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo//1234",
+			expected: "Gateway/route-ns/foo//1234",
 		},
 		{
 			name: "name with section name",
@@ -297,7 +329,7 @@ func TestParentReferenceKey(t *testing.T) {
 				Name:        "foo",
 				SectionName: new(gwtypes.SectionName("section")),
 			},
-			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo/section/",
+			expected: "Gateway/route-ns/foo/section/",
 		},
 		{
 			name: "all fields",
@@ -307,16 +339,16 @@ func TestParentReferenceKey(t *testing.T) {
 				Port:        new(gwtypes.PortNumber(1234)),
 				SectionName: new(gwtypes.SectionName("section")),
 			},
-			expected: "gateway.networking.k8s.io/Gateway/bar/foo/section/1234",
+			expected: "Gateway/bar/foo/section/1234",
 		},
 		{
-			name: "group and kind",
+			name: "kind only, the group is not part of the key",
 			ref: gwtypes.ParentReference{
 				Name:  "foo",
 				Group: new(gwtypes.Group("group")),
 				Kind:  new(gwtypes.Kind("kind")),
 			},
-			expected: "group/kind/route-ns/foo//",
+			expected: "kind/route-ns/foo//",
 		},
 		{
 			name: "empty kind defaults to Gateway",
@@ -324,17 +356,16 @@ func TestParentReferenceKey(t *testing.T) {
 				Name: "foo",
 				Kind: new(gwtypes.Kind("")),
 			},
-			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo//",
+			expected: "Gateway/route-ns/foo//",
 		},
 		{
-			// An empty group defaults to the Gateway API group.
-			name: "empty group defaults to the Gateway API group",
+			name: "empty group and empty kind",
 			ref: gwtypes.ParentReference{
 				Name:  "foo",
 				Group: new(gwtypes.Group("")),
 				Kind:  new(gwtypes.Kind("")),
 			},
-			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo//",
+			expected: "Gateway/route-ns/foo//",
 		},
 		{
 			name: "ListenerSet",
@@ -343,7 +374,7 @@ func TestParentReferenceKey(t *testing.T) {
 				Group: new(gwtypes.V1Group),
 				Kind:  new(gwtypes.KindListenerSet),
 			},
-			expected: "gateway.networking.k8s.io/ListenerSet/route-ns/foo//",
+			expected: "ListenerSet/route-ns/foo//",
 		},
 	}
 
