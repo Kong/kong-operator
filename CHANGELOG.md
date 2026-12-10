@@ -233,6 +233,12 @@
 
 ### Fixes
 
+- `AIGatewayMCPServer` prompt and resource ACLs (`defaultPromptAcls`,
+  `defaultResourceAcls`, and each prompt's or resource's `access.acls`) are now
+  resolved to the referenced consumer groups' names before being sent to
+  Konnect, and return an explicit unsupported error on `OnPremAIGateway` until
+  `ai-deck-converter` supports them.
+  [#6866](https://github.com/Kong/kong-operator/pull/6866)
 - `HTTPRoute` and `Ingress` paths with the `Exact` or `PathPrefix` match type
   now match literally when they contain regex metacharacters such as `.`, `(`,
   `)`, `*`, `+` or `$`.

@@ -20,7 +20,10 @@ import (
 // variant's upstream CA certificates and client certificates) to the referenced entities'
 // names, and the config's secretRefs (the session and token-vault Redis passwords and the
 // passthrough proxy's basic-auth password) to their Secret values. The config certificate
-// references must target the server's own OnPremAIGateway.
+// references must target the server's own OnPremAIGateway. Prompt and resource ACLs
+// (access.defaultPromptAcls, access.defaultResourceAcls, prompts, and resources) are
+// not yet supported on-prem (ai-deck-converter does not support them yet; pending AI
+// Gateway 2.5) and return an error when set.
 func (obj *AIGatewayMCPServer) ToAIGWMCPServer(ctx context.Context, cl client.Client) (*aigw.MCPServer, error) {
 	if err := CheckCrossNamespaceSecretRefsGranted(ctx, cl, obj); err != nil {
 		return nil, fmt.Errorf("AIGatewayMCPServer %s/%s: %w", obj.Namespace, obj.Name, err)
@@ -42,14 +45,18 @@ func (obj *AIGatewayMCPServer) ToAIGWMCPServer(ctx context.Context, cl client.Cl
 	// The variant-specific fields the payload decode cannot carry: CR references (stripped
 	// from the payload, resolved here) and the access block's reference surface.
 	var (
-		policies        []AIGatewayPolicyRef
-		sources         []AIGatewayMCPServerRef
-		tools           any // one of the three generated tool slices, see mcpToolACLRefs
-		acls            mcpServerACLRefs
-		defaultToolAcls AIGatewayMCPACLs
-		authStrategies  []AIGatewayAuthStrategyRef
-		caCertificates  []AIGatewayCACertificateRef
-		certificates    []AIGatewayCertificateRef
+		policies            []AIGatewayPolicyRef
+		sources             []AIGatewayMCPServerRef
+		tools               any // one of the three generated tool slices, see mcpToolACLRefs
+		acls                mcpServerACLRefs
+		defaultToolAcls     AIGatewayMCPACLs
+		defaultPromptAcls   AIGatewayMCPACLs
+		defaultResourceAcls AIGatewayMCPACLs
+		prompts             []AIGatewayMCPPrompt
+		resources           []AIGatewayMCPResource
+		authStrategies      []AIGatewayAuthStrategyRef
+		caCertificates      []AIGatewayCACertificateRef
+		certificates        []AIGatewayCertificateRef
 	)
 	switch spec.Type {
 	case AIGatewayMCPServerConfigTypeConversionOnly:
@@ -63,7 +70,7 @@ func (obj *AIGatewayMCPServer) ToAIGWMCPServer(ctx context.Context, cl client.Cl
 			return nil, fmt.Errorf("AIGatewayMCPServer %s/%s: spec.apiSpec.conversion-listener is required for type conversion-listener", obj.Namespace, obj.Name)
 		}
 		policies, tools = spec.ConversionListener.Policies, spec.ConversionListener.Tools
-		acls, defaultToolAcls, authStrategies = mcpAccessRefs(spec.ConversionListener.Access)
+		acls, defaultToolAcls, defaultPromptAcls, defaultResourceAcls, authStrategies = mcpAccessRefs(spec.ConversionListener.Access)
 		caCertificates, certificates = spec.ConversionListener.Config.CaCertificates, spec.ConversionListener.Config.Certificates
 	case AIGatewayMCPServerConfigTypeListener:
 		if spec.Listener == nil {
@@ -71,22 +78,39 @@ func (obj *AIGatewayMCPServer) ToAIGWMCPServer(ctx context.Context, cl client.Cl
 		}
 		// A listener exposes the sources' tools, so it declares no tools of its own.
 		policies, sources = spec.Listener.Policies, spec.Listener.Sources
-		acls, defaultToolAcls, authStrategies = mcpAccessRefs(spec.Listener.Access)
+		acls, defaultToolAcls, defaultPromptAcls, defaultResourceAcls, authStrategies = mcpAccessRefs(spec.Listener.Access)
 	case AIGatewayMCPServerConfigTypePassthroughListener:
 		if spec.PassthroughListener == nil {
 			return nil, fmt.Errorf("AIGatewayMCPServer %s/%s: spec.apiSpec.passthrough-listener is required for type passthrough-listener", obj.Namespace, obj.Name)
 		}
 		policies, tools = spec.PassthroughListener.Policies, spec.PassthroughListener.Tools
-		acls, defaultToolAcls, authStrategies = mcpAccessRefs(spec.PassthroughListener.Access)
+		prompts, resources = spec.PassthroughListener.Prompts, spec.PassthroughListener.Resources
+		acls, defaultToolAcls, defaultPromptAcls, defaultResourceAcls, authStrategies = mcpAccessRefs(spec.PassthroughListener.Access)
 		caCertificates, certificates = spec.PassthroughListener.Config.CaCertificates, spec.PassthroughListener.Config.Certificates
 	case AIGatewayMCPServerConfigTypeUpstreamServer:
 		if spec.UpstreamServer == nil {
 			return nil, fmt.Errorf("AIGatewayMCPServer %s/%s: spec.apiSpec.upstream-server is required for type upstream-server", obj.Namespace, obj.Name)
 		}
 		policies, tools = spec.UpstreamServer.Policies, spec.UpstreamServer.Tools
+		prompts, resources = spec.UpstreamServer.Prompts, spec.UpstreamServer.Resources
 		caCertificates, certificates = spec.UpstreamServer.Config.CaCertificates, spec.UpstreamServer.Config.Certificates
 	default:
 		return nil, fmt.Errorf("AIGatewayMCPServer %s/%s: unsupported spec.apiSpec.type %q", obj.Namespace, obj.Name, spec.Type)
+	}
+
+	// Prompt and resource ACLs are not yet supported by ai-deck-converter (pending AI
+	// Gateway 2.5). Reject them explicitly instead of silently dropping ACL rules.
+	if hasMCPACLs(defaultPromptAcls) {
+		return nil, fmt.Errorf("AIGatewayMCPServer %s/%s: access.defaultPromptAcls is not yet supported on OnPremAIGateway", obj.Namespace, obj.Name)
+	}
+	if hasMCPACLs(defaultResourceAcls) {
+		return nil, fmt.Errorf("AIGatewayMCPServer %s/%s: access.defaultResourceAcls is not yet supported on OnPremAIGateway", obj.Namespace, obj.Name)
+	}
+	if len(prompts) > 0 {
+		return nil, fmt.Errorf("AIGatewayMCPServer %s/%s: prompts is not yet supported on OnPremAIGateway", obj.Namespace, obj.Name)
+	}
+	if len(resources) > 0 {
+		return nil, fmt.Errorf("AIGatewayMCPServer %s/%s: resources is not yet supported on OnPremAIGateway", obj.Namespace, obj.Name)
 	}
 
 	data, err := spec.marshalAIGWMCPServerPayload()
@@ -172,7 +196,13 @@ func (obj *AIGatewayMCPServer) ToAIGWMCPServer(ctx context.Context, cl client.Cl
 // untyped) means no access.
 func mcpAccessRefs(
 	access any,
-) (acls mcpServerACLRefs, defaultToolAcls AIGatewayMCPACLs, authStrategies []AIGatewayAuthStrategyRef) {
+) (
+	acls mcpServerACLRefs,
+	defaultToolAcls AIGatewayMCPACLs,
+	defaultPromptAcls AIGatewayMCPACLs,
+	defaultResourceAcls AIGatewayMCPACLs,
+	authStrategies []AIGatewayAuthStrategyRef,
+) {
 	switch a := access.(type) {
 	case *AIGatewayMCPServerConversionListenerAccess:
 		if a != nil {
@@ -195,14 +225,24 @@ func mcpAccessRefs(
 func mcpAccessInnerRefs(
 	consumer *AIGatewayMCPServerListenerConsumer,
 	oauth *AIGatewayMCPServerListenerOauth,
-) (acls mcpServerACLRefs, defaultToolAcls AIGatewayMCPACLs, authStrategies []AIGatewayAuthStrategyRef) {
+) (
+	acls mcpServerACLRefs,
+	defaultToolAcls AIGatewayMCPACLs,
+	defaultPromptAcls AIGatewayMCPACLs,
+	defaultResourceAcls AIGatewayMCPACLs,
+	authStrategies []AIGatewayAuthStrategyRef,
+) {
 	switch {
 	case consumer != nil:
-		return mcpServerACLs(consumer.Acls), consumer.DefaultToolAcls, consumer.AuthStrategies
+		return mcpServerACLs(consumer.Acls), consumer.DefaultToolAcls, consumer.DefaultPromptAcls, consumer.DefaultResourceAcls, consumer.AuthStrategies
 	case oauth != nil:
-		return mcpServerACLs(oauth.Acls), oauth.DefaultToolAcls, oauth.AuthStrategies
+		return mcpServerACLs(oauth.Acls), oauth.DefaultToolAcls, oauth.DefaultPromptAcls, oauth.DefaultResourceAcls, oauth.AuthStrategies
 	}
 	return
+}
+
+func hasMCPACLs(acls AIGatewayMCPACLs) bool {
+	return len(acls.Allow) > 0 || len(acls.Deny) > 0 || len(acls.AllowWhen) > 0 || len(acls.DenyWhen) > 0
 }
 
 // mcpServerACLRefs holds the refs of the access union's selected server-level ACL
