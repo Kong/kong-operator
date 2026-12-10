@@ -8000,6 +8000,8 @@ _Appears in:_
 
 - [AIGatewaySettingSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingspec)
 
+
+
 #### AIGatewaySettingSpec
 
 

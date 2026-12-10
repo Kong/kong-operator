@@ -213,6 +213,12 @@
   can't be stored, and `ConfigRevisionRaised` when the revision is set above
   one a gw-admin pod holds.
   [#7078](https://github.com/Kong/kong-operator/pull/7078)
+- Added the `AIGatewaySetting` CRD, which manages the settings of a
+  `KonnectAIGateway`: `observability`, `budgetStatus` and `accessPolicyEngine`.
+  Each AI Gateway has one set of settings; they require an AI Gateway with
+  `minRuntimeVersion` 2.4 or later, and deleting the resource resets them to
+  their defaults in Konnect.
+  [#7004](https://github.com/Kong/kong-operator/issues/7004)
 
 ### Changed
 

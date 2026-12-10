@@ -179,6 +179,180 @@ func TestGenerateOpsUpdate_SkipUnchangedEventGatewayFullyWrapped(t *testing.T) {
 	assert.Contains(t, file.Content, "resp, err := sdk.UpdateEventGatewayTLSTrustBundle(ctx, *req)")
 }
 
+// skipUnchangedSingletonTestSchema returns the schema of the AI Gateway
+// settings, a singleton without an ID: GET and PUT
+// /v1/ai-gateways/{gatewayId}/settings.
+func skipUnchangedSingletonTestSchema() *parser.Schema {
+	return &parser.Schema{
+		OperationID:        "update-ai-gateway-settings",
+		Tags:               []string{"AI Gateway Settings"},
+		SuccessResponseRef: "AIGatewaySettings",
+		Dependencies: []*parser.Dependency{
+			{ParamName: "gatewayId", EntityName: "Gateway"},
+		},
+		UpdateOperationID:        "update-ai-gateway-settings",
+		UpdateTags:               []string{"AI Gateway Settings"},
+		UpdatePathParams:         []string{"gatewayId"},
+		UpdateSuccessResponseRef: "AIGatewaySettings",
+		ListOperationID:          "get-ai-gateway-settings",
+		ListTags:                 []string{"AI Gateway Settings"},
+		ListSuccessResponseRef:   "AIGatewaySettings",
+	}
+}
+
+func skipUnchangedSingletonTestGenerator() *Generator {
+	return NewGenerator(Config{
+		APIGroupPackagePath:  "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1",
+		APIGroupPackageAlias: "aiconfigurationv1alpha1",
+		ReconcilerConfig: map[string]*config.ReconcilerConfig{
+			"AIGatewaySetting": {
+				IsRoot: new(false),
+				ParentEntityGVK: &config.EntityGVKConfig{
+					Kind: "KonnectAIGateway",
+				},
+			},
+		},
+	})
+}
+
+func skipUnchangedSingletonTestOpsConfig() *config.EntityOpsConfig {
+	return &config.EntityOpsConfig{
+		SkipUnchangedUpdates: true,
+		Ops: map[string]*config.OpConfig{
+			"create": {Path: "github.com/Kong/sdk-konnect-go/models/components.UpdateAIGatewaySettingsRequest"},
+			"update": {Path: "github.com/Kong/sdk-konnect-go/models/components.UpdateAIGatewaySettingsRequest"},
+		},
+	}
+}
+
+func TestGenerateOpsUpdate_SkipUnchangedSingleton(t *testing.T) {
+	g := skipUnchangedSingletonTestGenerator()
+
+	file, info, err := g.generateOpsUpdate("AIGatewaySetting", skipUnchangedSingletonTestSchema(), skipUnchangedSingletonTestOpsConfig())
+	require.NoError(t, err)
+	require.NotNil(t, file)
+	require.NotNil(t, info)
+
+	assert.True(t, info.SkipUnchanged)
+	assert.Equal(t, "GetGatewayID", info.ParentIDGetter)
+	assert.Equal(t, "KonnectAIGateway", info.SkipUnchangedParent)
+
+	assert.Contains(t, file.Content, "g *syncGuard,")
+	assert.NotContains(t, file.Content, "id := obj.GetKonnectStatus().GetKonnectID()", "a singleton has no Konnect ID")
+	assert.Contains(t, file.Content, `err = upsertUnlessInSync(ctx, g, "", payload,`)
+	// The optional view parameter of the GET is passed as nil.
+	assert.Contains(t, file.Content, "resp, err := sdk.GetAiGatewaySettings(ctx, parentID, nil)")
+	assert.Contains(t, file.Content, "resp, err := sdk.UpdateAiGatewaySettings(ctx, parentID, *req)")
+	assert.Contains(t, file.Content, "return resp.AIGatewaySettings, nil")
+	assert.NotContains(t, file.Content, "_, err = sdk.UpdateAiGatewaySettings(", "the unguarded call must not be emitted")
+}
+
+func TestGenerateOpsUpdate_SkipUnchangedSingletonValidation(t *testing.T) {
+	testCases := []struct {
+		name          string
+		mutateSchema  func(*parser.Schema)
+		mutateConfig  func(*config.EntityOpsConfig)
+		expectedError string
+	}{
+		{
+			name: "no GET operation",
+			mutateSchema: func(s *parser.Schema) {
+				s.ListOperationID = ""
+				s.ListSuccessResponseRef = ""
+			},
+			expectedError: "requires a GET operation on its path",
+		},
+		{
+			name: "GET and update return different schemas",
+			mutateSchema: func(s *parser.Schema) {
+				s.ListSuccessResponseRef = "AIGatewayEffectiveSettings"
+			},
+			expectedError: "requires the GET and update operations to return the same schema",
+		},
+		{
+			name: "response status fields",
+			mutateConfig: func(c *config.EntityOpsConfig) {
+				c.ResponseStatusFields = []config.ResponseStatusFieldConfig{{StatusField: "Endpoint", RespPath: "Endpoint"}}
+			},
+			expectedError: "does not support ops.responseStatusFields",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			schema := skipUnchangedSingletonTestSchema()
+			if tc.mutateSchema != nil {
+				tc.mutateSchema(schema)
+			}
+			opsConfig := skipUnchangedSingletonTestOpsConfig()
+			if tc.mutateConfig != nil {
+				tc.mutateConfig(opsConfig)
+			}
+			_, _, err := skipUnchangedSingletonTestGenerator().generateOpsUpdate("AIGatewaySetting", schema, opsConfig)
+			require.ErrorContains(t, err, tc.expectedError)
+		})
+	}
+}
+
+func TestSDKInterfaceMethodOptionalParams(t *testing.T) {
+	testCases := []struct {
+		name          string
+		iface         string
+		method        string
+		fixed         int
+		expected      int
+		expectedError string
+	}{
+		{
+			name:     "optional pointer parameter after the parent ID",
+			iface:    "AIGatewaySettingsSDK",
+			method:   "GetAiGatewaySettings",
+			fixed:    1,
+			expected: 1,
+		},
+		{
+			name:     "no optional parameter",
+			iface:    "AIGatewayConsumersSDK",
+			method:   "GetAiGatewayConsumer",
+			fixed:    2,
+			expected: 0,
+		},
+		{
+			name:          "non-pointer parameter",
+			iface:         "AIGatewaySettingsSDK",
+			method:        "UpdateAiGatewaySettings",
+			fixed:         1,
+			expectedError: "is not a pointer",
+		},
+		{
+			name:          "unknown method",
+			iface:         "AIGatewaySettingsSDK",
+			method:        "DeleteAiGatewaySettings",
+			fixed:         1,
+			expectedError: "method DeleteAiGatewaySettings not found",
+		},
+		{
+			name:          "unknown interface",
+			iface:         "NoSuchSDK",
+			method:        "GetAiGatewaySettings",
+			fixed:         1,
+			expectedError: `type "NoSuchSDK" not found`,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			n, err := sdkInterfaceMethodOptionalParams(tc.iface, tc.method, tc.fixed)
+			if tc.expectedError != "" {
+				require.ErrorContains(t, err, tc.expectedError)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.expected, n)
+		})
+	}
+}
+
 func TestGenerateOpsUpdate_WithoutSkipUnchanged(t *testing.T) {
 	g := skipUnchangedTestGenerator("KonnectAIGateway")
 	opsConfig := skipUnchangedTestOpsConfig()

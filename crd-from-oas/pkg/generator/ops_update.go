@@ -136,6 +136,12 @@ type opsUpdateFuncData struct {
 	// RespType is the SDK components type of the entity representation
 	// returned by both the get and the update operations. Set when SkipUnchanged.
 	RespType string
+	// GetByParent is true when the sync guard reads a parent-scoped singleton
+	// without an ID, with the GET on its own path keyed by the parent ID only.
+	GetByParent bool
+	// GetNilArgs passes nil for each optional pointer parameter that the get
+	// SDK method takes after the parent ID, e.g. ", nil". Set when GetByParent.
+	GetNilArgs string
 }
 
 // skipUnchangedParentEntities are the parent kinds whose children support
@@ -167,6 +173,8 @@ func resolveSkipUnchanged(
 			"entity %q: ops.skipUnchangedUpdates requires a single KonnectAIGateway or KonnectEventGateway parent, got %q",
 			entityName, scopeEntityKind,
 		)
+	case isSingletonNoID(schema):
+		return resolveSkipUnchangedSingleton(entityName, scopeEntityKind, schema, callShape, data)
 	case !callShape.Wrapped || callShape.OmitsEntityID:
 		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates requires an update request keyed by parent and entity ID", entityName)
 	case schema.GetOperationID == "" || len(schema.GetPathParams) != 2:
@@ -182,6 +190,46 @@ func resolveSkipUnchanged(
 	data.SkipUnchanged = true
 	data.GetSDKMethod = pascalFromKebab(schema.GetOperationID)
 	data.GetRespField = schema.GetSuccessResponseRef
+	data.UpdateRespField = schema.UpdateSuccessResponseRef
+	data.RespType = schema.UpdateSuccessResponseRef
+	data.SkipUnchangedParent = scopeEntityKind
+	return nil
+}
+
+// resolveSkipUnchangedSingleton validates ops.skipUnchangedUpdates for a
+// parent-scoped singleton without an ID, such as the AI Gateway settings. Its
+// update and its GET are both keyed by the parent ID only, and the GET lives on
+// the entity path itself, where the parser records it as the list operation.
+func resolveSkipUnchangedSingleton(
+	entityName string,
+	scopeEntityKind string,
+	schema *parser.Schema,
+	callShape *updateOpCallShape,
+	data *opsUpdateFuncData,
+) error {
+	switch {
+	case callShape.Wrapped || !callShape.OmitsEntityID:
+		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates on a singleton requires an update request keyed by the parent ID only", entityName)
+	case schema.ListOperationID == "":
+		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates on a singleton requires a GET operation on its path", entityName)
+	case schema.UpdateSuccessResponseRef == "" || schema.ListSuccessResponseRef != schema.UpdateSuccessResponseRef:
+		return fmt.Errorf(
+			"entity %q: ops.skipUnchangedUpdates requires the GET and update operations to return the same schema, got %q and %q",
+			entityName, schema.ListSuccessResponseRef, schema.UpdateSuccessResponseRef,
+		)
+	case len(data.ResponseStatusFields) > 0:
+		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates does not support ops.responseStatusFields", entityName)
+	}
+	getMethod := pascalFromKebab(schema.ListOperationID)
+	nilArgs, err := sdkInterfaceMethodOptionalParams(callShape.SDKInterface, getMethod, 1)
+	if err != nil {
+		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates: inspect GET SDK method: %w", entityName, err)
+	}
+	data.SkipUnchanged = true
+	data.GetByParent = true
+	data.GetNilArgs = strings.Repeat(", nil", nilArgs)
+	data.GetSDKMethod = getMethod
+	data.GetRespField = schema.ListSuccessResponseRef
 	data.UpdateRespField = schema.UpdateSuccessResponseRef
 	data.RespType = schema.UpdateSuccessResponseRef
 	data.SkipUnchangedParent = scopeEntityKind
