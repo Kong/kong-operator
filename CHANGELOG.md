@@ -166,7 +166,8 @@
   Each AI Gateway has one set of settings; they require an AI Gateway with
   `minRuntimeVersion` 2.4 or later, and deleting the resource resets them to
   their defaults in Konnect.
-  [#7004](https://github.com/Kong/kong-operator/issues/7004)
+  [#7007](https://github.com/Kong/kong-operator/pull/7007)
+  [#7011](https://github.com/Kong/kong-operator/pull/7011)
 
 ### Changed
 
