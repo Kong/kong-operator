@@ -119,6 +119,10 @@
 
 ### Added
 
+- The Gateway controller now watches `ListenerSet`s: creating, re-parenting or
+  deleting a set refreshes the DataPlane ports of the Gateways it attaches to,
+  including one that takes sets from a `Selector` and lives in another namespace.
+  [#6849](https://github.com/Kong/kong-operator/issues/6849)
 - The listeners of the `ListenerSet`s attached to a `Gateway` now get a DataPlane
   port and an ingress Service port, after the Gateway's own listeners. They use
   the same Kong port rules, and a listener that collides with a Gateway listener

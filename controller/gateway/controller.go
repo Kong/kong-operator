@@ -139,7 +139,10 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 		Watches(
 			k8sutils.NewReferenceGrant(r.ReferenceGrantVersion),
 			handler.EnqueueRequestsFromMapFunc(r.listReferenceGrantsForGateway),
-			builder.WithPredicates(ref.ReferenceGrantForSecretFrom(gatewayv1.GroupName, gatewayv1beta1.Kind("Gateway")))).
+			builder.WithPredicates(predicate.Or(
+				ref.ReferenceGrantForSecretFrom(gatewayv1.GroupName, gatewayv1beta1.Kind("Gateway")),
+				ref.ReferenceGrantForSecretFrom(gatewayv1.GroupName, gatewayv1beta1.Kind("ListenerSet")),
+			))).
 		// watch for KongReferenceGrants to keep managed Konnect API auth grants in sync.
 		Watches(
 			&configurationv1alpha1.KongReferenceGrant{},
@@ -188,7 +191,7 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 	}
 
 	// Detect whether the cluster serves the ListenerSet CRD: the Gateway lists the
-	// ListenerSets attached to it only when it does. ListenerSets are not watched.
+	// ListenerSets attached to it, and they are watched, only when it does.
 	r.listenerSetInstalled, err = k8sutils.CRDExists(r.RESTMapper(), schema.GroupVersionResource{
 		Group:    gatewayv1.GroupVersion.Group,
 		Version:  "v1",
@@ -197,7 +200,16 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 	if err != nil {
 		return fmt.Errorf("failed to check if ListenerSet CRD exists: %w", err)
 	}
-	if !r.listenerSetInstalled {
+	if r.listenerSetInstalled {
+		// The Gateway never reads a ListenerSet status: only spec changes wake it. A
+		// terminating set is skipped when the effective listeners are built, and the
+		// detach reaches the Gateway with the final delete event.
+		blder.Watches(
+			&gatewayv1.ListenerSet{},
+			r.listenerSetEventHandler(),
+			builder.WithPredicates(predicate.Or[client.Object](predicate.GenerationChangedPredicate{})),
+		)
+	} else {
 		log.Info(mgr.GetLogger(), "ListenerSet CRD not found in cluster, ListenerSets are ignored")
 	}
 
