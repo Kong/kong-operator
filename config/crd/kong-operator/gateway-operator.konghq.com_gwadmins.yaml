@@ -9911,8 +9911,8 @@ spec:
                             type: string
                         type: object
                         x-kubernetes-validations:
-                        - message: Only one of minAvailable and maxUnavailable can
-                            be set.
+                        - message: One of minAvailable and maxUnavailable must be
+                            set, and not both.
                           rule: (has(self.minAvailable) && !has(self.maxUnavailable))
                             || (!has(self.minAvailable) && has(self.maxUnavailable))
                     required:

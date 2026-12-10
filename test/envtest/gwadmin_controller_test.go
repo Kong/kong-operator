@@ -367,10 +367,12 @@ func TestGWAdminReconciler(t *testing.T) {
 				MaxUnavailable: new(intstr.FromInt32(1)),
 			})},
 		}
-		require.ErrorContains(t, cl.Create(ctx, both), "Only one of minAvailable and maxUnavailable can be set")
+		require.ErrorContains(t, cl.Create(ctx, both), "One of minAvailable and maxUnavailable must be set, and not both")
 		neither := both.DeepCopy()
-		neither.Name, neither.Spec.Resources = "gw-pdb-neither", budget(operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{})
-		require.Error(t, cl.Create(ctx, neither))
+		neither.Name, neither.Spec.Resources = "gw-pdb-neither", budget(operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{
+			UnhealthyPodEvictionPolicy: new(policyv1.IfHealthyBudget),
+		})
+		require.ErrorContains(t, cl.Create(ctx, neither), "One of minAvailable and maxUnavailable must be set, and not both")
 		// What a PodDisruptionBudget refuses is refused here.
 		for name, value := range map[string]intstr.IntOrString{
 			"negative":           intstr.FromInt32(-1),

@@ -186,7 +186,7 @@ type GWAdminPodDisruptionBudget struct {
 // With fewer than two gw-admin pods, a PodDisruptionBudget that keeps one
 // available stops the drain of the node of the only pod.
 //
-// +kubebuilder:validation:XValidation:message="Only one of minAvailable and maxUnavailable can be set.",rule="(has(self.minAvailable) && !has(self.maxUnavailable)) || (!has(self.minAvailable) && has(self.maxUnavailable))"
+// +kubebuilder:validation:XValidation:message="One of minAvailable and maxUnavailable must be set, and not both.",rule="(has(self.minAvailable) && !has(self.maxUnavailable)) || (!has(self.minAvailable) && has(self.maxUnavailable))"
 type GWAdminPodDisruptionBudgetSpec struct {
 	// MinAvailable allows an eviction if at least this many of the gw-admin
 	// pods, a number or a percentage, are still available after it.
