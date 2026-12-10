@@ -143,9 +143,8 @@ const (
 	// used by DataPlanes, i.e. whether its plugin is available to them.
 	//
 	// With Delivery set to ConfigMap, Kong Operator fetches and unpacks the image itself and stores the
-	// plugin in a ConfigMap. With Delivery set to ImageVolume, Kong Operator does not fetch the image: it
-	// checks that the API server keeps image volumes, and the kubelet pulls the image when the DataPlane's
-	// pods start.
+	// plugin in a ConfigMap. With Delivery set to ImageVolume, Kong Operator does not fetch the image
+	// and the kubelet pulls the image when the DataPlane's pods start.
 	//
 	// It is a positive-polarity summary condition, and so should always be
 	// present on the resource with ObservedGeneration set.
