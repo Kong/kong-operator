@@ -57,6 +57,10 @@ spec:
                       type: string
                     minItems: 1
                     type: array
+                    x-kubernetes-validations:
+                    - message: '0.0.0.0 or :: must be the only address'
+                      rule: '!self.exists(a, a == ''0.0.0.0'' || a == ''::'') || size(self)
+                        == 1'
                   description:
                     maxLength: 512
                     type: string

@@ -955,10 +955,12 @@ type converted[E any] struct {
 // references. It leaves the object out, with the reason, when its UID is not a
 // version 4 UUID, it references an object or reads a Secret of another
 // namespace no KongReferenceGrant allows, or it can't be converted, unless
-// only a Secret it reads is gone or lacks the key
-// read: its entity is then the one of the last configuration built for the
-// gateway. It returns false for an object left out, and an error when what it
-// references can't be read, other than an object that doesn't exist.
+// only a Secret it reads is gone or lacks the key read: its entity is then the
+// one of the last configuration built for the gateway. One being deleted whose
+// value can't be sent (see sentAsPushedWhenDeletedError) is sent as it was in
+// the last configuration sent. It returns false for an object left out, and an
+// error when what it references can't be read, other than an object that
+// doesn't exist.
 func convertObject[PT entityObject, E any](
 	ctx context.Context, c *configuration, cl client.Client, obj PT, kind string,
 	request func(context.Context, client.Client, PT) (any, error), adjust func(map[string]any) error,
@@ -1034,6 +1036,9 @@ func convertObject[PT entityObject, E any](
 		if reader.readAll(obj, refs) {
 			setSecretRefValid("")
 		}
+		if _, ok := errors.AsType[sentAsPushedWhenDeletedError](err); ok && keepSentBeingDeleted(c, obj, id, adjust, &conv) {
+			return conv, true, nil
+		}
 		c.exclude(conv.status, eventgatewayv1alpha1.OnPremEntityInvalidReason, err.Error())
 		return conv, false, nil
 	}
@@ -1056,6 +1061,11 @@ func convertObject[PT entityObject, E any](
 	return conv, true, nil
 }
 
+// sentAsPushedWhenDeletedError is the error of an object that can't be sent as it
+// reads now, which is sent as it was in the last configuration sent while it
+// is being deleted (see keepSentBeingDeleted). Only a static key returns it.
+type sentAsPushedWhenDeletedError struct{ error }
+
 // keepBeingDeleted sets conv to the entity of an object being deleted, which
 // FinalizerInUse holds for the policies of the last configuration sent, as it
 // was in that configuration, and tells whether it did. Revoking a grant the
@@ -1068,9 +1078,39 @@ func keepBeingDeleted[E any](c *configuration, obj entityObject, id uuid.UUID, a
 		return false
 	}
 	last, ok := c.previous[obj.GetUID()].(E)
+	return ok && keepAs(last, obj, id, adjust, conv)
+}
+
+// keepSentBeingDeleted does as keepBeingDeleted for an object whose value
+// can't be sent (see sentAsPushedWhenDeletedError). When no configuration of
+// the gateway was built since the operator started, e.g. after a restart, it
+// keeps the entity of the last configuration sent instead, as gw-admin returns
+// it (see recoverLastConfig): left out, the object would stop the push that
+// releases it. A static key gw-admin returns without a value keg takes isn't
+// kept.
+func keepSentBeingDeleted[E any](c *configuration, obj entityObject, id uuid.UUID, adjust func(map[string]any) error, conv *converted[E]) bool {
+	if keepBeingDeleted(c, obj, id, adjust, conv) {
+		return true
+	}
+	if obj.GetDeletionTimestamp().IsZero() {
+		return false
+	}
+	if _, built := c.previous[obj.GetUID()]; built {
+		return false
+	}
+	last, ok := c.sentEntity(obj).(E)
 	if !ok {
 		return false
 	}
+	if key, isKey := any(last).(gwadminapi.EventGatewayStaticKeyOnPrem); isKey && !isStaticKeyValue(key.Value) {
+		return false
+	}
+	return keepAs(last, obj, id, adjust, conv)
+}
+
+// keepAs sets conv to last, the entity the object was sent as, adjusted
+// again, and tells whether it did.
+func keepAs[E any](last E, obj entityObject, id uuid.UUID, adjust func(map[string]any) error, conv *converted[E]) bool {
 	if err := convertEntity(last, obj, id, &conv.entity, adjust); err != nil {
 		return false
 	}
