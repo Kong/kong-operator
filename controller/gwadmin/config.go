@@ -125,9 +125,9 @@ func generatePodDisruptionBudget(gw *operatorv1alpha1.GWAdmin) *policyv1.PodDisr
 		return nil
 	}
 	pdb := &policyv1.PodDisruptionBudget{
-		Name:      gw.Name,
-		Namespace: gw.Namespace,
-		Labels:    k8sresources.GetManagedLabelForOwner(gw),
+		GenerateName: k8sutils.TrimGenerateName(gw.Name),
+		Namespace:    gw.Namespace,
+		Labels:       k8sresources.GetManagedLabelForOwner(gw),
 		Spec: policyv1.PodDisruptionBudgetSpec{
 			Selector:                   &metav1.LabelSelector{MatchLabels: shareddataplane.SelectorLabels(gw, deploymentConfig.ManagedByLabelValue)},
 			MinAvailable:               asked.Spec.MinAvailable,
