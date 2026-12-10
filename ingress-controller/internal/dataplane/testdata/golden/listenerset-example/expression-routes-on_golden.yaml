@@ -109,13 +109,13 @@ services:
   read_timeout: 60000
   retries: 5
   routes:
-  - expression: tls.sni == "p.example.com"
-    https_redirect_status_code: 426
+  - https_redirect_status_code: 426
     id: 99883318-9acf-5415-94ae-5251bdc379a1
     name: tlsroute.team-a.tls.0.1
-    priority: 1
     protocols:
     - tls_passthrough
+    snis:
+    - p.example.com
     tags:
     - k8s-name:tls
     - k8s-namespace:team-a
