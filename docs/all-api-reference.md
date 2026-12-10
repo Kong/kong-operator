@@ -36,6 +36,7 @@ Package v1alpha1 contains API Schema definitions for the aiconfiguration.konghq.
 - [AIGatewayModelProvider](#aiconfiguration-konghq-com-v1alpha1-aigatewaymodelprovider)
 - [AIGatewayPolicy](#aiconfiguration-konghq-com-v1alpha1-aigatewaypolicy)
 - [AIGatewaySNI](#aiconfiguration-konghq-com-v1alpha1-aigatewaysni)
+- [AIGatewaySetting](#aiconfiguration-konghq-com-v1alpha1-aigatewaysetting)
 - [AIGatewayVault](#aiconfiguration-konghq-com-v1alpha1-aigatewayvault)
 
 ### AIGatewayAgent
@@ -262,6 +263,21 @@ AIGatewaySNI is the Schema for the aigatewaysnis API.
 | `metadata` _k8s.io/apimachinery/pkg/apis/meta/v1.ObjectMeta_ | Refer to Kubernetes API documentation for fields of `metadata`. |
 | `spec` _[AIGatewaySNISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysnispec)_ |  |
 | `status` _[AIGatewaySNIStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysnistatus)_ |  |
+
+### AIGatewaySetting
+
+
+AIGatewaySetting is the Schema for the aigatewaysettings API.
+
+<!-- ai_gateway_setting description placeholder -->
+
+| Field | Description |
+| --- | --- |
+| `apiVersion` _string_ | `aiconfiguration.konghq.com/v1alpha1`
+| `kind` _string_ | `AIGatewaySetting`
+| `metadata` _k8s.io/apimachinery/pkg/apis/meta/v1.ObjectMeta_ | Refer to Kubernetes API documentation for fields of `metadata`. |
+| `spec` _[AIGatewaySettingSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingspec)_ |  |
+| `status` _[AIGatewaySettingStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingstatus)_ |  |
 
 ### AIGatewayVault
 
@@ -7511,6 +7527,7 @@ _Appears in:_
 - [AIGatewayModelSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelspec)
 - [AIGatewayPolicySpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicyspec)
 - [AIGatewaySNISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysnispec)
+- [AIGatewaySettingSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingspec)
 - [AIGatewayVaultSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultspec)
 
 #### AIGatewayRefGroup
@@ -7963,6 +7980,154 @@ Allowed values:
 | --- | --- |
 | `local` |  |
 | `redis` |  |
+
+#### AIGatewaySettingAPISpec
+
+
+AIGatewaySettingAPISpec defines the API spec fields for AIGatewaySetting.
+
+
+
+| Field | Description |
+| --- | --- |
+| `accessPolicyEngine` _[AIGatewaySettingsAccessPolicyEngine](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsaccesspolicyengine)_ | The access policy engine for all traffic of the AI Gateway. When enabled, the access policies of the organization are evaluated on every request of the AI Gateway.<br /><br />**Requires a minimum runtime version of `2.4`**. |
+| `budgetStatus` _[AIGatewaySettingsBudgetStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsbudgetstatus)_ | Budget status information for the callers of the AI Gateway. When exposed, a caller can use their own credential to read the spend recorded for them and the budgets that apply to them. A caller can only read their own information.<br /><br />**Requires a minimum runtime version of `2.4`**. |
+| `labels` _[PublicLabels](#aiconfiguration-konghq-com-v1alpha1-types-publiclabels)_ | Public labels store information about an entity that can be used for filtering a list of objects.<br /><br />Public labels are intended to store **PUBLIC** metadata.<br /><br />Keys must be of length 1-63 characters, and cannot start with "kong", "konnect", "mesh", "kic", or "_". |
+| `managedBy` _[ManagedBy](#aiconfiguration-konghq-com-v1alpha1-types-managedby)_ | Stores information about what manages this entity, such as the tool or system responsible for its lifecycle (for example, `terraform`).<br /><br />Keys must be 1–63 characters long, start and end with an alphanumeric character, and may contain dashes (`-`), underscores (`_`), and dots (`.`). Values must be 1–127 characters long and must not be empty. Keys and values must not contain spaces or control characters. |
+| `observability` _[AIGatewaySettingsObservability](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsobservability)_ | Observability for all traffic of the AI Gateway. Traces, access logs and captured payloads are sent to Konnect.<br /><br />**Requires a minimum runtime version of `2.4`**. |
+
+_Appears in:_
+
+- [AIGatewaySettingSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingspec)
+
+#### AIGatewaySettingSpec
+
+
+AIGatewaySettingSpec defines the desired state of AIGatewaySetting.
+
+
+
+| Field | Description |
+| --- | --- |
+| `aiGatewayRef` _[AIGatewayRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayref)_ | AIGatewayRef is the reference to the parent KonnectAIGateway object. |
+| `apiSpec` _[AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
+
+_Appears in:_
+
+- [AIGatewaySetting](#aiconfiguration-konghq-com-v1alpha1-aigatewaysetting)
+
+#### AIGatewaySettingStatus
+
+
+AIGatewaySettingStatus defines the observed state of AIGatewaySetting.
+
+
+
+| Field | Description |
+| --- | --- |
+| `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
+
+_Appears in:_
+
+- [AIGatewaySetting](#aiconfiguration-konghq-com-v1alpha1-aigatewaysetting)
+
+#### AIGatewaySettingsAccessPolicyEngine
+
+
+AIGatewaySettingsAccessPolicyEngine The access policy engine for all traffic
+of the AI Gateway.
+When enabled, the access
+policies of the organization are evaluated on every request of the AI
+Gateway.<br /><br />**Requires a minimum runtime version of `2.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `enabled` _string_ | Whether access policies are evaluated on every request. |
+
+_Appears in:_
+
+- [AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)
+
+#### AIGatewaySettingsBudgetStatus
+
+
+AIGatewaySettingsBudgetStatus Budget status information for the callers of
+the AI Gateway.
+When exposed, a caller can
+use their own credential to read the spend recorded for them and the budgets
+that apply to
+them. A caller can only read their own information.<br /><br />**Requires a minimum runtime version of `2.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `exposed` _string_ | Whether callers can read their spend and budgets from the AI Gateway. |
+
+_Appears in:_
+
+- [AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)
+
+#### AIGatewaySettingsObservability
+
+
+AIGatewaySettingsObservability Observability for all traffic of the AI
+Gateway.
+Traces, access logs and captured payloads
+are sent to Konnect.<br /><br />**Requires a minimum runtime version of `2.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `accessLogs` _[AIGatewaySettingsObservabilityAccessLogs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsobservabilityaccesslogs)_ | Access logs for all traffic of the AI Gateway. |
+| `payloadCapture` _[AIGatewaySettingsObservabilityPayloadCapture](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsobservabilitypayloadcapture)_ | Payload capture for all traffic of the AI Gateway. It adds to the payload logging of models, agents and MCP servers: a payload is captured when the entity that serves the request logs payloads, or when payload capture is enabled and the request matches `sampling_rule`. |
+
+_Appears in:_
+
+- [AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)
+
+#### AIGatewaySettingsObservabilityAccessLogs
+
+
+AIGatewaySettingsObservabilityAccessLogs Access logs for all traffic of the
+AI Gateway.
+
+
+
+| Field | Description |
+| --- | --- |
+| `enabled` _string_ | Whether access logs are recorded. |
+
+_Appears in:_
+
+- [AIGatewaySettingsObservability](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsobservability)
+
+#### AIGatewaySettingsObservabilityPayloadCapture
+
+
+AIGatewaySettingsObservabilityPayloadCapture Payload capture for all traffic
+of the AI Gateway.
+It adds to the payload logging of models,
+agents and MCP servers: a payload is captured when the entity that serves the
+request logs
+payloads, or when payload capture is enabled and the request matches
+`sampling_rule`.
+
+
+
+| Field | Description |
+| --- | --- |
+| `enabled` _string_ | Whether request payloads are captured. |
+| `samplingRule` _string_ | A CEL boolean expression evaluated against the request context, with the same variables as the `allow_when` and `deny_when` access rules. Only requests that match the expression are captured. If omitted, every request is captured. |
+
+_Appears in:_
+
+- [AIGatewaySettingsObservability](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsobservability)
 
 #### AIGatewayTarget
 
@@ -10196,6 +10361,7 @@ _Appears in:_
 - [AIGatewayModelStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelstatus)
 - [AIGatewayPolicyStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicystatus)
 - [AIGatewaySNIStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysnistatus)
+- [AIGatewaySettingStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingstatus)
 - [AIGatewayVaultStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultstatus)
 
 
@@ -10257,6 +10423,7 @@ _Appears in:_
 - [AIGatewayModelProviderXai](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderxai)
 - [AIGatewayPolicyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicyapispec)
 - [AIGatewaySNIAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysniapispec)
+- [AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)
 - [AwsSecretsManagerVault](#aiconfiguration-konghq-com-v1alpha1-types-awssecretsmanagervault)
 - [AzureKeyVault](#aiconfiguration-konghq-com-v1alpha1-types-azurekeyvault)
 - [ConjurVault](#aiconfiguration-konghq-com-v1alpha1-types-conjurvault)
@@ -10339,6 +10506,7 @@ _Appears in:_
 - [AIGatewayModelProviderXai](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderxai)
 - [AIGatewayPolicyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicyapispec)
 - [AIGatewaySNIAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysniapispec)
+- [AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)
 - [AwsSecretsManagerVault](#aiconfiguration-konghq-com-v1alpha1-types-awssecretsmanagervault)
 - [AzureKeyVault](#aiconfiguration-konghq-com-v1alpha1-types-azurekeyvault)
 - [ConjurVault](#aiconfiguration-konghq-com-v1alpha1-types-conjurvault)

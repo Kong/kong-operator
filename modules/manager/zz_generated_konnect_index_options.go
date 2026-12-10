@@ -29,6 +29,7 @@ func generatedIndexOptionsForKonnectEntities(
 		index.OptionsForAIGatewayModelProvider(),
 		index.OptionsForAIGatewayPolicy(),
 		index.OptionsForAIGatewaySNI(),
+		index.OptionsForAIGatewaySetting(),
 		index.OptionsForAIGatewayVault(),
 		index.OptionsForEventGatewayBackendCluster(),
 		index.OptionsForEventGatewayDataPlaneCertificate(),

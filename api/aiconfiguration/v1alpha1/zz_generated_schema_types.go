@@ -15790,6 +15790,96 @@ func (s *AIGatewaySessionAffinityStorageRedis) UnmarshalJSON(data []byte) error 
 	return nil
 }
 
+// AIGatewaySettingsAccessPolicyEngine The access policy engine for all traffic
+// of the AI Gateway.
+// When enabled, the access
+// policies of the organization are evaluated on every request of the AI
+// Gateway.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewaySettingsAccessPolicyEngine struct {
+	// Whether access policies are evaluated on every request.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Enabled string `json:"enabled,omitzero"`
+}
+
+// AIGatewaySettingsBudgetStatus Budget status information for the callers of
+// the AI Gateway.
+// When exposed, a caller can
+// use their own credential to read the spend recorded for them and the budgets
+// that apply to
+// them. A caller can only read their own information.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewaySettingsBudgetStatus struct {
+	// Whether callers can read their spend and budgets from the AI Gateway.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Exposed string `json:"exposed,omitzero"`
+}
+
+// AIGatewaySettingsObservability Observability for all traffic of the AI
+// Gateway.
+// Traces, access logs and captured payloads
+// are sent to Konnect.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewaySettingsObservability struct {
+	// Access logs for all traffic of the AI Gateway.
+	//
+	// +optional
+	AccessLogs AIGatewaySettingsObservabilityAccessLogs `json:"accessLogs,omitzero"`
+	// Payload capture for all traffic of the AI Gateway.
+	// It adds to the payload logging of models,
+	// agents and MCP servers: a payload is captured when the entity that serves
+	// the request logs
+	// payloads, or when payload capture is enabled and the request matches
+	// `sampling_rule`.
+	//
+	//
+	// +optional
+	PayloadCapture AIGatewaySettingsObservabilityPayloadCapture `json:"payloadCapture,omitzero"`
+}
+
+// AIGatewaySettingsObservabilityAccessLogs Access logs for all traffic of the
+// AI Gateway.
+type AIGatewaySettingsObservabilityAccessLogs struct {
+	// Whether access logs are recorded.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Enabled string `json:"enabled,omitzero"`
+}
+
+// AIGatewaySettingsObservabilityPayloadCapture Payload capture for all traffic
+// of the AI Gateway.
+// It adds to the payload logging of models,
+// agents and MCP servers: a payload is captured when the entity that serves the
+// request logs
+// payloads, or when payload capture is enabled and the request matches
+// `sampling_rule`.
+type AIGatewaySettingsObservabilityPayloadCapture struct {
+	// Whether request payloads are captured.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Enabled string `json:"enabled,omitzero"`
+	// A CEL boolean expression evaluated against the request context, with the
+	// same variables
+	// as the `allow_when` and `deny_when` access rules.
+	// Only requests that match the expression
+	// are captured. If omitted, every request is captured.
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=1024
+	SamplingRule string `json:"samplingRule,omitzero"`
+}
+
 // AIGatewayTarget A target instance a model entry routes requests to.
 type AIGatewayTarget struct {
 	// When enabled, request-level auth parameters (such as API keys or bearer

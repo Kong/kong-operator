@@ -338,6 +338,7 @@ type WatchableEntityType interface {
 		aiconfigurationv1alpha1.AIGatewaySNI |
 		aiconfigurationv1alpha1.AIGatewayVault |
 		aiconfigurationv1alpha1.AIGatewayDatastore |
+		aiconfigurationv1alpha1.AIGatewaySetting |
 		konnectv1alpha1.KonnectEventGateway |
 		configurationv1alpha1.EventGatewayBackendCluster |
 		configurationv1alpha1.EventGatewayListener |

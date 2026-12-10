@@ -24,6 +24,7 @@ func OptionsForAIGatewayEntities() []Option {
 		OptionsForAIGatewayModelProvider(),
 		OptionsForAIGatewayPolicy(),
 		OptionsForAIGatewaySNI(),
+		OptionsForAIGatewaySetting(),
 		OptionsForAIGatewayVault(),
 	)
 }
