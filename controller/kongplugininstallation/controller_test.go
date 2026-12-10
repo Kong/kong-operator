@@ -54,6 +54,33 @@ func TestDeletePluginConfigMaps(t *testing.T) {
 	require.NoError(t, cl.Get(t.Context(), client.ObjectKeyFromObject(notOwned), &corev1.ConfigMap{}))
 }
 
+// TestReconcileAcceptsImageVolumeDelivery runs Reconcile on an ImageVolume KongPluginInstallation
+// that previously had ConfigMap delivery: a leftover owned ConfigMap and a stale status.underlyingConfigMapName
+// both have to go, and the condition has to read Ready.
+func TestReconcileAcceptsImageVolumeDelivery(t *testing.T) {
+	kpi := testKPI()
+	cl := testClient(t, kpi)
+
+	stale := getKPI(t, cl, kpi)
+	stale.Status.UnderlyingConfigMapName = "left-behind"
+	require.NoError(t, cl.Status().Update(t.Context(), &stale))
+
+	leftBehind := testConfigMap("left-behind")
+	k8sutils.SetOwnerForObject(leftBehind, kpi)
+	require.NoError(t, cl.Create(t.Context(), leftBehind))
+
+	stored := getKPI(t, cl, kpi)
+	_, err := (&Reconciler{Client: cl}).Reconcile(t.Context(), &stored)
+	require.NoError(t, err)
+
+	require.Error(t, cl.Get(t.Context(), client.ObjectKeyFromObject(leftBehind), &corev1.ConfigMap{}))
+	stored = getKPI(t, cl, kpi)
+	require.Empty(t, stored.Status.UnderlyingConfigMapName)
+	require.Len(t, stored.Status.Conditions, 1)
+	require.Equal(t, metav1.ConditionTrue, stored.Status.Conditions[0].Status)
+	require.Equal(t, string(operatorv1alpha1.KongPluginInstallationReasonReady), stored.Status.Conditions[0].Reason)
+}
+
 func testKPI() *operatorv1alpha1.KongPluginInstallation {
 	return &operatorv1alpha1.KongPluginInstallation{
 		Name:       "plugin",
