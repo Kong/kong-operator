@@ -566,6 +566,56 @@ _Appears in:_
 
 - [GWAdminSpec](#gateway-operator-konghq-com-v1alpha1-types-gwadminspec)
 
+#### GWAdminPodDisruptionBudget
+
+
+GWAdminPodDisruptionBudget defines the PodDisruptionBudget of the gw-admin
+pods.
+
+
+
+| Field | Description |
+| --- | --- |
+| `spec` _[GWAdminPodDisruptionBudgetSpec](#gateway-operator-konghq-com-v1alpha1-types-gwadminpoddisruptionbudgetspec)_ | Spec defines the specification of the PodDisruptionBudget. Kong Operator sets the selector: it can't be set here. |
+
+_Appears in:_
+
+- [GWAdminResources](#gateway-operator-konghq-com-v1alpha1-types-gwadminresources)
+
+#### GWAdminPodDisruptionBudgetSpec
+
+
+GWAdminPodDisruptionBudgetSpec defines the specification of the
+PodDisruptionBudget of the gw-admin pods.
+
+
+
+| Field | Description |
+| --- | --- |
+| `minAvailable` _*k8s.io/apimachinery/pkg/util/intstr.IntOrString_ | MinAvailable allows an eviction if at least this many of the gw-admin pods, a number or a percentage, are still available after it. This field and maxUnavailable are mutually exclusive. |
+| `maxUnavailable` _*k8s.io/apimachinery/pkg/util/intstr.IntOrString_ | MaxUnavailable allows an eviction if at most this many of the gw-admin pods, a number or a percentage, are unavailable after it. This field and minAvailable are mutually exclusive. |
+| `unhealthyPodEvictionPolicy` _[UnhealthyPodEvictionPolicyType](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.33/#unhealthypodevictionpolicytype-v1-policy)_ | UnhealthyPodEvictionPolicy tells when a pod that runs and is not Ready can be evicted. AlwaysAllow, the default, lets it be evicted at any time. IfHealthyBudget only lets it be evicted while enough pods are Ready.<br /><br />A gw-admin pod turns Ready once Kong Operator has pushed its configuration to it, and serves nothing before. With IfHealthyBudget, the drain of a node holding a pod that is not Ready waits for Kong Operator while it is down, as during the upgrade of a cluster. |
+
+_Appears in:_
+
+- [GWAdminPodDisruptionBudget](#gateway-operator-konghq-com-v1alpha1-types-gwadminpoddisruptionbudget)
+
+#### GWAdminResources
+
+
+GWAdminResources defines the resources created and managed for a GWAdmin
+on request.
+
+
+
+| Field | Description |
+| --- | --- |
+| `podDisruptionBudget` _[GWAdminPodDisruptionBudget](#gateway-operator-konghq-com-v1alpha1-types-gwadminpoddisruptionbudget)_ | PodDisruptionBudget configures the PodDisruptionBudget created for the gw-admin pods. None is created when it is not set. |
+
+_Appears in:_
+
+- [GWAdminSpec](#gateway-operator-konghq-com-v1alpha1-types-gwadminspec)
+
 #### GWAdminScaling
 
 
@@ -662,6 +712,7 @@ GWAdminSpec defines the desired state of GWAdmin.
 | `deployment` _[GWAdminDeploymentOptions](#gateway-operator-konghq-com-v1alpha1-types-gwadmindeploymentoptions)_ | Deployment configures the gw-admin Deployment. |
 | `network` _[GWAdminNetworkOptions](#gateway-operator-konghq-com-v1alpha1-types-gwadminnetworkoptions)_ | Network configures the Services in front of gw-admin. |
 | `tls` _[GWAdminTLS](#gateway-operator-konghq-com-v1alpha1-types-gwadmintls)_ | TLS configures the certificates of gw-admin. By default Kong Operator creates a certificate authority for this GWAdmin and issues and rotates every certificate from it, so nothing has to be configured. |
+| `resources` _[GWAdminResources](#gateway-operator-konghq-com-v1alpha1-types-gwadminresources)_ | Resources configures the resources Kong Operator creates and manages for gw-admin on request. |
 
 _Appears in:_
 

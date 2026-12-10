@@ -29,6 +29,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -183,6 +184,7 @@ func (r *Reconciler) SetupWithManager(_ context.Context, mgr ctrl.Manager) error
 		For(&operatorv1alpha1.GWAdmin{}).
 		Owns(&appsv1.Deployment{}).
 		Owns(&autoscalingv2.HorizontalPodAutoscaler{}).
+		Owns(&policyv1.PodDisruptionBudget{}).
 		Owns(&corev1.Service{}).
 		Owns(&corev1.Secret{}).
 		// The user's license, CA and cp certificate Secrets, and Secrets taken by
@@ -236,6 +238,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 		r.warnOnFailedConditions(gw, oldStatus)
 		err = errors.Join(err, r.patchStatus(ctx, gw, oldStatus))
 	}()
+
+	// The PodDisruptionBudget follows the spec whatever the state of the
+	// rest: it needs nothing of it, and one left as it was, e.g. while the
+	// pods can't start, would keep stopping the drain of a node its GWAdmin
+	// no longer asks it to stop. Nor does it block the rest: its failure is
+	// returned once the reconcile got as far as it can.
+	budgetErr := r.ensurePodDisruptionBudget(ctx, gw)
+	defer func() { err = errors.Join(err, budgetErr) }()
 
 	deployment := &appsv1.Deployment{}
 	if err := r.Get(ctx, types.NamespacedName{Namespace: gw.Namespace, Name: gw.Name}, deployment); err != nil {
@@ -339,7 +349,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 	if _, err := hpa.Ensure(ctx, r.Client, logger, gw, gw.Name); err != nil {
 		return failedToApply(err)
 	}
-
 	// The license Secrets no GWAdmin references anymore are released once
 	// no pod mounts them: after a rollout completed with nothing new applied,
 	// so that the pods of a stalled rollout onto another Secret keep theirs.
@@ -362,6 +371,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonDependenciesNotReady, certificates.Message)
 	case !licensed:
 		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonDependenciesNotReady, conditionMessage(gw, operatorv1alpha1.GWAdminConditionTypeLicenseProvisioned))
+	case budgetErr != nil:
+		// Returned, and so retried, once the reconcile returns.
+		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonFailedToApply, budgetErr.Error())
 	case deployment == nil || applied != op.Noop || deployment.Status.ObservedGeneration < deployment.Generation:
 		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonWaitingToBecomeReady, "Waiting for the Deployment to observe its spec")
 	default:
@@ -370,6 +382,52 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 
 	log.Debug(logger, "reconciliation complete for GWAdmin resource")
 	return ctrl.Result{RequeueAfter: material.requeueAfter}, nil
+}
+
+// ensurePodDisruptionBudget writes the PodDisruptionBudget a GWAdmin asks
+// for, under its name, and deletes the one of a GWAdmin that no longer asks
+// for it. One that exists under its name is its own once it asks for one,
+// and is set to what it asks for, whole: its spec is replaced, so that
+// nothing set otherwise stays next to it, e.g. minAvailable next to
+// maxUnavailable, which Kubernetes refuses.
+func (r *Reconciler) ensurePodDisruptionBudget(ctx context.Context, gw *operatorv1alpha1.GWAdmin) error {
+	key := client.ObjectKeyFromObject(gw)
+	desired := generatePodDisruptionBudget(gw)
+	pdb := &policyv1.PodDisruptionBudget{}
+	if err := r.Get(ctx, key, pdb); err != nil {
+		if !apierrors.IsNotFound(err) {
+			return fmt.Errorf("failed to get PodDisruptionBudget %s: %w", key, err)
+		}
+		if desired == nil {
+			return nil
+		}
+		if err := r.Create(ctx, desired); err != nil {
+			return fmt.Errorf("failed to create PodDisruptionBudget %s: %w", key, err)
+		}
+		return nil
+	}
+	if desired == nil {
+		// One the GWAdmin never asked for isn't its own to delete.
+		if !metav1.IsControlledBy(pdb, gw) {
+			return nil
+		}
+		if err := r.Delete(ctx, pdb, client.Preconditions{UID: &pdb.UID}); client.IgnoreNotFound(err) != nil {
+			return fmt.Errorf("failed to delete PodDisruptionBudget %s: %w", key, err)
+		}
+		return nil
+	}
+	updated, meta := k8sutils.EnsureObjectMetaIsUpdated(pdb.ObjectMeta, desired.ObjectMeta)
+	if !updated && equality.Semantic.DeepEqual(pdb.Spec, desired.Spec) {
+		return nil
+	}
+	// Patched, not updated: the disruption controller writes the status of
+	// the object, and an update would conflict with it.
+	old := pdb.DeepCopy()
+	pdb.ObjectMeta, pdb.Spec = meta, desired.Spec
+	if err := r.Patch(ctx, pdb, client.MergeFrom(old)); err != nil {
+		return fmt.Errorf("failed to update PodDisruptionBudget %s: %w", key, err)
+	}
+	return nil
 }
 
 // warnOnFailedConditions records a warning event when a condition turns

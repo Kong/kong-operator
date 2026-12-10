@@ -21,6 +21,8 @@ import (
 
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/managedfields"
@@ -30,6 +32,7 @@ import (
 	shareddataplane "github.com/kong/kong-operator/v2/controller/pkg/dataplane"
 	"github.com/kong/kong-operator/v2/internal/utils/gwadminref"
 	"github.com/kong/kong-operator/v2/pkg/consts"
+	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 	k8sresources "github.com/kong/kong-operator/v2/pkg/utils/kubernetes/resources"
 )
 
@@ -112,6 +115,28 @@ func buildDeployment(
 		}
 	}
 	return d, nil
+}
+
+// generatePodDisruptionBudget returns the PodDisruptionBudget asked for the
+// pods of the GWAdmin, or nil when none is.
+func generatePodDisruptionBudget(gw *operatorv1alpha1.GWAdmin) *policyv1.PodDisruptionBudget {
+	asked := gw.GetPodDisruptionBudget()
+	if asked == nil {
+		return nil
+	}
+	pdb := &policyv1.PodDisruptionBudget{
+		Name:      gw.Name,
+		Namespace: gw.Namespace,
+		Labels:    k8sresources.GetManagedLabelForOwner(gw),
+		Spec: policyv1.PodDisruptionBudgetSpec{
+			Selector:                   &metav1.LabelSelector{MatchLabels: shareddataplane.SelectorLabels(gw, deploymentConfig.ManagedByLabelValue)},
+			MinAvailable:               asked.Spec.MinAvailable,
+			MaxUnavailable:             asked.Spec.MaxUnavailable,
+			UnhealthyPodEvictionPolicy: asked.Spec.UnhealthyPodEvictionPolicy,
+		},
+	}
+	k8sutils.SetOwnerForObject(pdb, gw)
+	return pdb
 }
 
 // buildContainer builds the gw-admin container and the volumes holding its

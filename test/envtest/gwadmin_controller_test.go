@@ -25,9 +25,11 @@ import (
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
 	eventsv1 "k8s.io/api/events/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
@@ -335,6 +337,11 @@ func TestGWAdminReconciler(t *testing.T) {
 			assert.Equal(ct, gw.Name, hpa.Spec.ScaleTargetRef.Name)
 		}, waitTime, tickTime)
 
+		// The PodDisruptionBudget is written before the Deployment and the
+		// HorizontalPodAutoscaler: one written would exist by now.
+		var none policyv1.PodDisruptionBudget
+		require.True(t, apierrors.IsNotFound(cl.Get(ctx, client.ObjectKeyFromObject(gw), &none)), "no PodDisruptionBudget unless asked for")
+
 		// The Deployment is seeded with minReplicas so that it scales up
 		// before the first evaluation of the HPA.
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
@@ -345,6 +352,129 @@ func TestGWAdminReconciler(t *testing.T) {
 			if assert.NotNil(ct, d.Spec.Replicas) {
 				assert.Equal(ct, int32(2), *d.Spec.Replicas)
 			}
+		}, waitTime, tickTime)
+	})
+
+	t.Run("a PodDisruptionBudget is created when asked for, and deleted when not anymore", func(t *testing.T) {
+		t.Parallel()
+
+		budget := func(spec operatorv1alpha1.GWAdminPodDisruptionBudgetSpec) *operatorv1alpha1.GWAdminResources {
+			return &operatorv1alpha1.GWAdminResources{PodDisruptionBudget: &operatorv1alpha1.GWAdminPodDisruptionBudget{Spec: spec}}
+		}
+		both := &operatorv1alpha1.GWAdmin{
+			Name: "gw-pdb-both", Namespace: namespace,
+			Spec: operatorv1alpha1.GWAdminSpec{License: gwAdminTestLicense(), Resources: budget(operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{
+				MinAvailable:   new(intstr.FromInt32(1)),
+				MaxUnavailable: new(intstr.FromInt32(1)),
+			})},
+		}
+		require.ErrorContains(t, cl.Create(ctx, both), "Only one of minAvailable and maxUnavailable can be set")
+		neither := both.DeepCopy()
+		neither.Name, neither.Spec.Resources = "gw-pdb-neither", budget(operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{})
+		require.Error(t, cl.Create(ctx, neither))
+		// What a PodDisruptionBudget refuses is refused here.
+		for name, value := range map[string]intstr.IntOrString{
+			"negative":           intstr.FromInt32(-1),
+			"over-100-percent":   intstr.FromString("150%"),
+			"not-a-percentage":   intstr.FromString("abc"),
+			"a-number-in-quotes": intstr.FromString("1"),
+		} {
+			for field, spec := range map[string]operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{
+				"minAvailable":   {MinAvailable: &value},
+				"maxUnavailable": {MaxUnavailable: &value},
+			} {
+				invalid := both.DeepCopy()
+				invalid.Name, invalid.Spec.Resources = "gw-pdb-invalid", budget(spec)
+				require.ErrorContains(t, cl.Create(ctx, invalid), field+" must be a non-negative number or a percentage", name)
+			}
+		}
+		for name, value := range map[string]intstr.IntOrString{
+			"zero": intstr.FromInt32(0), "zero-percent": intstr.FromString("0%"), "percent": intstr.FromString("50%"), "all": intstr.FromString("100%"),
+		} {
+			valid := both.DeepCopy()
+			valid.Name, valid.Spec.Resources = "gw-pdb-valid-"+name, budget(operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{MinAvailable: &value})
+			require.NoError(t, cl.Create(ctx, valid), name)
+			require.NoError(t, cl.Delete(ctx, valid), name)
+		}
+
+		gw := &operatorv1alpha1.GWAdmin{
+			Name: "gw-pdb", Namespace: namespace,
+			Spec: operatorv1alpha1.GWAdminSpec{
+				License:    gwAdminTestLicense(),
+				Deployment: &operatorv1alpha1.GWAdminDeploymentOptions{Replicas: new(int32(2))},
+				// No unhealthyPodEvictionPolicy: a gw-admin pod that isn't
+				// Ready serves nothing, and can go by default.
+				Resources: budget(operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{MaxUnavailable: new(intstr.FromInt32(1))}),
+			},
+		}
+		require.NoError(t, cl.Create(ctx, gw))
+		require.NotNil(t, gw.Spec.Resources.PodDisruptionBudget.Spec.UnhealthyPodEvictionPolicy, "defaulted")
+		require.Equal(t, policyv1.AlwaysAllow, *gw.Spec.Resources.PodDisruptionBudget.Spec.UnhealthyPodEvictionPolicy)
+
+		require.EventuallyWithT(t, func(ct *assert.CollectT) {
+			var pdb policyv1.PodDisruptionBudget
+			if !assert.NoError(ct, cl.Get(ctx, client.ObjectKeyFromObject(gw), &pdb)) {
+				return
+			}
+			assert.True(ct, metav1.IsControlledBy(&pdb, gw))
+			if assert.NotNil(ct, pdb.Spec.MaxUnavailable) {
+				assert.Equal(ct, int32(1), pdb.Spec.MaxUnavailable.IntVal)
+			}
+			if assert.NotNil(ct, pdb.Spec.UnhealthyPodEvictionPolicy) {
+				assert.Equal(ct, policyv1.AlwaysAllow, *pdb.Spec.UnhealthyPodEvictionPolicy)
+			}
+			d := &appsv1.Deployment{}
+			if assert.NoError(ct, cl.Get(ctx, client.ObjectKeyFromObject(gw), d)) {
+				assert.Equal(ct, d.Spec.Selector.MatchLabels, pdb.Spec.Selector.MatchLabels)
+			}
+		}, waitTime, tickTime)
+
+		// The other policy is applied when asked for.
+		require.EventuallyWithT(t, func(ct *assert.CollectT) {
+			if !assert.NoError(ct, cl.Get(ctx, client.ObjectKeyFromObject(gw), gw)) {
+				return
+			}
+			gw.Spec.Resources.PodDisruptionBudget.Spec.UnhealthyPodEvictionPolicy = new(policyv1.IfHealthyBudget)
+			assert.NoError(ct, cl.Update(ctx, gw))
+		}, waitTime, tickTime)
+		require.EventuallyWithT(t, func(ct *assert.CollectT) {
+			var pdb policyv1.PodDisruptionBudget
+			if assert.NoError(ct, cl.Get(ctx, client.ObjectKeyFromObject(gw), &pdb)) && assert.NotNil(ct, pdb.Spec.UnhealthyPodEvictionPolicy) {
+				assert.Equal(ct, policyv1.IfHealthyBudget, *pdb.Spec.UnhealthyPodEvictionPolicy)
+			}
+		}, waitTime, tickTime)
+
+		// One changed by hand so that it can't be applied anymore,
+		// minAvailable next to the maxUnavailable asked for, is replaced.
+		require.EventuallyWithT(t, func(ct *assert.CollectT) {
+			var pdb policyv1.PodDisruptionBudget
+			if !assert.NoError(ct, cl.Get(ctx, client.ObjectKeyFromObject(gw), &pdb)) {
+				return
+			}
+			pdb.Spec.MaxUnavailable, pdb.Spec.MinAvailable = nil, new(intstr.FromInt32(1))
+			assert.NoError(ct, cl.Update(ctx, &pdb))
+		}, waitTime, tickTime)
+		require.EventuallyWithT(t, func(ct *assert.CollectT) {
+			var pdb policyv1.PodDisruptionBudget
+			if !assert.NoError(ct, cl.Get(ctx, client.ObjectKeyFromObject(gw), &pdb)) {
+				return
+			}
+			assert.Nil(ct, pdb.Spec.MinAvailable)
+			if assert.NotNil(ct, pdb.Spec.MaxUnavailable) {
+				assert.Equal(ct, int32(1), pdb.Spec.MaxUnavailable.IntVal)
+			}
+			assert.True(ct, metav1.IsControlledBy(&pdb, gw))
+		}, waitTime, tickTime)
+
+		require.EventuallyWithT(t, func(ct *assert.CollectT) {
+			if !assert.NoError(ct, cl.Get(ctx, client.ObjectKeyFromObject(gw), gw)) {
+				return
+			}
+			gw.Spec.Resources = nil
+			assert.NoError(ct, cl.Update(ctx, gw))
+		}, waitTime, tickTime)
+		require.EventuallyWithT(t, func(ct *assert.CollectT) {
+			assert.True(ct, apierrors.IsNotFound(cl.Get(ctx, client.ObjectKeyFromObject(gw), &policyv1.PodDisruptionBudget{})), "deleted once not asked for")
 		}, waitTime, tickTime)
 	})
 

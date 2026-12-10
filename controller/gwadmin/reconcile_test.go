@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -14,8 +15,12 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/managedfields"
 	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -616,4 +621,243 @@ func TestReconcile_ManualCAKeyKongOperatorCantParse(t *testing.T) {
 	require.NotNil(t, cert)
 	assert.Equal(t, metav1.ConditionTrue, cert.Status, cert.Message)
 	assert.True(t, caCert(t, publishedCASecret(t, e.cl)).Equal(caCert(t, ca)))
+}
+
+// TestReconcile_PodDisruptionBudget checks a GWAdmin only gets the
+// PodDisruptionBudget it asks for, under its name, updated with it and
+// deleted once it no longer asks.
+func TestReconcile_PodDisruptionBudget(t *testing.T) {
+	pdbOf := func(t *testing.T, e *reconcileEnv) (*policyv1.PodDisruptionBudget, error) {
+		t.Helper()
+		pdb := &policyv1.PodDisruptionBudget{}
+		return pdb, e.cl.Get(t.Context(), client.ObjectKey{Namespace: testNamespace, Name: "gw"}, pdb)
+	}
+	setBudget := func(t *testing.T, e *reconcileEnv, spec *operatorv1alpha1.GWAdminPodDisruptionBudgetSpec) {
+		t.Helper()
+		gw := e.gw(t)
+		gw.Spec.Resources = nil
+		if spec != nil {
+			gw.Spec.Resources = &operatorv1alpha1.GWAdminResources{
+				PodDisruptionBudget: &operatorv1alpha1.GWAdminPodDisruptionBudget{Spec: *spec},
+			}
+		}
+		require.NoError(t, e.cl.Update(t.Context(), gw))
+	}
+
+	t.Run("none unless asked for, whatever the replicas", func(t *testing.T) {
+		gw := newGWAdmin(nil)
+		gw.Spec.Deployment = &operatorv1alpha1.GWAdminDeploymentOptions{Replicas: new(int32(3))}
+		e := newReconcileEnv(t, interceptor.Funcs{}, gw)
+		_, _, err := e.reconcile(t)
+		require.NoError(t, err)
+		_, err = pdbOf(t, e)
+		require.True(t, apierrors.IsNotFound(err), "none: %v", err)
+	})
+
+	t.Run("applied as asked, updated, and deleted once not asked for", func(t *testing.T) {
+		e := newReconcileEnv(t, interceptor.Funcs{}, newGWAdmin(nil))
+		_, _, err := e.reconcile(t)
+		require.NoError(t, err)
+
+		setBudget(t, e, &operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{
+			MaxUnavailable:             new(intstr.FromInt32(1)),
+			UnhealthyPodEvictionPolicy: new(policyv1.AlwaysAllow),
+		})
+		_, gw, err := e.reconcile(t)
+		require.NoError(t, err)
+		pdb, err := pdbOf(t, e)
+		require.NoError(t, err)
+		assert.True(t, metav1.IsControlledBy(pdb, gw))
+		assert.Equal(t, e.deployment(t).Spec.Selector.MatchLabels, pdb.Spec.Selector.MatchLabels, "it selects the pods of the Deployment")
+		require.NotNil(t, pdb.Spec.MaxUnavailable)
+		assert.Equal(t, intstr.FromInt32(1), *pdb.Spec.MaxUnavailable)
+		assert.Nil(t, pdb.Spec.MinAvailable)
+		require.NotNil(t, pdb.Spec.UnhealthyPodEvictionPolicy)
+		assert.Equal(t, policyv1.AlwaysAllow, *pdb.Spec.UnhealthyPodEvictionPolicy)
+
+		setBudget(t, e, &operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{MinAvailable: new(intstr.FromString("50%"))})
+		_, _, err = e.reconcile(t)
+		require.NoError(t, err)
+		pdb, err = pdbOf(t, e)
+		require.NoError(t, err)
+		require.NotNil(t, pdb.Spec.MinAvailable)
+		assert.Equal(t, intstr.FromString("50%"), *pdb.Spec.MinAvailable)
+		assert.Nil(t, pdb.Spec.MaxUnavailable, "replaced, not merged")
+		assert.Nil(t, pdb.Spec.UnhealthyPodEvictionPolicy)
+
+		setBudget(t, e, nil)
+		_, _, err = e.reconcile(t)
+		require.NoError(t, err)
+		_, err = pdbOf(t, e)
+		assert.True(t, apierrors.IsNotFound(err), "deleted: %v", err)
+	})
+
+	t.Run("one under its name it didn't create is its own once it asks for one", func(t *testing.T) {
+		// Left by a GWAdmin of the same name deleted before, not collected yet.
+		other := &policyv1.PodDisruptionBudget{
+			Name: "gw", Namespace: testNamespace,
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion: operatorv1alpha1.SchemeGroupVersion.String(), Kind: "GWAdmin", Name: "gw", UID: "predecessor",
+				Controller: new(true),
+			}},
+		}
+		e := newReconcileEnv(t, interceptor.Funcs{}, newGWAdmin(nil), other)
+		_, _, err := e.reconcile(t)
+		require.NoError(t, err)
+		pdb, err := pdbOf(t, e)
+		require.NoError(t, err, "not deleted by a GWAdmin that never asked for one")
+		require.Len(t, pdb.OwnerReferences, 1)
+		assert.Equal(t, types.UID("predecessor"), pdb.OwnerReferences[0].UID)
+
+		setBudget(t, e, &operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{MaxUnavailable: new(intstr.FromInt32(1))})
+		_, _, err = e.reconcile(t)
+		require.NoError(t, err)
+		pdb, err = pdbOf(t, e)
+		require.NoError(t, err)
+		assert.True(t, metav1.IsControlledBy(pdb, e.gw(t)))
+		assert.Len(t, pdb.OwnerReferences, 1, "its only owner")
+		require.NotNil(t, pdb.Spec.MaxUnavailable)
+		assert.Equal(t, intstr.FromInt32(1), *pdb.Spec.MaxUnavailable)
+
+		setBudget(t, e, nil)
+		_, _, err = e.reconcile(t)
+		require.NoError(t, err)
+		_, err = pdbOf(t, e)
+		assert.True(t, apierrors.IsNotFound(err), "deleted: %v", err)
+	})
+
+	t.Run("one changed by hand is set back, whole", func(t *testing.T) {
+		e := newReconcileEnv(t, interceptor.Funcs{}, newGWAdmin(nil))
+		setBudget(t, e, &operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{MaxUnavailable: new(intstr.FromInt32(1))})
+		_, _, err := e.reconcile(t)
+		require.NoError(t, err)
+		pdb, err := pdbOf(t, e)
+		require.NoError(t, err)
+		selector := maps.Clone(pdb.Spec.Selector.MatchLabels)
+		pdb.Spec.MaxUnavailable = nil
+		pdb.Spec.MinAvailable = new(intstr.FromInt32(5))
+		pdb.Spec.Selector.MatchLabels["other"] = "label"
+		require.NoError(t, e.cl.Update(t.Context(), pdb))
+
+		_, _, err = e.reconcile(t)
+		require.NoError(t, err)
+		pdb, err = pdbOf(t, e)
+		require.NoError(t, err)
+		assert.Nil(t, pdb.Spec.MinAvailable, "nothing stays next to what is asked for")
+		require.NotNil(t, pdb.Spec.MaxUnavailable)
+		assert.Equal(t, intstr.FromInt32(1), *pdb.Spec.MaxUnavailable)
+		assert.Equal(t, selector, pdb.Spec.Selector.MatchLabels)
+	})
+
+	// The PodDisruptionBudget follows the spec whatever stops the rest of
+	// the reconcile.
+	budget := &operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{MinAvailable: new(intstr.FromInt32(2))}
+	looser := &operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{MaxUnavailable: new(intstr.FromInt32(1))}
+	for name, stop := range map[string]struct {
+		// stopped returns an environment whose reconciles stop early once
+		// stop is called, with what the reconcile then returns.
+		stopped func(t *testing.T) (e *reconcileEnv, stop func(), wantErr string)
+	}{
+		"a Deployment of someone else": {stopped: func(t *testing.T) (*reconcileEnv, func(), string) {
+			e := newReconcileEnv(t, interceptor.Funcs{}, newGWAdmin(nil))
+			return e, func() {
+				d := e.deployment(t)
+				d.OwnerReferences = nil
+				require.NoError(t, e.cl.Update(t.Context(), d))
+			}, ""
+		}},
+		"a Deployment that can't be applied": {stopped: func(t *testing.T) (*reconcileEnv, func(), string) {
+			var failing bool
+			e := newReconcileEnv(t, interceptor.Funcs{
+				Apply: func(ctx context.Context, cl client.WithWatch, obj runtime.ApplyConfiguration, opts ...client.ApplyOption) error {
+					if failing && appliedKind(t, obj) == "Deployment" {
+						return errors.New("the apply fails")
+					}
+					return cl.Apply(ctx, obj, opts...)
+				},
+			}, newGWAdmin(nil))
+			return e, func() {
+				failing = true
+				e.setImage(t, "kong/gw-admin:other")
+			}, "the apply fails"
+		}},
+		"TLS material that can't be provisioned": {stopped: func(t *testing.T) (*reconcileEnv, func(), string) {
+			var failing bool
+			e := newReconcileEnv(t, interceptor.Funcs{
+				Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+					if _, ok := obj.(*corev1.Secret); ok && failing {
+						return errors.New("the Secrets can't be read")
+					}
+					return cl.Get(ctx, key, obj, opts...)
+				},
+			}, newGWAdmin(nil))
+			return e, func() { failing = true }, "the Secrets can't be read"
+		}},
+	} {
+		t.Run("followed while the reconcile stops on "+name, func(t *testing.T) {
+			e, stopNow, wantErr := stop.stopped(t)
+			setBudget(t, e, budget)
+			_, _, err := e.reconcile(t)
+			require.NoError(t, err)
+			pdb, err := pdbOf(t, e)
+			require.NoError(t, err)
+			require.NotNil(t, pdb.Spec.MinAvailable)
+
+			stopNow()
+			check := func() {
+				t.Helper()
+				_, gw, err := e.reconcile(t)
+				if wantErr != "" {
+					require.ErrorContains(t, err, wantErr)
+				} else {
+					require.NoError(t, err)
+					requireReady(t, gw, metav1.ConditionFalse, operatorv1alpha1.GWAdminReasonResourceConflict)
+				}
+			}
+			setBudget(t, e, looser)
+			check()
+			pdb, err = pdbOf(t, e)
+			require.NoError(t, err)
+			assert.Nil(t, pdb.Spec.MinAvailable, "changed")
+			assert.NotNil(t, pdb.Spec.MaxUnavailable, "changed")
+
+			setBudget(t, e, nil)
+			check()
+			_, err = pdbOf(t, e)
+			assert.True(t, apierrors.IsNotFound(err), "deleted: %v", err)
+
+			setBudget(t, e, budget)
+			check()
+			_, err = pdbOf(t, e)
+			assert.NoError(t, err, "created")
+		})
+	}
+
+	t.Run("one that can't be written doesn't block the rest, and is retried", func(t *testing.T) {
+		e := newReconcileEnv(t, interceptor.Funcs{
+			Create: func(ctx context.Context, cl client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+				if _, ok := obj.(*policyv1.PodDisruptionBudget); ok {
+					return errors.New("the PodDisruptionBudget can't be created")
+				}
+				return cl.Create(ctx, obj, opts...)
+			},
+		}, newGWAdmin(nil))
+		setBudget(t, e, budget)
+		e.setImage(t, "kong/gw-admin:other")
+		_, gw, err := e.reconcile(t)
+		require.ErrorContains(t, err, "the PodDisruptionBudget can't be created")
+		assert.Equal(t, "kong/gw-admin:other", e.image(t), "the Deployment is applied")
+		ready := requireReady(t, gw, metav1.ConditionFalse, operatorv1alpha1.GWAdminReasonFailedToApply)
+		assert.Contains(t, ready.Message, "the PodDisruptionBudget can't be created")
+	})
+}
+
+// appliedKind returns the kind of the object applied.
+func appliedKind(t *testing.T, obj runtime.ApplyConfiguration) string {
+	t.Helper()
+	raw, err := json.Marshal(obj)
+	require.NoError(t, err)
+	var meta metav1.TypeMeta
+	require.NoError(t, json.Unmarshal(raw, &meta))
+	return meta.Kind
 }

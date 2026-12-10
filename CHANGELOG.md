@@ -161,6 +161,11 @@
   `password` and `sentinel.password` from a Secret (`secretRef`) instead of
   setting them inline, on both Konnect and on-prem gateways.
   [#6933](https://github.com/Kong/kong-operator/pull/6933)
+- `GWAdmin`: a `PodDisruptionBudget` of the gw-admin pods can be asked for in
+  `spec.resources.podDisruptionBudget`, so that a node drain leaves a gw-admin
+  pod serving. Its `unhealthyPodEvictionPolicy` defaults to `AlwaysAllow`: a
+  gw-admin pod that isn't Ready serves nothing, and doesn't stop a drain.
+  [#7025](https://github.com/Kong/kong-operator/pull/7025)
 
 ### Changed
 

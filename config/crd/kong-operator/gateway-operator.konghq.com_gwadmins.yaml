@@ -9852,6 +9852,73 @@ spec:
                     - message: Every port must be named
                       rule: '!has(self.ports) || self.ports.all(p, has(p.name))'
                 type: object
+              resources:
+                description: |-
+                  Resources configures the resources Kong Operator creates and manages
+                  for gw-admin on request.
+                properties:
+                  podDisruptionBudget:
+                    description: |-
+                      PodDisruptionBudget configures the PodDisruptionBudget created for the
+                      gw-admin pods. None is created when it is not set.
+                    properties:
+                      spec:
+                        description: |-
+                          Spec defines the specification of the PodDisruptionBudget.
+                          Kong Operator sets the selector: it can't be set here.
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            description: |-
+                              MaxUnavailable allows an eviction if at most this many of the gw-admin
+                              pods, a number or a percentage, are unavailable after it.
+                              This field and minAvailable are mutually exclusive.
+                            x-kubernetes-int-or-string: true
+                            x-kubernetes-validations:
+                            - message: maxUnavailable must be a non-negative number
+                                or a percentage from 0% to 100%.
+                              rule: 'type(self) == int ? self >= 0 : self.matches(''^(100|[0-9][0-9]?)%$'')'
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            description: |-
+                              MinAvailable allows an eviction if at least this many of the gw-admin
+                              pods, a number or a percentage, are still available after it.
+                              This field and maxUnavailable are mutually exclusive.
+                            x-kubernetes-int-or-string: true
+                            x-kubernetes-validations:
+                            - message: minAvailable must be a non-negative number
+                                or a percentage from 0% to 100%.
+                              rule: 'type(self) == int ? self >= 0 : self.matches(''^(100|[0-9][0-9]?)%$'')'
+                          unhealthyPodEvictionPolicy:
+                            default: AlwaysAllow
+                            description: |-
+                              UnhealthyPodEvictionPolicy tells when a pod that runs and is not Ready
+                              can be evicted. AlwaysAllow, the default, lets it be evicted at any
+                              time. IfHealthyBudget only lets it be evicted while enough pods are
+                              Ready.
+
+                              A gw-admin pod turns Ready once Kong Operator has pushed its
+                              configuration to it, and serves nothing before. With IfHealthyBudget,
+                              the drain of a node holding a pod that is not Ready waits for Kong
+                              Operator while it is down, as during the upgrade of a cluster.
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
+                        x-kubernetes-validations:
+                        - message: Only one of minAvailable and maxUnavailable can
+                            be set.
+                          rule: (has(self.minAvailable) && !has(self.maxUnavailable))
+                            || (!has(self.minAvailable) && has(self.maxUnavailable))
+                    required:
+                    - spec
+                    type: object
+                type: object
               tls:
                 description: |-
                   TLS configures the certificates of gw-admin. By default Kong Operator
