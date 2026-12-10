@@ -69,6 +69,16 @@ spec:
     - name: control-plane
       use:
         template: ../../common/_step_templates/apply-assert-konnectGatewayControlPlane.yaml
+    - name: ca
+      bindings:
+        - name: ca_secret_name
+          value: ca
+        - name: ca_secret_namespace
+          value: ($namespace)
+        - name: ca_common_name
+          value: listener-test-ca
+      use:
+        template: ../../common/_step_templates/apply-assert-caKeypairSecret.yaml
     - name: material
       try:
         - apply:
