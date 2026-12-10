@@ -10,6 +10,13 @@ apiGroupVersions:
         import:
           path: github.com/kong/kong-operator/v2/api/common/v1alpha1
           alias: commonv1alpha1
+    mutuallyExclusiveFields:
+      # The OAS states this only in the upstream_base_url description.
+      # These rules sit under AIGatewayModel's targets array, which needs a
+      # MaxItems cap to keep the CEL cost within budget (see AIGatewayModel's
+      # cel config below).
+      - schemas: ["AIGatewayTarget*Config"]
+        fields: [upstreamURL, upstreamBaseURL]
     types:
       # AI Gateway APIs
       - path: /v1/ai-gateways/{gatewayId}/data-plane-certificates
@@ -102,15 +109,26 @@ apiGroupVersions:
         cel:
           spec:
             apiSpec:
-              # 0 means unlimited, so an explicit 0 must reach the API.
               api:
                 config:
+                  # 0 means unlimited, so an explicit 0 must reach the API.
                   maxRequestBodySize:
                     _allowZero: true
+                # The OAS sets no upper bound on targets. Without one, the
+                # Kubernetes CEL cost estimator assumes ~1M instances of every
+                # rule on a target's provider config (3 MiB request / 3-byte
+                # minimal object), so the AtMostOneOf rules from
+                # mutuallyExclusiveFields (22 providers x 2 variants) exceed
+                # the 100M per-CRD budget and the CRD fails to install.
+                # 64 targets is far above any realistic model configuration.
+                targets: &aigwModelTargetsMaxItems
+                  _validations:
+                    - "+kubebuilder:validation:MaxItems=64"
               model:
                 config:
                   maxRequestBodySize:
                     _allowZero: true
+                targets: *aigwModelTargetsMaxItems
         dataSources:
           # Vector DB credentials and the proxy's basic-auth password. The
           # balancer config repeats under both union variants (api and model),
@@ -126,6 +144,166 @@ apiGroupVersions:
           - path: spec.apiSpec.model.config.balancer.semantic.vectordb.redis.password
             type: Secret
           - path: spec.apiSpec.model.config.balancer.semantic.vectordb.redis.sentinel.password
+            type: Secret
+          # Session-affinity Redis storage credentials. Every balancer algorithm
+          # but consistent-hashing has a sessionAffinity, under both union
+          # variants, so each branch needs its own entry for the secretRef to be
+          # resolved.
+          - path: spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.password
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.sentinel.password
+            type: Secret
+          # Redis cloud-authentication secrets. The AWS/Azure/GCP auth types are
+          # shared by every Redis config (vectordb, session affinity, token-vault
+          # cache, MCP session), and a leaf is recorded per type, so every path
+          # reaching them must be listed for the secretRef to be resolved.
+          - path: spec.apiSpec.api.config.balancer.semantic.vectordb.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.vectordb.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.vectordb.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.api.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.vectordb.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.vectordb.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.vectordb.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.intelligent.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.least-connections.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-latency.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.lowest-usage.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.priority.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.round-robin.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.model.config.balancer.semantic.sessionAffinity.storage.redis.cloudAuthentication.gcp.serviceAccountJSON
             type: Secret
           - path: spec.apiSpec.api.config.proxy.auth.password
             type: Secret
@@ -188,17 +366,20 @@ apiGroupVersions:
             resolvesTo: name
           # datastores are AIGatewayDatastore references (by metadata.name in
           # the same namespace, resolved to their Konnect names). A model holds
-          # one when its balancer is semantic. Konnect refuses to delete a
+          # one when its balancer is semantic, or for session affinity. Each
+          # item also carries the OAS purpose (the model feature using the
+          # datastore), so the model's ref struct is its own, not the shared
+          # AIGatewayDatastoreNamespacedRef. Konnect refuses to delete a
           # datastore while a model uses it, so the AIGatewayDatastore
           # controller watches models too.
           - path: spec.apiSpec.api.datastores
             kinds: [AIGatewayDatastore]
-            refTypeName: AIGatewayDatastoreNamespacedRef
+            refTypeName: AIGatewayModelDatastoreNamespacedRef
             resolvesTo: name
             reverseWatch: true
           - path: spec.apiSpec.model.datastores
             kinds: [AIGatewayDatastore]
-            refTypeName: AIGatewayDatastoreNamespacedRef
+            refTypeName: AIGatewayModelDatastoreNamespacedRef
             resolvesTo: name
             reverseWatch: true
         ops:
@@ -250,6 +431,12 @@ apiGroupVersions:
           - path: spec.apiSpec.*.tokenVault.cache.redis.password
             type: Secret
           - path: spec.apiSpec.*.tokenVault.cache.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
             type: Secret
         # datastores are AIGatewayDatastore references (by metadata.name in the
         # same namespace, resolved to their Konnect names). A provider holds one
@@ -390,6 +577,20 @@ apiGroupVersions:
           spec:
             apiSpec:
               config:
+                # Targets replace url: exactly one of the two must be set, and
+                # the balancer, protocol and path fields are only valid with
+                # targets. Failover targets are not supported with the
+                # consistent-hashing algorithm.
+                _validations:
+                  - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
+                  - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
+                  - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                # An empty targets list must not reach the API; minItems is
+                # only enforced when the field is present, so an omitted
+                # targets (with url set) stays valid.
+                targets:
+                  _validations:
+                    - '+kubebuilder:validation:MinItems=1'
                 # 0 means unlimited, so an explicit 0 must reach the API.
                 maxRequestBodySize:
                   _allowZero: true
@@ -541,6 +742,18 @@ apiGroupVersions:
           - path: spec.apiSpec.*.tokenVault.cache.redis.password
             type: Secret
           - path: spec.apiSpec.*.tokenVault.cache.redis.sentinel.password
+            type: Secret
+          - path: spec.apiSpec.*.config.server.session.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.*.config.server.session.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.*.config.server.session.redis.cloudAuthentication.gcp.serviceAccountJSON
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+            type: Secret
+          - path: spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
             type: Secret
           - path: spec.apiSpec.*.config.proxy.auth.password
             type: Secret
@@ -789,6 +1002,200 @@ apiGroupVersions:
             resolvesTo: name
             refTypeName: AIGatewayACLRef
             supportCrossNamespaceReference: true
+          # Prompt- and resource-level ACLs, and the per-server defaults that
+          # back them, carry the same consumer group references as the tool
+          # ACLs above: `defaultPromptAcls` / `defaultResourceAcls` are plain
+          # objects on the listener variants' access arms, while a prompt's or
+          # a resource's `access.acls` lives inside the prompts / resources
+          # array elements of the variants that proxy to an upstream.
+          # The two defaults are skipWhenEmpty: Konnect rejects the property
+          # itself on an AI Gateway below the runtime that introduced it, so an
+          # empty list must not be sent for a server that never set it, while
+          # the prompts / resources arrays only exist when the user wrote them.
+          - path: spec.apiSpec.listener.access.consumer.defaultPromptAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.listener.access.consumer.defaultPromptAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.listener.access.consumer.defaultResourceAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.listener.access.consumer.defaultResourceAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.listener.access.oauthAccessToken.defaultPromptAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.listener.access.oauthAccessToken.defaultPromptAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.listener.access.oauthAccessToken.defaultResourceAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.listener.access.oauthAccessToken.defaultResourceAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.conversion-listener.access.consumer.defaultPromptAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.conversion-listener.access.consumer.defaultPromptAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.conversion-listener.access.consumer.defaultResourceAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.conversion-listener.access.consumer.defaultResourceAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.conversion-listener.access.oauthAccessToken.defaultPromptAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.conversion-listener.access.oauthAccessToken.defaultPromptAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.conversion-listener.access.oauthAccessToken.defaultResourceAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.conversion-listener.access.oauthAccessToken.defaultResourceAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.passthrough-listener.access.consumer.defaultPromptAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.passthrough-listener.access.consumer.defaultPromptAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.passthrough-listener.access.consumer.defaultResourceAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.passthrough-listener.access.consumer.defaultResourceAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.passthrough-listener.access.oauthAccessToken.defaultPromptAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.passthrough-listener.access.oauthAccessToken.defaultPromptAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.passthrough-listener.access.oauthAccessToken.defaultResourceAcls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.passthrough-listener.access.oauthAccessToken.defaultResourceAcls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+            skipWhenEmpty: true
+          - path: spec.apiSpec.passthrough-listener.prompts.access.acls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+          - path: spec.apiSpec.passthrough-listener.prompts.access.acls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+          - path: spec.apiSpec.passthrough-listener.resources.access.acls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+          - path: spec.apiSpec.passthrough-listener.resources.access.acls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+          - path: spec.apiSpec.upstream-server.prompts.access.acls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+          - path: spec.apiSpec.upstream-server.prompts.access.acls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+          - path: spec.apiSpec.upstream-server.resources.access.acls.allow
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
+          - path: spec.apiSpec.upstream-server.resources.access.acls.deny
+            kinds: [AIGatewayConsumerGroup]
+            resolvesTo: name
+            refTypeName: AIGatewayACLRef
+            supportCrossNamespaceReference: true
           # datastores are AIGatewayDatastore references (by metadata.name in
           # the same namespace, resolved to their Konnect names). A listener
           # holds one when it stores credentials in the Token Vault. Konnect
@@ -867,6 +1274,20 @@ apiGroupVersions:
                       Note that `$ref` is not supported.
               conversion-listener:
                 config:
+                  # Targets replace url: exactly one of the two must be set, and
+                  # the balancer, protocol and path fields are only valid with
+                  # targets. Failover targets are not supported with the
+                  # consistent-hashing algorithm.
+                  _validations:
+                    - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
+                    - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
+                    - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                  # An empty targets list must not reach the API; minItems is
+                  # only enforced when the field is present, so an omitted
+                  # targets (with url set) stays valid.
+                  targets:
+                    _validations:
+                      - '+kubebuilder:validation:MinItems=1'
                   maxRequestBodySize: *aigwAllowZero
                   caCertificates:
                     _description: *aigwMCPCACertificateDescription
@@ -889,6 +1310,17 @@ apiGroupVersions:
                       Note that `$ref` is not supported.
               passthrough-listener:
                 config:
+                  # Same url/targets rules as the conversion-listener config.
+                  _validations:
+                    - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
+                    - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
+                    - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                  # An empty targets list must not reach the API; minItems is
+                  # only enforced when the field is present, so an omitted
+                  # targets (with url set) stays valid.
+                  targets:
+                    _validations:
+                      - '+kubebuilder:validation:MinItems=1'
                   maxRequestBodySize: *aigwAllowZero
                   caCertificates:
                     _description: *aigwMCPCACertificateDescription
@@ -899,6 +1331,17 @@ apiGroupVersions:
                   maxRequestBodySize: *aigwAllowZero
               upstream-server:
                 config:
+                  # Same url/targets rules as the conversion-listener config.
+                  _validations:
+                    - '+kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"'
+                    - '+kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"'
+                    - '+kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != ''consistent-hashing'' || !self.targets.exists(t, has(t.failover) && t.failover == ''Enabled'')",message="failover targets are not supported with the consistent-hashing algorithm"'
+                  # An empty targets list must not reach the API; minItems is
+                  # only enforced when the field is present, so an omitted
+                  # targets (with url set) stays valid.
+                  targets:
+                    _validations:
+                      - '+kubebuilder:validation:MinItems=1'
                   maxRequestBodySize: *aigwAllowZero
                   caCertificates:
                     _description: *aigwMCPCACertificateDescription
@@ -1322,6 +1765,22 @@ apiGroupVersions:
             typeName: AIGatewayRef
             supportsOnPremAIGateway: true
 
+      # AI Gateway settings are a singleton per AI Gateway: the API exposes only
+      # GET/PUT/PATCH, so the resource is created and updated with PUT.
+      - path: /v1/ai-gateways/{gatewayId}/settings
+        name: AIGatewaySetting
+        reconciler:
+          parentEntityGVK:
+            kind: KonnectAIGateway
+            group: konnect.konghq.com
+          parentRef:
+            fieldName: aiGatewayRef
+            typeName: AIGatewayRef
+            # ai-deck-converter does not translate settings yet, so only
+            # KonnectAIGateway parents are accepted for now. Allowing
+            # OnPremAIGateway later only loosens validation.
+            allowedKinds: [KonnectAIGateway]
+
   configuration.konghq.com/v1alpha1:
     categories:
       - kong
@@ -1329,6 +1788,9 @@ apiGroupVersions:
       arrayConstraints: true
       unicodePatterns: true
       inlineSensitiveValueLength: true
+      unionMemberRules: true
+      oasMaxLengthOnly: true
+    sdkUnionDiscriminators: [type, op, schemaType, outputFormat]
     # Don't generate groupversion_info.go for this API group — it is hand-written.
     # zz_generated_groupversion_info.go (addKnownTypesGenerated) is still emitted.
     generateGroupVersionInfo: false
@@ -1364,6 +1826,11 @@ apiGroupVersions:
           - path: spec.apiSpec.certificate
             type: Secret
         ops:
+          # Not guarded by ops.skipUnchangedUpdates: no write changes the
+          # gateway version, so a certificate deleted in Konnect would not be
+          # recreated until the drift check, and a restarted data plane could
+          # fail to connect meanwhile. Keep writing it every sync period until
+          # a cheap existence check is added, together with KonnectEventGateway.
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayDataPlaneCertificatesSDK
             fieldName: EventGatewayDataPlaneCertificates
@@ -1402,6 +1869,9 @@ apiGroupVersions:
           - path: spec.apiSpec.confluent.config.authentication.basic.password
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewaySchemaRegistriesSDK
             fieldName: EventGatewaySchemaRegistries
@@ -1434,6 +1904,9 @@ apiGroupVersions:
           - path: spec.apiSpec.config.trustedCa
             type: Secret
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayTLSTrustBundlesSDK
             fieldName: EventGatewayTLSTrustBundles
@@ -1500,10 +1973,16 @@ apiGroupVersions:
           spec:
             apiSpec:
               value:
+                _validations:
+                  # What Konnect takes: the value is decoded as base64, line
+                  # breaks ignored, or taken as it is when it isn't base64,
+                  # and must be 32 bytes.
+                  - '+kubebuilder:validation:XValidation:rule="!has(self.value) || self.value.replace(''\\r'', '''').replace(''\\n'', '''').matches(''^[A-Za-z0-9+/]{43}=$'') || (!self.value.replace(''\\r'', '''').replace(''\\n'', '''').matches(''^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$'') && size(bytes(self.value)) == 32)",message="an inline value must be a 256-bit key: the base64 of 32 bytes, or 32 bytes that aren''t base64"'
                 # The OpenAPI description says plain text values are encrypted
                 # and never returned: that holds in Konnect, not for the CR.
                 _description: |-
-                  Value is the static key's secret value: a base64-encoded 256-bit key.
+                  Value is the static key's secret value: a 256-bit key, as the base64
+                  of 32 bytes, or 32 bytes that aren't base64.
                   It is read only when the static key is created in Konnect: changing
                   it afterwards (or the Secret it comes from) doesn't update the key, as
                   Konnect static keys can't be updated. To rotate a key, create a new
@@ -1547,6 +2026,11 @@ apiGroupVersions:
                   # the OAS. TODO: drop once they declare it, see
                   # https://github.com/Kong/platform-api/issues/3703.
                   - '+kubebuilder:validation:Pattern=`^[\p{L}\p{N}][\p{L}\p{N} _\-\.:/+'']*[\p{L}\p{N}]$`'
+              addresses:
+                _validations:
+                  # As the OAS describes it: neither Konnect nor gw-admin
+                  # checks it, and keg can't bind another address next to it.
+                  - '+kubebuilder:validation:XValidation:rule="!self.exists(a, a == ''0.0.0.0'' || a == ''::'') || size(self) == 1",message="0.0.0.0 or :: must be the only address"'
               ports:
                 _validations:
                   # controller-gen can't bound an integer-or-string item, so
@@ -1556,6 +2040,9 @@ apiGroupVersions:
                   - "+kubebuilder:validation:MaxItems=64"
                   - '+kubebuilder:validation:XValidation:rule="self.all(p, type(p) != int || (p >= 1 && p <= 65535))",message="an integer port must be between 1 and 65535"'
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayListenersSDK
             fieldName: EventGatewayListeners
@@ -1590,6 +2077,8 @@ apiGroupVersions:
             # finalizer removed.
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayListenerRef) || self.spec.eventGatewayListenerRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayListenerRef) && oldSelf.value().spec.eventGatewayListenerRef == self.spec.eventGatewayListenerRef)",message="spec.eventGatewayListenerRef must use namespacedRef",fieldPath=".spec.eventGatewayListenerRef",optionalOldSelf=true'
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayListenerRef == oldSelf.spec.eventGatewayListenerRef\",message=\"spec.eventGatewayListenerRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayListenerRef\""
+            # Konnect refuses a change of the type of a policy it holds.
+            - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)\",message=\"spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead\",fieldPath=\".spec.apiSpec.type\""
         references:
           # References an EventGatewayTLSTrustBundle in the cluster. It resolves
           # to the Konnect ID, which is how Konnect binds the bundle, so renaming
@@ -1709,11 +2198,10 @@ apiGroupVersions:
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.gatewayRef) || self.spec.gatewayRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.gatewayRef) && oldSelf.value().spec.gatewayRef == self.spec.gatewayRef)",message="spec.gatewayRef must use namespacedRef",fieldPath=".spec.gatewayRef",optionalOldSelf=true'
           spec:
             apiSpec:
-              tls:
-                caBundle:
-                  _validations:
-                    - "+kubebuilder:validation:MaxLength=4096"
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayBackendClustersSDK
             fieldName: EventGatewayBackendClusters
@@ -1754,6 +2242,9 @@ apiGroupVersions:
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayBackendClusterRef) || self.spec.eventGatewayBackendClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayBackendClusterRef) && oldSelf.value().spec.eventGatewayBackendClusterRef == self.spec.eventGatewayBackendClusterRef)",message="spec.eventGatewayBackendClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayBackendClusterRef",optionalOldSelf=true'
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayBackendClusterRef == oldSelf.spec.eventGatewayBackendClusterRef\",message=\"spec.eventGatewayBackendClusterRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayBackendClusterRef\""
         ops:
+          # Skip periodic updates of unchanged entities, see
+          # docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayVirtualClustersSDK
             fieldName: EventGatewayVirtualClusters
@@ -1846,6 +2337,8 @@ apiGroupVersions:
             # e.g. one attached to an OnPremEventGateway, which would orphan it in
             # Konnect.
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef\",message=\"spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayVirtualClusterRef\""
+            # Konnect refuses a change of the type of a policy it holds.
+            - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)\",message=\"spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead\",fieldPath=\".spec.apiSpec.type\""
             - '+kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.parentPolicyRef) ? has(oldSelf.spec.apiSpec) && has(oldSelf.spec.apiSpec.parentPolicyRef) && self.spec.apiSpec.parentPolicyRef == oldSelf.spec.apiSpec.parentPolicyRef : !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.parentPolicyRef))",message="parentPolicyRef is immutable once the policy has been created in Konnect",fieldPath=".spec.apiSpec.parentPolicyRef"'
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.apiSpec) || !has(self.spec.apiSpec.type) || !(self.spec.apiSpec.type in [''encryptFields'', ''maskFields'', ''transcode'']) || has(self.spec.apiSpec.parentPolicyRef) || (oldSelf.hasValue() && has(oldSelf.value().spec.apiSpec) && has(oldSelf.value().spec.apiSpec.type) && oldSelf.value().spec.apiSpec.type == self.spec.apiSpec.type && !has(oldSelf.value().spec.apiSpec.parentPolicyRef))",message="parentPolicyRef is required for encryptFields, maskFields and transcode",fieldPath=".spec.apiSpec.parentPolicyRef",optionalOldSelf=true'
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.apiSpec) || !has(self.spec.apiSpec.parentPolicyRef) || (has(self.spec.apiSpec.type) && self.spec.apiSpec.type in [''encryptFields'', ''modifyHeaders'', ''maskFields'', ''transcode''])",message="parentPolicyRef is only supported for encryptFields, modifyHeaders, maskFields and transcode",fieldPath=".spec.apiSpec.parentPolicyRef"'
@@ -2001,6 +2494,8 @@ apiGroupVersions:
             # e.g. one attached to an OnPremEventGateway, which would orphan it in
             # Konnect.
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef\",message=\"spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayVirtualClusterRef\""
+            # Konnect refuses a change of the type of a policy it holds.
+            - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)\",message=\"spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead\",fieldPath=\".spec.apiSpec.type\""
             - '+kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.parentPolicyRef) ? has(oldSelf.spec.apiSpec) && has(oldSelf.spec.apiSpec.parentPolicyRef) && self.spec.apiSpec.parentPolicyRef == oldSelf.spec.apiSpec.parentPolicyRef : !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.parentPolicyRef))",message="parentPolicyRef is immutable once the policy has been created in Konnect",fieldPath=".spec.apiSpec.parentPolicyRef"'
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.apiSpec) || !has(self.spec.apiSpec.type) || !(self.spec.apiSpec.type in [''decryptFields'', ''maskFields'', ''transcode'']) || has(self.spec.apiSpec.parentPolicyRef) || (oldSelf.hasValue() && has(oldSelf.value().spec.apiSpec) && has(oldSelf.value().spec.apiSpec.type) && oldSelf.value().spec.apiSpec.type == self.spec.apiSpec.type && !has(oldSelf.value().spec.apiSpec.parentPolicyRef))",message="parentPolicyRef is required for decryptFields, maskFields and transcode",fieldPath=".spec.apiSpec.parentPolicyRef",optionalOldSelf=true'
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.apiSpec) || !has(self.spec.apiSpec.parentPolicyRef) || (has(self.spec.apiSpec.type) && self.spec.apiSpec.type in [''decryptFields'', ''modifyHeaders'', ''skipRecord'', ''maskFields'', ''transcode''])",message="parentPolicyRef is only supported for decryptFields, modifyHeaders, skipRecord, maskFields and transcode",fieldPath=".spec.apiSpec.parentPolicyRef"'
@@ -2093,6 +2588,8 @@ apiGroupVersions:
             # finalizer removed.
             - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayVirtualClusterRef) || self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayVirtualClusterRef) && oldSelf.value().spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef)",message="spec.eventGatewayVirtualClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayVirtualClusterRef",optionalOldSelf=true'
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef\",message=\"spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayVirtualClusterRef\""
+            # Konnect refuses a change of the type of a policy it holds.
+            - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)\",message=\"spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead\",fieldPath=\".spec.apiSpec.type\""
         ops:
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayVirtualClusterPoliciesSDK

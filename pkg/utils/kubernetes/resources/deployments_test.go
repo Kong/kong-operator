@@ -34,6 +34,12 @@ func TestGenerateNewDeploymentForDataPlane(t *testing.T) {
 			testFunc: func(t *testing.T, deploymentSpec *appsv1.DeploymentSpec) {
 				require.Len(t, deploymentSpec.Template.Spec.Containers, 1)
 				container := deploymentSpec.Template.Spec.Containers[0]
+				require.Equal(t, []corev1.ContainerPort{
+					{Name: "proxy", ContainerPort: 8000, Protocol: corev1.ProtocolTCP},
+					{Name: "proxy-ssl", ContainerPort: 8443, Protocol: corev1.ProtocolTCP},
+					{Name: "metrics", ContainerPort: 8100, Protocol: corev1.ProtocolTCP},
+					{Name: "admin-ssl", ContainerPort: 8444, Protocol: corev1.ProtocolTCP},
+				}, container.Ports)
 				expectedResources := *DefaultDataPlaneResources()
 				if !ResourceRequirementsEqual(expectedResources, container.Resources) {
 					require.Equal(t, expectedResources, container.Resources)

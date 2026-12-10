@@ -42,9 +42,10 @@ func TestPolicyChainGuardedOperations(t *testing.T) {
 			wantErr    string
 		}{
 			{name: "reorder complete set", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"second", "first"}, wantPUT: true},
-			{name: "explicit empty remote", desired: []string{}, remote: []string{}, response: []string{}, wantPUT: true},
+			{name: "explicit empty remote", desired: []string{}, remote: []string{}, response: []string{}},
+			{name: "unchanged non-empty", desired: []string{"first", "second"}, remote: []string{"first", "second"}},
 			{name: "reuse resolved order", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"second", "first"}, resolved: true, wantPUT: true},
-			{name: "reuse explicit empty resolution", desired: []string{}, remote: []string{}, response: []string{}, resolved: true, wantPUT: true},
+			{name: "reuse explicit empty resolution", desired: []string{}, remote: []string{}, response: []string{}, resolved: true},
 			{name: "resolved IDs still require complete set", desired: []string{"first"}, remote: []string{"first", "second"}, resolved: true, wantErr: "complete remote cluster policy chain"},
 			{name: "nil resolution must not bypass validation", resolved: true, wantErr: "supplied explicitly"},
 			{name: "omit list", wantErr: "supplied explicitly"},
@@ -60,10 +61,10 @@ func TestPolicyChainGuardedOperations(t *testing.T) {
 			{name: "GET generic 404", desired: []string{}, getErr: &sdkkonnecterrs.SDKError{StatusCode: http.StatusNotFound, Message: "virtual cluster not found"}, wantErr: "virtual cluster not found"},
 			{name: "GET forbidden", desired: []string{}, getErr: &sdkkonnecterrs.SDKError{StatusCode: http.StatusForbidden, Message: "access denied"}, wantErr: "access denied"},
 			{name: "GET nil response", desired: []string{}, nilGet: true, wantErr: ErrNilResponse.Error()},
-			{name: "PUT error", desired: []string{}, remote: []string{}, putErr: errors.New("PUT unavailable"), wantPUT: true, wantErr: "PUT unavailable"},
-			{name: "PUT conflict does not list for UID", desired: []string{}, remote: []string{}, wantPUT: true, putErr: &sdkkonnecterrs.SDKError{StatusCode: http.StatusConflict, Message: "concurrent update"}, wantErr: "concurrent update"},
-			{name: "PUT nil response", desired: []string{}, remote: []string{}, nilPut: true, wantPUT: true, wantErr: ErrNilResponse.Error()},
-			{name: "PUT null list is not empty", desired: []string{}, remote: []string{}, wantPUT: true, wantErr: "does not match"},
+			{name: "PUT error", desired: []string{"second", "first"}, remote: []string{"first", "second"}, putErr: errors.New("PUT unavailable"), wantPUT: true, wantErr: "PUT unavailable"},
+			{name: "PUT conflict does not list for UID", desired: []string{"second", "first"}, remote: []string{"first", "second"}, wantPUT: true, putErr: &sdkkonnecterrs.SDKError{StatusCode: http.StatusConflict, Message: "concurrent update"}, wantErr: "concurrent update"},
+			{name: "PUT nil response", desired: []string{"second", "first"}, remote: []string{"first", "second"}, nilPut: true, wantPUT: true, wantErr: ErrNilResponse.Error()},
+			{name: "PUT null list is not empty", desired: []string{"second", "first"}, remote: []string{"first", "second"}, wantPUT: true, wantErr: "does not match"},
 			{name: "PUT ignored order", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"first", "second"}, wantPUT: true, wantErr: "does not match"},
 		} {
 			t.Run(string(op)+"/"+tt.name, func(t *testing.T) {

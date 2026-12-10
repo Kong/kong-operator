@@ -101,7 +101,8 @@ type EventGatewayStaticKeyAPISpec struct {
 	// +kubebuilder:validation:Pattern=`^[\p{L}\p{N}][\p{L}\p{N} _\-\.:/+']*[\p{L}\p{N}]$`
 	Name string `json:"name,omitzero"`
 
-	// Value is the static key's secret value: a base64-encoded 256-bit key.
+	// Value is the static key's secret value: a 256-bit key, as the base64
+	// of 32 bytes, or 32 bytes that aren't base64.
 	// It is read only when the static key is created in Konnect: changing
 	// it afterwards (or the Secret it comes from) doesn't update the key, as
 	// Konnect static keys can't be updated. To rotate a key, create a new
@@ -111,7 +112,7 @@ type EventGatewayStaticKeyAPISpec struct {
 	// read it.
 	//
 	// +required
-	// +kubebuilder:validation:XValidation:rule="!has(self.value) || self.value.size() >= 1",message="an inline value must not be empty"
+	// +kubebuilder:validation:XValidation:rule="!has(self.value) || self.value.replace('\\r', '').replace('\\n', '').matches('^[A-Za-z0-9+/]{43}=$') || (!self.value.replace('\\r', '').replace('\\n', '').matches('^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$') && size(bytes(self.value)) == 32)",message="an inline value must be a 256-bit key: the base64 of 32 bytes, or 32 bytes that aren't base64"
 	Value SensitiveDataSource `json:"value,omitzero"`
 }
 

@@ -2,15 +2,44 @@ package gatewayapi
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 )
+
+// listenerSetPrecedence orders two ListenerSets by Gateway API listener
+// precedence: oldest creationTimestamp first, then namespace, then name.
+func listenerSetPrecedence(a, b gatewayv1.ListenerSet) int {
+	return cmp.Or(
+		a.CreationTimestamp.Compare(b.CreationTimestamp.Time),
+		cmp.Compare(a.Namespace, b.Namespace),
+		cmp.Compare(a.Name, b.Name),
+	)
+}
+
+// SortListenerSetsByPrecedence returns a sorted copy of the ListenerSets in the order
+// that Gateway API uses for listener precedence: oldest creationTimestamp first, then
+// namespace, then name. The input slice is not modified.
+func SortListenerSetsByPrecedence(sets []gatewayv1.ListenerSet) []gatewayv1.ListenerSet {
+	sorted := slices.Clone(sets)
+	slices.SortStableFunc(sorted, listenerSetPrecedence)
+	return sorted
+}
+
+// SortListenerSets sorts the ListenerSets in place, in the same order as
+// SortListenerSetsByPrecedence.
+func SortListenerSets(sets []*gatewayv1.ListenerSet) {
+	slices.SortStableFunc(sets, func(a, b *gatewayv1.ListenerSet) int {
+		return listenerSetPrecedence(*a, *b)
+	})
+}
 
 // ListenerSetParentNN returns the namespaced name of the Gateway that the
 // ListenerSet's parentRef points to. The group defaults to
@@ -32,30 +61,72 @@ func ListenerSetParentNN(ls *gwtypes.ListenerSet) (k8stypes.NamespacedName, bool
 	return k8stypes.NamespacedName{Namespace: namespace, Name: string(ref.Name)}, true
 }
 
-// ListenerSetAllowedByGateway reports whether the Gateway's allowedListeners
-// permit the ListenerSet to attach. setNamespaceLabels are the labels of the
-// ListenerSet's namespace, used by the Selector mode. A missing
-// allowedListeners, namespaces or from field, and the None mode, allow no
-// ListenerSets. A malformed selector allows no ListenerSets either.
-func ListenerSetAllowedByGateway(gw *gwtypes.Gateway, ls *gwtypes.ListenerSet, setNamespaceLabels map[string]string) bool {
+// ListenerSetTargetsGateway returns true when the parentRef of the ListenerSet points to
+// the Gateway. The group of the parentRef defaults to gateway.networking.k8s.io, its kind
+// to Gateway and its namespace to the namespace of the ListenerSet.
+func ListenerSetTargetsGateway(ls *gatewayv1.ListenerSet, gw *gatewayv1.Gateway) bool {
+	ref := ls.Spec.ParentRef
+	group := gatewayv1.Group(gatewayv1.GroupName)
+	if ref.Group != nil {
+		group = *ref.Group
+	}
+	kind := gatewayv1.Kind("Gateway")
+	if ref.Kind != nil {
+		kind = *ref.Kind
+	}
+	namespace := ls.Namespace
+	if ref.Namespace != nil {
+		namespace = string(*ref.Namespace)
+	}
+	return group == gatewayv1.GroupName &&
+		kind == "Gateway" &&
+		string(ref.Name) == gw.Name &&
+		namespace == gw.Namespace
+}
+
+// ListenerSetNamespacesFrom returns spec.allowedListeners.namespaces.from of the Gateway.
+// It defaults to None, which allows no ListenerSet.
+func ListenerSetNamespacesFrom(gw *gatewayv1.Gateway) gatewayv1.FromNamespaces {
 	allowed := gw.Spec.AllowedListeners
 	if allowed == nil || allowed.Namespaces == nil || allowed.Namespaces.From == nil {
-		return false
+		return gatewayv1.NamespacesFromNone
 	}
-	switch *allowed.Namespaces.From {
-	case gwtypes.NamespacesFromAll:
-		return true
-	case gwtypes.NamespacesFromSame:
-		return gw.Namespace == ls.Namespace
-	case gwtypes.NamespacesFromSelector:
-		selector, err := metav1.LabelSelectorAsSelector(allowed.Namespaces.Selector)
+	return *allowed.Namespaces.From
+}
+
+// ListenerSetNamespaceAllowed returns true when spec.allowedListeners of the Gateway allows
+// ListenerSets from the namespace:
+//   - None: no namespace;
+//   - Same: the namespace of the Gateway;
+//   - All: every namespace;
+//   - Selector: the namespaces whose labels (nsLabels) match the selector. A missing selector
+//     matches no namespace, and a malformed selector returns an error.
+//
+// nsLabels is only read for Selector.
+func ListenerSetNamespaceAllowed(gw *gatewayv1.Gateway, namespace string, nsLabels map[string]string) (bool, error) {
+	switch ListenerSetNamespacesFrom(gw) {
+	case gatewayv1.NamespacesFromSame:
+		return namespace == gw.Namespace, nil
+	case gatewayv1.NamespacesFromAll:
+		return true, nil
+	case gatewayv1.NamespacesFromSelector:
+		selector, err := metav1.LabelSelectorAsSelector(gw.Spec.AllowedListeners.Namespaces.Selector)
 		if err != nil {
-			return false
+			return false, fmt.Errorf("invalid allowedListeners namespace selector of Gateway %s/%s: %w", gw.Namespace, gw.Name, err)
 		}
-		return selector.Matches(labels.Set(setNamespaceLabels))
+		return selector.Matches(labels.Set(nsLabels)), nil
 	default:
-		return false
+		return false, nil
 	}
+}
+
+// ListenerSetAllowedByGateway reports whether the Gateway's allowedListeners
+// permit the ListenerSet to attach. setNamespaceLabels are the labels of the
+// ListenerSet's namespace, used by the Selector mode. A malformed selector
+// allows no ListenerSets either.
+func ListenerSetAllowedByGateway(gw *gwtypes.Gateway, ls *gwtypes.ListenerSet, setNamespaceLabels map[string]string) bool {
+	allowed, err := ListenerSetNamespaceAllowed(gw, ls.Namespace, setNamespaceLabels)
+	return err == nil && allowed
 }
 
 // ListenerSetAcceptance returns the status of the ListenerSet's Accepted
@@ -67,21 +138,6 @@ func ListenerSetAcceptance(ls *gwtypes.ListenerSet) metav1.ConditionStatus {
 		return metav1.ConditionUnknown
 	}
 	return cond.Status
-}
-
-// SortListenerSets sorts ListenerSets in Gateway API listener precedence order:
-// the oldest creationTimestamp first, then alphabetically by
-// "{namespace}/{name}".
-func SortListenerSets(sets []*gwtypes.ListenerSet) {
-	slices.SortStableFunc(sets, func(a, b *gwtypes.ListenerSet) int {
-		if !a.CreationTimestamp.Equal(&b.CreationTimestamp) {
-			if a.CreationTimestamp.Before(&b.CreationTimestamp) {
-				return -1
-			}
-			return 1
-		}
-		return cmp.Compare(a.Namespace+"/"+a.Name, b.Namespace+"/"+b.Name)
-	})
 }
 
 // ListenerSetListeners returns the ListenerSet's listener entries converted to
@@ -111,13 +167,15 @@ func ListenerSetListenerStatuses(ls *gwtypes.ListenerSet) []gwtypes.ListenerStat
 }
 
 // ParentRefKind returns the kind of the route parentRef, with the group
-// defaulted to gateway.networking.k8s.io when it is missing and the kind to
-// Gateway when it is missing or empty. An empty group is the core group, so it
-// is not a Gateway parent. It returns false unless the parentRef points to a
-// Gateway or a ListenerSet in the gateway.networking.k8s.io group.
+// defaulted to gateway.networking.k8s.io when it is missing or empty and the
+// kind to Gateway when it is missing or empty. An empty group keeps the
+// pre-ListenerSet behaviour here; the normalizer that applies the same rule to
+// every reader is tracked separately.
+// It returns false unless the parentRef points to a Gateway or a ListenerSet in
+// the gateway.networking.k8s.io group.
 func ParentRefKind(ref gwtypes.ParentReference) (gwtypes.Kind, bool) {
 	group := gwtypes.V1Group
-	if ref.Group != nil {
+	if ref.Group != nil && *ref.Group != "" {
 		group = *ref.Group
 	}
 	kind := gwtypes.KindGateway

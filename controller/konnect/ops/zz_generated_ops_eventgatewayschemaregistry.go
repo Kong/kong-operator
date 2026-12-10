@@ -8,6 +8,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
+	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
@@ -47,6 +48,7 @@ func updateEventGatewaySchemaRegistry(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.EventGatewaySchemaRegistriesSDK,
+	g *syncGuard,
 	obj *configurationv1alpha1.EventGatewaySchemaRegistry,
 ) error {
 	parentID := obj.GetGatewayID()
@@ -63,8 +65,24 @@ func updateEventGatewaySchemaRegistry(
 	}
 	req.GatewayID = parentID
 	req.SchemaRegistryID = id
+	payload := *req
 
-	_, err = sdk.UpdateEventGatewaySchemaRegistry(ctx, *req)
+	err = upsertUnlessInSync(ctx, g, id, payload,
+		func(ctx context.Context) (*sdkkonnectcomp.SchemaRegistry, error) {
+			resp, err := sdk.GetEventGatewaySchemaRegistry(ctx, parentID, id)
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.SchemaRegistry, nil
+		},
+		func(ctx context.Context) (*sdkkonnectcomp.SchemaRegistry, error) {
+			resp, err := sdk.UpdateEventGatewaySchemaRegistry(ctx, *req)
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.SchemaRegistry, nil
+		},
+	)
 	if errWrap := wrapErrIfKonnectOpFailed(err, UpdateOp, obj); errWrap != nil {
 		return handleUpdateError(ctx, err, obj, func(ctx context.Context) error {
 			return createEventGatewaySchemaRegistry(ctx, cl, sdk, obj)

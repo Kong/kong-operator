@@ -800,6 +800,19 @@ func TestAIGatewayModelBalancerSemanticConfig_MarshalEmpty(t *testing.T) {
 	}
 }
 
+func TestAIGatewayModelBalancerSessionAffinity_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewayModelBalancerSessionAffinity
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
 func TestAIGatewayModelFormat_MarshalEmpty(t *testing.T) {
 	t.Parallel()
 
@@ -1376,6 +1389,97 @@ func TestAIGatewayServiceTierFactor_MarshalEmpty(t *testing.T) {
 	t.Parallel()
 
 	var spec AIGatewayServiceTierFactor
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySessionAffinityStorageLocal_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySessionAffinityStorageLocal
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySessionAffinityStorageRedis_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySessionAffinityStorageRedis
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySettingsAccessPolicyEngine_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySettingsAccessPolicyEngine
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySettingsBudgetStatus_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySettingsBudgetStatus
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySettingsObservability_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySettingsObservability
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySettingsObservabilityAccessLogs_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySettingsObservabilityAccessLogs
+	out, err := json.Marshal(spec)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if got, want := string(out), "{}"; got != want {
+		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
+	}
+}
+
+func TestAIGatewaySettingsObservabilityPayloadCapture_MarshalEmpty(t *testing.T) {
+	t.Parallel()
+
+	var spec AIGatewaySettingsObservabilityPayloadCapture
 	out, err := json.Marshal(spec)
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
@@ -2606,6 +2710,36 @@ func TestAIGatewayMCPServerWithUpstreamConfigBalancerUnmarshalJSON_NilReceiver(t
 	}
 }
 
+func TestAIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerUnmarshalJSON_NilReceiver(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		payload []byte
+	}{
+		{name: "consistent-hashing", payload: []byte("{\"algorithm\":\"consistent-hashing\",\"consistent-hashing\":{}}")},
+		{name: "least-connections", payload: []byte("{\"algorithm\":\"least-connections\",\"least-connections\":{}}")},
+		{name: "lowest-latency", payload: []byte("{\"algorithm\":\"lowest-latency\",\"lowest-latency\":{}}")},
+		{name: "round-robin", payload: []byte("{\"algorithm\":\"round-robin\",\"round-robin\":{}}")},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var target *AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer
+			err := target.UnmarshalJSON(tt.payload)
+			if err == nil {
+				t.Fatal("expected error for nil receiver")
+			}
+			if got, want := err.Error(), "unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer: nil receiver"; got != want {
+				t.Fatalf("unexpected error: got %q want %q", got, want)
+			}
+		})
+	}
+}
+
 func TestAIGatewayModelAPIConfigBalancerUnmarshalJSON_NilReceiver(t *testing.T) {
 	t.Parallel()
 
@@ -2840,6 +2974,34 @@ func TestAIGatewayModelBalancerSemanticConfigVectordbUnmarshalJSON_NilReceiver(t
 	}
 }
 
+func TestAIGatewayModelBalancerSessionAffinityStorageUnmarshalJSON_NilReceiver(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		payload []byte
+	}{
+		{name: "local", payload: []byte("{\"type\":\"local\",\"local\":{}}")},
+		{name: "redis", payload: []byte("{\"type\":\"redis\",\"redis\":{}}")},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var target *AIGatewayModelBalancerSessionAffinityStorage
+			err := target.UnmarshalJSON(tt.payload)
+			if err == nil {
+				t.Fatal("expected error for nil receiver")
+			}
+			if got, want := err.Error(), "unmarshaling AIGatewayModelBalancerSessionAffinityStorage: nil receiver"; got != want {
+				t.Fatalf("unexpected error: got %q want %q", got, want)
+			}
+		})
+	}
+}
+
 func TestAIGatewayModelModelConfigBalancerUnmarshalJSON_NilReceiver(t *testing.T) {
 	t.Parallel()
 
@@ -3037,6 +3199,91 @@ func TestAIGatewayRedisCloudConfigurationPortUnmarshalJSON_NilReceiver(t *testin
 				t.Fatal("expected error for nil receiver")
 			}
 			if got, want := err.Error(), "unmarshaling AIGatewayRedisCloudConfigurationPort: nil receiver"; got != want {
+				t.Fatalf("unexpected error: got %q want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestAIGatewaySessionAffinityStorageUnmarshalJSON_NilReceiver(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		payload []byte
+	}{
+		{name: "local", payload: []byte("{\"type\":\"local\",\"local\":{}}")},
+		{name: "redis", payload: []byte("{\"type\":\"redis\",\"redis\":{}}")},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var target *AIGatewaySessionAffinityStorage
+			err := target.UnmarshalJSON(tt.payload)
+			if err == nil {
+				t.Fatal("expected error for nil receiver")
+			}
+			if got, want := err.Error(), "unmarshaling AIGatewaySessionAffinityStorage: nil receiver"; got != want {
+				t.Fatalf("unexpected error: got %q want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestAIGatewaySessionAffinityStorageRedisCloudAuthenticationUnmarshalJSON_NilReceiver(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		payload []byte
+	}{
+		{name: "aws", payload: []byte("{\"type\":\"aws\",\"aws\":{}}")},
+		{name: "azure", payload: []byte("{\"type\":\"azure\",\"azure\":{}}")},
+		{name: "gcp", payload: []byte("{\"type\":\"gcp\",\"gcp\":{}}")},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var target *AIGatewaySessionAffinityStorageRedisCloudAuthentication
+			err := target.UnmarshalJSON(tt.payload)
+			if err == nil {
+				t.Fatal("expected error for nil receiver")
+			}
+			if got, want := err.Error(), "unmarshaling AIGatewaySessionAffinityStorageRedisCloudAuthentication: nil receiver"; got != want {
+				t.Fatalf("unexpected error: got %q want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestAIGatewaySessionAffinityStorageRedisPortUnmarshalJSON_NilReceiver(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		payload []byte
+	}{
+		{name: "Variant1", payload: []byte("{\"type\":\"variant1\",\"variant1\":0}")},
+		{name: "Variant2", payload: []byte("{\"type\":\"variant2\",\"variant2\":\"\"}")},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var target *AIGatewaySessionAffinityStorageRedisPort
+			err := target.UnmarshalJSON(tt.payload)
+			if err == nil {
+				t.Fatal("expected error for nil receiver")
+			}
+			if got, want := err.Error(), "unmarshaling AIGatewaySessionAffinityStorageRedisPort: nil receiver"; got != want {
 				t.Fatalf("unexpected error: got %q want %q", got, want)
 			}
 		})
@@ -3973,6 +4220,94 @@ func TestAIGatewayMCPServerWithUpstreamConfigUnmarshalJSON_DecodesUnionFields(t 
 	}
 }
 
+func TestAIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigUnmarshalJSON_DecodesUnionFields(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		payload []byte
+		assert  func(*testing.T, AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig)
+	}{
+		{
+			name:    "Balancer/consistent-hashing",
+			payload: []byte("{\"balancer\":{\"algorithm\":\"consistent-hashing\",\"consistent-hashing\":{}}}"),
+			assert: func(t *testing.T, target AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig) {
+				t.Helper()
+				if target.Balancer == nil {
+					t.Fatalf("Balancer should be allocated")
+				}
+				if got, want := target.Balancer.Algorithm, AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeConsistentHashing; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.Balancer.ConsistentHashing == nil {
+					t.Fatalf("Balancer.ConsistentHashing should be allocated")
+				}
+			},
+		},
+		{
+			name:    "Balancer/least-connections",
+			payload: []byte("{\"balancer\":{\"algorithm\":\"least-connections\",\"least-connections\":{}}}"),
+			assert: func(t *testing.T, target AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig) {
+				t.Helper()
+				if target.Balancer == nil {
+					t.Fatalf("Balancer should be allocated")
+				}
+				if got, want := target.Balancer.Algorithm, AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeLeastConnections; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.Balancer.LeastConnections == nil {
+					t.Fatalf("Balancer.LeastConnections should be allocated")
+				}
+			},
+		},
+		{
+			name:    "Balancer/lowest-latency",
+			payload: []byte("{\"balancer\":{\"algorithm\":\"lowest-latency\",\"lowest-latency\":{}}}"),
+			assert: func(t *testing.T, target AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig) {
+				t.Helper()
+				if target.Balancer == nil {
+					t.Fatalf("Balancer should be allocated")
+				}
+				if got, want := target.Balancer.Algorithm, AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeLowestLatency; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.Balancer.LowestLatency == nil {
+					t.Fatalf("Balancer.LowestLatency should be allocated")
+				}
+			},
+		},
+		{
+			name:    "Balancer/round-robin",
+			payload: []byte("{\"balancer\":{\"algorithm\":\"round-robin\",\"round-robin\":{}}}"),
+			assert: func(t *testing.T, target AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig) {
+				t.Helper()
+				if target.Balancer == nil {
+					t.Fatalf("Balancer should be allocated")
+				}
+				if got, want := target.Balancer.Algorithm, AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeRoundRobin; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.Balancer.RoundRobin == nil {
+					t.Fatalf("Balancer.RoundRobin should be allocated")
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var target AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig
+			if err := json.Unmarshal(tt.payload, &target); err != nil {
+				t.Fatalf("json.Unmarshal() error = %v", err)
+			}
+			tt.assert(t, target)
+		})
+	}
+}
+
 func TestAIGatewayModelAPIConfigUnmarshalJSON_DecodesUnionFields(t *testing.T) {
 	t.Parallel()
 
@@ -4341,6 +4676,62 @@ func TestAIGatewayModelBalancerSemanticConfigUnmarshalJSON_DecodesUnionFields(t 
 			t.Parallel()
 
 			var target AIGatewayModelBalancerSemanticConfig
+			if err := json.Unmarshal(tt.payload, &target); err != nil {
+				t.Fatalf("json.Unmarshal() error = %v", err)
+			}
+			tt.assert(t, target)
+		})
+	}
+}
+
+func TestAIGatewayModelBalancerSessionAffinityUnmarshalJSON_DecodesUnionFields(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		payload []byte
+		assert  func(*testing.T, AIGatewayModelBalancerSessionAffinity)
+	}{
+		{
+			name:    "Storage/local",
+			payload: []byte("{\"storage\":{\"type\":\"local\",\"local\":{}}}"),
+			assert: func(t *testing.T, target AIGatewayModelBalancerSessionAffinity) {
+				t.Helper()
+				if target.Storage == nil {
+					t.Fatalf("Storage should be allocated")
+				}
+				if got, want := target.Storage.Type, AIGatewayModelBalancerSessionAffinityStorageTypeLocal; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.Storage.Local == nil {
+					t.Fatalf("Storage.Local should be allocated")
+				}
+			},
+		},
+		{
+			name:    "Storage/redis",
+			payload: []byte("{\"storage\":{\"type\":\"redis\",\"redis\":{}}}"),
+			assert: func(t *testing.T, target AIGatewayModelBalancerSessionAffinity) {
+				t.Helper()
+				if target.Storage == nil {
+					t.Fatalf("Storage should be allocated")
+				}
+				if got, want := target.Storage.Type, AIGatewayModelBalancerSessionAffinityStorageTypeRedis; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.Storage.Redis == nil {
+					t.Fatalf("Storage.Redis should be allocated")
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var target AIGatewayModelBalancerSessionAffinity
 			if err := json.Unmarshal(tt.payload, &target); err != nil {
 				t.Fatalf("json.Unmarshal() error = %v", err)
 			}
@@ -4741,6 +5132,110 @@ func TestAIGatewayRedisCloudConfigurationUnmarshalJSON_DecodesUnionFields(t *tes
 			t.Parallel()
 
 			var target AIGatewayRedisCloudConfiguration
+			if err := json.Unmarshal(tt.payload, &target); err != nil {
+				t.Fatalf("json.Unmarshal() error = %v", err)
+			}
+			tt.assert(t, target)
+		})
+	}
+}
+
+func TestAIGatewaySessionAffinityStorageRedisUnmarshalJSON_DecodesUnionFields(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		payload []byte
+		assert  func(*testing.T, AIGatewaySessionAffinityStorageRedis)
+	}{
+		{
+			name:    "CloudAuthentication/aws",
+			payload: []byte("{\"cloudAuthentication\":{\"type\":\"aws\",\"aws\":{}}}"),
+			assert: func(t *testing.T, target AIGatewaySessionAffinityStorageRedis) {
+				t.Helper()
+				if target.CloudAuthentication == nil {
+					t.Fatalf("CloudAuthentication should be allocated")
+				}
+				if got, want := target.CloudAuthentication.Type, AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAWS; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.CloudAuthentication.AWS == nil {
+					t.Fatalf("CloudAuthentication.AWS should be allocated")
+				}
+			},
+		},
+		{
+			name:    "CloudAuthentication/azure",
+			payload: []byte("{\"cloudAuthentication\":{\"type\":\"azure\",\"azure\":{}}}"),
+			assert: func(t *testing.T, target AIGatewaySessionAffinityStorageRedis) {
+				t.Helper()
+				if target.CloudAuthentication == nil {
+					t.Fatalf("CloudAuthentication should be allocated")
+				}
+				if got, want := target.CloudAuthentication.Type, AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAzure; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.CloudAuthentication.Azure == nil {
+					t.Fatalf("CloudAuthentication.Azure should be allocated")
+				}
+			},
+		},
+		{
+			name:    "CloudAuthentication/gcp",
+			payload: []byte("{\"cloudAuthentication\":{\"type\":\"gcp\",\"gcp\":{}}}"),
+			assert: func(t *testing.T, target AIGatewaySessionAffinityStorageRedis) {
+				t.Helper()
+				if target.CloudAuthentication == nil {
+					t.Fatalf("CloudAuthentication should be allocated")
+				}
+				if got, want := target.CloudAuthentication.Type, AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeGCP; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.CloudAuthentication.GCP == nil {
+					t.Fatalf("CloudAuthentication.GCP should be allocated")
+				}
+			},
+		},
+		{
+			name:    "Port/Variant1",
+			payload: []byte("{\"port\":{\"type\":\"variant1\",\"variant1\":0}}"),
+			assert: func(t *testing.T, target AIGatewaySessionAffinityStorageRedis) {
+				t.Helper()
+				if target.Port == nil {
+					t.Fatalf("Port should be allocated")
+				}
+				if got, want := target.Port.Type, AIGatewaySessionAffinityStorageRedisPortTypeVariant1; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.Port.Variant1 == nil {
+					t.Fatalf("Port.Variant1 should be allocated")
+				}
+			},
+		},
+		{
+			name:    "Port/Variant2",
+			payload: []byte("{\"port\":{\"type\":\"variant2\",\"variant2\":\"\"}}"),
+			assert: func(t *testing.T, target AIGatewaySessionAffinityStorageRedis) {
+				t.Helper()
+				if target.Port == nil {
+					t.Fatalf("Port should be allocated")
+				}
+				if got, want := target.Port.Type, AIGatewaySessionAffinityStorageRedisPortTypeVariant2; got != want {
+					t.Fatalf("unexpected type: got %q want %q", got, want)
+				}
+				if target.Port.Variant2 == nil {
+					t.Fatalf("Port.Variant2 should be allocated")
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			var target AIGatewaySessionAffinityStorageRedis
 			if err := json.Unmarshal(tt.payload, &target); err != nil {
 				t.Fatalf("json.Unmarshal() error = %v", err)
 			}

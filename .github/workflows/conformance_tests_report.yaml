@@ -33,7 +33,7 @@ jobs:
             gateway-type: hybrid
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -47,10 +47,10 @@ jobs:
       # NOTE: other places use .github/actions/setup-mise but this workflow
       # can be run to generate reports for refs which do not have that action yet.
       # This will be able to be updated when we stop producing reports for older versions.
-      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           # renovate: datasource=github-tags depName=jdx/mise-action extractVersion=^v(?<version>.+)$
-          version: 2026.11.16
+          version: 2026.12.5
           install: false
 
       - name: Setup Golang

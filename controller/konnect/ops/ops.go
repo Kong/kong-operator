@@ -129,11 +129,11 @@ func Create[
 	case *configurationv1alpha1.KongDataPlaneClientCertificate:
 		err = CreateKongDataPlaneClientCertificate(ctx, sdk.GetDataPlaneCertificatesSDK(), ent)
 	case *configurationv1alpha1.EventGatewayVirtualClusterPolicyChain:
-		err = applyEventGatewayVirtualClusterPolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterPoliciesSDK(), ent, CreateOp)
+		_, err = applyEventGatewayVirtualClusterPolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterPoliciesSDK(), ent, CreateOp)
 	case *configurationv1alpha1.EventGatewayListenerPolicyChain:
-		err = applyEventGatewayListenerPolicyChain(ctx, cl, sdk.GetEventGatewayListenerPoliciesSDK(), ent, CreateOp)
+		_, err = applyEventGatewayListenerPolicyChain(ctx, cl, sdk.GetEventGatewayListenerPoliciesSDK(), ent, CreateOp)
 	case *configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain:
-		_, err = applyEventGatewayVirtualClusterProducePolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterProducePoliciesSDK(), ent, CreateOp, true)
+		_, err = applyEventGatewayVirtualClusterProducePolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterProducePoliciesSDK(), ent, CreateOp)
 	case *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain:
 		_, err = applyEventGatewayVirtualClusterConsumePolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterConsumePoliciesSDK(), ent, CreateOp)
 	case *konnectv1alpha1.MCPServer:
@@ -678,8 +678,14 @@ func Update[
 
 	update, res := shouldUpdate(ctx, e, syncPeriod, now)
 	if !update {
+		// Policy chains validate the complete remote set on every reconciliation,
+		// including reference and scope watches within the sync period. An
+		// unchanged chain returns early without refreshing Programmed or writing
+		// status.
 		switch any(e).(type) {
-		case *configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain,
+		case *configurationv1alpha1.EventGatewayVirtualClusterPolicyChain,
+			*configurationv1alpha1.EventGatewayListenerPolicyChain,
+			*configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain,
 			*configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain:
 		default:
 			return res, nil, nil
@@ -716,6 +722,12 @@ func Update[
 		// updates. Their sync state is tracked in memory only.
 		g = tracker.aiGatewayGuard(
 			sdk.GetAIGatewayNodesSDK(), e.GetUID(), gatewayID, isProgrammedForCurrentGeneration(e),
+		)
+	} else if gatewayID, ok := generatedEventGatewaySyncScope(e); ok && tracker != nil {
+		// Event Gateway entities whose generated update skips unchanged
+		// periodic updates. Their sync state is tracked in memory only.
+		g = tracker.eventGatewayGuard(
+			sdk.GetEventGatewaysSDK(), e.GetUID(), gatewayID, isProgrammedForCurrentGeneration(e),
 		)
 	}
 	switch ent := any(e).(type) {
@@ -759,7 +771,7 @@ func Update[
 	case *configurationv1alpha1.KongTarget:
 		err = updateTarget(ctx, sdk.GetTargetsSDK(), g, ent)
 	case *configurationv1alpha1.KongVault:
-		err = updateVault(ctx, cl, sdk.GetVaultSDK(), ent)
+		err = updateVault(ctx, cl, sdk.GetVaultSDK(), g, ent)
 	case *configurationv1alpha1.KongKey:
 		err = updateKey(ctx, sdk.GetKeysSDK(), g, ent)
 	case *configurationv1alpha1.KongKeySet:
@@ -773,32 +785,28 @@ func Update[
 	case *configurationv1alpha1.EventGatewayStaticKey:
 		err = updateEventGatewayStaticKey(ctx, cl, sdk.GetEventGatewayStaticKeysSDK(), ent)
 	case *configurationv1alpha1.EventGatewayVirtualClusterPolicyChain:
-		err = applyEventGatewayVirtualClusterPolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterPoliciesSDK(), ent, UpdateOp)
-	case *configurationv1alpha1.EventGatewayListenerPolicyChain:
-		err = applyEventGatewayListenerPolicyChain(ctx, cl, sdk.GetEventGatewayListenerPoliciesSDK(), ent, UpdateOp)
-	case *configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain:
-		// Scope/reference watches must check the complete remote set even within
-		// the sync period, without refreshing status for an unchanged order.
 		var applied bool
-		applied, err = applyEventGatewayVirtualClusterProducePolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterProducePoliciesSDK(), ent, UpdateOp, update)
+		applied, err = applyEventGatewayVirtualClusterPolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterPoliciesSDK(), ent, UpdateOp)
 		if err == nil && !applied {
-			return res, nil, nil
+			return policyChainUnchanged(ent, res, syncPeriod)
+		}
+	case *configurationv1alpha1.EventGatewayListenerPolicyChain:
+		var applied bool
+		applied, err = applyEventGatewayListenerPolicyChain(ctx, cl, sdk.GetEventGatewayListenerPoliciesSDK(), ent, UpdateOp)
+		if err == nil && !applied {
+			return policyChainUnchanged(ent, res, syncPeriod)
+		}
+	case *configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain:
+		var applied bool
+		applied, err = applyEventGatewayVirtualClusterProducePolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterProducePoliciesSDK(), ent, UpdateOp)
+		if err == nil && !applied {
+			return policyChainUnchanged(ent, res, syncPeriod)
 		}
 	case *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain:
 		var applied bool
 		applied, err = applyEventGatewayVirtualClusterConsumePolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterConsumePoliciesSDK(), ent, UpdateOp)
 		if err == nil && !applied {
-			// A GET-only check must not refresh Programmed and trigger a watch loop.
-			condition, ok := k8sutils.GetCondition(konnectv1alpha1.KonnectEntityProgrammedConditionType, ent)
-			if !ok || condition.Status != metav1.ConditionTrue ||
-				condition.Reason != konnectv1alpha1.KonnectEntityProgrammedReasonProgrammed ||
-				condition.ObservedGeneration != ent.GetGeneration() {
-				SetKonnectEntityProgrammedConditionTrue(ent)
-			}
-			if res.IsZero() {
-				res.RequeueAfter = syncPeriod
-			}
-			return res, nil, nil
+			return policyChainUnchanged(ent, res, syncPeriod)
 		}
 	case *konnectv1alpha1.MCPServer:
 		// MCPServer is mirror-only, so we use Konnect as the source of truth for it.
@@ -900,6 +908,28 @@ func Update[
 	err = IgnoreAlreadyHandledErr(err, logger)
 
 	return ctrl.Result{}, syncResult, err
+}
+
+// policyChainUnchanged handles a policy chain whose complete remote order already
+// matches the desired one. A GET-only check must not refresh Programmed and
+// trigger a watch loop, so the condition is rewritten only when it is missing or
+// stale. The next check is scheduled one sync period later, even when the
+// condition timestamp is older than the period.
+func policyChainUnchanged(
+	ent entityType,
+	res ctrl.Result,
+	syncPeriod time.Duration,
+) (ctrl.Result, *SyncResult, error) {
+	condition, ok := k8sutils.GetCondition(konnectv1alpha1.KonnectEntityProgrammedConditionType, ent)
+	if !ok || condition.Status != metav1.ConditionTrue ||
+		condition.Reason != konnectv1alpha1.KonnectEntityProgrammedReasonProgrammed ||
+		condition.ObservedGeneration != ent.GetGeneration() {
+		SetKonnectEntityProgrammedConditionTrue(ent)
+	}
+	if res.IsZero() {
+		res.RequeueAfter = syncPeriod
+	}
+	return res, nil, nil
 }
 
 // Adopt adopts an exiting entity in Konnect and take over the management of the entity.

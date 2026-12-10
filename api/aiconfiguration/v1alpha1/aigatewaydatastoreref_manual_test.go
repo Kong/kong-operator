@@ -99,7 +99,8 @@ func TestAIGatewayPolicy_DatastoreRef(t *testing.T) {
 }
 
 // TestAIGatewayModel_DatastoreRef verifies the nested reference path (a datastore
-// inside the model's selected union variant) resolves and keeps the item shape.
+// inside the model's selected union variant) resolves and keeps the item shape,
+// including the reference's purpose.
 func TestAIGatewayModel_DatastoreRef(t *testing.T) {
 	model := &AIGatewayModel{
 		Name: "model", Namespace: "default",
@@ -127,7 +128,7 @@ func TestAIGatewayModel_DatastoreRef(t *testing.T) {
 								Openai: &AIGatewayTargetOpenaiConfig{UpstreamURL: "https://api.openai.com/v1/chat/completions"},
 							},
 						}},
-						Datastores: []AIGatewayDatastoreNamespacedRef{{Name: "my-datastore"}},
+						Datastores: []AIGatewayModelDatastoreNamespacedRef{{Name: "my-datastore", Purpose: "session-affinity"}},
 					},
 				},
 			},
@@ -158,4 +159,16 @@ func TestAIGatewayModel_DatastoreRef(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, create.AIGatewayModelAPI.Datastores, 1)
 	assert.Equal(t, "shared-redis", create.AIGatewayModelAPI.Datastores[0].Name)
+	require.NotNil(t, create.AIGatewayModelAPI.Datastores[0].Purpose)
+	assert.Equal(t, "session-affinity", string(*create.AIGatewayModelAPI.Datastores[0].Purpose))
+
+	// Without a purpose, the SDK request falls back to the OAS default.
+	model.Spec.APISpec.API.Datastores[0].Purpose = ""
+	update, err := model.ToUpdateAIGatewayModelRequest(t.Context(), cl)
+	require.NoError(t, err)
+	require.Len(t, update.AIGatewayModelAPI.Datastores, 1)
+	assert.Equal(t, "shared-redis", update.AIGatewayModelAPI.Datastores[0].Name)
+	data, err := json.Marshal(update.AIGatewayModelAPI.Datastores)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"name":"shared-redis","purpose":"semantic-balancer"}]`, string(data))
 }

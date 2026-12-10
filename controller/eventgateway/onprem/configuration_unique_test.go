@@ -110,7 +110,7 @@ spec:
 }
 
 func (f uniqueFixture) keySecret(name string) *corev1.Secret {
-	return &corev1.Secret{Name: name, Namespace: ns, Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2")}}
+	return &corev1.Secret{Name: name, Namespace: ns, Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")}}
 }
 
 // modifyHeaders is the apiSpec of a policy named name, of the parent policy

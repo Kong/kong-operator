@@ -743,17 +743,17 @@ func TestSetDataPlaneDeploymentListenPorts(t *testing.T) {
 			expectedEnvs: []corev1.EnvVar{
 				{
 					Name:  "KONG_PORT_MAPS",
-					Value: "80:8000,7443:7443,8443:16384", // Should assign the first port in the assigned port interval
+					Value: "7443:7443,80:8000,8443:17410",
 				},
 				{
 					Name:  "KONG_STREAM_LISTEN",
-					Value: "0.0.0.0:7443 ssl reuseport,[::]:7443 ssl reuseport,0.0.0.0:16384 ssl reuseport,[::]:16384 ssl reuseport",
+					Value: "0.0.0.0:7443 ssl reuseport,[::]:7443 ssl reuseport,0.0.0.0:17410 ssl reuseport,[::]:17410 ssl reuseport",
 				},
 			},
 			expectedPortMap: map[int]int{
 				80:   8000,
 				7443: 7443,
-				8443: 16384,
+				8443: 17410,
 			},
 		},
 		{
@@ -773,16 +773,16 @@ func TestSetDataPlaneDeploymentListenPorts(t *testing.T) {
 			expectedEnvs: []corev1.EnvVar{
 				{
 					Name:  "KONG_PORT_MAPS",
-					Value: "80:8000,445:16384", // Should assign the first port in the assigned port interval
+					Value: "80:8000,445:16829",
 				},
 				{
 					Name:  "KONG_STREAM_LISTEN",
-					Value: "0.0.0.0:16384 ssl reuseport,[::]:16384 ssl reuseport",
+					Value: "0.0.0.0:16829 ssl reuseport,[::]:16829 ssl reuseport",
 				},
 			},
 			expectedPortMap: map[int]int{
 				80:  8000,
-				445: 16384,
+				445: 16829,
 			},
 		},
 		{
@@ -797,21 +797,21 @@ func TestSetDataPlaneDeploymentListenPorts(t *testing.T) {
 			existingEnv: []corev1.EnvVar{
 				{
 					Name:  "KONG_STREAM_LISTEN",
-					Value: "[::]:16384 ssl reuseport",
+					Value: "[::]:16829 ssl reuseport",
 				},
 			},
 			expectedEnvs: []corev1.EnvVar{
 				{
 					Name:  "KONG_PORT_MAPS",
-					Value: "445:16384",
+					Value: "445:16829",
 				},
 				{
 					Name:  "KONG_STREAM_LISTEN",
-					Value: "[::]:16384 ssl reuseport",
+					Value: "[::]:16829 ssl reuseport",
 				},
 			},
 			expectedPortMap: map[int]int{
-				445: 16384,
+				445: 16829,
 			},
 		},
 		{
@@ -1013,15 +1013,15 @@ func TestSetDataPlaneDeploymentListenPorts(t *testing.T) {
 			expectedEnvs: []corev1.EnvVar{
 				{
 					Name:  "KONG_PORT_MAPS",
-					Value: "80:16384",
+					Value: "80:16464",
 				},
 				{
 					Name:  "KONG_STREAM_LISTEN",
-					Value: "0.0.0.0:16384 reuseport,[::]:16384 reuseport",
+					Value: "0.0.0.0:16464 reuseport,[::]:16464 reuseport",
 				},
 			},
 			expectedPortMap: map[int]int{
-				80: 16384,
+				80: 16464,
 			},
 		},
 		{
@@ -1074,7 +1074,7 @@ func TestSetDataPlaneDeploymentListenPorts(t *testing.T) {
 					},
 				},
 			}
-			portMap, err := setDataPlaneDeploymentListenPorts(&opts, tc.listeners, ipfamily.Dual)
+			portMap, err := setDataPlaneDeploymentListenPorts(&opts, gatewayListenersAsEffective(tc.listeners...), ipfamily.Dual)
 			if tc.expectedError != nil {
 				require.EqualError(t, tc.expectedError, err.Error())
 				return
@@ -1141,7 +1141,7 @@ func TestSetDataPlaneDeploymentListenPorts_IPFamily(t *testing.T) {
 		t.Run(tt.family.String(), func(t *testing.T) {
 			opts := newOpts("")
 
-			_, err := setDataPlaneDeploymentListenPorts(&opts, listeners, tt.family)
+			_, err := setDataPlaneDeploymentListenPorts(&opts, gatewayListenersAsEffective(listeners...), tt.family)
 			require.NoError(t, err)
 
 			container := k8sutils.GetPodContainerByName(&opts.Deployment.PodTemplateSpec.Spec, consts.DataPlaneProxyContainerName)
@@ -1154,7 +1154,7 @@ func TestSetDataPlaneDeploymentListenPorts_IPFamily(t *testing.T) {
 		for _, family := range []ipfamily.IPFamily{ipfamily.Auto, "unknown"} {
 			opts := newOpts("")
 
-			_, err := setDataPlaneDeploymentListenPorts(&opts, listeners, family)
+			_, err := setDataPlaneDeploymentListenPorts(&opts, gatewayListenersAsEffective(listeners...), family)
 			require.Error(t, err, "family %q should not silently fall back to IPv4", family)
 		}
 	})
@@ -1171,7 +1171,7 @@ func TestSetDataPlaneDeploymentListenPorts_IPFamily(t *testing.T) {
 			t.Run(tt.family.String(), func(t *testing.T) {
 				opts := newOpts(":8899 ssl")
 
-				_, err := setDataPlaneDeploymentListenPorts(&opts, listeners, tt.family)
+				_, err := setDataPlaneDeploymentListenPorts(&opts, gatewayListenersAsEffective(listeners...), tt.family)
 				require.NoError(t, err)
 
 				container := k8sutils.GetPodContainerByName(&opts.Deployment.PodTemplateSpec.Spec, consts.DataPlaneProxyContainerName)
@@ -1191,9 +1191,6 @@ func TestSetDataPlaneIngressServicePorts(t *testing.T) {
 		expectedPorts    []operatorv1beta1.DataPlaneServicePort
 		expectedError    error
 	}{
-		{
-			name: "no listeners",
-		},
 		{
 			name: "only valid listeners",
 			listeners: []gwtypes.Listener{
@@ -1328,12 +1325,20 @@ func TestSetDataPlaneIngressServicePorts(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := setDataPlaneIngressServicePorts(&operatorv1beta1.DataPlaneOptions{}, tc.listeners, tc.listenersOptions, tc.portMap)
-			if tc.expectedError == nil {
-				require.NoError(t, err)
-			} else {
+			opts := &operatorv1beta1.DataPlaneOptions{}
+			err := setDataPlaneIngressServicePorts(opts, gatewayListenersAsEffective(tc.listeners...), tc.listenersOptions, tc.portMap)
+			if tc.expectedError != nil {
 				require.EqualError(t, err, tc.expectedError.Error())
+				return
 			}
+			require.NoError(t, err)
+			if tc.expectedPorts == nil {
+				require.Nil(t, opts.Network.Services, "no ingress Service options expected")
+				return
+			}
+			require.NotNil(t, opts.Network.Services)
+			require.NotNil(t, opts.Network.Services.Ingress)
+			require.Equal(t, tc.expectedPorts, opts.Network.Services.Ingress.Ports)
 		})
 	}
 }
@@ -4783,7 +4788,7 @@ func TestGatewayManagedLabelOnCreatedResources(t *testing.T) {
 	emptyGatewayConfig := &GatewayConfiguration{}
 
 	t.Run("DataPlane carries gateway-name label", func(t *testing.T) {
-		dp, err := reconciler.createDataPlane(ctx, gateway, emptyGatewayConfig, nil)
+		dp, err := reconciler.createDataPlane(ctx, gateway, emptyGatewayConfig, nil, buildEffectiveListeners(gateway, nil, nil))
 		require.NoError(t, err)
 		require.Equal(t, gwName, dp.Labels[consts.GatewayNameLabel],
 			"DataPlane object must carry the GEP-1762 gateway-name label")
@@ -5059,6 +5064,7 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 	type expectedCond struct {
 		acceptedStatus   metav1.ConditionStatus
 		acceptedReason   gatewayv1.ListenerConditionReason
+		acceptedMessage  string
 		conflictedStatus metav1.ConditionStatus
 		conflictedReason gatewayv1.ListenerConditionReason
 	}
@@ -5070,9 +5076,10 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 	}
 
 	testCases := []struct {
-		name      string
-		listeners []gwtypes.Listener
-		expected  []expectedCond
+		name            string
+		listeners       []gwtypes.Listener
+		portUnavailable map[gatewayv1.SectionName]string
+		expected        []expectedCond
 	}{
 		{
 			name: "single listener with supported protocol is accepted",
@@ -5177,7 +5184,7 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 			},
 		},
 		{
-			name: "two listeners sharing a hostname are conflicted and not accepted",
+			name: "two listeners sharing a port and a hostname are conflicted and not accepted",
 			listeners: []gwtypes.Listener{
 				{
 					Name:          "http-a",
@@ -5189,7 +5196,7 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 				{
 					Name:          "http-b",
 					Protocol:      gatewayv1.HTTPProtocolType,
-					Port:          81,
+					Port:          80,
 					Hostname:      new(gatewayv1.Hostname("example.com")),
 					AllowedRoutes: allowedRoutesFromSame,
 				},
@@ -5206,6 +5213,181 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 					acceptedReason:   gatewayv1.ListenerReasonHostnameConflict,
 					conflictedStatus: metav1.ConditionTrue,
 					conflictedReason: gatewayv1.ListenerReasonHostnameConflict,
+				},
+			},
+		},
+		{
+			name: "HTTP and HTTPS listeners sharing a hostname on different ports are both accepted",
+			listeners: []gwtypes.Listener{
+				{
+					Name:          "http",
+					Protocol:      gatewayv1.HTTPProtocolType,
+					Port:          80,
+					Hostname:      new(gatewayv1.Hostname("example.com")),
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+				{
+					Name:          "https",
+					Protocol:      gatewayv1.HTTPSProtocolType,
+					Port:          443,
+					Hostname:      new(gatewayv1.Hostname("example.com")),
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+			},
+			expected: []expectedCond{
+				{
+					acceptedStatus:   metav1.ConditionTrue,
+					acceptedReason:   gatewayv1.ListenerReasonAccepted,
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+				{
+					acceptedStatus:   metav1.ConditionTrue,
+					acceptedReason:   gatewayv1.ListenerReasonAccepted,
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+			},
+		},
+		{
+			// Same protocol on purpose: a check keyed on protocol instead of port
+			// would still pass the HTTP/HTTPS case above, but not this one.
+			name: "two HTTPS listeners sharing a hostname on different ports are both accepted",
+			listeners: []gwtypes.Listener{
+				{
+					Name:          "https",
+					Protocol:      gatewayv1.HTTPSProtocolType,
+					Port:          443,
+					Hostname:      new(gatewayv1.Hostname("example.com")),
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+				{
+					Name:          "https-alt",
+					Protocol:      gatewayv1.HTTPSProtocolType,
+					Port:          8443,
+					Hostname:      new(gatewayv1.Hostname("example.com")),
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+			},
+			expected: []expectedCond{
+				{
+					acceptedStatus:   metav1.ConditionTrue,
+					acceptedReason:   gatewayv1.ListenerReasonAccepted,
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+				{
+					acceptedStatus:   metav1.ConditionTrue,
+					acceptedReason:   gatewayv1.ListenerReasonAccepted,
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+			},
+		},
+		{
+			// Conflicted today by the blanket #3511 rule (any TLS listener sharing a port).
+			// Kept as a guard: once SNI sharing lands, this case must stay conflicted.
+			name: "two TLS listeners on one port with overlapping hostnames and different modes are conflicted",
+			listeners: []gwtypes.Listener{
+				{
+					Name:          "tls-terminate",
+					Protocol:      gatewayv1.TLSProtocolType,
+					Port:          443,
+					Hostname:      new(gatewayv1.Hostname("*.example.com")),
+					TLS:           &gatewayv1.ListenerTLSConfig{Mode: new(gatewayv1.TLSModeTerminate)},
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+				{
+					Name:          "tls-passthrough",
+					Protocol:      gatewayv1.TLSProtocolType,
+					Port:          443,
+					Hostname:      new(gatewayv1.Hostname("a.example.com")),
+					TLS:           &gatewayv1.ListenerTLSConfig{Mode: new(gatewayv1.TLSModePassthrough)},
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+			},
+			expected: []expectedCond{
+				{
+					acceptedStatus:   metav1.ConditionFalse,
+					acceptedReason:   gatewayv1.ListenerReasonProtocolConflict,
+					conflictedStatus: metav1.ConditionTrue,
+					conflictedReason: gatewayv1.ListenerReasonProtocolConflict,
+				},
+				{
+					acceptedStatus:   metav1.ConditionFalse,
+					acceptedReason:   gatewayv1.ListenerReasonProtocolConflict,
+					conflictedStatus: metav1.ConditionTrue,
+					conflictedReason: gatewayv1.ListenerReasonProtocolConflict,
+				},
+			},
+		},
+		{
+			// Conflicted today by the blanket #3511 rule (any TLS listener sharing a port).
+			// Kept as a guard: once SNI sharing lands, a listener without hostname overlaps
+			// every name, so this case must stay conflicted.
+			name: "a TLS listener without hostname next to one of the other mode on the same port are conflicted",
+			listeners: []gwtypes.Listener{
+				{
+					Name:          "tls-terminate",
+					Protocol:      gatewayv1.TLSProtocolType,
+					Port:          443,
+					TLS:           &gatewayv1.ListenerTLSConfig{Mode: new(gatewayv1.TLSModeTerminate)},
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+				{
+					Name:          "tls-passthrough",
+					Protocol:      gatewayv1.TLSProtocolType,
+					Port:          443,
+					Hostname:      new(gatewayv1.Hostname("a.example.com")),
+					TLS:           &gatewayv1.ListenerTLSConfig{Mode: new(gatewayv1.TLSModePassthrough)},
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+			},
+			expected: []expectedCond{
+				{
+					acceptedStatus:   metav1.ConditionFalse,
+					acceptedReason:   gatewayv1.ListenerReasonProtocolConflict,
+					conflictedStatus: metav1.ConditionTrue,
+					conflictedReason: gatewayv1.ListenerReasonProtocolConflict,
+				},
+				{
+					acceptedStatus:   metav1.ConditionFalse,
+					acceptedReason:   gatewayv1.ListenerReasonProtocolConflict,
+					conflictedStatus: metav1.ConditionTrue,
+					conflictedReason: gatewayv1.ListenerReasonProtocolConflict,
+				},
+			},
+		},
+		{
+			name: "listener refused by the Kong port reservation",
+			listeners: []gwtypes.Listener{
+				{
+					Name:          "tcp-80",
+					Protocol:      gatewayv1.TCPProtocolType,
+					Port:          80,
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+				{
+					Name:          "tcp-16464",
+					Protocol:      gatewayv1.TCPProtocolType,
+					Port:          16464,
+					AllowedRoutes: allowedRoutesFromSame,
+				},
+			},
+			portUnavailable: map[gatewayv1.SectionName]string{"tcp-16464": "m"},
+			expected: []expectedCond{
+				{
+					acceptedStatus:   metav1.ConditionTrue,
+					acceptedReason:   gatewayv1.ListenerReasonAccepted,
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
+				},
+				{
+					acceptedStatus:   metav1.ConditionFalse,
+					acceptedReason:   gatewayv1.ListenerReasonPortUnavailable,
+					acceptedMessage:  "m",
+					conflictedStatus: metav1.ConditionFalse,
+					conflictedReason: gatewayv1.ListenerReasonNoConflicts,
 				},
 			},
 		},
@@ -5267,7 +5449,7 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 			// Mirror the reconcile order in controller.go.
 			gwAware.initListenersStatus()
 			gwAware.setConflicted()
-			require.NoError(t, gwAware.setAcceptedAndAttachedRoutes(t.Context(), cl, nil))
+			require.NoError(t, gwAware.setAcceptedAndAttachedRoutes(t.Context(), cl, nil, tc.portUnavailable))
 
 			require.Len(t, gw.Status.Listeners, len(tc.expected))
 			for i, want := range tc.expected {
@@ -5281,6 +5463,8 @@ func TestSetAcceptedAndAttachedRoutes(t *testing.T) {
 					"listener %d (%s): Accepted status", i, gw.Status.Listeners[i].Name)
 				assert.Equal(t, string(want.acceptedReason), accepted.Reason,
 					"listener %d (%s): Accepted reason", i, gw.Status.Listeners[i].Name)
+				assert.Equal(t, want.acceptedMessage, accepted.Message,
+					"listener %d (%s): Accepted message", i, gw.Status.Listeners[i].Name)
 
 				conflicted, ok := k8sutils.GetCondition(
 					kcfgconsts.ConditionType(gatewayv1.ListenerConditionConflicted), ls,
@@ -5343,6 +5527,45 @@ func TestInitListenersStatusPreservesExistingStatuses(t *testing.T) {
 	https := gw.Status.Listeners[1]
 	assert.Equal(t, gatewayv1.SectionName("https"), https.Name)
 	assert.Empty(t, https.Conditions, "new listener must start with no conditions")
+}
+
+func TestSetListenersStatus_PortUnavailable(t *testing.T) {
+	for _, tc := range []struct {
+		reason         gatewayv1.ListenerConditionReason
+		wantProgrammed metav1.ConditionStatus
+		wantReason     gatewayv1.ListenerConditionReason
+		wantMessage    string
+	}{
+		{gatewayv1.ListenerReasonPortUnavailable, metav1.ConditionFalse, gatewayv1.ListenerReasonInvalid, "Listener is not accepted: its port is unavailable."},
+		{gatewayv1.ListenerReasonProtocolConflict, metav1.ConditionTrue, gatewayv1.ListenerReasonProgrammed, ""},
+		{gatewayv1.ListenerReasonUnsupportedProtocol, metav1.ConditionTrue, gatewayv1.ListenerReasonProgrammed, ""},
+	} {
+		t.Run(string(tc.reason), func(t *testing.T) {
+			gw := &gwtypes.Gateway{
+				Status: gatewayv1.GatewayStatus{
+					Listeners: []gatewayv1.ListenerStatus{{
+						Name: "tcp",
+						Conditions: []metav1.Condition{
+							{Type: string(gatewayv1.ListenerConditionAccepted), Status: metav1.ConditionFalse, Reason: string(tc.reason)},
+							{Type: string(gatewayv1.ListenerConditionResolvedRefs), Status: metav1.ConditionTrue, Reason: string(gatewayv1.ListenerReasonResolvedRefs)},
+						},
+					}},
+				},
+			}
+
+			gwAware := gatewayConditionsAndListenersAware(gw)
+			gwAware.setListenersStatus(metav1.ConditionTrue)
+
+			programmed, ok := k8sutils.GetCondition(
+				kcfgconsts.ConditionType(gatewayv1.ListenerConditionProgrammed),
+				listenerConditionsAware(&gw.Status.Listeners[0]),
+			)
+			require.True(t, ok)
+			assert.Equal(t, tc.wantProgrammed, programmed.Status)
+			assert.Equal(t, string(tc.wantReason), programmed.Reason)
+			assert.Equal(t, tc.wantMessage, programmed.Message)
+		})
+	}
 }
 
 func TestSetListenersProgrammedPending(t *testing.T) {

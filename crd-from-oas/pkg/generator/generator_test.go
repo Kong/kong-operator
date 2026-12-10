@@ -5525,15 +5525,18 @@ func TestGenerateOpsCreate_RootUnionResponseExtractsVariantID(t *testing.T) {
 	require.NotNil(t, info)
 
 	assert.Contains(t, file.Content, "if resp == nil || resp.AIGatewayModel == nil {")
-	// The response is a discriminated union (possibly nested); its MarshalJSON
-	// already flattens every level down to the real API JSON shape, so the Konnect
-	// ID is extracted via a JSON round-trip instead of a per-variant Go field
-	// access chain. This is robust to unions nested more than one level deep.
-	assert.Contains(t, file.Content, "json.Marshal(resp.AIGatewayModel)")
+	// The ID is read from the set variant's top-level ID field first: every
+	// response variant carries it, and marshaling the whole union fails when
+	// a partially populated response (e.g. a test mock) holds a zero nested
+	// non-pointer union, whose MarshalJSON requires one member to be set.
+	// The JSON round-trip stays as the fallback for unions nested more than
+	// one level deep, where MarshalJSON flattens every level down to the real
+	// API JSON shape.
+	assert.Contains(t, file.Content, "resp.AIGatewayModel.AIGatewayModelAIGatewayModelAPI.ID")
 	assert.Contains(t, file.Content, `ID string `+"`json:\"id\"`")
-	assert.Contains(t, file.Content, "obj.SetKonnectID(respRootUnionID.ID)")
+	assert.Contains(t, file.Content, "json.Marshal(resp.AIGatewayModel)")
+	assert.Contains(t, file.Content, "obj.SetKonnectID(respID)")
 	assert.NotContains(t, file.Content, "resp.AIGatewayModel.ID")
-	assert.NotContains(t, file.Content, "resp.AIGatewayModel.AIGatewayModelAIGatewayModelAPI")
 }
 
 func TestGenerateOpsCreate_NonRootEntityWithParentTypeOverride(t *testing.T) {

@@ -59,25 +59,53 @@ func createAIGatewayVault(
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
 	}
 
-	// The response is a (possibly multi-level) discriminated union. Its
-	// MarshalJSON already flattens every nesting level down to the real API
-	// JSON shape, so round-tripping through JSON is the simplest reliable way
-	// to read the "id" field regardless of how deep the union nesting goes.
-	respRootUnionJSON, err := json.Marshal(resp.AIGatewayVault)
-	if err != nil {
-		return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+	// The response is a (possibly multi-level) discriminated union. Prefer the
+	// set variant's top-level ID: every response variant carries it, and
+	// marshaling the whole union fails when a partially populated response
+	// (e.g. a test mock) holds a zero nested non-pointer union, whose
+	// MarshalJSON requires one member to be set. Fall back to the JSON
+	// round-trip for unions nested more than one level deep, where MarshalJSON
+	// flattens every level down to the real API JSON shape.
+	var respID string
+	if respID == "" && resp.AIGatewayVault.AIGatewayVaultKonnectConfigStoreVault != nil {
+		respID = resp.AIGatewayVault.AIGatewayVaultKonnectConfigStoreVault.ID
 	}
-	var respRootUnionID struct {
-		ID string `json:"id"`
+	if respID == "" && resp.AIGatewayVault.AIGatewayVaultEnvironmentVariableVault != nil {
+		respID = resp.AIGatewayVault.AIGatewayVaultEnvironmentVariableVault.ID
 	}
-	if err := json.Unmarshal(respRootUnionJSON, &respRootUnionID); err != nil {
-		return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+	if respID == "" && resp.AIGatewayVault.AIGatewayVaultAwsSecretsManagerVault != nil {
+		respID = resp.AIGatewayVault.AIGatewayVaultAwsSecretsManagerVault.ID
 	}
-	if respRootUnionID.ID == "" {
+	if respID == "" && resp.AIGatewayVault.AIGatewayVaultGoogleSecretManagerVault != nil {
+		respID = resp.AIGatewayVault.AIGatewayVaultGoogleSecretManagerVault.ID
+	}
+	if respID == "" && resp.AIGatewayVault.AIGatewayVaultAzureKeyVault != nil {
+		respID = resp.AIGatewayVault.AIGatewayVaultAzureKeyVault.ID
+	}
+	if respID == "" && resp.AIGatewayVault.AIGatewayVaultConjurVault != nil {
+		respID = resp.AIGatewayVault.AIGatewayVaultConjurVault.ID
+	}
+	if respID == "" && resp.AIGatewayVault.AIGatewayVaultHashiCorpVault != nil {
+		respID = resp.AIGatewayVault.AIGatewayVaultHashiCorpVault.ID
+	}
+	if respID == "" {
+		respRootUnionJSON, err := json.Marshal(resp.AIGatewayVault)
+		if err != nil {
+			return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+		}
+		var respRootUnionID struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(respRootUnionJSON, &respRootUnionID); err != nil {
+			return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+		}
+		respID = respRootUnionID.ID
+	}
+	if respID == "" {
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
 	}
 
-	obj.SetKonnectID(respRootUnionID.ID)
+	obj.SetKonnectID(respID)
 	return nil
 }
 

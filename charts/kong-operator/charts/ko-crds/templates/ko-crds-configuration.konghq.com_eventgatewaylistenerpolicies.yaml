@@ -58,7 +58,6 @@ spec:
                           portMapping:
                             properties:
                               advertisedHost:
-                                maxLength: 253
                                 minLength: 1
                                 pattern: ^[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?)*$
                                 type: string
@@ -108,7 +107,6 @@ spec:
                                 - type
                                 type: object
                               sniSuffix:
-                                maxLength: 253
                                 pattern: ^[\.-]([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*([a-z0-9-]*[a-z0-9])$
                                 type: string
                             type: object
@@ -121,6 +119,13 @@ spec:
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: portMapping must be set when type is portMapping,
+                            and only then
+                          rule: 'self.type == ''portMapping'' ? has(self.portMapping)
+                            : !has(self.portMapping)'
+                        - message: sni must be set only when type is sni
+                          rule: '!has(self.sni) || self.type == ''sni'''
                       description:
                         maxLength: 512
                         type: string
@@ -182,7 +187,6 @@ spec:
                                       - secretRef
                                       type: string
                                     value:
-                                      maxLength: 4096
                                       type: string
                                   required:
                                   - type
@@ -224,7 +228,6 @@ spec:
                                       - secretRef
                                       type: string
                                     value:
-                                      maxLength: 4096
                                       type: string
                                   required:
                                   - type
@@ -257,7 +260,6 @@ spec:
                                 minLength: 1
                                 type: string
                               principalMapping:
-                                maxLength: 253
                                 type: string
                               tlsTrustBundles:
                                 items:
@@ -331,6 +333,14 @@ spec:
                 required:
                 - type
                 type: object
+                x-kubernetes-validations:
+                - message: forwardToVirtualCluster must be set when type is forwardToVirtualCluster,
+                    and only then
+                  rule: 'self.type == ''forwardToVirtualCluster'' ? has(self.forwardToVirtualCluster)
+                    : !has(self.forwardToVirtualCluster)'
+                - message: tlsServer must be set when type is tlsServer, and only
+                    then
+                  rule: 'self.type == ''tlsServer'' ? has(self.tlsServer) : !has(self.tlsServer)'
               eventGatewayListenerRef:
                 properties:
                   konnectID:
@@ -454,6 +464,12 @@ spec:
             created in Konnect
           rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayListenerRef
             == oldSelf.spec.eventGatewayListenerRef'
+        - fieldPath: .spec.apiSpec.type
+          message: 'spec.apiSpec.type is immutable once the policy has been created
+            in Konnect: create a new policy instead'
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec)
+            || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type)
+            && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)'
     served: true
     storage: true
     subresources:

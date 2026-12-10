@@ -8,6 +8,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
+	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
@@ -45,6 +46,7 @@ func updateEventGatewayTLSTrustBundle(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.EventGatewayTLSTrustBundlesSDK,
+	g *syncGuard,
 	obj *configurationv1alpha1.EventGatewayTLSTrustBundle,
 ) error {
 	parentID := obj.GetGatewayID()
@@ -59,8 +61,24 @@ func updateEventGatewayTLSTrustBundle(
 	req.UpdateTLSTrustBundleRequest.Labels = WithKubernetesMetadataLabels(obj, req.UpdateTLSTrustBundleRequest.Labels)
 	req.GatewayID = parentID
 	req.TLSTrustBundleID = id
+	payload := *req
 
-	_, err = sdk.UpdateEventGatewayTLSTrustBundle(ctx, *req)
+	err = upsertUnlessInSync(ctx, g, id, payload,
+		func(ctx context.Context) (*sdkkonnectcomp.TLSTrustBundle, error) {
+			resp, err := sdk.GetEventGatewayTLSTrustBundle(ctx, parentID, id)
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.TLSTrustBundle, nil
+		},
+		func(ctx context.Context) (*sdkkonnectcomp.TLSTrustBundle, error) {
+			resp, err := sdk.UpdateEventGatewayTLSTrustBundle(ctx, *req)
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.TLSTrustBundle, nil
+		},
+	)
 	if errWrap := wrapErrIfKonnectOpFailed(err, UpdateOp, obj); errWrap != nil {
 		return handleUpdateError(ctx, err, obj, func(ctx context.Context) error {
 			return createEventGatewayTLSTrustBundle(ctx, cl, sdk, obj)

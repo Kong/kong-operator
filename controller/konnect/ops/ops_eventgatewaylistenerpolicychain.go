@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
 	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
@@ -14,25 +15,26 @@ import (
 
 // applyEventGatewayListenerPolicyChain only reorders a complete remote policy set.
 // GET failures must not be interpreted as an empty scope.
+// It reports whether the remote chain was written.
 func applyEventGatewayListenerPolicyChain(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.EventGatewayListenerPoliciesSDK,
 	obj *configurationv1alpha1.EventGatewayListenerPolicyChain,
 	op Op,
-) error {
+) (bool, error) {
 	if obj.GetGatewayID() == "" {
-		return CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "Gateway", Op: op}
+		return false, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "Gateway", Op: op}
 	}
 	if obj.GetEventGatewayListenerID() == "" {
-		return CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "EventGatewayListener", Op: op}
+		return false, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "EventGatewayListener", Op: op}
 	}
 	desired, resolved := resolvedPolicyChainIDsFromContext(ctx, obj)
 	if !resolved {
 		var err error
 		desired, err = obj.ResolveValidatedPolicyIDs(ctx, cl)
 		if err != nil {
-			return err
+			return false, err
 		}
 	}
 	req := sdkkonnectops.UpdateEventGatewayListenerPolicyChainRequest{
@@ -41,20 +43,23 @@ func applyEventGatewayListenerPolicyChain(
 	}
 	remote, err := sdk.GetEventGatewayListenerPolicyChain(ctx, req.GatewayID, req.ListenerID)
 	if errWrap := wrapErrIfKonnectOpFailed(err, GetOp, obj); errWrap != nil {
-		return errWrap
+		return false, errWrap
 	}
 	if remote == nil || remote.EventGatewayPolicyChainResponse == nil {
-		return fmt.Errorf("getting listener policy chain: %w", ErrNilResponse)
+		return false, fmt.Errorf("getting listener policy chain: %w", ErrNilResponse)
 	}
 	if err := validateCompletePolicyChainForScope(desired, remote.EventGatewayPolicyChainResponse.Policies, "listener"); err != nil {
-		return err
+		return false, err
+	}
+	if slices.Equal(desired, remote.EventGatewayPolicyChainResponse.Policies) {
+		return false, nil
 	}
 	resp, err := sdk.UpdateEventGatewayListenerPolicyChain(ctx, req)
 	if errWrap := wrapErrIfKonnectOpFailed(err, op, obj); errWrap != nil {
-		return errWrap
+		return false, errWrap
 	}
 	if resp == nil || resp.EventGatewayPolicyChainResponse == nil {
-		return fmt.Errorf("applying listener policy chain: %w", ErrNilResponse)
+		return false, fmt.Errorf("applying listener policy chain: %w", ErrNilResponse)
 	}
-	return validateAppliedPolicyChain(desired, resp.EventGatewayPolicyChainResponse.Policies, "listener")
+	return true, validateAppliedPolicyChain(desired, resp.EventGatewayPolicyChainResponse.Policies, "listener")
 }

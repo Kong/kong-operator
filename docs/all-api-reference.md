@@ -36,6 +36,7 @@ Package v1alpha1 contains API Schema definitions for the aiconfiguration.konghq.
 - [AIGatewayModelProvider](#aiconfiguration-konghq-com-v1alpha1-aigatewaymodelprovider)
 - [AIGatewayPolicy](#aiconfiguration-konghq-com-v1alpha1-aigatewaypolicy)
 - [AIGatewaySNI](#aiconfiguration-konghq-com-v1alpha1-aigatewaysni)
+- [AIGatewaySetting](#aiconfiguration-konghq-com-v1alpha1-aigatewaysetting)
 - [AIGatewayVault](#aiconfiguration-konghq-com-v1alpha1-aigatewayvault)
 
 ### AIGatewayAgent
@@ -262,6 +263,21 @@ AIGatewaySNI is the Schema for the aigatewaysnis API.
 | `metadata` _k8s.io/apimachinery/pkg/apis/meta/v1.ObjectMeta_ | Refer to Kubernetes API documentation for fields of `metadata`. |
 | `spec` _[AIGatewaySNISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysnispec)_ |  |
 | `status` _[AIGatewaySNIStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysnistatus)_ |  |
+
+### AIGatewaySetting
+
+
+AIGatewaySetting is the Schema for the aigatewaysettings API.
+
+<!-- ai_gateway_setting description placeholder -->
+
+| Field | Description |
+| --- | --- |
+| `apiVersion` _string_ | `aiconfiguration.konghq.com/v1alpha1`
+| `kind` _string_ | `AIGatewaySetting`
+| `metadata` _k8s.io/apimachinery/pkg/apis/meta/v1.ObjectMeta_ | Refer to Kubernetes API documentation for fields of `metadata`. |
+| `spec` _[AIGatewaySettingSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingspec)_ |  |
+| `status` _[AIGatewaySettingStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingstatus)_ |  |
 
 ### AIGatewayVault
 
@@ -617,6 +633,7 @@ strategy.
 
 | Field | Description |
 | --- | --- |
+| `headerAuthSchemes` _[]string_ | An optional array of authentication schemes, such as `Bearer`. When set, the plugin only accepts a header value that starts with one of the schemes followed by a space, and uses the rest of the value as the key. Applies to headers only.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `hideCredentials` _string_ | An optional boolean value telling the plugin to show or hide the credential from the upstream service. If `true`, the plugin strips the credential from the request. |
 | `identityRealms` _[][AIGatewayAuthStrategyKeyAuthConfigIdentityRealms](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigidentityrealms)_ | A configuration of Konnect Identity Realms that indicate where to source a consumer from. |
 | `keyInBody` _string_ | If enabled, the plugin reads the request body. Supported MIME types: `application/www-form-urlencoded`, `application/json`, and `multipart/form-data`. |
@@ -677,10 +694,116 @@ Identity principal lookups.<br /><br />**Requires a minimum runtime version of `
 | Field | Description |
 | --- | --- |
 | `pepper` _string_ | The secret key for the HMAC-SHA256 that names the entries in the shared principal cache. |
+| `redis` _[AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigprincipalscacheredis)_ | The Redis connection for the shared principal cache. If you do not set it, each node uses only its own cache. |
 
 _Appears in:_
 
 - [AIGatewayAuthStrategyKeyAuthConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfig)
+
+#### AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedis
+
+
+AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedis The Redis connection
+for the shared principal cache.
+If you do not set it, each node uses only its own cache.
+
+
+
+| Field | Description |
+| --- | --- |
+| `cloudAuthentication` _[AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigprincipalscacherediscloudauthentication)_ | Cloud auth related configs for connecting to a Cloud Provider's Redis instance. |
+| `clusterMaxRedirections` _int_ | Maximum retry attempts for redirection. |
+| `clusterNodes` _[][AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisClusterNodes](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigprincipalscacheredisclusternodes)_ | Cluster addresses to use for Redis connections when the `redis` strategy is defined. Defining this field implies using a Redis Cluster. The minimum length of the array is 1 element. |
+| `connectTimeout` _int_ | An integer representing a timeout in milliseconds. Must be between 0 and 2^31-2. |
+| `connectionIsProxied` _string_ | If the connection to Redis is proxied (e.g. Envoy), set it `true`. Set the `host` and `port` to point to the proxy address. |
+| `database` _int_ | Database to use for the Redis connection when using the `redis` strategy |
+| `host` _string_ | A string representing a host name, such as example.com. |
+| `keepaliveBacklog` _int_ | Limits the total number of opened connections for a pool. If the connection pool is full, connection queues above the limit go into the backlog queue. If the backlog queue is full, subsequent connect operations fail and return `nil`. Queued operations (subject to set timeouts) resume once the number of connections in the pool is less than `keepalive_pool_size`. If latency is high or throughput is low, try increasing this value. Empirically, this value is larger than `keepalive_pool_size`. |
+| `keepalivePoolSize` _int_ | The size limit for every cosocket connection pool associated with every remote server, per worker process. If neither `keepalive_pool_size` nor `keepalive_backlog` is specified, no pool is created. If `keepalive_pool_size` isn't specified but `keepalive_backlog` is specified, then the pool uses the default value. Try to increase (e.g. 512) this value if latency is high or throughput is low. |
+| `password` _string_ | Password to use for Redis connections. If undefined, no AUTH commands are sent to Redis. |
+| `port` _int_ | An integer representing a port number between 0 and 65535, inclusive. |
+| `readTimeout` _int_ | An integer representing a timeout in milliseconds. Must be between 0 and 2^31-2. |
+| `sendTimeout` _int_ | An integer representing a timeout in milliseconds. Must be between 0 and 2^31-2. |
+| `sentinelMaster` _string_ | Sentinel master to use for Redis connections. Defining this value implies using Redis Sentinel. |
+| `sentinelNodes` _[][AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisSentinelNodes](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigprincipalscacheredissentinelnodes)_ | Sentinel node addresses to use for Redis connections when the `redis` strategy is defined. Defining this field implies using a Redis Sentinel. The minimum length of the array is 1 element. |
+| `sentinelPassword` _string_ | Sentinel password to authenticate with a Redis Sentinel instance. If undefined, no AUTH commands are sent to Redis Sentinels. |
+| `sentinelRole` _string_ | Sentinel role to use for Redis connections when the `redis` strategy is defined. Defining this value implies using Redis Sentinel. |
+| `sentinelUsername` _string_ | Sentinel username to authenticate with a Redis Sentinel instance. If undefined, ACL authentication won't be performed. This requires Redis v6.2.0+. |
+| `serverName` _string_ | A string representing an SNI (server name indication) value for TLS. |
+| `ssl` _string_ | If set to true, uses SSL to connect to Redis. |
+| `sslVerify` _string_ | If set to true, verifies the validity of the server SSL certificate. If setting this parameter, also configure `lua_ssl_trusted_certificate` in `kong.conf` to specify the CA (or server) certificate used by your Redis server. You may also need to configure `lua_ssl_verify_depth` accordingly. |
+| `username` _string_ | Username to use for Redis connections. If undefined, ACL authentication won't be performed. This requires Redis v6.0.0+. To be compatible with Redis v5.x.y, you can set it to `default`. |
+
+_Appears in:_
+
+- [AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigprincipalscache)
+
+#### AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisCloudAuthentication
+
+
+AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisCloudAuthentication
+Cloud auth related configs for connecting to a Cloud Provider's Redis
+instance.
+
+
+
+| Field | Description |
+| --- | --- |
+| `authProvider` _string_ | Auth providers to be used to authenticate to a Cloud Provider's Redis instance. |
+| `awsAccessKeyID` _string_ | AWS Access Key ID to be used for authentication when `auth_provider` is set to `aws`. |
+| `awsAssumeRoleArn` _string_ | The ARN of the IAM role to assume for generating ElastiCache IAM authentication tokens. |
+| `awsCacheName` _string_ | The name of the AWS Elasticache cluster when `auth_provider` is set to `aws`. |
+| `awsIsServerless` _string_ | This flag specifies whether the cluster is serverless when auth_provider is set to `aws`. |
+| `awsRegion` _string_ | The region of the AWS ElastiCache cluster when `auth_provider` is set to `aws`. |
+| `awsRoleSessionName` _string_ | The session name for the temporary credentials when assuming the IAM role. |
+| `awsSecretAccessKey` _string_ | AWS Secret Access Key to be used for authentication when `auth_provider` is set to `aws`. |
+| `azureClientID` _string_ | Azure Client ID to be used for authentication when `auth_provider` is set to `azure`. |
+| `azureClientSecret` _string_ | Azure Client Secret to be used for authentication when `auth_provider` is set to `azure`. |
+| `azureTenantID` _string_ | Azure Tenant ID to be used for authentication when `auth_provider` is set to `azure`. |
+| `gcpServiceAccountJSON` _string_ | GCP Service Account JSON to be used for authentication when `auth_provider` is set to `gcp`. |
+
+_Appears in:_
+
+- [AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigprincipalscacheredis)
+
+#### AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisClusterNodes
+
+
+AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisClusterNodes Cluster
+addresses to use for Redis connections when the `redis` strategy is defined.
+Defining this field implies using a Redis Cluster.
+The minimum length of the array is 1 element.
+
+
+
+| Field | Description |
+| --- | --- |
+| `ip` _string_ | A string representing a host name, such as example.com. |
+| `port` _int_ | An integer representing a port number between 0 and 65535, inclusive. |
+
+_Appears in:_
+
+- [AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigprincipalscacheredis)
+
+#### AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisSentinelNodes
+
+
+AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisSentinelNodes Sentinel
+node addresses to use for Redis connections when the `redis` strategy is
+defined.
+Defining this field implies using a Redis Sentinel.
+The minimum length of the array is 1 element.
+
+
+
+| Field | Description |
+| --- | --- |
+| `host` _string_ | A string representing a host name, such as example.com. |
+| `port` _int_ | An integer representing a port number between 0 and 65535, inclusive. |
+
+_Appears in:_
+
+- [AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauthconfigprincipalscacheredis)
 
 #### AIGatewayAuthStrategyOpenIDConnect
 
@@ -922,7 +1045,7 @@ auth strategy.
 | `unauthorizedErrorMessage` _string_ | The error message for the unauthorized requests (when not using the redirection). |
 | `unauthorizedRedirectURI` _[]string_ | Where to redirect the client on unauthorized requests. |
 | `unexpectedRedirectURI` _[]string_ | Where to redirect the client when unexpected errors happen with the requests. |
-| `upstreamAccessTokenHeader` _string_ | The upstream access token header. |
+| `upstreamAccessTokenHeader` _*string_ | The upstream access token header. |
 | `upstreamAccessTokenJwkHeader` _string_ | The upstream access token JWK header. |
 | `upstreamHeaders` _[][AIGatewayAuthStrategyOpenIDConnectConfigUpstreamHeaders](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnectconfigupstreamheaders)_ | The upstream claim to header mappings. |
 | `upstreamHeadersClaims` _[]string_ | The upstream header claims. Only top level claims are supported. |
@@ -1123,6 +1246,7 @@ Identity principal hydration after token verification.
 
 | Field | Description |
 | --- | --- |
+| `actors` _[AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActors](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnectconfigprincipalsactors)_ | Resolve the entities that act on behalf of the subject (for example an AI agent or a workload) as Kong Identity principals. Kong exposes them with `kong.client.get_actors()`. Requires principals.enabled.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `directory` _string_ | The Kong Identity directory instance to look up against. |
 | `enabled` _string_ | When true, query Kong Identity to map a Principal after token verification. |
 | `errorOnMiss` _string_ | When true (default), return 401 if fail to match a Principal in Kong Identity after token verification. When false, the request continues without authenticated_principal set. |
@@ -1135,6 +1259,47 @@ Identity principal hydration after token verification.
 _Appears in:_
 
 - [AIGatewayAuthStrategyOpenIDConnectConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnectconfig)
+
+#### AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActors
+
+
+AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActors Resolve the entities
+that act on behalf of the subject (for example an AI agent or a workload) as
+Kong Identity principals.
+Kong exposes them with `kong.client.get_actors()`.
+Requires principals.enabled.<br /><br />**Requires a minimum runtime version of `2.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `enabled` _string_ | When true, resolve the actors named by sources after the subject principal is found. |
+| `principalBy` _string_ | Custom identity name for the actor lookups. When absent, principals.principal_by applies. |
+| `sources` _[][AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActorsSources](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnectconfigprincipalsactorssources)_ | Ordered list of places to find actors. The order of the sources is the order of the actors. A source that finds nothing in the token adds no actor. |
+
+_Appears in:_
+
+- [AIGatewayAuthStrategyOpenIDConnectConfigPrincipals](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnectconfigprincipals)
+
+#### AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActorsSources
+
+
+AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActorsSources Ordered list
+of places to find actors.
+The order of the sources is the order of the actors.
+A source that finds nothing in the token adds no actor.
+
+
+
+| Field | Description |
+| --- | --- |
+| `claim` _[]string_ | Path of the claim that holds the actor identifier. Required for `claim`. Not allowed for the other types. |
+| `maxDepth` _int_ | Maximum number of `act` levels to resolve. Used by `act_chain` only. Other source types ignore it. |
+| `type` _string_ | `client_id` uses the client id that the plugin selected for the request. `claim` uses the value of the claim in `claim`. `act_chain` uses `act.sub`, `act.act.sub`, and so on (RFC 8693). A verified `act.iss` at a level selects the issuer of that actor lookup. A level with no `act.iss` uses the token issuer. |
+
+_Appears in:_
+
+- [AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActors](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnectconfigprincipalsactors)
 
 #### AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache
 
@@ -2202,8 +2367,6 @@ _Appears in:_
 - [AIGatewayMCPServerListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistener)
 - [AIGatewayMCPServerPassthroughListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverpassthroughlistener)
 - [AIGatewayMCPServerUpstreamServer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserver)
-- [AIGatewayModelAPI](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapi)
-- [AIGatewayModelModel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodel)
 - [AIGatewayModelProviderAnthropic](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovideranthropic)
 - [AIGatewayModelProviderAzure](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderazure)
 - [AIGatewayModelProviderBaseten](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderbaseten)
@@ -3895,17 +4058,63 @@ and request body size limits for the MCP Server.
 
 | Field | Description |
 | --- | --- |
+| `balancer` _[AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigbalancer)_ | Load balancing configuration for `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `caCertificates` _[][AIGatewayCACertificateRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycacertificateref)_ | The CA certificates used to verify the TLS certificate of the upstream MCP server. Each entry references an AIGatewayCACertificate in the cluster. When `namespace` differs from the AIGatewayMCPServer's namespace, a KongReferenceGrant in the target namespace must permit the reference. |
 | `certificates` _[][AIGatewayCertificateRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycertificateref)_ | Client certificates used for mutual TLS (mTLS) authentication with the upstream MCP server. Each entry references an AIGatewayCertificate in the cluster. When `namespace` differs from the AIGatewayMCPServer's namespace, a KongReferenceGrant in the target namespace must permit the reference. At most one certificate may be configured. |
 | `logging` _[AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigLogging](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfiglogging)_ | Configuration for AI Gateway logging. |
 | `maxRequestBodySize` _*int_ | Maximum size of request body to parse. Set to 0 for unlimited. |
+| `path` _string_ | The path prefix of requests sent to the `targets`. Only valid with `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
+| `protocol` _[AIGatewayUpstreamProtocol](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamprotocol)_ | The protocol used to reach the `targets`. Only valid with `targets`. If unset, the gateway uses `https`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `route` _[AIGatewayMCPServerRouteWithMatcher](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverroutewithmatcher)_ | Route configuration for an MCP Server that terminates its own listener. At least one of `hosts`, `paths`, `methods`, or `headers` must be set so the route can match incoming requests. |
+| `targets` _[][AIGatewayUpstreamTarget](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreamtarget)_ | List of targets the upstream load balances requests across. Replaces `url`: set exactly one of `url` or `targets`.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `upstream` _[AIGatewayMCPServerUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamconfig)_ | Configuration applied when proxying to the upstream service, including authentication. Applies to `conversion-listener`, `conversion-only`, and `upstream-server` MCP Servers.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `url` _string_ | Helper field to set protocol, host, port and path of the upstream service using a URL. This is the same as a Kong Gateway Service URL: ${scheme}://${host}:${port}/${path} |
 
 _Appears in:_
 
 - [AIGatewayMCPServerConversionOnly](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversiononly)
+
+#### AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer
+
+
+AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer represents a union type for balancer.
+Only one of the fields should be set based on the Algorithm.
+
+
+
+| Field | Description |
+| --- | --- |
+| `algorithm` _[AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigbalancertype)_ | Algorithm designates the type of configuration. |
+| `consistent-hashing` _[AIGatewayUpstreamBalancerConsistentHashingConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreambalancerconsistenthashingconfig)_ | ConsistentHashing configuration. |
+| `least-connections` _[AIGatewayUpstreamBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreambalancerleastconnectionsconfig)_ | LeastConnections configuration. |
+| `lowest-latency` _[AIGatewayUpstreamBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreambalancerlowestlatencyconfig)_ | LowestLatency configuration. |
+| `round-robin` _[AIGatewayUpstreamBalancerRoundRobinConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreambalancerroundrobinconfig)_ | RoundRobin configuration. |
+
+_Appears in:_
+
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfig)
+
+#### AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType
+
+_Underlying type:_ `string`
+
+AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType represents the type of balancer.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigbalancer)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `consistent-hashing` |  |
+| `least-connections` |  |
+| `lowest-latency` |  |
+| `round-robin` |  |
 
 #### AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigLogging
 
@@ -4050,7 +4259,7 @@ to/from an AI Gateway model using the files, batches, and skills APIs.
 | `access` _[AIGatewayModelAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelaccess)_ | Access control configuration for a model. |
 | `capabilities` _[]string_ | The capabilities this model supports. Set to a specific capability to restrict the model to that capability only, or to `*` to allow all capabilities that the targets support at the gateway's min_runtime_version. A capability that needs a newer min_runtime_version is left out of `*`. |
 | `config` _[AIGatewayModelAPIConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfig)_ | Routing, logging, and load balancing configuration for the model. |
-| `datastores` _[][AIGatewayDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastorenamespacedref)_ | The Datastores this model references, with the feature that uses each one. |
+| `datastores` _[][AIGatewayModelDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodeldatastorenamespacedref)_ | The Datastores this model references, with the feature that uses each one. |
 | `displayName` _string_ | The display name for this model instance. |
 | `enabled` _string_ | Whether the model is enabled. |
 | `formats` _[][AIGatewayModelFormat](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelformat)_ | List of request/response formats supported by this model. |
@@ -4246,7 +4455,7 @@ AIGatewayModelBalancerConsistentHashingConfig is a type alias.
 | --- | --- |
 | `connectTimeout` _int_ |  |
 | `failTimeout` _int_ | The period of time (in milliseconds) the target will be considered unavailable after the number of unsuccessful attempts reaches `max_fails`. |
-| `failoverCriteria` _[]string_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
+| `failoverCriteria` _[AIGatewayModelFailoverCriteria](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelfailovercriteria)_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
 | `hashOnHeader` _string_ | The header to use for consistent-hashing. |
 | `maxFails` _int_ | Number of unsuccessful attempts to communicate with a target that should occur in the duration defined by `fail_timeout` before the target is considered unavailable. The zero value disables the circuit breaker. What is considered an unsuccessful attempt is defined by `failover_criteria`. Note the cases of `error`, `timeout` and `invalid_header` are always considered unsuccessful attempts, while the cases of `http_403` and `http_404` are never considered unsuccessful attempts. |
 | `readTimeout` _int_ |  |
@@ -4398,10 +4607,11 @@ can be set, and `session_affinity.enabled: false` is rejected.<br /><br />**Requ
 | `connectTimeout` _int_ |  |
 | `costQualityTradeoff` _string_ | How the balancer weighs cost versus quality when selecting a target. `cost` favors the cheapest available target, `quality` favors the highest-quality target, and `balanced` weighs both. |
 | `failTimeout` _int_ | The period of time (in milliseconds) the target will be considered unavailable after the number of unsuccessful attempts reaches `max_fails`. |
-| `failoverCriteria` _[]string_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
+| `failoverCriteria` _[AIGatewayModelFailoverCriteria](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelfailovercriteria)_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
 | `maxFails` _int_ | Number of unsuccessful attempts to communicate with a target that should occur in the duration defined by `fail_timeout` before the target is considered unavailable. The zero value disables the circuit breaker. What is considered an unsuccessful attempt is defined by `failover_criteria`. Note the cases of `error`, `timeout` and `invalid_header` are always considered unsuccessful attempts, while the cases of `http_403` and `http_404` are never considered unsuccessful attempts. |
 | `readTimeout` _int_ |  |
 | `retries` _int_ | The number of retries to execute upon failure to proxy. |
+| `sessionAffinity` _[AIGatewayModelBalancerSessionAffinity](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinity)_ | Sends later requests in a conversation to the target that served the earlier turn, if that target can still take the request. This improves reuse of the provider's prompt cache. Requests are matched by conversation content and provider response IDs, not by a session header. Requests with the same conversation content can go to the same target. If the preferred target is not available, the balancer algorithm picks the target. |
 | `slots` _int_ | The number of slots in the load balancer algorithm. |
 | `version` _string_ | The version of the intelligent balancing algorithm. |
 | `writeTimeout` _int_ |  |
@@ -4459,10 +4669,11 @@ AIGatewayModelBalancerLeastConnectionsConfig is a type alias.
 | --- | --- |
 | `connectTimeout` _int_ |  |
 | `failTimeout` _int_ | The period of time (in milliseconds) the target will be considered unavailable after the number of unsuccessful attempts reaches `max_fails`. |
-| `failoverCriteria` _[]string_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
+| `failoverCriteria` _[AIGatewayModelFailoverCriteria](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelfailovercriteria)_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
 | `maxFails` _int_ | Number of unsuccessful attempts to communicate with a target that should occur in the duration defined by `fail_timeout` before the target is considered unavailable. The zero value disables the circuit breaker. What is considered an unsuccessful attempt is defined by `failover_criteria`. Note the cases of `error`, `timeout` and `invalid_header` are always considered unsuccessful attempts, while the cases of `http_403` and `http_404` are never considered unsuccessful attempts. |
 | `readTimeout` _int_ |  |
 | `retries` _int_ | The number of retries to execute upon failure to proxy. |
+| `sessionAffinity` _[AIGatewayModelBalancerSessionAffinity](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinity)_ | Sends later requests in a conversation to the target that served the earlier turn, if that target can still take the request. This improves reuse of the provider's prompt cache. Requests are matched by conversation content and provider response IDs, not by a session header. Requests with the same conversation content can go to the same target. If the preferred target is not available, the balancer algorithm picks the target. |
 | `slots` _int_ | The number of slots in the load balancer algorithm. |
 | `writeTimeout` _int_ |  |
 
@@ -4483,11 +4694,12 @@ AIGatewayModelBalancerLowestLatencyConfig is a type alias.
 | --- | --- |
 | `connectTimeout` _int_ |  |
 | `failTimeout` _int_ | The period of time (in milliseconds) the target will be considered unavailable after the number of unsuccessful attempts reaches `max_fails`. |
-| `failoverCriteria` _[]string_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
+| `failoverCriteria` _[AIGatewayModelFailoverCriteria](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelfailovercriteria)_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
 | `latencyStrategy` _string_ | What metrics to use for latency. Available values are: `tpot` (time-per-output-token) and `e2e`. |
 | `maxFails` _int_ | Number of unsuccessful attempts to communicate with a target that should occur in the duration defined by `fail_timeout` before the target is considered unavailable. The zero value disables the circuit breaker. What is considered an unsuccessful attempt is defined by `failover_criteria`. Note the cases of `error`, `timeout` and `invalid_header` are always considered unsuccessful attempts, while the cases of `http_403` and `http_404` are never considered unsuccessful attempts. |
 | `readTimeout` _int_ |  |
 | `retries` _int_ | The number of retries to execute upon failure to proxy. |
+| `sessionAffinity` _[AIGatewayModelBalancerSessionAffinity](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinity)_ | Sends later requests in a conversation to the target that served the earlier turn, if that target can still take the request. This improves reuse of the provider's prompt cache. Requests are matched by conversation content and provider response IDs, not by a session header. Requests with the same conversation content can go to the same target. If the preferred target is not available, the balancer algorithm picks the target. |
 | `slots` _int_ | The number of slots in the load balancer algorithm. |
 | `writeTimeout` _int_ |  |
 
@@ -4508,10 +4720,11 @@ AIGatewayModelBalancerLowestUsageConfig is a type alias.
 | --- | --- |
 | `connectTimeout` _int_ |  |
 | `failTimeout` _int_ | The period of time (in milliseconds) the target will be considered unavailable after the number of unsuccessful attempts reaches `max_fails`. |
-| `failoverCriteria` _[]string_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
+| `failoverCriteria` _[AIGatewayModelFailoverCriteria](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelfailovercriteria)_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
 | `maxFails` _int_ | Number of unsuccessful attempts to communicate with a target that should occur in the duration defined by `fail_timeout` before the target is considered unavailable. The zero value disables the circuit breaker. What is considered an unsuccessful attempt is defined by `failover_criteria`. Note the cases of `error`, `timeout` and `invalid_header` are always considered unsuccessful attempts, while the cases of `http_403` and `http_404` are never considered unsuccessful attempts. |
 | `readTimeout` _int_ |  |
 | `retries` _int_ | The number of retries to execute upon failure to proxy. |
+| `sessionAffinity` _[AIGatewayModelBalancerSessionAffinity](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinity)_ | Sends later requests in a conversation to the target that served the earlier turn, if that target can still take the request. This improves reuse of the provider's prompt cache. Requests are matched by conversation content and provider response IDs, not by a session header. Requests with the same conversation content can go to the same target. If the preferred target is not available, the balancer algorithm picks the target. |
 | `slots` _int_ | The number of slots in the load balancer algorithm. |
 | `tokensCountStrategy` _string_ | Methodology to use for token usage calculation. |
 | `writeTimeout` _int_ |  |
@@ -4533,10 +4746,11 @@ AIGatewayModelBalancerPriorityConfig is a type alias.
 | --- | --- |
 | `connectTimeout` _int_ |  |
 | `failTimeout` _int_ | The period of time (in milliseconds) the target will be considered unavailable after the number of unsuccessful attempts reaches `max_fails`. |
-| `failoverCriteria` _[]string_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
+| `failoverCriteria` _[AIGatewayModelFailoverCriteria](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelfailovercriteria)_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
 | `maxFails` _int_ | Number of unsuccessful attempts to communicate with a target that should occur in the duration defined by `fail_timeout` before the target is considered unavailable. The zero value disables the circuit breaker. What is considered an unsuccessful attempt is defined by `failover_criteria`. Note the cases of `error`, `timeout` and `invalid_header` are always considered unsuccessful attempts, while the cases of `http_403` and `http_404` are never considered unsuccessful attempts. |
 | `readTimeout` _int_ |  |
 | `retries` _int_ | The number of retries to execute upon failure to proxy. |
+| `sessionAffinity` _[AIGatewayModelBalancerSessionAffinity](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinity)_ | Sends later requests in a conversation to the target that served the earlier turn, if that target can still take the request. This improves reuse of the provider's prompt cache. Requests are matched by conversation content and provider response IDs, not by a session header. Requests with the same conversation content can go to the same target. If the preferred target is not available, the balancer algorithm picks the target. |
 | `slots` _int_ | The number of slots in the load balancer algorithm. |
 | `writeTimeout` _int_ |  |
 
@@ -4557,10 +4771,11 @@ AIGatewayModelBalancerRoundRobinConfig is a type alias.
 | --- | --- |
 | `connectTimeout` _int_ |  |
 | `failTimeout` _int_ | The period of time (in milliseconds) the target will be considered unavailable after the number of unsuccessful attempts reaches `max_fails`. |
-| `failoverCriteria` _[]string_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
+| `failoverCriteria` _[AIGatewayModelFailoverCriteria](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelfailovercriteria)_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
 | `maxFails` _int_ | Number of unsuccessful attempts to communicate with a target that should occur in the duration defined by `fail_timeout` before the target is considered unavailable. The zero value disables the circuit breaker. What is considered an unsuccessful attempt is defined by `failover_criteria`. Note the cases of `error`, `timeout` and `invalid_header` are always considered unsuccessful attempts, while the cases of `http_403` and `http_404` are never considered unsuccessful attempts. |
 | `readTimeout` _int_ |  |
 | `retries` _int_ | The number of retries to execute upon failure to proxy. |
+| `sessionAffinity` _[AIGatewayModelBalancerSessionAffinity](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinity)_ | Sends later requests in a conversation to the target that served the earlier turn, if that target can still take the request. This improves reuse of the provider's prompt cache. Requests are matched by conversation content and provider response IDs, not by a session header. Requests with the same conversation content can go to the same target. If the preferred target is not available, the balancer algorithm picks the target. |
 | `slots` _int_ | The number of slots in the load balancer algorithm. |
 | `writeTimeout` _int_ |  |
 
@@ -4582,10 +4797,11 @@ AIGatewayModelBalancerSemanticConfig is a type alias.
 | `connectTimeout` _int_ |  |
 | `embeddings` _[AIGatewayModelBalancerSemanticConfigEmbeddings](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersemanticconfigembeddings)_ | Embeddings model configuration for this model. |
 | `failTimeout` _int_ | The period of time (in milliseconds) the target will be considered unavailable after the number of unsuccessful attempts reaches `max_fails`. |
-| `failoverCriteria` _[]string_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
+| `failoverCriteria` _[AIGatewayModelFailoverCriteria](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelfailovercriteria)_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
 | `maxFails` _int_ | Number of unsuccessful attempts to communicate with a target that should occur in the duration defined by `fail_timeout` before the target is considered unavailable. The zero value disables the circuit breaker. What is considered an unsuccessful attempt is defined by `failover_criteria`. Note the cases of `error`, `timeout` and `invalid_header` are always considered unsuccessful attempts, while the cases of `http_403` and `http_404` are never considered unsuccessful attempts. |
 | `readTimeout` _int_ |  |
 | `retries` _int_ | The number of retries to execute upon failure to proxy. |
+| `sessionAffinity` _[AIGatewayModelBalancerSessionAffinity](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinity)_ | Sends later requests in a conversation to the target that served the earlier turn, if that target can still take the request. This improves reuse of the provider's prompt cache. Requests are matched by conversation content and provider response IDs, not by a session header. Requests with the same conversation content can go to the same target. If the preferred target is not available, the balancer algorithm picks the target. |
 | `slots` _int_ | The number of slots in the load balancer algorithm. |
 | `vectordb` _[AIGatewayModelBalancerSemanticConfigVectordb](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersemanticconfigvectordb)_ | Configuration for the vector database used by the model. |
 | `writeTimeout` _int_ |  |
@@ -4701,6 +4917,76 @@ Allowed values:
 | `pgvector` |  |
 | `redis` |  |
 
+#### AIGatewayModelBalancerSessionAffinity
+
+
+AIGatewayModelBalancerSessionAffinity Sends later requests in a conversation
+to the target that served the earlier turn, if that
+target can still take the request.
+This improves reuse of the provider's prompt cache.
+Requests are matched by conversation content and provider response IDs, not
+by a session
+header.
+Requests with the same conversation content can go to the same target.
+If the
+preferred target is not available, the balancer algorithm picks the target.
+
+
+
+| Field | Description |
+| --- | --- |
+| `enabled` _string_ | Whether session affinity is enabled. |
+| `storage` _[AIGatewayModelBalancerSessionAffinityStorage](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinitystorage)_ | Where session affinity state is stored. |
+| `ttl` _int_ | The time in seconds that a conversation's preferred target is kept. |
+
+_Appears in:_
+
+- [AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)
+- [AIGatewayModelBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerleastconnectionsconfig)
+- [AIGatewayModelBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestlatencyconfig)
+- [AIGatewayModelBalancerLowestUsageConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestusageconfig)
+- [AIGatewayModelBalancerPriorityConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerpriorityconfig)
+- [AIGatewayModelBalancerRoundRobinConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerroundrobinconfig)
+- [AIGatewayModelBalancerSemanticConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersemanticconfig)
+
+#### AIGatewayModelBalancerSessionAffinityStorage
+
+
+AIGatewayModelBalancerSessionAffinityStorage represents a union type for storage.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayModelBalancerSessionAffinityStorageType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinitystoragetype)_ | Type designates the type of configuration. |
+| `local` _[AIGatewaySessionAffinityStorageLocal](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystoragelocal)_ | Local configuration. |
+| `redis` _[AIGatewaySessionAffinityStorageRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredis)_ | Redis configuration. |
+
+_Appears in:_
+
+- [AIGatewayModelBalancerSessionAffinity](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinity)
+
+#### AIGatewayModelBalancerSessionAffinityStorageType
+
+_Underlying type:_ `string`
+
+AIGatewayModelBalancerSessionAffinityStorageType represents the type of storage.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayModelBalancerSessionAffinityStorage](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinitystorage)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `local` |  |
+| `redis` |  |
+
 #### AIGatewayModelConfig
 
 
@@ -4739,6 +5025,49 @@ Allowed values:
 | `api` |  |
 | `model` |  |
 
+#### AIGatewayModelDatastoreNamespacedRef
+
+
+AIGatewayModelDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
+object's Konnect name is used where the Konnect API accepts it.
+
+
+
+| Field | Description |
+| --- | --- |
+| `kind` _string_ | Kind is the kind of the referenced object. |
+| `name` _string_ | Name is the name of the referenced object. |
+| `namespace` _string_ | Namespace defaults to the referrer's namespace. If set, it must be the same as the referrer's namespace; cross-namespace references are not supported. |
+| `purpose` _string_ | The model feature that uses the datastore. `semantic-balancer` supplies the connection of the model vector store.<br /><br />**`session-affinity` requires a minimum runtime version of `2.4`**. |
+
+_Appears in:_
+
+- [AIGatewayModelAPI](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapi)
+- [AIGatewayModelModel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodel)
+
+#### AIGatewayModelFailoverCriteria
+
+_Underlying type:_ `string array`
+
+AIGatewayModelFailoverCriteria Specifies in which cases an upstream response
+should be failover to the next target.
+Each option in the array is equivalent to the function of
+https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
+
+
+
+
+_Appears in:_
+
+- [AIGatewayModelBalancerConsistentHashingConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconsistenthashingconfig)
+- [AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)
+- [AIGatewayModelBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerleastconnectionsconfig)
+- [AIGatewayModelBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestlatencyconfig)
+- [AIGatewayModelBalancerLowestUsageConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestusageconfig)
+- [AIGatewayModelBalancerPriorityConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerpriorityconfig)
+- [AIGatewayModelBalancerRoundRobinConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerroundrobinconfig)
+- [AIGatewayModelBalancerSemanticConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersemanticconfig)
+
 #### AIGatewayModelFormat
 
 
@@ -4768,7 +5097,7 @@ to/from an AI Gateway model using generative APIs.
 | `access` _[AIGatewayModelAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelaccess)_ | Access control configuration for a model. |
 | `capabilities` _[]string_ | The capabilities this model supports. Set to a specific capability to restrict the model to that capability only, or to `*` to allow all capabilities that the targets support at the gateway's min_runtime_version. A capability that needs a newer min_runtime_version is left out of `*`. |
 | `config` _[AIGatewayModelModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfig)_ | Routing, logging, and load balancing configuration for the model. |
-| `datastores` _[][AIGatewayDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastorenamespacedref)_ | The Datastores this model references, with the feature that uses each one. |
+| `datastores` _[][AIGatewayModelDatastoreNamespacedRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodeldatastorenamespacedref)_ | The Datastores this model references, with the feature that uses each one. |
 | `displayName` _string_ | The display name for this model instance. |
 | `enabled` _string_ | Whether the model is enabled. |
 | `formats` _[][AIGatewayModelFormat](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelformat)_ | List of request/response formats supported by this model. |
@@ -6889,12 +7218,13 @@ Cloud Provider's redis instance.
 | `isServerless` _string_ | This flag specifies whether the cluster is serverless. |
 | `region` _string_ | The region of the AWS ElastiCache cluster. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
 | `roleSessionName` _string_ | The session name for the temporary credentials when assuming the IAM role. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
-| `secretAccessKey` _string_ | AWS Secret Access Key. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
+| `secretAccessKey` _[SensitiveDataSource](#aiconfiguration-konghq-com-v1alpha1-types-sensitivedatasource)_ | AWS Secret Access Key. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
 
 _Appears in:_
 
 - [AIGatewayModelVectorDBConfigRedisCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelvectordbconfigrediscloudauthentication)
 - [AIGatewayRedisCloudConfigurationCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayrediscloudconfigurationcloudauthentication)
+- [AIGatewaySessionAffinityStorageRedisCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystoragerediscloudauthentication)
 
 #### AIGatewayRedisAzureAuthentication
 
@@ -6907,13 +7237,14 @@ Cloud Provider's redis instance.
 | Field | Description |
 | --- | --- |
 | `clientID` _string_ | Azure Client ID. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
-| `clientSecret` _string_ | Azure Client Secret. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
+| `clientSecret` _[SensitiveDataSource](#aiconfiguration-konghq-com-v1alpha1-types-sensitivedatasource)_ | Azure Client Secret. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
 | `tenantID` _string_ | Azure Tenant ID. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
 
 _Appears in:_
 
 - [AIGatewayModelVectorDBConfigRedisCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelvectordbconfigrediscloudauthentication)
 - [AIGatewayRedisCloudConfigurationCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayrediscloudconfigurationcloudauthentication)
+- [AIGatewaySessionAffinityStorageRedisCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystoragerediscloudauthentication)
 
 #### AIGatewayRedisCloudConfiguration
 
@@ -7154,12 +7485,13 @@ Cloud Provider's redis instance.
 
 | Field | Description |
 | --- | --- |
-| `serviceAccountJSON` _string_ | GCP Service Account JSON. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
+| `serviceAccountJSON` _[SensitiveDataSource](#aiconfiguration-konghq-com-v1alpha1-types-sensitivedatasource)_ | GCP Service Account JSON. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
 
 _Appears in:_
 
 - [AIGatewayModelVectorDBConfigRedisCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelvectordbconfigrediscloudauthentication)
 - [AIGatewayRedisCloudConfigurationCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayrediscloudconfigurationcloudauthentication)
+- [AIGatewaySessionAffinityStorageRedisCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystoragerediscloudauthentication)
 
 #### AIGatewayRef
 
@@ -7195,6 +7527,7 @@ _Appears in:_
 - [AIGatewayModelSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelspec)
 - [AIGatewayPolicySpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicyspec)
 - [AIGatewaySNISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysnispec)
+- [AIGatewaySettingSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingspec)
 - [AIGatewayVaultSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultspec)
 
 #### AIGatewayRefGroup
@@ -7376,6 +7709,425 @@ _Appears in:_
 - [AIGatewayTargetVercelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaytargetvercelconfig)
 - [AIGatewayTargetVllmConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaytargetvllmconfig)
 - [AIGatewayTargetXaiConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaytargetxaiconfig)
+
+
+
+#### AIGatewaySessionAffinityStorageLocal
+
+
+AIGatewaySessionAffinityStorageLocal Stores session affinity state in the
+memory of each data plane node.
+A request that
+reaches a different node does not find the earlier target, so the balancer
+algorithm
+picks the target.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayModelBalancerSessionAffinityStorage](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinitystorage)
+- [AIGatewaySessionAffinityStorage](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorage)
+
+#### AIGatewaySessionAffinityStorageRedis
+
+
+AIGatewaySessionAffinityStorageRedis Stores session affinity state in Redis,
+so that all data plane nodes share it.
+Set the inline connection details or reference a Datastore with purpose
+`session-affinity`.
+The Datastore overrides the inline details and must have type `redis-ee`.
+
+
+
+| Field | Description |
+| --- | --- |
+| `cloudAuthentication` _[AIGatewaySessionAffinityStorageRedisCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystoragerediscloudauthentication)_ | Auth related config for connecting to a Cloud Provider's Redis instance. |
+| `cluster` _[AIGatewaySessionAffinityStorageRedisCluster](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystoragerediscluster)_ | Cluster configuration for the Redis connection. |
+| `connectTimeout` _int_ | An integer representing a timeout in milliseconds. Must be between 0 and 2^31-2. |
+| `connectionIsProxied` _string_ | If the connection to Redis is proxied (e.g. Envoy), set it `true`. Set the `host` and `port` to point to the proxy address. |
+| `database` _int_ | Database to use for the Redis connection when using the `redis` strategy |
+| `host` _string_ | A string representing a host name, such as example.com. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
+| `keepalive` _[AIGatewaySessionAffinityStorageRedisKeepalive](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystoragerediskeepalive)_ | Keepalive configuration for the Redis connection. |
+| `password` _[SensitiveDataSource](#aiconfiguration-konghq-com-v1alpha1-types-sensitivedatasource)_ | Password to use for Redis connections. If undefined, no AUTH commands are sent to Redis. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
+| `port` _[AIGatewaySessionAffinityStorageRedisPort](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredisport)_ | An integer representing a port number between 0 and 65535, inclusive. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
+| `readTimeout` _int_ | An integer representing a timeout in milliseconds. Must be between 0 and 2^31-2. |
+| `sendTimeout` _int_ | An integer representing a timeout in milliseconds. Must be between 0 and 2^31-2. |
+| `sentinel` _[AIGatewaySessionAffinityStorageRedisSentinel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredissentinel)_ | Configuration for Redis Sentinel. |
+| `serverName` _string_ | A string representing an SNI (server name indication) value for TLS. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
+| `ssl` _string_ | If set to true, uses SSL to connect to Redis. |
+| `sslVerify` _string_ | If set to true, verifies the validity of the server SSL certificate. If setting this parameter, also configure `lua_ssl_trusted_certificate` in `kong.conf` to specify the CA (or server) certificate used by your Redis server. You may also need to configure `lua_ssl_verify_depth` accordingly. |
+| `username` _string_ | Username to use for Redis connections. If undefined, ACL authentication won't be performed. This requires Redis v6.0.0+. To be compatible with Redis v5.x.y, you can set it to `default`. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
+
+_Appears in:_
+
+- [AIGatewayModelBalancerSessionAffinityStorage](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinitystorage)
+- [AIGatewaySessionAffinityStorage](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorage)
+
+#### AIGatewaySessionAffinityStorageRedisCloudAuthentication
+
+
+AIGatewaySessionAffinityStorageRedisCloudAuthentication represents a union type for cloud_authentication.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewaySessionAffinityStorageRedisCloudAuthenticationType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystoragerediscloudauthenticationtype)_ | Type designates the type of configuration. |
+| `aws` _[AIGatewayRedisAWSAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayredisawsauthentication)_ | AWS configuration. |
+| `azure` _[AIGatewayRedisAzureAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayredisazureauthentication)_ | Azure configuration. |
+| `gcp` _[AIGatewayRedisGCPAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayredisgcpauthentication)_ | GCP configuration. |
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredis)
+
+#### AIGatewaySessionAffinityStorageRedisCloudAuthenticationType
+
+_Underlying type:_ `string`
+
+AIGatewaySessionAffinityStorageRedisCloudAuthenticationType represents the type of cloud_authentication.
+
+
+
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedisCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystoragerediscloudauthentication)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `aws` |  |
+| `azure` |  |
+| `gcp` |  |
+
+#### AIGatewaySessionAffinityStorageRedisCluster
+
+
+AIGatewaySessionAffinityStorageRedisCluster Cluster configuration for the
+Redis connection.
+
+
+
+| Field | Description |
+| --- | --- |
+| `maxRedirections` _int_ | Maximum retry attempts for redirection. |
+| `nodes` _[][AIGatewaySessionAffinityStorageRedisClusterNodes](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredisclusternodes)_ | Cluster addresses to use for Redis connections when the `redis` strategy is defined. Defining this field implies using a Redis Cluster. The minimum length of the array is 1 element. |
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredis)
+
+#### AIGatewaySessionAffinityStorageRedisClusterNodes
+
+
+AIGatewaySessionAffinityStorageRedisClusterNodes Cluster addresses to use for
+Redis connections when the `redis` strategy is defined.
+Defining this field implies using a Redis Cluster.
+The minimum length of the array is 1 element.
+
+
+
+| Field | Description |
+| --- | --- |
+| `ip` _string_ | A string representing a host name, such as example.com. |
+| `port` _int_ | An integer representing a port number between 0 and 65535, inclusive. |
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedisCluster](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystoragerediscluster)
+
+#### AIGatewaySessionAffinityStorageRedisKeepalive
+
+
+AIGatewaySessionAffinityStorageRedisKeepalive Keepalive configuration for the
+Redis connection.
+
+
+
+| Field | Description |
+| --- | --- |
+| `backlog` _int_ | Limits the total number of opened connections for a pool. If the connection pool is full, connection queues above the limit go into the backlog queue. If the backlog queue is full, subsequent connect operations fail and return `nil`. Queued operations (subject to set timeouts) resume once the number of connections in the pool is less than `pool_size`. If latency is high or throughput is low, try increasing this value. Empirically, this value is larger than `pool_size`. |
+| `poolSize` _int_ | The size limit for every cosocket connection pool associated with every remote server, per worker process. If neither `pool_size` nor `backlog` is specified, no pool is created. If `pool_size` isn't specified but `backlog` is specified, then the pool uses the default value. Try to increase (e.g. 512) this value if latency is high or throughput is low. |
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredis)
+
+#### AIGatewaySessionAffinityStorageRedisPort
+
+
+AIGatewaySessionAffinityStorageRedisPort represents a union type for port.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewaySessionAffinityStorageRedisPortType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredisporttype)_ | Type designates the type of configuration. |
+| `variant1` _[AIGatewaySessionAffinityStorageRedisPortVariant1](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredisportvariant1)_ | Variant1 configuration. |
+| `variant2` _[AIGatewaySessionAffinityStorageRedisPortVariant2](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredisportvariant2)_ | Variant2 configuration. |
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredis)
+
+#### AIGatewaySessionAffinityStorageRedisPortType
+
+_Underlying type:_ `string`
+
+AIGatewaySessionAffinityStorageRedisPortType represents the type of port.
+
+
+
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedisPort](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredisport)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `variant1` |  |
+| `variant2` |  |
+
+#### AIGatewaySessionAffinityStorageRedisPortVariant1
+
+_Underlying type:_ `integer`
+
+AIGatewaySessionAffinityStorageRedisPortVariant1 is a type alias.
+
+
+
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedisPort](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredisport)
+
+#### AIGatewaySessionAffinityStorageRedisPortVariant2
+
+_Underlying type:_ `string`
+
+AIGatewaySessionAffinityStorageRedisPortVariant2 is a type alias.
+
+
+
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedisPort](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredisport)
+
+#### AIGatewaySessionAffinityStorageRedisSentinel
+
+
+AIGatewaySessionAffinityStorageRedisSentinel Configuration for Redis
+Sentinel.
+
+
+
+| Field | Description |
+| --- | --- |
+| `master` _string_ | Sentinel master to use for Redis connections. Defining this value implies using Redis Sentinel. |
+| `nodes` _[][AIGatewaySessionAffinityStorageRedisSentinelNodes](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredissentinelnodes)_ | Sentinel node addresses to use for Redis connections when the `redis` strategy is defined. Defining this field implies using a Redis Sentinel. The minimum length of the array is 1 element. |
+| `password` _[SensitiveDataSource](#aiconfiguration-konghq-com-v1alpha1-types-sensitivedatasource)_ | Sentinel password to authenticate with a Redis Sentinel instance. If undefined, no AUTH commands are sent to Redis Sentinels. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
+| `role` _string_ | Sentinel role to use for Redis connections when the `redis` strategy is defined. Defining this value implies using Redis Sentinel. |
+| `username` _string_ | Sentinel username to authenticate with a Redis Sentinel instance. If undefined, ACL authentication won't be performed. This requires Redis v6.2.0+. This field is [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault). |
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredis)
+
+#### AIGatewaySessionAffinityStorageRedisSentinelNodes
+
+
+AIGatewaySessionAffinityStorageRedisSentinelNodes Sentinel node addresses to
+use for Redis connections when the `redis` strategy is defined.
+Defining this field implies using a Redis Sentinel.
+The minimum length of the array is 1 element.
+
+
+
+| Field | Description |
+| --- | --- |
+| `host` _string_ | A string representing a host name, such as example.com. |
+| `port` _int_ | An integer representing a port number between 0 and 65535, inclusive. |
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorageRedisSentinel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredissentinel)
+
+#### AIGatewaySessionAffinityStorageType
+
+_Underlying type:_ `string`
+
+AIGatewaySessionAffinityStorageType represents the type of AIGatewaySessionAffinityStorage.
+
+
+
+
+_Appears in:_
+
+- [AIGatewaySessionAffinityStorage](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorage)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `local` |  |
+| `redis` |  |
+
+#### AIGatewaySettingAPISpec
+
+
+AIGatewaySettingAPISpec defines the API spec fields for AIGatewaySetting.
+
+
+
+| Field | Description |
+| --- | --- |
+| `accessPolicyEngine` _[AIGatewaySettingsAccessPolicyEngine](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsaccesspolicyengine)_ | The access policy engine for all traffic of the AI Gateway. When enabled, the access policies of the organization are evaluated on every request of the AI Gateway.<br /><br />**Requires a minimum runtime version of `2.4`**. |
+| `budgetStatus` _[AIGatewaySettingsBudgetStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsbudgetstatus)_ | Budget status information for the callers of the AI Gateway. When exposed, a caller can use their own credential to read the spend recorded for them and the budgets that apply to them. A caller can only read their own information.<br /><br />**Requires a minimum runtime version of `2.4`**. |
+| `labels` _[PublicLabels](#aiconfiguration-konghq-com-v1alpha1-types-publiclabels)_ | Public labels store information about an entity that can be used for filtering a list of objects.<br /><br />Public labels are intended to store **PUBLIC** metadata.<br /><br />Keys must be of length 1-63 characters, and cannot start with "kong", "konnect", "mesh", "kic", or "_". |
+| `managedBy` _[ManagedBy](#aiconfiguration-konghq-com-v1alpha1-types-managedby)_ | Stores information about what manages this entity, such as the tool or system responsible for its lifecycle (for example, `terraform`).<br /><br />Keys must be 1–63 characters long, start and end with an alphanumeric character, and may contain dashes (`-`), underscores (`_`), and dots (`.`). Values must be 1–127 characters long and must not be empty. Keys and values must not contain spaces or control characters. |
+| `observability` _[AIGatewaySettingsObservability](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsobservability)_ | Observability for all traffic of the AI Gateway. Traces, access logs and captured payloads are sent to Konnect.<br /><br />**Requires a minimum runtime version of `2.4`**. |
+
+_Appears in:_
+
+- [AIGatewaySettingSpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingspec)
+
+#### AIGatewaySettingSpec
+
+
+AIGatewaySettingSpec defines the desired state of AIGatewaySetting.
+
+
+
+| Field | Description |
+| --- | --- |
+| `aiGatewayRef` _[AIGatewayRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayref)_ | AIGatewayRef is the reference to the parent KonnectAIGateway object. |
+| `apiSpec` _[AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
+
+_Appears in:_
+
+- [AIGatewaySetting](#aiconfiguration-konghq-com-v1alpha1-aigatewaysetting)
+
+#### AIGatewaySettingStatus
+
+
+AIGatewaySettingStatus defines the observed state of AIGatewaySetting.
+
+
+
+| Field | Description |
+| --- | --- |
+| `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
+
+_Appears in:_
+
+- [AIGatewaySetting](#aiconfiguration-konghq-com-v1alpha1-aigatewaysetting)
+
+#### AIGatewaySettingsAccessPolicyEngine
+
+
+AIGatewaySettingsAccessPolicyEngine The access policy engine for all traffic
+of the AI Gateway.
+When enabled, the access
+policies of the organization are evaluated on every request of the AI
+Gateway.<br /><br />**Requires a minimum runtime version of `2.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `enabled` _string_ | Whether access policies are evaluated on every request. |
+
+_Appears in:_
+
+- [AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)
+
+#### AIGatewaySettingsBudgetStatus
+
+
+AIGatewaySettingsBudgetStatus Budget status information for the callers of
+the AI Gateway.
+When exposed, a caller can
+use their own credential to read the spend recorded for them and the budgets
+that apply to
+them. A caller can only read their own information.<br /><br />**Requires a minimum runtime version of `2.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `exposed` _string_ | Whether callers can read their spend and budgets from the AI Gateway. |
+
+_Appears in:_
+
+- [AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)
+
+#### AIGatewaySettingsObservability
+
+
+AIGatewaySettingsObservability Observability for all traffic of the AI
+Gateway.
+Traces, access logs and captured payloads
+are sent to Konnect.<br /><br />**Requires a minimum runtime version of `2.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `accessLogs` _[AIGatewaySettingsObservabilityAccessLogs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsobservabilityaccesslogs)_ | Access logs for all traffic of the AI Gateway. |
+| `payloadCapture` _[AIGatewaySettingsObservabilityPayloadCapture](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsobservabilitypayloadcapture)_ | Payload capture for all traffic of the AI Gateway. It adds to the payload logging of models, agents and MCP servers: a payload is captured when the entity that serves the request logs payloads, or when payload capture is enabled and the request matches `sampling_rule`. |
+
+_Appears in:_
+
+- [AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)
+
+#### AIGatewaySettingsObservabilityAccessLogs
+
+
+AIGatewaySettingsObservabilityAccessLogs Access logs for all traffic of the
+AI Gateway.
+
+
+
+| Field | Description |
+| --- | --- |
+| `enabled` _string_ | Whether access logs are recorded. |
+
+_Appears in:_
+
+- [AIGatewaySettingsObservability](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsobservability)
+
+#### AIGatewaySettingsObservabilityPayloadCapture
+
+
+AIGatewaySettingsObservabilityPayloadCapture Payload capture for all traffic
+of the AI Gateway.
+It adds to the payload logging of models,
+agents and MCP servers: a payload is captured when the entity that serves the
+request logs
+payloads, or when payload capture is enabled and the request matches
+`sampling_rule`.
+
+
+
+| Field | Description |
+| --- | --- |
+| `enabled` _string_ | Whether request payloads are captured. |
+| `samplingRule` _string_ | A CEL boolean expression evaluated against the request context, with the same variables as the `allow_when` and `deny_when` access rules. Only requests that match the expression are captured. If omitted, every request is captured. |
+
+_Appears in:_
+
+- [AIGatewaySettingsObservability](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingsobservability)
 
 #### AIGatewayTarget
 
@@ -8476,6 +9228,7 @@ _Appears in:_
 - [AIGatewayMCPServerConversionListenerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigbalancer)
 - [AIGatewayMCPServerUpstreamServerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigbalancer)
 - [AIGatewayMCPServerWithUpstreamConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigbalancer)
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigbalancer)
 - [AIGatewayUpstreamBalancerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreambalancerconfig)
 
 #### AIGatewayUpstreamBalancerLeastConnectionsConfig
@@ -8492,6 +9245,7 @@ _Appears in:_
 - [AIGatewayMCPServerConversionListenerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigbalancer)
 - [AIGatewayMCPServerUpstreamServerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigbalancer)
 - [AIGatewayMCPServerWithUpstreamConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigbalancer)
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigbalancer)
 - [AIGatewayUpstreamBalancerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreambalancerconfig)
 
 #### AIGatewayUpstreamBalancerLowestLatencyConfig
@@ -8508,6 +9262,7 @@ _Appears in:_
 - [AIGatewayMCPServerConversionListenerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigbalancer)
 - [AIGatewayMCPServerUpstreamServerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigbalancer)
 - [AIGatewayMCPServerWithUpstreamConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigbalancer)
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigbalancer)
 - [AIGatewayUpstreamBalancerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreambalancerconfig)
 
 #### AIGatewayUpstreamBalancerRoundRobinConfig
@@ -8524,6 +9279,7 @@ _Appears in:_
 - [AIGatewayMCPServerConversionListenerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfigbalancer)
 - [AIGatewayMCPServerUpstreamServerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfigbalancer)
 - [AIGatewayMCPServerWithUpstreamConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfigbalancer)
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfigbalancer)
 - [AIGatewayUpstreamBalancerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayupstreambalancerconfig)
 
 #### AIGatewayUpstreamConfig
@@ -8594,6 +9350,7 @@ _Appears in:_
 - [AIGatewayMCPServerConversionListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfig)
 - [AIGatewayMCPServerUpstreamServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfig)
 - [AIGatewayMCPServerWithUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfig)
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfig)
 
 #### AIGatewayUpstreamTarget
 
@@ -8616,6 +9373,7 @@ _Appears in:_
 - [AIGatewayMCPServerConversionListenerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistenerconfig)
 - [AIGatewayMCPServerUpstreamServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserverconfig)
 - [AIGatewayMCPServerWithUpstreamConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamconfig)
+- [AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverwithupstreamnoproxyconfignoserverconfig)
 
 #### AIGatewayVaultAPISpec
 
@@ -9136,7 +9894,7 @@ GCPModelConfig Configuration for a model hosted on Google Cloud Project.
 
 | Field | Description |
 | --- | --- |
-| `apiEndpoint` _string_ | The custom API endpoint for the Gemini model. |
+| `apiEndpoint` _string_ | The Vertex AI API endpoint (hostname) for the Gemini model. When unset, it is derived from `location_id` as `aiplatform.googleapis.com` when the location is `global`, `aiplatform.{us,eu}.rep.googleapis.com` when the location is `us` or `eu`, and `{location_id}-aiplatform.googleapis.com` otherwise. An explicitly set value always takes precedence over the derived endpoint. |
 | `locationID` _string_ | The Google Cloud location ID for the model endpoint. |
 | `projectID` _string_ | The Google Cloud project ID for the model endpoint. |
 
@@ -9603,6 +10361,7 @@ _Appears in:_
 - [AIGatewayModelStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelstatus)
 - [AIGatewayPolicyStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicystatus)
 - [AIGatewaySNIStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysnistatus)
+- [AIGatewaySettingStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingstatus)
 - [AIGatewayVaultStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultstatus)
 
 
@@ -9664,6 +10423,7 @@ _Appears in:_
 - [AIGatewayModelProviderXai](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderxai)
 - [AIGatewayPolicyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicyapispec)
 - [AIGatewaySNIAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysniapispec)
+- [AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)
 - [AwsSecretsManagerVault](#aiconfiguration-konghq-com-v1alpha1-types-awssecretsmanagervault)
 - [AzureKeyVault](#aiconfiguration-konghq-com-v1alpha1-types-azurekeyvault)
 - [ConjurVault](#aiconfiguration-konghq-com-v1alpha1-types-conjurvault)
@@ -9746,6 +10506,7 @@ _Appears in:_
 - [AIGatewayModelProviderXai](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderxai)
 - [AIGatewayPolicyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicyapispec)
 - [AIGatewaySNIAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysniapispec)
+- [AIGatewaySettingAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingapispec)
 - [AwsSecretsManagerVault](#aiconfiguration-konghq-com-v1alpha1-types-awssecretsmanagervault)
 - [AzureKeyVault](#aiconfiguration-konghq-com-v1alpha1-types-azurekeyvault)
 - [ConjurVault](#aiconfiguration-konghq-com-v1alpha1-types-conjurvault)
@@ -10024,8 +10785,13 @@ _Appears in:_
 - [AIGatewayModelVectorDBConfigRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelvectordbconfigredis)
 - [AIGatewayModelVectorDBConfigRedisSentinel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelvectordbconfigredissentinel)
 - [AIGatewayProxyConfigAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayproxyconfigauth)
+- [AIGatewayRedisAWSAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayredisawsauthentication)
+- [AIGatewayRedisAzureAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayredisazureauthentication)
 - [AIGatewayRedisCloudConfiguration](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayrediscloudconfiguration)
 - [AIGatewayRedisCloudConfigurationSentinel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayrediscloudconfigurationsentinel)
+- [AIGatewayRedisGCPAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayredisgcpauthentication)
+- [AIGatewaySessionAffinityStorageRedis](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredis)
+- [AIGatewaySessionAffinityStorageRedisSentinel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysessionaffinitystorageredissentinel)
 - [ConjurVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-conjurvaultconfig)
 - [DatastoreRedisCloudAuthentication](#aiconfiguration-konghq-com-v1alpha1-types-datastorerediscloudauthentication)
 - [HashiCorpVaultAppRoleConfig](#aiconfiguration-konghq-com-v1alpha1-types-hashicorpvaultapproleconfig)
@@ -12255,6 +13021,7 @@ _Appears in:_
 - [EventGatewayParsedRecordMaskFieldsConsumeConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordmaskfieldsconsumeconfig)
 - [EventGatewayParsedRecordTranscodeConsumeConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigavro)
 - [EventGatewayParsedRecordTranscodeConsumeConfigJSON](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigjson)
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)
 
 #### ConsumeKeyValidationAction
 
@@ -12884,6 +13651,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKeyType](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigkeytype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -12908,6 +13676,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue
 
@@ -12922,6 +13691,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValueType](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigvaluetype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -12946,6 +13716,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayConsumeSchemaValidationPolicyJSONConfig
 
@@ -14587,6 +15358,66 @@ Allowed values:
 | `inline` |  |
 | `reference` |  |
 
+#### EventGatewayParsedRecordTranscodeConsumeConfigProtobuf
+
+
+EventGatewayParsedRecordTranscodeConsumeConfigProtobuf The configuration of
+the transcode parsed record policy when converting consumed records to
+Protobuf.
+Protobuf requires a schema to serialize the record value, so `schema_source`
+must be set.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `failureMode` _[ConsumeFailureMode](#configuration-konghq-com-v1alpha1-types-consumefailuremode)_ | Describes how to handle a failure in a policy applied to consumed records. * `error` - the batch is not delivered to the client. Use sparingly: erroring on a batch causes clients to get stuck on the problematic offset and requires manual intervention to skip it. A single record that always fails the policy, for example one written by a producer with access to the topic, pins every consumer group on that offset. The error the client receives contains the policy failure reason, which can include runtime-specific configuration details. * `skip` - the record is not delivered to the client. * `passthrough` - passes the record to the client even though policy execution failed. * `mark` - passes the record to the client but marks it with a `kong/policy-failure-<id>` header whose value is the reason for the policy failure (truncated to 512 characters). The failure reason can contain runtime-specific configuration details, such as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error text, JWT issuer and audience data, or expression snippets. If you don't want to share this information with clients, remove the header with a Modify Headers consume policy.<br /><br />**Requires a minimum runtime version of `1.2`**. |
+| `onUnknownField` _[TranscodeOnUnknownField](#configuration-konghq-com-v1alpha1-types-transcodeonunknownfield)_ | Describes how to handle JSON fields that are not defined in the target schema. * `fail` - the transcoding fails. The policy `failure_mode` determines how the failure is handled. * `drop` - the unknown fields are removed from the transcoded value.<br /><br />**Requires a minimum runtime version of `1.3`**. |
+| `schemaSource` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)_ | Determines how to look up the Protobuf schema to use for the transcoded output data. A schema source is required for Protobuf output.<br /><br />**Requires a minimum runtime version of `1.4`**. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfig)
+- [EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumepolicycreateconfig)
+
+#### EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource
+
+
+EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource represents a union type for schema_source.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasourcetype)_ | Type designates the type of configuration. |
+| `inline` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourceinline)_ | Inlin configuration. |
+| `reference` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)_ | Referenc configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)
+
+#### EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType represents the type of schema_source.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `inline` |  |
+| `reference` |  |
+
 #### EventGatewayParsedRecordTranscodeConsumeConfigType
 
 _Underlying type:_ `string`
@@ -14606,6 +15437,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayParsedRecordTranscodeConsumePolicyCreate
 
@@ -14643,6 +15475,7 @@ Only one of the fields should be set based on the OutputFormat.
 | `outputFormat` _[EventGatewayParsedRecordTranscodeConsumePolicyCreateConfigType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumepolicycreateconfigtype)_ | OutputFormat designates the type of configuration. |
 | `avro` _[EventGatewayParsedRecordTranscodeConsumeConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigavro)_ | Avro configuration. |
 | `json` _[EventGatewayParsedRecordTranscodeConsumeConfigJSON](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigjson)_ | JSON configuration. |
+| `protobuf` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -14667,6 +15500,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 
 
@@ -14729,6 +15563,66 @@ Allowed values:
 | `inline` |  |
 | `reference` |  |
 
+#### EventGatewayParsedRecordTranscodeProduceConfigProtobuf
+
+
+EventGatewayParsedRecordTranscodeProduceConfigProtobuf The configuration of
+the transcode parsed record policy when converting produced records to
+Protobuf.
+Protobuf requires a schema to serialize the record value, so `schema_source`
+must be set.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `failureMode` _[ProduceFailureMode](#configuration-konghq-com-v1alpha1-types-producefailuremode)_ | Describes how to handle a failure in a policy applied to produced records. * `reject` - rejects the record batch. * `passthrough` - passes the record silently to the backend cluster even though policy execution failed. * `mark` - passes the record to the backend cluster but marks it with a `kong/policy-failure-<id>` header whose value is the reason for the policy failure (truncated to 512 characters). The header is stored with the record in the backend cluster, so every consumer of the topic sees it, including systems that never pass through the Event Gateway. The failure reason can contain runtime-specific configuration details, such as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error text, JWT issuer and audience data, or expression snippets, and a producer with access to the topic can trigger policy failures on purpose to expose it. If you don't want to share this information, remove the header with a Modify Headers produce policy, or use a different failure mode.<br /><br />**Requires a minimum runtime version of `1.2`**. |
+| `onUnknownField` _[TranscodeOnUnknownField](#configuration-konghq-com-v1alpha1-types-transcodeonunknownfield)_ | Describes how to handle JSON fields that are not defined in the target schema. * `fail` - the transcoding fails. The policy `failure_mode` determines how the failure is handled. * `drop` - the unknown fields are removed from the transcoded value.<br /><br />**Requires a minimum runtime version of `1.3`**. |
+| `schemaSource` _[EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)_ | Determines how to look up the Protobuf schema to use for the transcoded output data. A schema source is required for Protobuf output.<br /><br />**Requires a minimum runtime version of `1.4`**. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProduceConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfig)
+- [EventGatewayParsedRecordTranscodeProducePolicyCreateConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproducepolicycreateconfig)
+
+#### EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource
+
+
+EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource represents a union type for schema_source.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasourcetype)_ | Type designates the type of configuration. |
+| `inline` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourceinline)_ | Inlin configuration. |
+| `reference` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)_ | Referenc configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)
+
+#### EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType represents the type of schema_source.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `inline` |  |
+| `reference` |  |
+
 #### EventGatewayParsedRecordTranscodeProduceConfigType
 
 _Underlying type:_ `string`
@@ -14747,6 +15641,7 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `avro` |  |
+| `protobuf` |  |
 
 #### EventGatewayParsedRecordTranscodeProducePolicyCreate
 
@@ -14782,7 +15677,8 @@ Only one of the fields should be set based on the OutputFormat.
 | Field | Description |
 | --- | --- |
 | `outputFormat` _[EventGatewayParsedRecordTranscodeProducePolicyCreateConfigType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproducepolicycreateconfigtype)_ | OutputFormat designates the type of configuration. |
-| `avro` _[EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)_ | EventGatewayParsedRecordTranscodeProduceConfigAvro configuration. |
+| `avro` _[EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)_ | Avro configuration. |
+| `protobuf` _[EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -14806,6 +15702,149 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `avro` |  |
+| `protobuf` |  |
+
+
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline A Protobuf schema
+embedded directly in the policy configuration.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `inline` _string_ | The raw schema text to use for the transcoded output data. |
+| `messageName` _string_ | Fully-qualified protobuf message name. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference Looks up an
+existing Protobuf schema in a schema registry using a computed subject and
+version.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `messageName` _string_ | Fully-qualified protobuf message name. |
+| `schemaRefDestination` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)_ | Defines how to record the schema id for the transcoded output data. See the [Confluent docs](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#wire-format) for more about the wire format. |
+| `schemaRegistry` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)_ | A reference to a schema Registry. |
+| `subject` _string_ | An expression that computes the schema registry subject of the output data's schema. |
+| `version` _string_ | An expression that computes the schema registry version of the output data's schema. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination represents a union type for schema_ref_destination.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestinationtype)_ | Type designates the type of configuration. |
+| `confluentFormat` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationConfluentFormat](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationconfluentformat)_ | ConfluentFormat configuration. |
+| `none` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationNone](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationnone)_ | None configuration. |
+| `recordHeader` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationRecordHeader](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationrecordheader)_ | RecordHeader configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType represents the type of schema_ref_destination.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `confluentFormat` |  |
+| `none` |  |
+| `recordHeader` |  |
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry
+
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry represents a union type for schema_registry.
+Only one of the fields should be set based on the Type.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistrytype)_ | Type designates the type of configuration. |
+| `id` _[SchemaRegistryReferenceByID](#configuration-konghq-com-v1alpha1-types-schemaregistryreferencebyid)_ | ID configuration. |
+| `name` _[SchemaRegistryReferenceByName](#configuration-konghq-com-v1alpha1-types-schemaregistryreferencebyname)_ | Name configuration. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType represents the type of schema_registry.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `id` |  |
+| `name` |  |
+
+#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceType
+
+_Underlying type:_ `string`
+
+EventGatewayParsedRecordTranscodeProtobufSchemaSourceType represents the type of EventGatewayParsedRecordTranscodeProtobufSchemaSource.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `inline` |  |
+| `reference` |  |
 
 
 
@@ -14820,6 +15859,7 @@ the structured data bytes with a reference to the schema.
 
 _Appears in:_
 
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -14834,6 +15874,7 @@ schema anywhere.
 
 _Appears in:_
 
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -14851,6 +15892,7 @@ schema reference in a record header.
 
 _Appears in:_
 
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -15109,6 +16151,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKeyType](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigkeytype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -15133,6 +16176,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue
 
@@ -15147,6 +16191,7 @@ Only one of the fields should be set based on the SchemaType.
 | `schemaType` _[EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValueType](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigvaluetype)_ | SchemaType designates the type of configuration. |
 | `avro` _[SchemaValidationInlineSchemaConfigAvro](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigavro)_ | Avro configuration. |
 | `json` _[SchemaValidationInlineSchemaConfigJSON](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigjson)_ | JSON configuration. |
+| `protobuf` _[SchemaValidationInlineSchemaConfigProtobuf](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfigprotobuf)_ | Protobuf configuration. |
 
 _Appears in:_
 
@@ -15171,6 +16216,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 #### EventGatewayProduceSchemaValidationPolicyJSONConfig
 
@@ -15479,7 +16525,7 @@ EventGatewayStaticKeyAPISpec defines the API spec fields for EventGatewayStaticK
 | `description` _string_ | A human-readable description of the static key. |
 | `labels` _[Labels](#configuration-konghq-com-v1alpha1-types-labels)_ | Labels store metadata of an entity that can be used for filtering an entity list or for searching across entity types.<br /><br />Keys must be of length 1-63 characters, and cannot start with "kong", "konnect", "mesh", "kic", or "_". |
 | `name` _string_ | The unique name of the static key. |
-| `value` _[SensitiveDataSource](#configuration-konghq-com-v1alpha1-types-sensitivedatasource)_ | Value is the static key's secret value: a base64-encoded 256-bit key. It is read only when the static key is created in Konnect: changing it afterwards (or the Secret it comes from) doesn't update the key, as Konnect static keys can't be updated. To rotate a key, create a new EventGatewayStaticKey and point the policies at it. Prefer sourcing it from a Secret: an inline value is stored in plain text in the EventGatewayStaticKey and readable by anyone allowed to read it. |
+| `value` _[SensitiveDataSource](#configuration-konghq-com-v1alpha1-types-sensitivedatasource)_ | Value is the static key's secret value: a 256-bit key, as the base64 of 32 bytes, or 32 bytes that aren't base64. It is read only when the static key is created in Konnect: changing it afterwards (or the Secret it comes from) doesn't update the key, as Konnect static keys can't be updated. To rotate a key, create a new EventGatewayStaticKey and point the policies at it. Prefer sourcing it from a Secret: an inline value is stored in plain text in the EventGatewayStaticKey and readable by anyone allowed to read it. |
 
 _Appears in:_
 
@@ -17743,6 +18789,7 @@ KongVaultStatus represents the current status of the KongVault resource.
 | Field | Description |
 | --- | --- |
 | `konnect` _[KonnectEntityStatusWithControlPlaneRef](#konnect-konghq-com-v1alpha2-types-konnectentitystatuswithcontrolplaneref)_ | Konnect contains the Konnect entity status. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the current conditions of the KongVaultStatus.<br /><br />Known condition types are:<br /><br />* "Programmed" |
 
 _Appears in:_
@@ -17964,6 +19011,7 @@ _Appears in:_
 - [EventGatewayParsedRecordEncryptFieldsConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordencryptfieldsconfig)
 - [EventGatewayParsedRecordMaskFieldsProduceConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordmaskfieldsproduceconfig)
 - [EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)
 - [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfig)
 - [EventGatewayProduceSchemaValidationPolicyJSONConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyjsonconfig)
 - [EventGatewayProduceSchemaValidationPolicySchemaRegistryConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyschemaregistryconfig)
@@ -18109,7 +19157,7 @@ Registry](https://github.com/confluentinc/schema-registry)
 | --- | --- |
 | `authentication` _[SchemaRegistryConfluentConfigAuthentication](#configuration-konghq-com-v1alpha1-types-schemaregistryconfluentconfigauthentication)_ | The authentication configuration for the schema registry. The Event Gateway only requires read-only access to the schema registry to fetch schemas for validation, so we recommend using credentials with read-only scope. |
 | `endpoint` _string_ | The endpoint of the Confluent schema registry. |
-| `schemaType` _string_ | The format of the message.<br /><br />**`any` requires a minimum runtime version of `1.3`**. |
+| `schemaType` _string_ | The format of the message.<br /><br />**`any` requires a minimum runtime version of `1.3`**.<br /><br />**`protobuf` requires a minimum runtime version of `1.4`**. |
 | `timeoutSeconds` _int_ | Total time in seconds from establishing connection to receive a response from schema registry. |
 
 _Appears in:_
@@ -18154,6 +19202,35 @@ Allowed values:
 
 
 
+#### SchemaRegistryReferenceByID
+
+
+SchemaRegistryReferenceByID is a type alias.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
+
+#### SchemaRegistryReferenceByName
+
+
+SchemaRegistryReferenceByName Reference a schema registry by its unique name.
+
+
+
+| Field | Description |
+| --- | --- |
+| `name` _string_ | The unique name of the schema registry. |
+
+_Appears in:_
+
+- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
+
+
+
 #### SchemaValidationInlineSchemaConfigAvro
 
 
@@ -18194,6 +19271,27 @@ _Appears in:_
 - [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigvalue)
 - [SchemaValidationInlineSchemaConfig](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfig)
 
+#### SchemaValidationInlineSchemaConfigProtobuf
+
+
+SchemaValidationInlineSchemaConfigProtobuf The configuration of an inline
+schema when using Protobuf.<br /><br />**Requires a minimum runtime version of `1.4`**.
+
+
+
+| Field | Description |
+| --- | --- |
+| `messageName` _string_ | Fully-qualified protobuf message name. |
+| `schema` _string_ | A schema that applies according to `schema_type`. |
+
+_Appears in:_
+
+- [EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigKey](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigkey)
+- [EventGatewayConsumeSchemaValidationPolicyInlineSchemaConfigValue](#configuration-konghq-com-v1alpha1-types-eventgatewayconsumeschemavalidationpolicyinlineschemaconfigvalue)
+- [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigKey](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigkey)
+- [EventGatewayProduceSchemaValidationPolicyInlineSchemaConfigValue](#configuration-konghq-com-v1alpha1-types-eventgatewayproduceschemavalidationpolicyinlineschemaconfigvalue)
+- [SchemaValidationInlineSchemaConfig](#configuration-konghq-com-v1alpha1-types-schemavalidationinlineschemaconfig)
+
 #### SchemaValidationInlineSchemaConfigType
 
 _Underlying type:_ `string`
@@ -18213,6 +19311,7 @@ Allowed values:
 | --- | --- |
 | `avro` |  |
 | `json` |  |
+| `protobuf` |  |
 
 
 
@@ -18334,6 +19433,7 @@ _Appears in:_
 - [KongServiceStatus](#configuration-konghq-com-v1alpha1-types-kongservicestatus)
 - [KongTargetStatus](#configuration-konghq-com-v1alpha1-types-kongtargetstatus)
 - [KongUpstreamStatus](#configuration-konghq-com-v1alpha1-types-kongupstreamstatus)
+- [KongVaultStatus](#configuration-konghq-com-v1alpha1-types-kongvaultstatus)
 
 #### TLSCertificate
 
@@ -18444,7 +19544,9 @@ _Appears in:_
 
 - [EventGatewayParsedRecordTranscodeConsumeConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigavro)
 - [EventGatewayParsedRecordTranscodeConsumeConfigJSON](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigjson)
+- [EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)
 - [EventGatewayParsedRecordTranscodeProduceConfigAvro](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigavro)
+- [EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)
 
 #### VirtualClusterACLMode
 

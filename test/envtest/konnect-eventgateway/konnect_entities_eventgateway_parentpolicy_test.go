@@ -75,7 +75,7 @@ func TestEventGatewayParentPolicyLifecycle(t *testing.T) {
 			},
 			APISpec: configurationv1alpha1.EventGatewayStaticKeyAPISpec{
 				Name:  "test-key",
-				Value: configurationv1alpha1.SensitiveDataSource{Type: configurationv1alpha1.SensitiveDataSourceTypeInline, Value: new("dGVzdC1rZXk=")},
+				Value: configurationv1alpha1.SensitiveDataSource{Type: configurationv1alpha1.SensitiveDataSourceTypeInline, Value: new("Y2hhaW5zYXctc3RhdGljLWtleS0zMi1ieXRlcy1vayE=")},
 			},
 		},
 	}

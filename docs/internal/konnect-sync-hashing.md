@@ -4,7 +4,7 @@ This document defines the canonicalization, hashing, SDK-coupling, and `hashVers
 
 ## Scope
 
-The sync state guard (`upsertUnlessInSync`) covers the 17 Kong Gateway configuration entity types:
+The sync state guard (`upsertUnlessInSync`) covers the 18 Kong Gateway configuration entity types:
 
 - `KongService`
 - `KongRoute` (`RouteJSON` and `RouteExpression`)
@@ -13,6 +13,7 @@ The sync state guard (`upsertUnlessInSync`) covers the 17 Kong Gateway configura
 - `KongConsumerGroup`
 - `KongUpstream`
 - `KongTarget`
+- `KongVault`
 - `KongCACertificate`
 - `KongCertificate`
 - `KongSNI`
@@ -24,8 +25,9 @@ The sync state guard (`upsertUnlessInSync`) covers the 17 Kong Gateway configura
 - `KongCredentialJWT`
 - `KongCredentialHMAC`
 
-It also covers the Konnect AI Gateway entity types whose generated update opts into `ops.skipUnchangedUpdates`. Their sync state is tracked in memory only.
-See [AI Gateway Entities](#ai-gateway-entities).
+It also covers the Konnect AI Gateway and Event Gateway entity types whose generated update opts into
+`ops.skipUnchangedUpdates`. Their sync state is tracked in memory only.
+See [AI Gateway Entities](#ai-gateway-entities) and [Event Gateway Entities](#event-gateway-entities).
 
 ## Two-Layer Design
 
@@ -44,16 +46,55 @@ Both desired payloads and Konnect representations go through JSON serialization 
 - **Arrays keep their order**: No array is reordered, at any depth. A different order means a different payload or representation:
   - Payloads are built deterministically, so equal desired states produce equal arrays. For example, `GenerateTagsForObject` sorts tags, and `consumerSyncPayload` sorts the resolved consumer group IDs and invalid references.
   - Representations are compared with representations only, and Konnect returns arrays in the same order on PUT and GET (see below).
-- **Volatile representation fields**: When hashing Konnect entity representations, the fields listed in `volatileRepresentationFields` (`created_at`, `updated_at`) are removed from the top-level object only.
+- **Volatile representation fields**: When hashing Konnect entity representations, the fields listed in `volatileRepresentationFields` (`created_at`) are removed from the top-level object only.
   - They are server-managed fields of the entity itself. `TestRepresentationTypesHaveTopLevelTimestampsOnly` checks that no guarded representation type has them below the top level.
   - A nested key with the same name is user data, for example a route header, a plugin `config` field, or a label, and is kept so that a change to it is detected.
   - A field missing from the list costs a PUT whenever the entity is verified with a GET, not a missed change.
 
+### Why `updated_at` Is Hashed
+
+`created_at` does not change after creation, so it carries no drift signal and is removed before hashing.
+`updated_at` is kept, even though it is also server-managed.
+
+Konnect does not return write-only secret fields of AI Gateway entities, neither in the update response nor in a GET.
+Measured against Konnect, these fields are affected:
+
+- `AIGatewayModelProvider`: `config.auth.headers[].value`
+- `AIGatewayCertificate`: `key`
+- `AIGatewayVault` (`conjur`): `config.api_key`
+- `AIGatewayDatastore` (`redis-ce`): `config.password`
+- `AIGatewayAuthStrategy` (`openid-connect`): `config.client_secret`
+
+Event Gateway `sasl_plain` backend cluster authentication has the same write-only `password` property.
+If `updated_at` were removed from the hash, a change to one of these fields in Konnect would be invisible to both the verification GET and the drift check: the GET response would be identical to the recorded update response, and the entity would never be sent again.
+Keeping `updated_at` makes such a change visible, because every write of the entity changes it.
+
+Measured against Konnect, for Kong Gateway, AI Gateway, and Event Gateway entities:
+
+- Every write of an entity changes its `updated_at`. Currently this includes a no-op update.
+- The update response and a following GET return the same `updated_at`, so an entity the operator just wrote stays in sync without another PUT.
+- Writes the operator makes to related entities do not change the `updated_at` of the entity, for example adding or removing a consumer group member (consumer and consumer group), a key-auth credential (consumer), a route or plugin of a service (service), a plugin of a consumer group (consumer group), a target (upstream), or a key in a key set (key set).
+  The same holds for AI Gateway consumer group membership and model writes, and for Event Gateway backend cluster, listener, and virtual cluster writes.
+
+Consequences:
+
+- Any write of the entity outside the operator that changes its `updated_at`, currently including a no-op one, causes one update. This is harmless.
+- A write outside the operator in the same second as an operator write of the same entity is not detected. Kong Gateway and AI Gateway timestamps have a precision of one second; Event Gateway timestamps have microseconds.
+- The rule applies uniformly to all guarded entity types. Plugin configs vary and there is no per-type check that Konnect returns every field, so a uniform rule is safer and simpler.
+
+The hash relies on two properties only: a write that changes the entity changes its `updated_at`, and the update response and a following GET return the same `updated_at`.
+It does not rely on how Konnect handles no-op updates.
+Konnect currently changes only `updated_at` on a no-op update of a Kong Gateway or AI Gateway entity, and does not change the expected config version.
+This is a server-side mitigation, not an API contract, and Konnect may remove it:
+
+- If a no-op update stops changing `updated_at`, a no-op write outside the operator no longer causes an update.
+- If a no-op update starts changing the expected config version, a no-op write outside the operator causes one verification GET, and the operator's own writes are still recognized by reading the version before and after each write.
+
 ### Verified Konnect PUT vs GET Behavior
 
-Empirical PUT vs GET checks against Konnect across all 17 entity types confirm:
+Empirical PUT vs GET checks against Konnect across all guarded entity types confirm:
 
-- After stripping `created_at` and `updated_at`, PUT and GET responses have identical canonical representations for all 17 entity types. No other field changes between them.
+- After stripping `created_at`, PUT and GET responses have identical canonical representations for all guarded entity types: `updated_at` is the same on both, and no other field changes between them.
 - Konnect normalizes some arrays on write, for example `protocols` sent as `["https","http"]` is stored as `["http","https"]`, and returns the normalized order on both PUT and GET.
   Other arrays, such as `tags` and `paths`, keep the request order on both. Hashes never compare a request with a response, so arrays need no sorting.
 - `KeyAuth.ttl` is a live server-side countdown when set (for example `3600` on PUT, `3598` on GET two seconds later).
@@ -65,7 +106,7 @@ Empirical PUT vs GET checks against Konnect across all 17 entity types confirm:
 
 Payload and representation hashes are computed from the serialized JSON of `github.com/Kong/sdk-konnect-go` request and response types. This deliberately couples persisted `status.sync` digests to SDK JSON serialization (field names, `default` tags, `omitempty` behavior, and union marshaling).
 
-To prevent silent hash drift during `sdk-konnect-go` upgrades or canonicalization refactors, `TestEntitySyncHashesPerType` in `controller/konnect/ops/configversion_tracker_entity_hashes_test.go` pins exact golden SHA-256 hashes for all 17 entity types (including both `RouteJSON` and `RouteExpression`).
+To prevent silent hash drift during `sdk-konnect-go` upgrades or canonicalization refactors, `TestEntitySyncHashesPerType` in `controller/konnect/ops/configversion_tracker_entity_hashes_test.go` pins exact golden SHA-256 hashes for all 18 entity types (including both `RouteJSON` and `RouteExpression`).
 It also pins keyed HMAC-SHA256 golden hashes, computed with a fixed test key, for the secret-bearing entity types (`KongPluginBinding` and `KongCertificate`), and fails when an entity type's secret-bearing classification does not match its golden fixtures.
 
 When `TestEntitySyncHashesPerType` fails in CI:
@@ -106,6 +147,7 @@ The other guarded types keep unkeyed SHA-256 digests:
 - `KongCredentialBasicAuth`, `KongCredentialAPIKey`, `KongCredentialJWT`, `KongCredentialHMAC`, and `KongKey` carry secrets, but in their own spec. Credentials created from `KongConsumer` credential Secrets get the Secret data copied into their spec as well.
   Anyone who can read their `status.sync` can read the secret itself, so a keyed digest adds no protection. If one of these types gains a reference to a Secret, it becomes secret-bearing.
 - `KongCACertificate`: a CA certificate is public even when it is read from a Secret.
+- `KongVault`: `spec.config` is inline on the resource and `spec.configStoreRef` only resolves to the Konnect Config Store ID (`config_store_id`), not Kubernetes Secret data.
 
 When a new entity type is guarded by `upsertUnlessInSync`, decide whether it is secret-bearing and add the keyed golden hashes to `TestEntitySyncHashesPerType` if it is.
 
@@ -165,9 +207,28 @@ Konnect AI Gateway entities (`aiconfiguration.konghq.com`) skip unchanged period
 
 - A Kong Gateway control plane, keyed by its ID, read with `GET /v2/control-planes/{id}/expected-config-version`.
 - An AI Gateway, keyed by `sdkops.AIGatewayWriteScope` (`ai-gateways/<id>`), read with `GET /v1/ai-gateways/{id}/expected-config-version`.
+- An Event Gateway, keyed by `sdkops.EventGatewayWriteScope` (`event-gateways/<id>`), read from the `version` field
+  of `GET /v1/event-gateways/{id}`. Event Gateways have no expected-config-version endpoint. The tracker only
+  compares versions for equality, so the version format does not matter.
 
-A no-op write does not bump either version, and a change does. This was verified against Konnect for both scopes.
-The write observer transport reports writes to `/v2/control-planes/{id}` and `/v1/ai-gateways/{id}`, and the paths below them, to the matching scope. The operator's own writes are therefore not mistaken for external changes.
+A write that changes an entity changes the version of its scope.
+Konnect currently does not change it for a no-op write, and may not change it for a change of a field that is not sent to data planes, such as `description`.
+The operator relies on neither: it recognizes its own writes by reading the version before and after each write, and the drift check verifies each entity at least once per drift check period, which detects a change that does not change the version.
+The write observer transport reports writes to `/v2/control-planes/{id}`, `/v1/ai-gateways/{id}`, and
+`/v1/event-gateways/{id}`, and the paths below them, to the matching scope. The operator's own writes are therefore
+not mistaken for external changes.
+
+### Version Read and Verification Failures
+
+A periodic update whose payload hash matches the recorded hash is skipped only when the expected config version was read successfully and no external change was observed.
+When the version read fails, `upsertUnlessInSync` verifies the entity with a GET instead of sending it. GETs cost Konnect much less than writes and the entity is only sent when the GET shows that it changed.
+The same fallback applies to the first reconcile after a restart, where the persisted `status.sync` provides a record but the in-memory config version state is empty.
+
+- A failed version read is cached for a short retry interval (`versionReadRetryInterval`, 5 seconds) and then retried. It is not cached for the whole sync period, so a scope returns to skipping unchanged entities quickly. At most one version read is in flight per config scope.
+- A `429` from the version read or from the GET verification returns a `RateLimitError` carrying the `Retry-After` of the response. The entity is requeued and is neither verified nor sent.
+- A GET `404` means the entity no longer exists in Konnect: it is sent as before.
+- Any other GET error is returned so the entity is requeued. It is not sent, because the write would likely fail too.
+- An update with a changed payload, or an entity without a record, is still sent when the version read fails. Only skipping and verification depend on the version read.
 
 ### Generated Guard
 
@@ -175,8 +236,11 @@ The write observer transport reports writes to `/v2/control-planes/{id}` and `/v
 
 - The payload is the SDK update request, with the Kubernetes metadata labels.
 - The GET-verification reads the entity with its GET-by-ID operation. The parser extracts it from the item path.
-- The generator refuses the option unless the entity has a single `KonnectAIGateway` parent, a GET-by-ID operation, GET and update operations returning the same schema, and no `ops.responseStatusFields`.
-- `generatedAIGatewaySyncScope` tells `ops.Update` which entities are guarded, and the ID of their AI Gateway.
+- The generator refuses the option unless the entity has a single `KonnectAIGateway` or `KonnectEventGateway` parent,
+  a GET-by-ID operation, GET and update operations returning the same schema, and no `ops.responseStatusFields`.
+  For an entity whose immediate parent differs, such as an Event Gateway virtual cluster referenced by an
+  `EventGatewayBackendCluster`, the config scope is the outermost ancestor (`KonnectEventGateway`).
+- `generatedAIGatewaySyncScope` and `generatedEventGatewaySyncScope` tell `ops.Update` which entities are guarded.
 
 ### Associations
 
@@ -189,6 +253,47 @@ An entity with `associations`, such as the consumer groups of `AIGatewayConsumer
 
 ### Persistence
 
-The sync state of AI Gateway entities is not persisted in status. After a restart or a leader change, each entity is sent once more.
-Because the state never crosses operator versions, there are no golden hashes for these types and no `hashVersion` contract yet. Persisting the state would require both.
+The sync state of AI Gateway and Event Gateway entities is not persisted in status. After a restart or a leader
+change, each entity is sent once more.
+Because the state never crosses operator versions, there are no golden hashes for these types and no `hashVersion`
+contract yet. Persisting the state would require both.
+
+## Event Gateway Entities
+
+Konnect Event Gateway entities (`configuration.konghq.com`) skip unchanged periodic updates with the same guard and
+canonicalization as AI Gateway entities.
+
+### Config Version and Drift Check
+
+For the Event Gateway entity kinds guarded here (backend clusters, listeners, virtual clusters, schema registries,
+and TLS trust bundles), the gateway `version` changes on configuration writes, including a no-op write.
+Two kinds do not change it:
+
+- `EventGatewayDataPlaneCertificate`: no write changes `version`, not even a real change, and a deletion does not
+  either. It is therefore not guarded in phase 1a: a certificate deleted outside the operator would not be recreated
+  until the drift check (one hour by default), and a restarted data plane could fail to connect meanwhile. It stays
+  on the periodic write path until a cheap existence check is added, together with `KonnectEventGateway`.
+- `KonnectEventGateway` itself: its periodic update is not guarded yet.
+
+The sync state is tracked in memory only, like AI Gateway entities. After a restart or a leader change, each entity
+is sent once more.
+
+## Event Gateway Policy Chains
+
+Konnect Event Gateway policy chains are orderings of existing policies, not entities with a sync hash. Four hand-written apply functions reconcile them:
+
+- `EventGatewayListenerPolicyChain`
+- `EventGatewayVirtualClusterPolicyChain` (cluster level)
+- `EventGatewayVirtualClusterProducePolicyChain`
+- `EventGatewayVirtualClusterConsumePolicyChain`
+
+Each function GETs the complete remote chain and validates that the desired list references every remote policy ID exactly once. Konnect only reorders a complete policy set, so a partial or empty list is rejected instead of clearing the chain. When the remote order already equals the desired order, the function sends no PUT and reports that it did not write.
+
+`ops.Update` handles that case uniformly for all four chains:
+
+- It refreshes `Programmed` only when the condition is missing, not `True`, or observed an older generation. A GET-only check therefore does not cause a status watch loop.
+- It requeues after the configured sync period. These chains are excluded from the `shouldUpdate` fast path and are checked on every reconciliation, including reference and scope watches within the sync period, so an external reorder or an incomplete remote set is detected without waiting for the period.
+- A real drift is still written. The next periodic check then sends a single GET instead of a GET and a PUT.
+
+These chains are not tracked in `ConfigVersionTracker`. The Event Gateway `version` field is not needed for them; only the periodic writes are removed.
 

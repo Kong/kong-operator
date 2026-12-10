@@ -2,9 +2,11 @@ package generator
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"go/format"
 	"go/token"
+	"maps"
 	"reflect"
 	"slices"
 	"sort"
@@ -60,6 +62,12 @@ type Config struct {
 	Categories []string
 	// Validation selects OAS validations emitted on top of the default ones.
 	Validation config.ValidationConfig
+	// MutuallyExclusiveFields emits +kubebuilder:validation:AtMostOneOf on the
+	// matched generated schema struct types.
+	MutuallyExclusiveFields []config.MutuallyExclusiveFieldsConfig
+	// SDKUnionDiscriminators, when set, are the only union discriminators of
+	// the conversion to SDK requests (see config.APIGroupVersionConfig).
+	SDKUnionDiscriminators []string
 	// SkipGetForUIDEntities is the set of entity names for which getForUID
 	// generation should be skipped (e.g. because a hand-written implementation
 	// already exists in an ops_<entity>_manual.go file).
@@ -1914,6 +1922,10 @@ func (g *Generator) generateSharedFiles(parsed *parser.ParsedSpec, referencedSch
 		})
 	}
 
+	if err := g.validateMutuallyExclusiveFields(referencedSchemas, parsed); err != nil {
+		return nil, err
+	}
+
 	if len(referencedSchemas) > 0 {
 		files = append(files, GeneratedFile{
 			Name:    "zz_generated_schema_types.go",
@@ -1941,6 +1953,10 @@ type refTypeTemplateData struct {
 	KindsSentence                  string // "an AIGatewayPolicy" / "an AIGatewayConsumer or AIGatewayConsumerGroup"
 	ResolvesTo                     string
 	SupportCrossNamespaceReference bool
+	// ExtraFields is the rendered Go source of the fields carrying the
+	// referenced item's other properties (see GoPathSegment.ItemExtraProps),
+	// each preceded by a blank line. Empty for most ref structs.
+	ExtraFields string
 }
 
 // GenerateReferencesFile emits the shared zz_generated_references.go content,
@@ -1956,9 +1972,13 @@ func (g *Generator) GenerateReferencesFile() (string, error) {
 	// error aliases and constants it carries are used by the generated
 	// sdkops resolvers.
 	objectRefFieldOnlyRefs := map[string]bool{}
+	// extraFields holds each ref struct's rendered item extra fields, and
+	// extraFieldsPath the reference path they were first rendered for: every
+	// reference sharing a ref struct must carry the same item properties.
+	extraFields, extraFieldsPath := map[string]string{}, map[string]string{}
 	if g.parsed != nil {
-		for entityName, refs := range g.config.References {
-			if len(refs) == 0 {
+		for _, entityName := range slices.Sorted(maps.Keys(g.config.References)) {
+			if len(g.config.References[entityName]) == 0 {
 				continue
 			}
 			for _, ref := range g.templateReferences(entityName) {
@@ -1969,6 +1989,17 @@ func (g *Generator) GenerateReferencesFile() (string, error) {
 				if !ref.ObjectRefField {
 					objectRefFieldOnlyRefs[name] = false
 				}
+				rendered := g.renderRefItemExtraFields(entityName, ref.ReferenceConfig)
+				if firstPath, seen := extraFieldsPath[name]; seen {
+					if extraFields[name] != rendered {
+						return "", fmt.Errorf(
+							"ref struct %s is shared by references %q and %q whose items carry different properties: give one of them a distinct refTypeName",
+							name, firstPath, ref.Path,
+						)
+					}
+					continue
+				}
+				extraFields[name], extraFieldsPath[name] = rendered, ref.Path
 			}
 		}
 	}
@@ -1997,6 +2028,7 @@ func (g *Generator) GenerateReferencesFile() (string, error) {
 				KindsSentence:                  kindsSentence(ref.Kinds),
 				ResolvesTo:                     ref.ResolvesTo,
 				SupportCrossNamespaceReference: ref.SupportCrossNamespaceReference,
+				ExtraFields:                    extraFields[name],
 			}
 		}
 	}
@@ -2018,6 +2050,25 @@ func (g *Generator) GenerateReferencesFile() (string, error) {
 		return "", err
 	}
 	return buf.String(), nil
+}
+
+// renderRefItemExtraFields renders the ref struct fields carrying the item
+// extra properties of an entity's reference leaf (see
+// GoPathSegment.ItemExtraProps), with the markers and doc comments of the
+// matching schema type fields.
+func (g *Generator) renderRefItemExtraFields(entityName string, ref config.ReferenceConfig) string {
+	// Walk failures are reported by validateReferences.
+	_, _, goPath, err := g.refFieldTarget(entityName, ref)
+	if err != nil || len(goPath) == 0 {
+		return ""
+	}
+	leaf := goPath[len(goPath)-1]
+	var buf strings.Builder
+	for _, p := range leaf.ItemExtraProps {
+		buf.WriteString("\n")
+		g.writeSchemaTypeField(&buf, p, fixInitialisms(leaf.ItemSchemaName), nil)
+	}
+	return buf.String()
 }
 
 // kindsSentence renders a human-readable enumeration of referenced kinds for
@@ -2340,6 +2391,12 @@ func (g *Generator) generateSchemaTypes(refs map[string]bool, parsed *parser.Par
 			case len(schema.Properties) > 0:
 				// It's an object type - generate a struct
 				body.WriteString(comment)
+				if markers := g.mutuallyExclusiveFieldsMarkers(goName, refName, schema, unionMemberDiscriminators); len(markers) > 0 {
+					body.WriteString("//\n")
+					for _, marker := range markers {
+						fmt.Fprintf(&body, "// %s\n", marker)
+					}
+				}
 				fmt.Fprintf(&body, "type %s struct {\n", goName)
 				for _, prop := range schema.Properties {
 					if g.shouldSkipSchemaProperty(goName, prop) || shouldSkipUnionMemberDiscriminator(refName, prop, unionMemberDiscriminators) {
@@ -3920,10 +3977,13 @@ func (g *Generator) generateUnionTypes(schema *parser.Schema, entityName string,
 
 // unionVariant holds the generated names for one union variant.
 type unionVariant struct {
-	discValue  string           // OAS discriminator value, e.g. "sasl_plain" — used for JSON tag and enum const.
-	fieldName  string           // Go field name used by the wrapper.
-	goTypeName string           // Go type name used by the wrapper field.
-	source     *parser.Property // Original property schema, used for anonymous inline members.
+	discValue string // OAS discriminator value, e.g. "sasl_plain" — used for JSON tag and enum const.
+	// requiresMember tells the member must be set when its type is: its
+	// schema has required fields, or the arm is flattened onto a value.
+	requiresMember bool
+	fieldName      string           // Go field name used by the wrapper.
+	goTypeName     string           // Go type name used by the wrapper field.
+	source         *parser.Property // Original property schema, used for anonymous inline members.
 	// flattened is true when this anonymous variant's single nested property is
 	// used directly as the wrapper field's type instead of a synthetic
 	// single-field wrapper struct (avoids e.g. route.model.pathAliases.pathAliases).
@@ -4048,9 +4108,10 @@ func (g *Generator) buildUnionVariants(prop *parser.Property, unionTypeName stri
 		for i, v := range values {
 			refName := prop.DiscriminatorMapping[v]
 			variants = append(variants, unionVariant{
-				discValue:  v,
-				fieldName:  fixInitialisms(goFieldName(fieldNames[i])),
-				goTypeName: fixInitialisms(refName),
+				discValue:      v,
+				fieldName:      fixInitialisms(goFieldName(fieldNames[i])),
+				goTypeName:     fixInitialisms(refName),
+				requiresMember: g.unionMemberHasRequiredFields(refName, nil, prop.Discriminator),
 			})
 		}
 		return variants
@@ -4109,6 +4170,7 @@ func (g *Generator) buildUnionVariants(prop *parser.Property, unionTypeName stri
 			flattened:        flattened,
 			flattenedNilable: flattenedNilable,
 			flattenedInner:   flattenedInner,
+			requiresMember:   flattened || g.unionMemberHasRequiredFields(v.RefName, v, prop.Discriminator),
 		})
 	}
 	return variants
@@ -4121,6 +4183,7 @@ func (g *Generator) generateUnionType(prop *parser.Property, typeNamePrefix stri
 	typeName := generatedUnionTypeName(prop, typeNamePrefix)
 	variants := g.buildUnionVariants(prop, typeName)
 	g.applyFlattenedVariantRefTypes(typeName, variants)
+	g.checkSDKUnionDiscriminator(typeName, unionDiscriminatorJSONName(prop))
 	return emitDiscriminatedUnionCode(typeName, prop.Name, unionDiscriminatorJSONName(prop), variants, g.config.Validation)
 }
 
@@ -4617,15 +4680,22 @@ func emitDiscriminatedUnionCode(typeName, propName, discriminatorJSONName string
 	fmt.Fprintf(&buf, "// %s represents a union type for %s.\n", typeName, propName)
 	fmt.Fprintf(&buf, "// Only one of the fields should be set based on the %s.\n", discriminatorFieldName)
 	buf.WriteString("//\n")
-	if shouldEmitTypeMatchCEL(typeName) {
+	if typeMatchCEL := shouldEmitTypeMatchCEL(typeName); typeMatchCEL || validation.UnionMemberRules {
 		for _, v := range variants {
 			camelDiscValue := jsonName(v.discValue)
 			rule := fmt.Sprintf("self.%s == '%s' ? has(self.%s) : !has(self.%s)", discriminatorJSONName, camelDiscValue, camelDiscValue, camelDiscValue)
+			message := fmt.Sprintf("%s must be set only when %s is %s", camelDiscValue, discriminatorJSONName, camelDiscValue)
+			switch {
+			case !typeMatchCEL && !v.requiresMember:
+				// A member without required fields may be left out.
+				rule = fmt.Sprintf("!has(self.%s) || self.%s == '%s'", camelDiscValue, discriminatorJSONName, camelDiscValue)
+			case !typeMatchCEL:
+				message = fmt.Sprintf("%s must be set when %s is %s, and only then", camelDiscValue, discriminatorJSONName, camelDiscValue)
+			}
 			if legacyOptional {
 				rule = fmt.Sprintf("!has(self.%s) || (%s)", discriminatorJSONName, rule)
 			}
-			fmt.Fprintf(&buf, "// +kubebuilder:validation:XValidation:rule=%q,message=\"%s must be set only when %s is %s\"\n",
-				rule, camelDiscValue, discriminatorJSONName, camelDiscValue)
+			fmt.Fprintf(&buf, "// +kubebuilder:validation:XValidation:rule=%q,message=%q\n", rule, message)
 		}
 	}
 	fmt.Fprintf(&buf, "type %s struct {\n", typeName)
@@ -4782,6 +4852,92 @@ func emitDiscriminatedUnionCode(typeName, propName, discriminatorJSONName string
 	return buf.String()
 }
 
+// unionMemberHasRequiredFields tells the schema of a union member, named by
+// refName or inline in source, is a plain value (the member is the value
+// itself) or has a required field other than the discriminator.
+func (g *Generator) unionMemberHasRequiredFields(refName string, source *parser.Property, discriminator string) bool {
+	if discriminator == "" {
+		discriminator = "type"
+	}
+	var props []*parser.Property
+	var required []string
+	var schemaType string
+	if refName != "" && g.parsed != nil {
+		if schema, ok := g.parsed.Schemas[refName]; ok {
+			props, required, schemaType = schema.Properties, schema.Required, schema.Type
+		}
+	} else if source != nil {
+		props, schemaType = source.Properties, source.Type
+	}
+	switch schemaType {
+	case "array", "string", "integer", "number", "boolean":
+		return true
+	}
+	for _, name := range required {
+		if name != discriminator {
+			return true
+		}
+	}
+	for _, p := range props {
+		if p.Required && p.Name != discriminator {
+			return true
+		}
+	}
+	return false
+}
+
+// sdkUnionDiscriminatorKeys returns the discriminators along with their
+// snake_case forms: the flattening runs both before and after the keys are
+// renamed to the SDK's.
+func sdkUnionDiscriminatorKeys(discriminators []string) []string {
+	keys := make([]string, 0, 2*len(discriminators))
+	for _, d := range discriminators {
+		keys = append(keys, d)
+		if s := camelToSnakeCase(d); s != d {
+			keys = append(keys, s)
+		}
+	}
+	return keys
+}
+
+// camelToSnakeCase is the camelToSnakeCase of the generated code, which
+// renames keys to the SDK's: a test of the generated code pins them.
+func camelToSnakeCase(s string) string {
+	var buf []byte
+	for i := range len(s) {
+		c := s[i]
+		if c >= 'A' && c <= 'Z' {
+			if i > 0 && (s[i-1] >= 'a' && s[i-1] <= 'z' ||
+				(i+1 < len(s) && s[i+1] >= 'a' && s[i+1] <= 'z')) {
+				buf = append(buf, '_')
+			}
+			buf = append(buf, c+('a'-'A'))
+		} else {
+			buf = append(buf, c)
+		}
+	}
+	return string(buf)
+}
+
+// sensitiveDataSourceValueMaxLength returns the maxLength of inline sensitive
+// values, or 0 for none.
+func (g *Generator) sensitiveDataSourceValueMaxLength() int {
+	if g.config.Validation.OASMaxLengthOnly {
+		return 0
+	}
+	return sensitiveDataSourceValueMaxLength
+}
+
+// checkSDKUnionDiscriminator panics when the group lists its union
+// discriminators and the union typeName uses another one: its conversion to
+// SDK requests would never flatten it.
+func (g *Generator) checkSDKUnionDiscriminator(typeName, discriminator string) {
+	if len(g.config.SDKUnionDiscriminators) == 0 || slices.Contains(g.config.SDKUnionDiscriminators, discriminator) {
+		return
+	}
+	panic(fmt.Sprintf("union %s uses the discriminator %q, which sdkUnionDiscriminators of its API group doesn't list", typeName, discriminator))
+}
+
 func shouldEmitTypeMatchCEL(typeName string) bool {
 	switch typeName {
 	case "EncryptionKey", "EventGatewayEncryptConfigEncryptionKey",
@@ -4934,6 +5090,7 @@ func anonymousUnionVariantTypeName(unionTypeName, fieldName string) string {
 // the variant list from the schema's DiscriminatorMapping.
 func (g *Generator) emitDiscriminatedUnionType(goName string, schema *parser.Schema) string {
 	variants := g.buildUnionVariants(buildRootUnionProperty(schema), goName)
+	g.checkSDKUnionDiscriminator(goName, unionDiscriminatorJSONName(buildRootUnionProperty(schema)))
 	return emitDiscriminatedUnionCode(goName, goName, unionDiscriminatorJSONName(buildRootUnionProperty(schema)), variants, g.config.Validation)
 }
 
@@ -5101,6 +5258,8 @@ func (g *Generator) generateCommonTypes(typeCursors map[string]*config.FieldConf
 		SensitiveDataSourceTypeValidations      []string
 		SensitiveDataSourceSecretRefValidations []string
 
+		SDKUnionDiscriminators []string
+
 		HasConfigMapRefEntities                    bool
 		ConfigMapDataSourceValueMaxLength          int
 		ConfigMapDataSourceTypeValidations         []string
@@ -5113,9 +5272,11 @@ func (g *Generator) generateCommonTypes(typeCursors map[string]*config.FieldConf
 		ObjectRefImport:                         objectRefImport,
 		Namespaced:                              g.objectRefNamespaced(),
 		HasSecretRefEntities:                    hasSecretRefs,
-		SensitiveDataSourceValueMaxLength:       sensitiveDataSourceValueMaxLength,
+		SensitiveDataSourceValueMaxLength:       g.sensitiveDataSourceValueMaxLength(),
 		SensitiveDataSourceTypeValidations:      fieldValidations(sensitiveCursor, "type"),
 		SensitiveDataSourceSecretRefValidations: fieldValidations(sensitiveCursor, "secretRef"),
+
+		SDKUnionDiscriminators: sdkUnionDiscriminatorKeys(g.config.SDKUnionDiscriminators),
 
 		HasConfigMapRefEntities:                    g.hasAnyConfigMapRefs(),
 		ConfigMapDataSourceValueMaxLength:          configMapDataSourceValueMaxLength,
@@ -5247,11 +5408,90 @@ type GoPathSegment struct {
 	// ("parentPageIDRef"), not the OAS property.
 	ObjectRefField bool
 	// ItemObjectKey is set when this is the final segment, it is an array, and
-	// its items are a plain object with a single property equal to the
-	// reference's resolvesTo (e.g. "datastores: [{name}]"). Konnect expects the
-	// item shape to stay, so each resolved value is wrapped back under this key
-	// on injection instead of being sent as a bare string.
+	// its items are a plain object holding a property equal to the reference's
+	// resolvesTo (e.g. "datastores: [{name}]"). Konnect expects the item shape
+	// to stay, so each resolved value is wrapped back under this key on
+	// injection instead of being sent as a bare string.
 	ItemObjectKey string
+	// ItemExtraProps are the item object's properties other than the
+	// ItemObjectKey one (e.g. the "purpose" of "datastores: [{name, purpose}]").
+	// They become fields of the generated ref struct, and each reference's
+	// values are copied back into its item on injection. Only scalar
+	// properties are supported (see validateRefItemExtraProp).
+	ItemExtraProps []*parser.Property
+	// ItemSchemaName is the OAS schema name of the item object when
+	// ItemExtraProps is set and the items are a $ref (e.g.
+	// "AIGatewayModelDatastoreRef"), empty for inline items.
+	ItemSchemaName string
+}
+
+// TemplateRefItemExtraField is one ItemExtraProps property, as the injection
+// templates copy it from a reference into its SDK payload item.
+type TemplateRefItemExtraField struct {
+	// GoName is the ref struct field name, e.g. "Purpose".
+	GoName string
+	// PayloadKey is the SDK payload key of the item property, e.g. "purpose":
+	// the raw OAS property name, which is the SDK json tag. It is not derived
+	// through sdkJSONKey like the other payload keys: those match keys already
+	// renamed camelCase->snake_case by the generated renameKeysToSDKExcept,
+	// while the injected item map is built after that rename and decoded into
+	// the SDK request as is, so a non-snake_case OAS name (e.g. "maxTokens")
+	// must be kept verbatim.
+	PayloadKey string
+	// Pointer is true when the ref struct field is a pointer: it is copied
+	// when non-nil, dereferenced.
+	Pointer bool
+	// Zero is the Go zero value literal of a non-pointer field: the field is
+	// copied only when it differs, so an unset field leaves the item key
+	// absent and Konnect applies its default.
+	Zero string
+}
+
+// refItemExtraFieldNamesReserved are the ref struct's own field names, which
+// an item property must not collide with.
+var refItemExtraFieldNamesReserved = map[string]bool{"Kind": true, "Name": true, "Namespace": true}
+
+// validateRefItemExtraProp reports whether an item property besides the
+// resolvesTo one can be carried over onto a ref struct: a plain string or
+// numeric property (inline enums included). Booleans are rejected because the
+// CRD renders them as Enabled/Disabled strings needing a payload conversion
+// the injection does not do.
+func validateRefItemExtraProp(p *parser.Property) error {
+	if refItemExtraFieldNamesReserved[goFieldName(p.Name)] {
+		return fmt.Errorf("collides with the ref struct's own %s field", goFieldName(p.Name))
+	}
+	if p.RefName != "" || p.IsReference || len(p.OneOf) > 0 || len(p.AnyOf) > 0 {
+		return errors.New("only inline scalar properties are supported")
+	}
+	switch p.Type {
+	case "string", "integer", "number":
+		return nil
+	default:
+		return fmt.Errorf("type %q is not supported, only string, integer and number are", p.Type)
+	}
+}
+
+// refItemExtraFields converts the ItemExtraProps of a reference leaf to the
+// injection template data.
+func (g *Generator) refItemExtraFields(props []*parser.Property) []TemplateRefItemExtraField {
+	if len(props) == 0 {
+		return nil
+	}
+	fields := make([]TemplateRefItemExtraField, 0, len(props))
+	for _, p := range props {
+		goType := g.goType(p)
+		zero := `""`
+		if p.Type != "string" {
+			zero = "0"
+		}
+		fields = append(fields, TemplateRefItemExtraField{
+			GoName:     goFieldName(p.Name),
+			PayloadKey: p.Name,
+			Pointer:    strings.HasPrefix(goType, "*"),
+			Zero:       zero,
+		})
+	}
+	return fields
 }
 
 // TemplateAssociationConfig is the per-association data used by crdTypeTemplate
@@ -5349,10 +5589,15 @@ type TemplateReferenceConfig struct {
 	// ResolvesToName is true when references resolve to the referenced CR's Konnect
 	// name rather than its Konnect ID.
 	ResolvesToName bool
-	// ItemObjectKey is set when the reference leaf is an array of single-property
-	// objects (e.g. "datastores: [{name}]"): each resolved Konnect value is
-	// wrapped back under this key instead of being sent as a bare string.
+	// ItemObjectKey is set when the reference leaf is an array of objects
+	// holding the resolvesTo property (e.g. "datastores: [{name}]"): each
+	// resolved Konnect value is wrapped back under this key instead of being
+	// sent as a bare string.
 	ItemObjectKey string
+	// ItemExtraFields are the item object's other properties (e.g. the
+	// "purpose" of "datastores: [{name, purpose}]"), carried on the ref struct
+	// and copied from each reference into its item on injection.
+	ItemExtraFields []TemplateRefItemExtraField
 	// NestedArrayScalar is true when the reference path resolves to a scalar
 	// leaf inside a single non-leaf array of objects (e.g. "api.targets.provider").
 	// Such references need a ranging RefsAt accessor instead of the linear one
@@ -5494,12 +5739,15 @@ func (g *Generator) templateReferences(entityName string) []TemplateReferenceCon
 		// against earlier by validateReferences, so any error at this point
 		// leaves GoPathSegments empty rather than aborting generation.
 		_, fieldJSONName, walkedPath, walkErr := g.refFieldTarget(entityName, ref)
-		// An array of single-property objects (e.g. "datastores: [{name}]")
-		// keeps its item shape in the SDK payload: the resolved values are
-		// wrapped back under the leaf's ItemObjectKey.
+		// An array of objects holding the resolvesTo property (e.g.
+		// "datastores: [{name}]") keeps its item shape in the SDK payload: the
+		// resolved values are wrapped back under the leaf's ItemObjectKey, next
+		// to the item's other properties copied from each reference.
 		var itemObjectKey string
+		var itemExtraFields []TemplateRefItemExtraField
 		if walkErr == nil && len(walkedPath) > 0 {
 			itemObjectKey = walkedPath[len(walkedPath)-1].ItemObjectKey
+			itemExtraFields = g.refItemExtraFields(walkedPath[len(walkedPath)-1].ItemExtraProps)
 		}
 		if nested {
 			refsExpr = "RefsAt" + entityName + goResolverName + "(obj)"
@@ -5648,6 +5896,7 @@ func (g *Generator) templateReferences(entityName string) []TemplateReferenceCon
 			LeafPointer:                        leafPointer,
 			ObjectWrapKey:                      objectWrapKey,
 			ItemObjectKey:                      itemObjectKey,
+			ItemExtraFields:                    itemExtraFields,
 			ArmChecks:                          armChecks,
 			ElementArmChecks:                   elementArmChecks,
 			DirectScalarRef:                    directScalarRef,
@@ -5823,11 +6072,17 @@ type TemplateRefInjection struct {
 	// ObjectWrapKey is the key the resolved value is wrapped under (e.g. "name"
 	// or "id"). Only set when ObjectWrap or ElementObjectWrap is true.
 	ObjectWrapKey string
-	// ItemObjectKey is set when the reference leaf is an array of
-	// single-property objects (e.g. "datastores: [{name}]"): the write replaces
-	// the leaf array with one object per resolved value, each wrapping it under
-	// this key.
+	// ItemObjectKey is set when the reference leaf is an array of objects
+	// holding the resolvesTo property (e.g. "datastores: [{name}]"): the write
+	// replaces the leaf array with one object per resolved value, each wrapping
+	// it under this key.
 	ItemObjectKey string
+	// ItemExtraFields are copied from each reference into its item, next to
+	// the ItemObjectKey value (see TemplateReferenceConfig.ItemExtraFields).
+	ItemExtraFields []TemplateRefItemExtraField
+	// RefsExpr is the reference's RefsExpr, ranged together with the resolved
+	// values to copy ItemExtraFields. Only set with ItemExtraFields.
+	RefsExpr string
 }
 
 // refInjections computes the SDK payload injection plan for every nested
@@ -5870,7 +6125,7 @@ func newRefInjectionUsedVars() map[string]bool {
 		"obj": true, "ctx": true, "cl": true, "spec": true,
 		// Locals emitted by the array-element injection template itself.
 		"arr": true, "e": true, "el": true, "ri": true, "ok": true,
-		"i": true, "v": true, "leaf": true, "has": true,
+		"i": true, "v": true, "leaf": true, "has": true, "item": true,
 	}
 }
 
@@ -5996,6 +6251,12 @@ func appendRefInjection(ref TemplateReferenceConfig, usedVars map[string]bool, g
 			conds = append(conds, "obj.Spec.APISpec."+strings.Join(names, ".")+" != nil")
 		}
 	}
+	// A skipWhenEmpty reference must leave the payload untouched when the CR
+	// declares none: navigating to its parent would otherwise create the
+	// owning object, and an empty list still counts as the property being set.
+	if ref.SkipWhenEmpty {
+		conds = append(conds, "len("+ref.RefsExpr+") > 0")
+	}
 	groupKey := strings.Join(names, ".")
 	if idx, ok := groupIndex[groupKey]; ok {
 		for _, existing := range groups[idx].Variants {
@@ -6061,8 +6322,12 @@ func appendRefInjection(ref TemplateReferenceConfig, usedVars map[string]bool, g
 		ArrayKey:           arrayKey,
 		ElementNavs:        elementNavs,
 		ItemObjectKey:      ref.ItemObjectKey,
+		ItemExtraFields:    ref.ItemExtraFields,
 		SkipEmpty:          replacedRef && ref.ItemObjectKey != "",
 		OptionalAncestor:   replacedRef,
+	}
+	if len(ref.ItemExtraFields) > 0 {
+		injection.RefsExpr = ref.RefsExpr
 	}
 	if isACL {
 		pathParts := strings.Split(ref.Path, ".")
@@ -6528,7 +6793,7 @@ func (g *Generator) validateReferences(parsed *parser.ParsedSpec) error {
 				return fmt.Errorf("reference path %q: an array of by-id/by-name reference objects inside an array of objects is not supported", ref.Path)
 			}
 			if len(goPath) > 0 && goPath[len(goPath)-1].ItemObjectKey != "" && isNestedArrayScalar(goPath) {
-				return fmt.Errorf("reference path %q: an array of single-property objects inside an array of objects is not supported", ref.Path)
+				return fmt.Errorf("reference path %q: an array of reference item objects inside an array of objects is not supported", ref.Path)
 			}
 			if len(goPath) > 1 {
 				// A reference that passes through the "acls" union rebuilds that
@@ -6839,11 +7104,12 @@ func (g *Generator) refFieldTarget(entityName string, ref config.ReferenceConfig
 			// An OAS reference property (string uuid marked IsReference) is a
 			// valid scalar leaf: its CRD field is a single *ObjectRef.
 			objectRefField := prop.IsReference && prop.Type != "array"
-			// An array whose items are a plain object with a single property
+			// An array whose items are a plain object holding a property
 			// equal to resolvesTo (e.g. "datastores" holding {name}) keeps
 			// that OAS item shape in the SDK payload: each resolved Konnect
 			// value is wrapped back under the key on injection.
-			var itemObjectKey string
+			var itemObjectKey, itemSchemaName string
+			var itemExtraProps []*parser.Property
 			// An array of by-id/by-name reference objects replaced by the ref
 			// struct sends one {<resolvesTo>: value} object per reference, the
 			// by-id or by-name variant of the OAS item.
@@ -6862,21 +7128,31 @@ func (g *Generator) refFieldTarget(entityName string, ref config.ReferenceConfig
 					itemProps = prop.Items.Properties
 					itemOneOf, itemAnyOf = len(prop.Items.OneOf) > 0, len(prop.Items.AnyOf) > 0
 				}
-				// The item keeps its shape when it is not a union, the
-				// resolvesTo property is present, and every other property
-				// declares an OAS default: Konnect fills the defaulted ones
-				// in (e.g. the AIGatewayModelDatastoreRef purpose).
-				hasResolvesTo, othersDefaulted := false, len(itemProps) > 0
+				// The item keeps its shape when it is not a union and the
+				// resolvesTo property is present. Every other property of the
+				// item (e.g. the AIGatewayModelDatastoreRef purpose) is carried
+				// over onto the ref struct and copied back into each item on
+				// injection (see ItemExtraProps).
+				hasResolvesTo := false
+				var extras []*parser.Property
 				for _, p := range itemProps {
-					switch {
-					case jsonName(p.Name) == ref.ResolvesTo && p.Default == nil:
+					if jsonName(p.Name) == ref.ResolvesTo && p.Default == nil {
 						hasResolvesTo = true
-					case p.Default == nil:
-						othersDefaulted = false
+						continue
 					}
+					extras = append(extras, p)
 				}
-				if !itemOneOf && !itemAnyOf && hasResolvesTo && othersDefaulted {
+				if !itemOneOf && !itemAnyOf && hasResolvesTo {
 					itemObjectKey = ref.ResolvesTo
+					if len(extras) > 0 {
+						for _, p := range extras {
+							if err := validateRefItemExtraProp(p); err != nil {
+								return "", "", nil, fmt.Errorf("reference path %q: item property %q: %w", ref.Path, p.Name, err)
+							}
+						}
+						itemExtraProps = extras
+						itemSchemaName = prop.Items.RefName
+					}
 				}
 			}
 			if prop.Type != "array" && !sawArray && !objectRefLeaf && !objectRefField && !directScalarLeaf {
@@ -6898,7 +7174,7 @@ func (g *Generator) refFieldTarget(entityName string, ref config.ReferenceConfig
 				leafName += "Ref"
 				leafJSONKey += "Ref"
 			}
-			goPathSegments = append(goPathSegments, GoPathSegment{Name: leafName, Pointer: leafPointer, JSONKey: leafJSONKey, ObjectRefLeaf: objectRefLeaf, ObjectRefItems: objectRefItems, LeafArray: prop.Type == "array", ObjectRefField: objectRefField, ItemObjectKey: itemObjectKey})
+			goPathSegments = append(goPathSegments, GoPathSegment{Name: leafName, Pointer: leafPointer, JSONKey: leafJSONKey, ObjectRefLeaf: objectRefLeaf, ObjectRefItems: objectRefItems, LeafArray: prop.Type == "array", ObjectRefField: objectRefField, ItemObjectKey: itemObjectKey, ItemExtraProps: itemExtraProps, ItemSchemaName: itemSchemaName})
 			return typeName, jsonName(prop.Name), goPathSegments, nil
 		}
 

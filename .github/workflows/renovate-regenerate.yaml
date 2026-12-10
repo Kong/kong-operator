@@ -39,9 +39,70 @@ jobs:
        contains(github.event.pull_request.body, 'sdk-konnect-go'))
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(vars.GHA_EXTENDED_TIMEOUT_MINUTES || 30) }}
+    outputs:
+      changed: ${{ steps.collect.outputs.changed }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      # Pin the commit that started the run. head_ref is a branch name, and a
+      # re-run keeps github.actor as renovate[bot], so a re-run would fetch and
+      # execute the current branch tip instead of the reviewed commit.
+      #
+      # This job holds no token. It runs repository scripts and freshly bumped
+      # dependencies, and that code can write ~/.gitconfig and append to $GITHUB_ENV.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - uses: ./.github/actions/setup-mise
+        with:
+          install: false
+
+      # Same target chain that `make verify.generators` runs in CI.
+      - name: Run make generate
+        run: make generate
+
+      - name: Collect the regenerated files
+        id: collect
+        run: |
+          set -euo pipefail
+
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "The generated files are up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git add --all
+          git diff --cached --binary > "$RUNNER_TEMP/regenerated.patch"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - if: steps.collect.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: regenerated
+          path: ${{ runner.temp }}/regenerated.patch
+          if-no-files-found: error
+          retention-days: 1
+
+  push:
+    needs: regenerate
+    if: needs.regenerate.outputs.changed == 'true'
+    # Fresh runner, no repository code. The generate job can plant global git config and
+    # step environment variables, so the push runs here where it cannot read them.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -58,41 +119,38 @@ jobs:
             kong-operator
           permission-contents: write
 
-      # No token here: the generation step runs repository scripts and freshly bumped
-      # dependencies, so the write token stays out of the workspace and appears only in the
-      # push step.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          ref: ${{ github.head_ref }}
-          persist-credentials: false
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      - uses: ./.github/actions/setup-mise
-        with:
-          install: false
-
-      # Same target chain that `make verify.generators` runs in CI.
-      - name: Run make generate
-        run: make generate
+          name: regenerated
+          path: ${{ runner.temp }}
 
       - name: Push the regenerated files
         env:
           HEAD_REF: ${{ github.head_ref }}
-          # Only reaches this step, never the workspace or a remote URL.
+          # Only reaches this step, never a generate workspace or a remote URL.
           APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          # The commit carries the App identity, so the push author matches the
+          # App token that GitHub records as the pusher.
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          APP_ID: ${{ vars.GH_APP__KONG_K8S__APP_ID }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
-          if [ -z "$(git status --porcelain)" ]; then
+          # Push from a clean clone. The patch is applied, never executed, and this runner
+          # never ran repository code.
+          push_repo="$(mktemp -d)/repo"
+          git clone --quiet --depth 1 --branch "$HEAD_REF" "https://github.com/${REPO}.git" "$push_repo"
+          cd "$push_repo"
+
+          if ! git apply --binary "$RUNNER_TEMP/regenerated.patch"; then
+            git apply --binary --reverse --check "$RUNNER_TEMP/regenerated.patch" || exit 1
             echo "The generated files are up to date."
             exit 0
           fi
 
-          git config user.name "Kong's Team k8s bot"
-          git config user.email "team-k8s+github-bot@konghq.com"
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
           git add --all
           git commit --message "chore: regenerate files after sdk-konnect-go-internal bump"
           # -w0: a line break in the header value makes libcurl refuse the push.

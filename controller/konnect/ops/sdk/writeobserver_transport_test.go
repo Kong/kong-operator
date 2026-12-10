@@ -112,9 +112,31 @@ func TestWriteObservingTransport(t *testing.T) {
 			url:    "https://us.api.konghq.com/v1/ai-gateways",
 		},
 		{
-			name:   "write outside control planes and AI Gateways",
-			method: http.MethodPut,
+			name:          "Event Gateway entity update",
+			method:        http.MethodPut,
+			url:           "https://us.api.konghq.com/v1/event-gateways/eg-1/listeners/l-1",
+			expectedMarks: []string{"before:event-gateways/eg-1", "after:event-gateways/eg-1"},
+		},
+		{
+			name:          "Event Gateway update",
+			method:        http.MethodPut,
+			url:           "https://us.api.konghq.com/v1/event-gateways/eg-1",
+			expectedMarks: []string{"before:event-gateways/eg-1", "after:event-gateways/eg-1"},
+		},
+		{
+			name:   "Event Gateway entity get",
+			method: http.MethodGet,
 			url:    "https://us.api.konghq.com/v1/event-gateways/eg-1/listeners/l-1",
+		},
+		{
+			name:   "Event Gateway create",
+			method: http.MethodPost,
+			url:    "https://us.api.konghq.com/v1/event-gateways",
+		},
+		{
+			name:   "write outside control planes, AI Gateways, and Event Gateways",
+			method: http.MethodPut,
+			url:    "https://us.api.konghq.com/v3/portals/p-1/teams/t-1",
 		},
 	}
 
@@ -172,5 +194,17 @@ func TestAIGatewayWriteScope(t *testing.T) {
 	for _, scope := range []string{"cp-1", "ai-gateways/", ""} {
 		_, ok := AIGatewayIDFromWriteScope(scope)
 		assert.False(t, ok, "scope %q is not an AI Gateway scope", scope)
+	}
+}
+
+func TestEventGatewayWriteScope(t *testing.T) {
+	scope := EventGatewayWriteScope("eg-1")
+	id, ok := EventGatewayIDFromWriteScope(scope)
+	require.True(t, ok)
+	assert.Equal(t, "eg-1", id)
+
+	for _, scope := range []string{"cp-1", "event-gateways/", "ai-gateways/eg-1", ""} {
+		_, ok := EventGatewayIDFromWriteScope(scope)
+		assert.False(t, ok, "scope %q is not an Event Gateway scope", scope)
 	}
 }

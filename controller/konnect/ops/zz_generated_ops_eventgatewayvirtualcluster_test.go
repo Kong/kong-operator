@@ -119,7 +119,7 @@ func TestUpdateEventGatewayVirtualCluster_UsesSDKOpsConversion(t *testing.T) {
 		Return(&sdkkonnectops.UpdateEventGatewayVirtualClusterResponse{}, nil).
 		Once()
 
-	require.NoError(t, updateEventGatewayVirtualCluster(ctx, sdk, obj))
+	require.NoError(t, updateEventGatewayVirtualCluster(ctx, sdk, nil, obj))
 }
 
 func TestUpdateEventGatewayVirtualCluster_PropagatesSDKError(t *testing.T) {
@@ -148,7 +148,7 @@ func TestUpdateEventGatewayVirtualCluster_PropagatesSDKError(t *testing.T) {
 		Return(nil, sdkErr).
 		Once()
 
-	err = updateEventGatewayVirtualCluster(ctx, sdk, obj)
+	err = updateEventGatewayVirtualCluster(ctx, sdk, nil, obj)
 	require.ErrorContains(t, err, sdkErr.Error())
 }
 

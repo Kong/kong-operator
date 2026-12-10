@@ -121,7 +121,7 @@ func TestUpdateEventGatewaySchemaRegistry_UsesSDKOpsConversion(t *testing.T) {
 		Return(&sdkkonnectops.UpdateEventGatewaySchemaRegistryResponse{}, nil).
 		Once()
 
-	require.NoError(t, updateEventGatewaySchemaRegistry(ctx, cl, sdk, obj))
+	require.NoError(t, updateEventGatewaySchemaRegistry(ctx, cl, sdk, nil, obj))
 }
 
 func TestUpdateEventGatewaySchemaRegistry_PropagatesSDKError(t *testing.T) {
@@ -149,7 +149,7 @@ func TestUpdateEventGatewaySchemaRegistry_PropagatesSDKError(t *testing.T) {
 		Return(nil, sdkErr).
 		Once()
 
-	err = updateEventGatewaySchemaRegistry(ctx, cl, sdk, obj)
+	err = updateEventGatewaySchemaRegistry(ctx, cl, sdk, nil, obj)
 	require.ErrorContains(t, err, sdkErr.Error())
 }
 

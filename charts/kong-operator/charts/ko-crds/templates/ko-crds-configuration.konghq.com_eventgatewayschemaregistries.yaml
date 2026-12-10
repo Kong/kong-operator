@@ -85,7 +85,6 @@ spec:
                                         - secretRef
                                         type: string
                                       value:
-                                        maxLength: 4096
                                         type: string
                                     required:
                                     - type
@@ -102,7 +101,6 @@ spec:
                                         be set
                                       rule: '!(has(self.value) && has(self.secretRef))'
                                   username:
-                                    maxLength: 253
                                     minLength: 1
                                     type: string
                                 required:
@@ -117,8 +115,11 @@ spec:
                             required:
                             - type
                             type: object
+                            x-kubernetes-validations:
+                            - message: basic must be set when type is basic, and only
+                                then
+                              rule: 'self.type == ''basic'' ? has(self.basic) : !has(self.basic)'
                           endpoint:
-                            maxLength: 253
                             minLength: 1
                             type: string
                           schemaType:
@@ -126,6 +127,7 @@ spec:
                             - avro
                             - json
                             - any
+                            - protobuf
                             maxLength: 253
                             minLength: 1
                             type: string
@@ -164,6 +166,10 @@ spec:
                 required:
                 - type
                 type: object
+                x-kubernetes-validations:
+                - message: confluent must be set when type is confluent, and only
+                    then
+                  rule: 'self.type == ''confluent'' ? has(self.confluent) : !has(self.confluent)'
               gatewayRef:
                 properties:
                   konnectID:

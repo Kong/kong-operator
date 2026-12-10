@@ -88,6 +88,7 @@ rules:
   - aigatewaymodelproviders
   - aigatewaymodels
   - aigatewaypolicies
+  - aigatewaysettings
   - aigatewaysnis
   - aigatewayvaults
   verbs:
@@ -114,6 +115,8 @@ rules:
   - aigatewaymodelproviders/finalizers
   - aigatewaymodels/finalizers
   - aigatewaypolicies/finalizers
+  - aigatewaysettings/finalizers
+  - aigatewaysettings/status
   - aigatewaysnis/finalizers
   - aigatewayvaults/finalizers
   verbs:

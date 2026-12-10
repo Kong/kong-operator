@@ -40,17 +40,17 @@ func TestEventGatewayVirtualClusterProducePolicyChainConcurrentOwnership(t *test
 		claims = &concurrentProduceChainClaims{Client: cl, ready: make(chan struct{})}
 		return claims
 	})
-	for _, name := range []string{"first", "second"} {
+	for _, name := range []string{"first", "second", "third"} {
 		programProduceChainPolicy(t, ctx, cl, createProduceChainPolicy(t, ctx, cl, vc, name), name+"-id")
 	}
-	remote.setPolicies("first-id", "second-id")
+	remote.setPolicies("second-id", "third-id", "first-id")
 	// Both singleton scopes must be able to own the very same virtual cluster.
 	clusterChain := newPolicyChain(vc, "cluster")
 	clusterChain.Spec.APISpec.Policies = []configurationv1alpha1.EventGatewayVirtualClusterPolicyRef{}
 	require.NoError(t, cl.Create(ctx, clusterChain))
 	waitForChainCondition(t, cl, clusterChain, "Programmed", metav1.ConditionTrue, "Programmed")
 	chains := []*configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain{
-		newProduceChain(vc, "forward", "first", "second"), newProduceChain(vc, "reverse", "second", "first"),
+		newProduceChain(vc, "forward", "first", "second", "third"), newProduceChain(vc, "reverse", "third", "second", "first"),
 	}
 	for _, chain := range chains {
 		require.NoError(t, cl.Create(ctx, chain))
@@ -144,7 +144,7 @@ func TestEventGatewayVirtualClusterProducePolicyChainEmptyParentRecreation(t *te
 	require.NoError(t, cl.Status().Update(ctx, recreated))
 	waitForProduceChainCondition(t, cl, chain, "Programmed", metav1.ConditionTrue, "Programmed")
 	require.Equal(t, "recreated-vc-id", chain.GetVirtualClusterID())
-	assertChainWrites(t, remote, before, []string{})
+	assertNoChainWrites(t, remote, before)
 }
 
 func TestEventGatewayVirtualClusterProducePolicyChainDriftAndRealRecreation(t *testing.T) {

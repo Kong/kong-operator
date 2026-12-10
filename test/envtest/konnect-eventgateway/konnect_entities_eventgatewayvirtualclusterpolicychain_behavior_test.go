@@ -43,14 +43,14 @@ func TestEventGatewayVirtualClusterPolicyChainConcurrentOwnership(t *testing.T) 
 		claims = &concurrentPolicyChainClaims{Client: cl, ready: make(chan struct{})}
 		return claims
 	})
-	for _, name := range []string{"first", "second"} {
+	for _, name := range []string{"first", "second", "third"} {
 		policy := createChainPolicy(t, ctx, cl, vc, name)
 		programChainPolicy(t, ctx, cl, policy, name+"-id")
 	}
-	remote.setPolicies("first-id", "second-id")
+	remote.setPolicies("second-id", "third-id", "first-id")
 	chains := []*configurationv1alpha1.EventGatewayVirtualClusterPolicyChain{
-		newPolicyChain(vc, "forward", "first", "second"),
-		newPolicyChain(vc, "reverse", "second", "first"),
+		newPolicyChain(vc, "forward", "first", "second", "third"),
+		newPolicyChain(vc, "reverse", "third", "second", "first"),
 	}
 	for _, chain := range chains {
 		require.NoError(t, cl.Create(ctx, chain))
@@ -136,7 +136,7 @@ func TestEventGatewayVirtualClusterPolicyChainReferenceWatchRecovery(t *testing.
 			assertNoChainWrites(t, remote, before)
 			setChainPolicies(t, ctx, cl, chain, "second", "first")
 			waitForChainCondition(t, cl, chain, "Programmed", metav1.ConditionTrue, "Programmed")
-			assertChainWrites(t, remote, before, []string{"second-id", "first-id"})
+			assertNoChainWrites(t, remote, before)
 		})
 	}
 }

@@ -91,7 +91,7 @@ func TestEventGatewayVirtualClusterConsumePolicyChainNestedRecovery(t *testing.T
 	factory.SDK.EventGatewayVirtualClusterPoliciesSDK.EXPECT().UpdateEventGatewayVirtualClusterClusterLevelPolicyChain(mock.Anything, mock.Anything).
 		Return(&sdkkonnectops.UpdateEventGatewayVirtualClusterClusterLevelPolicyChainResponse{
 			EventGatewayPolicyChainResponse: &sdkkonnectcomp.EventGatewayPolicyChainResponse{Policies: []string{}},
-		}, nil)
+		}, nil).Maybe()
 	factory.SDK.EventGatewayVirtualClusterProducePoliciesSDK.EXPECT().GetEventGatewayVirtualClusterProducePolicyChain(mock.Anything, "gateway-id", "vc-id").
 		Return(&sdkkonnectops.GetEventGatewayVirtualClusterProducePolicyChainResponse{
 			EventGatewayPolicyChainResponse: &sdkkonnectcomp.EventGatewayPolicyChainResponse{Policies: []string{}},
@@ -99,7 +99,7 @@ func TestEventGatewayVirtualClusterConsumePolicyChainNestedRecovery(t *testing.T
 	factory.SDK.EventGatewayVirtualClusterProducePoliciesSDK.EXPECT().UpdateEventGatewayVirtualClusterProducePolicyChain(mock.Anything, mock.Anything).
 		Return(&sdkkonnectops.UpdateEventGatewayVirtualClusterProducePolicyChainResponse{
 			EventGatewayPolicyChainResponse: &sdkkonnectcomp.EventGatewayPolicyChainResponse{Policies: []string{}},
-		}, nil)
+		}, nil).Maybe()
 	envtest.StartReconcilers(ctx, t, mgr, logs,
 		konnect.NewKonnectEntityReconciler(factory, logging.DevelopmentMode, mgr.GetClient(),
 			konnect.WithKonnectEntitySyncPeriod[configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain](consts.KonnectInfiniteSyncTime),

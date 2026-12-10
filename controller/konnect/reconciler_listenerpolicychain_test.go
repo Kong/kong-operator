@@ -516,7 +516,7 @@ func TestListenerPolicyChainCrossNamespaceGrantedLifecycle(t *testing.T) {
 	reconcileUntil(func() bool { return apimeta.IsStatusConditionTrue(chain.Status.Conditions, "Programmed") })
 	require.True(t, apimeta.IsStatusConditionTrue(chain.Status.Conditions, configurationv1alpha1.KongReferenceGrantConditionTypeResolvedRefs))
 	require.True(t, apimeta.IsStatusConditionTrue(chain.Status.Conditions, commonv1alpha1.KonnectReferencesResolvedConditionType))
-	require.Equal(t, []string{"policy-id"}, applied[len(applied)-1])
+	require.Empty(t, applied, "the remote chain already lists the policy, so nothing must be PUT")
 	require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(parent), parent))
 	require.Equal(t, "default/chain/chain-uid", parent.Annotations[listenerPolicyChainOwnerAnnotation], "the claim names the namespace of the chain")
 

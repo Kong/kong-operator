@@ -3,11 +3,14 @@ package ops
 import (
 	"context"
 	"errors"
+	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
 	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
+	sdkkonnecterrs "github.com/Kong/sdk-konnect-go/models/sdkerrors"
 	"github.com/Kong/sdk-konnect-go/test/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -85,6 +88,19 @@ func newFakeConfigVersion(t *testing.T) *fakeConfigVersion {
 		},
 	).Maybe()
 	return f
+}
+
+// rateLimitedError returns a Konnect 429 error carrying the given Retry-After.
+func rateLimitedError(retryAfter time.Duration) error {
+	return &sdkkonnecterrs.SDKError{
+		StatusCode: http.StatusTooManyRequests,
+		Message:    "rate limited",
+		RawResponse: &http.Response{
+			Header: http.Header{
+				"Retry-After": []string{strconv.FormatInt(int64(retryAfter/time.Second), 10)},
+			},
+		},
+	}
 }
 
 // fakeKonnectServices stores the service last upserted and returns it on get, with an updated_at
@@ -171,15 +187,21 @@ func TestConfigVersionTrackerUpdateService(t *testing.T) {
 		}
 		return e
 	}
-	update := func(t *testing.T, e env, periodic bool) syncOutcome {
+	updateErr := func(t *testing.T, e env, periodic bool) (syncOutcome, error) {
 		t.Helper()
 		g := e.tracker.guard(e.version.sdk, e.svc.GetUID(), testCPID, periodic, nil)
-		require.NoError(t, updateService(t.Context(), e.services.sdk, g, e.svc))
+		err := updateService(t.Context(), e.services.sdk, g, e.svc)
 		// Model the reconciler committing the record after a successful status patch.
 		if rec, ok := g.pendingRecord(); ok {
 			e.tracker.store(e.svc.GetUID(), rec)
 		}
-		return g.outcome
+		return g.outcome, err
+	}
+	update := func(t *testing.T, e env, periodic bool) syncOutcome {
+		t.Helper()
+		outcome, err := updateErr(t, e, periodic)
+		require.NoError(t, err)
+		return outcome
 	}
 	synced := func(t *testing.T) env {
 		t.Helper()
@@ -269,17 +291,19 @@ func TestConfigVersionTrackerUpdateService(t *testing.T) {
 		assert.Equal(t, "example.com", e.services.stored.Host)
 	})
 
-	t.Run("failure to get the entity sends", func(t *testing.T) {
+	t.Run("external change of only updated_at sends", func(t *testing.T) {
 		e := synced(t)
 
-		e.services.getErr = errors.New("not found")
+		// updated_at is part of the representation hash so that a write-only
+		// field, which Konnect does not return on GET, is still detected.
+		e.services.stored.UpdatedAt = new(*e.services.stored.UpdatedAt + 1)
 		e.version.version = "2"
 		e.clock.Advance(testVersionTTL)
 		assert.Equal(t, syncOutcomeSent, update(t, e, true))
-		_, upserts := e.services.calls()
+		gets, upserts := e.services.calls()
+		assert.Equal(t, 1, gets)
 		assert.Equal(t, 1, upserts)
 	})
-
 	operatorWrite := func(t *testing.T, e env, version string) {
 		t.Helper()
 		e.tracker.BeforeWrite(t.Context(), testCPID)
@@ -442,49 +466,135 @@ func TestConfigVersionTrackerUpdateService(t *testing.T) {
 		e.tracker.waitForRebaseline()
 
 		cp := e.tracker.controlPlanes[testCPID]
-		assert.False(t, cp.fetchErr)
+		assert.NoError(t, cp.fetchErr)
 		assert.Equal(t, "1", cp.version)
 	})
 
-	t.Run("failure to get the config version sends and is not retried within TTL", func(t *testing.T) {
+	t.Run("failed config version read verifies unchanged entities with a get", func(t *testing.T) {
 		e := synced(t)
 
 		e.version.err = errors.New("forbidden")
 		e.clock.Advance(testVersionTTL)
-		assert.Equal(t, syncOutcomeSent, update(t, e, true))
-		assert.Equal(t, syncOutcomeSent, update(t, e, true))
-		_, upserts := e.services.calls()
-		assert.Equal(t, 2, upserts)
+		assert.Equal(t, syncOutcomeVerified, update(t, e, true))
+		gets, upserts := e.services.calls()
+		assert.Equal(t, 1, gets)
+		assert.Equal(t, 0, upserts)
 		assert.Equal(t, 1, e.version.calls)
 	})
 
-	t.Run("failure of the first config version fetch sends and is not retried within TTL", func(t *testing.T) {
-		e := setup(t)
-
-		e.version.err = errors.New("forbidden")
-		assert.Equal(t, syncOutcomeSent, update(t, e, true))
-		assert.Equal(t, syncOutcomeSent, update(t, e, true))
-		_, upserts := e.services.calls()
-		assert.Equal(t, 2, upserts)
-		assert.Equal(t, 1, e.version.calls)
-
-		e.version.err = nil
-		e.clock.Advance(testVersionTTL)
-		assert.Equal(t, syncOutcomeSkipped, update(t, e, true))
-	})
-
-	t.Run("config version change after a fetch failure triggers a get", func(t *testing.T) {
+	t.Run("failed config version read is retried after a short backoff", func(t *testing.T) {
 		e := synced(t)
 
 		e.version.err = errors.New("unavailable")
 		e.clock.Advance(testVersionTTL)
+		assert.Equal(t, syncOutcomeVerified, update(t, e, true))
+		assert.Equal(t, 1, e.version.calls)
+		e.services.calls()
+		e.version.err = nil
+
+		// The failure is cached for the backoff, not for the whole sync period:
+		// the entity is verified with a GET without another version read.
+		assert.Equal(t, syncOutcomeVerified, update(t, e, true))
+		assert.Equal(t, 1, e.version.calls)
+		gets, upserts := e.services.calls()
+		assert.Equal(t, 1, gets)
+		assert.Equal(t, 0, upserts)
+
+		// After the backoff the version is read again and skipping resumes.
+		e.clock.Advance(versionReadRetryInterval + time.Millisecond)
+		assert.Equal(t, syncOutcomeSkipped, update(t, e, true))
+		assert.Equal(t, 2, e.version.calls)
+		gets, upserts = e.services.calls()
+		assert.Equal(t, 0, gets)
+		assert.Equal(t, 0, upserts)
+	})
+
+	t.Run("failure of the first config version fetch still sends", func(t *testing.T) {
+		e := setup(t)
+
+		e.version.err = errors.New("forbidden")
 		assert.Equal(t, syncOutcomeSent, update(t, e, true))
+		_, upserts := e.services.calls()
+		assert.Equal(t, 1, upserts)
+		assert.Equal(t, 1, e.version.calls)
+
+		// With a record, a failed read verifies with a GET instead of sending.
+		assert.Equal(t, syncOutcomeVerified, update(t, e, true))
+		gets, upserts := e.services.calls()
+		assert.Equal(t, 1, gets)
+		assert.Equal(t, 0, upserts)
+		assert.Equal(t, 1, e.version.calls, "the failed read must be cached for the backoff")
 
 		e.version.err = nil
+		e.clock.Advance(versionReadRetryInterval + time.Millisecond)
+		assert.Equal(t, syncOutcomeSkipped, update(t, e, true))
+	})
+
+	t.Run("changed payload is sent when the config version cannot be read", func(t *testing.T) {
+		e := synced(t)
+
+		e.svc.Spec.Name = new("renamed")
+		e.version.err = errors.New("forbidden")
+		e.clock.Advance(testVersionTTL)
+		assert.Equal(t, syncOutcomeSent, update(t, e, true))
+		gets, upserts := e.services.calls()
+		assert.Equal(t, 0, gets)
+		assert.Equal(t, 1, upserts)
+	})
+
+	t.Run("rate limited config version read requeues with retry-after", func(t *testing.T) {
+		e := synced(t)
+
+		e.version.err = rateLimitedError(7 * time.Second)
+		e.clock.Advance(testVersionTTL)
+		_, err := updateErr(t, e, true)
+		rateLimitErr, ok := errors.AsType[RateLimitError](err)
+		require.True(t, ok, "expected a RateLimitError, got %v", err)
+		assert.Equal(t, 7*time.Second, rateLimitErr.RetryAfter)
+		gets, upserts := e.services.calls()
+		assert.Equal(t, 0, gets, "a rate limited version read must not trigger a GET")
+		assert.Equal(t, 0, upserts, "a rate limited version read must not send the entity")
+		assert.Equal(t, 1, e.version.calls)
+	})
+
+	t.Run("rate limited get verification requeues with retry-after", func(t *testing.T) {
+		e := synced(t)
+
 		e.version.version = "2"
 		e.clock.Advance(testVersionTTL)
-		e.services.calls()
-		assert.Equal(t, syncOutcomeVerified, update(t, e, true))
+		e.services.getErr = rateLimitedError(9 * time.Second)
+		_, err := updateErr(t, e, true)
+		rateLimitErr, ok := errors.AsType[RateLimitError](err)
+		require.True(t, ok, "expected a RateLimitError, got %v", err)
+		assert.Equal(t, 9*time.Second, rateLimitErr.RetryAfter)
+		gets, upserts := e.services.calls()
+		assert.Equal(t, 1, gets)
+		assert.Equal(t, 0, upserts)
+	})
+
+	t.Run("get 404 sends the entity", func(t *testing.T) {
+		e := synced(t)
+
+		e.version.version = "2"
+		e.clock.Advance(testVersionTTL)
+		e.services.getErr = &sdkkonnecterrs.NotFoundError{Status: http.StatusNotFound}
+		assert.Equal(t, syncOutcomeSent, update(t, e, true))
+		gets, upserts := e.services.calls()
+		assert.Equal(t, 1, gets)
+		assert.Equal(t, 1, upserts)
+	})
+
+	t.Run("get error other than 404 does not send the entity", func(t *testing.T) {
+		e := synced(t)
+
+		e.version.version = "2"
+		e.clock.Advance(testVersionTTL)
+		e.services.getErr = &sdkkonnecterrs.SDKError{
+			StatusCode: http.StatusInternalServerError,
+			Message:    "unavailable",
+		}
+		_, err := updateErr(t, e, true)
+		require.Error(t, err)
 		gets, upserts := e.services.calls()
 		assert.Equal(t, 1, gets)
 		assert.Equal(t, 0, upserts)
@@ -574,9 +684,16 @@ func TestConfigVersionTrackerConsumerGroupGetIsWrapped(t *testing.T) {
 		{
 			name: "wrapped consumer group matching the upsert response is in sync",
 			getResponse: &sdkkonnectops.GetConsumerGroupResponse{
-				ConsumerGroupInsideWrapper: &sdkkonnectcomp.ConsumerGroupInsideWrapper{ConsumerGroup: konnectGroup(2)},
+				ConsumerGroupInsideWrapper: &sdkkonnectcomp.ConsumerGroupInsideWrapper{ConsumerGroup: konnectGroup(1)},
 			},
 			expectedOutcome: syncOutcomeVerified,
+		},
+		{
+			name: "wrapped consumer group differing only in updated_at is sent",
+			getResponse: &sdkkonnectops.GetConsumerGroupResponse{
+				ConsumerGroupInsideWrapper: &sdkkonnectcomp.ConsumerGroupInsideWrapper{ConsumerGroup: konnectGroup(2)},
+			},
+			expectedOutcome: syncOutcomeSent,
 		},
 		{
 			name: "missing wrapped consumer group is sent",
@@ -678,30 +795,36 @@ func TestRepresentationHash(t *testing.T) {
 	})
 	require.NoError(t, err)
 	b, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{
-		ID: new("id"), Host: "example.com", CreatedAt: new(int64(2)), UpdatedAt: new(int64(2)),
+		ID: new("id"), Host: "example.com", CreatedAt: new(int64(2)), UpdatedAt: new(int64(1)),
 	})
 	require.NoError(t, err)
-	assert.Equal(t, a, b, "timestamps must be ignored")
+	assert.Equal(t, a, b, "created_at must be ignored")
 
-	c, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{ID: new("id"), Host: "other.example.com"})
+	c, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{
+		ID: new("id"), Host: "example.com", CreatedAt: new(int64(1)), UpdatedAt: new(int64(2)),
+	})
 	require.NoError(t, err)
-	assert.NotEqual(t, a, c)
+	assert.NotEqual(t, a, c, "updated_at must be hashed")
 
-	d, err := representationHash(syncHasher{}, map[string]any{"b": 1, "a": map[string]any{"y": 1, "x": 2}})
+	d, err := representationHash(syncHasher{}, &sdkkonnectcomp.Service{ID: new("id"), Host: "other.example.com"})
 	require.NoError(t, err)
-	e, err := representationHash(syncHasher{}, map[string]any{"a": map[string]any{"x": 2, "y": 1}, "b": 1})
-	require.NoError(t, err)
-	assert.Equal(t, d, e, "key order must be ignored")
+	assert.NotEqual(t, a, d)
 
-	f, err := representationHash(syncHasher{}, map[string]any{
+	e, err := representationHash(syncHasher{}, map[string]any{"b": 1, "a": map[string]any{"y": 1, "x": 2}})
+	require.NoError(t, err)
+	f, err := representationHash(syncHasher{}, map[string]any{"a": map[string]any{"x": 2, "y": 1}, "b": 1})
+	require.NoError(t, err)
+	assert.Equal(t, e, f, "key order must be ignored")
+
+	g, err := representationHash(syncHasher{}, map[string]any{
 		"a": map[string]any{"created_at": 1, "updated_at": 2, "value": "x"},
 	})
 	require.NoError(t, err)
-	g, err := representationHash(syncHasher{}, map[string]any{
+	h, err := representationHash(syncHasher{}, map[string]any{
 		"a": map[string]any{"value": "x"},
 	})
 	require.NoError(t, err)
-	assert.NotEqual(t, f, g, "nested fields named like volatile fields are user data and must be kept")
+	assert.NotEqual(t, g, h, "nested fields named like volatile fields are user data and must be kept")
 }
 
 func TestSyncHashEncoding(t *testing.T) {

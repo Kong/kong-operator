@@ -3,6 +3,7 @@ package ops
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
@@ -218,6 +219,36 @@ func setGroupMembers(
 	}
 
 	sort.Sort(membersByID(members))
+
+	currentMembers, err := listControlPlaneGroupMemberIDs(ctx, sdkGroups, id)
+	if err != nil {
+		SetControlPlaneGroupMembersReferenceResolvedConditionFalse(
+			cp,
+			ControlPlaneGroupMembersReferenceResolvedReasonFailedToSet,
+			err.Error(),
+		)
+		return fmt.Errorf("failed to get members of control plane group %s: %w",
+			client.ObjectKeyFromObject(cp), err,
+		)
+	}
+	sort.Strings(currentMembers)
+	desiredMembers := make([]string, 0, len(members))
+	for _, member := range members {
+		desiredMembers = append(desiredMembers, member.ID)
+	}
+	sort.Strings(desiredMembers)
+	// spec.members can reference a control plane more than once, while Konnect
+	// holds each membership once: compare both sides as sets.
+	if slices.Equal(slices.Compact(desiredMembers), slices.Compact(currentMembers)) {
+		// The membership in Konnect already matches the spec. Skipping the PUT
+		// keeps the config version of the group unchanged, so that its data
+		// planes are not asked to resync on every reconciliation.
+		SetControlPlaneGroupMembersReferenceResolvedCondition(
+			cp,
+		)
+		return nil
+	}
+
 	gm := sdkkonnectcomp.GroupMembership{
 		Members: members,
 	}
@@ -237,6 +268,46 @@ func setGroupMembers(
 		cp,
 	)
 	return nil
+}
+
+// listControlPlaneGroupMemberIDs returns the IDs of the members of the group
+// in Konnect, as listed by the Konnect API. It follows the pagination links
+// until the last page.
+func listControlPlaneGroupMemberIDs(
+	ctx context.Context,
+	sdkGroups sdkkonnectgo.ControlPlaneGroupsSDK,
+	id string,
+) ([]string, error) {
+	var (
+		ids   []string
+		after *string
+		// Cursors already requested, to detect a next-page cursor that does
+		// not advance (directly or through a longer cycle).
+		seenCursors = map[string]struct{}{}
+	)
+	for {
+		resp, err := sdkGroups.GetControlPlanesIDGroupMemberships(ctx, sdkkonnectops.GetControlPlanesIDGroupMembershipsRequest{
+			ControlPlaneID: id,
+			PageSize:       new(listPageSize),
+			PageAfter:      after,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if resp == nil || resp.ListGroupMemberships == nil {
+			return nil, ErrNilResponse
+		}
+		for _, member := range resp.ListGroupMemberships.GetData() {
+			ids = append(ids, member.GetID())
+		}
+		page := resp.ListGroupMemberships.GetMeta().Page
+		if after, err = nextPageCursor(page.Next, seenCursors); err != nil {
+			return nil, err
+		}
+		if after == nil {
+			return ids, nil
+		}
+	}
 }
 
 type membersByID []sdkkonnectcomp.Members

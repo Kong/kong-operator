@@ -80,7 +80,6 @@ spec:
                                   If not defined, it's listen_address.
                                   If listen_address is `0.0.0.0` it's the destination IP of the TCP
                                   connection.
-                                maxLength: 253
                                 minLength: 1
                                 pattern: ^[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9\-]{0,61}[a-z0-9])?)*$
                                 type: string
@@ -191,7 +190,6 @@ spec:
                                   For example, `-keg.example.com`, `.keg.example.com`,
                                   `.namespace.svc.cluster.local`, and `.localhost` are all valid,
                                   while `keg.example.com` is not.
-                                maxLength: 253
                                 pattern: ^[\.-]([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*([a-z0-9-]*[a-z0-9])$
                                 type: string
                             type: object
@@ -205,6 +203,13 @@ spec:
                         required:
                         - type
                         type: object
+                        x-kubernetes-validations:
+                        - message: portMapping must be set when type is portMapping,
+                            and only then
+                          rule: 'self.type == ''portMapping'' ? has(self.portMapping)
+                            : !has(self.portMapping)'
+                        - message: sni must be set only when type is sni
+                          rule: '!has(self.sni) || self.type == ''sni'''
                       description:
                         description: A human-readable description of the policy.
                         maxLength: 512
@@ -307,7 +312,6 @@ spec:
                                       description: |-
                                         Value contains the sensitive data provided inline.
                                         Required when type is 'inline'.
-                                      maxLength: 4096
                                       type: string
                                   required:
                                   - type
@@ -375,7 +379,6 @@ spec:
                                       description: |-
                                         Value contains the sensitive data provided inline.
                                         Required when type is 'inline'.
-                                      maxLength: 4096
                                       type: string
                                   required:
                                   - type
@@ -428,7 +431,6 @@ spec:
                                   This expression must evaluate to a string.
 
                                   **Requires a minimum runtime version of `1.1`**.
-                                maxLength: 253
                                 type: string
                               tlsTrustBundles:
                                 description: |-
@@ -532,6 +534,14 @@ spec:
                 required:
                 - type
                 type: object
+                x-kubernetes-validations:
+                - message: forwardToVirtualCluster must be set when type is forwardToVirtualCluster,
+                    and only then
+                  rule: 'self.type == ''forwardToVirtualCluster'' ? has(self.forwardToVirtualCluster)
+                    : !has(self.forwardToVirtualCluster)'
+                - message: tlsServer must be set when type is tlsServer, and only
+                    then
+                  rule: 'self.type == ''tlsServer'' ? has(self.tlsServer) : !has(self.tlsServer)'
               eventGatewayListenerRef:
                 description: EventGatewayListenerRef is the reference to the parent
                   EventGatewayListener object.
@@ -714,6 +724,12 @@ spec:
             created in Konnect
           rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayListenerRef
             == oldSelf.spec.eventGatewayListenerRef'
+        - fieldPath: .spec.apiSpec.type
+          message: 'spec.apiSpec.type is immutable once the policy has been created
+            in Konnect: create a new policy instead'
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec)
+            || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type)
+            && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)'
     served: true
     storage: true
     subresources:

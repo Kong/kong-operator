@@ -24,6 +24,7 @@ import (
 // +kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayListenerRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == 'Programmed' && c.status == 'True') || oldSelf.spec.eventGatewayListenerRef == self.spec.eventGatewayListenerRef", message="spec.eventGatewayListenerRef is immutable when an entity is already Programmed"
 // +kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayListenerRef) || self.spec.eventGatewayListenerRef.type == 'namespacedRef' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayListenerRef) && oldSelf.value().spec.eventGatewayListenerRef == self.spec.eventGatewayListenerRef)",message="spec.eventGatewayListenerRef must use namespacedRef",fieldPath=".spec.eventGatewayListenerRef",optionalOldSelf=true
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayListenerRef == oldSelf.spec.eventGatewayListenerRef",message="spec.eventGatewayListenerRef is immutable once the entity has been created in Konnect",fieldPath=".spec.eventGatewayListenerRef"
+// +kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)",message="spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead",fieldPath=".spec.apiSpec.type"
 type EventGatewayListenerPolicy struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitzero"`
@@ -100,6 +101,9 @@ type EventGatewayListenerPolicyStatus struct {
 
 // EventGatewayListenerPolicyConfig represents a union type for EventGatewayListenerPolicyConfig.
 // Only one of the fields should be set based on the Type.
+//
+// +kubebuilder:validation:XValidation:rule="self.type == 'forwardToVirtualCluster' ? has(self.forwardToVirtualCluster) : !has(self.forwardToVirtualCluster)",message="forwardToVirtualCluster must be set when type is forwardToVirtualCluster, and only then"
+// +kubebuilder:validation:XValidation:rule="self.type == 'tlsServer' ? has(self.tlsServer) : !has(self.tlsServer)",message="tlsServer must be set when type is tlsServer, and only then"
 type EventGatewayListenerPolicyConfig struct {
 	// Type designates the type of configuration.
 	//

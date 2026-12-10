@@ -49,25 +49,26 @@ func resolvedPolicyChainIDsFromContext(ctx context.Context, obj policyChainObjec
 // applyEventGatewayVirtualClusterPolicyChain deliberately supports only reordering
 // the complete remote set. Development backend probes confirmed this constraint;
 // keep the guard rather than relying on all backend versions to enforce it.
+// It reports whether the remote chain was written.
 func applyEventGatewayVirtualClusterPolicyChain(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.EventGatewayVirtualClusterPoliciesSDK,
 	obj *configurationv1alpha1.EventGatewayVirtualClusterPolicyChain,
 	op Op,
-) error {
+) (bool, error) {
 	if obj.GetGatewayID() == "" {
-		return CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "Gateway", Op: op}
+		return false, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "Gateway", Op: op}
 	}
 	if obj.GetVirtualClusterID() == "" {
-		return CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "EventGatewayVirtualCluster", Op: op}
+		return false, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "EventGatewayVirtualCluster", Op: op}
 	}
 	desired, resolved := resolvedPolicyChainIDsFromContext(ctx, obj)
 	if !resolved {
 		var err error
 		desired, err = obj.ResolveValidatedPolicyIDs(ctx, cl)
 		if err != nil {
-			return err
+			return false, err
 		}
 	}
 	req := sdkkonnectops.UpdateEventGatewayVirtualClusterClusterLevelPolicyChainRequest{
@@ -76,22 +77,25 @@ func applyEventGatewayVirtualClusterPolicyChain(
 	}
 	remote, err := sdk.GetEventGatewayVirtualClusterClusterLevelPolicyChain(ctx, req.GatewayID, req.VirtualClusterID)
 	if errWrap := wrapErrIfKonnectOpFailed(err, GetOp, obj); errWrap != nil {
-		return errWrap
+		return false, errWrap
 	}
 	if remote == nil || remote.EventGatewayPolicyChainResponse == nil {
-		return fmt.Errorf("getting cluster policy chain: %w", ErrNilResponse)
+		return false, fmt.Errorf("getting cluster policy chain: %w", ErrNilResponse)
 	}
 	if err := validateCompletePolicyChain(desired, remote.EventGatewayPolicyChainResponse.Policies); err != nil {
-		return err
+		return false, err
+	}
+	if slices.Equal(desired, remote.EventGatewayPolicyChainResponse.Policies) {
+		return false, nil
 	}
 	resp, err := sdk.UpdateEventGatewayVirtualClusterClusterLevelPolicyChain(ctx, req)
 	if errWrap := wrapErrIfKonnectOpFailed(err, op, obj); errWrap != nil {
-		return errWrap
+		return false, errWrap
 	}
 	if resp == nil || resp.EventGatewayPolicyChainResponse == nil {
-		return fmt.Errorf("applying cluster policy chain: %w", ErrNilResponse)
+		return false, fmt.Errorf("applying cluster policy chain: %w", ErrNilResponse)
 	}
-	return validateAppliedPolicyChain(desired, resp.EventGatewayPolicyChainResponse.Policies, "cluster")
+	return true, validateAppliedPolicyChain(desired, resp.EventGatewayPolicyChainResponse.Policies, "cluster")
 }
 
 func validateCompletePolicyChain(desired, remote []string) error {

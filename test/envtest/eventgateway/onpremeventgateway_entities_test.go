@@ -405,7 +405,7 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
 	t.Run("its TLS trust bundles, schema registries and static keys are pushed and programmed", func(t *testing.T) {
 		require.NoError(t, cl.Create(ctx, &corev1.Secret{
 			Name: "key-secret", Namespace: ns.Name,
-			Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2")},
+			Data: map[string][]byte{"key": []byte("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")},
 		}))
 		bundle := objectFromYAML[configurationv1alpha1.EventGatewayTLSTrustBundle](t, ns.Name, `
 metadata: {name: bundle}
@@ -552,7 +552,7 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
 			}
 		}, waitTime, tickTime)
 
-		setValue("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkw")
+		setValue("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
 			if !getKey(ct) {
 				return
@@ -579,7 +579,7 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
 			return len(values) == len(pushed) && !slices.Equal(values, pushed)
 		}, 3*time.Second, tickTime, "gw-admin keeps the value pushed")
 
-		setValue("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2")
+		setValue("c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2Nzg5MDE=")
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
 			if !getKey(ct) {
 				return

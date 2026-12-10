@@ -372,6 +372,56 @@ access:
 `,
 		},
 		{
+			name: "conversion-listener: targets replace url, balancer flattens to algorithm and hash_on_header",
+			obj: newMCPServer(&AIGatewayMCPServerConfig{
+				Type: AIGatewayMCPServerConfigTypeConversionListener,
+				ConversionListener: &AIGatewayMCPServerConversionListener{
+					Name:        "flights-targets",
+					DisplayName: "Flights Targets MCP",
+					Config: AIGatewayMCPServerConversionListenerConfig{
+						Targets: []AIGatewayUpstreamTarget{
+							{Address: "mcp-one:8080", Weight: new(100)},
+							{Address: "mcp-two:8080", Failover: new("Enabled")},
+						},
+						Balancer: &AIGatewayMCPServerConversionListenerConfigBalancer{
+							Algorithm:         AIGatewayMCPServerConversionListenerConfigBalancerTypeConsistentHashing,
+							ConsistentHashing: &AIGatewayUpstreamBalancerConsistentHashingConfig{HashOnHeader: "x-user-id"},
+						},
+						Protocol: "https",
+						Path:     "/mcp",
+						Route:    AIGatewayMCPServerRouteWithMatcher{Paths: []string{"/mcp-targets"}},
+					},
+					Tools: []AIGatewayMCPConversionTool{{
+						Name:        "search_flights",
+						Description: "Search available flights",
+						Method:      "GET",
+					}},
+				},
+			}),
+			want: `
+type: conversion-listener
+name: flights-targets
+display_name: Flights Targets MCP
+config:
+  targets:
+  - address: mcp-one:8080
+    weight: 100
+  - address: mcp-two:8080
+    failover: true
+  balancer:
+    algorithm: consistent-hashing
+    hash_on_header: x-user-id
+  protocol: https
+  path: /mcp
+  route:
+    paths: [/mcp-targets]
+tools:
+- name: search_flights
+  description: Search available flights
+  method: GET
+`,
+		},
+		{
 			name: "upstream-server: tools with schemas, tools_cache_ttl_seconds",
 			obj: newMCPServer(&AIGatewayMCPServerConfig{
 				Type: AIGatewayMCPServerConfigTypeUpstreamServer,
@@ -553,6 +603,88 @@ tools:
 				},
 			}),
 			wantErr: "tools[0].access.acls.allow",
+		},
+		{
+			name: "defaultPromptAcls rejected on-prem",
+			obj: newMCPServer(&AIGatewayMCPServerConfig{
+				Type: AIGatewayMCPServerConfigTypeListener,
+				Listener: &AIGatewayMCPServerListener{
+					Name: "mcp-listener",
+					Access: &AIGatewayMCPServerListenerAccess{
+						AclAttributeType: AIGatewayMCPServerListenerAccessTypeConsumer,
+						Consumer: &AIGatewayMCPServerListenerConsumer{
+							DefaultPromptAcls: AIGatewayMCPACLs{
+								Allow: []AIGatewayACLRef{{Name: "ai-gw-consumer-group"}},
+							},
+						},
+					},
+					Config: AIGatewayMCPServerListenerConfig{Route: AIGatewayMCPServerRouteWithMatcher{Paths: []string{"/mcp"}}},
+				},
+			}),
+			wantErr: "access.defaultPromptAcls is not yet supported on OnPremAIGateway",
+		},
+		{
+			name: "defaultResourceAcls (CEL) rejected on-prem",
+			obj: newMCPServer(&AIGatewayMCPServerConfig{
+				Type: AIGatewayMCPServerConfigTypeConversionListener,
+				ConversionListener: &AIGatewayMCPServerConversionListener{
+					Name: "mcp-conversion-listener",
+					Access: &AIGatewayMCPServerConversionListenerAccess{
+						AclAttributeType: AIGatewayMCPServerConversionListenerAccessTypeOauth,
+						Oauth: &AIGatewayMCPServerListenerOauth{
+							AccessTokenClaimField: ".user.email",
+							DefaultResourceAcls: AIGatewayMCPACLs{
+								AllowWhen: []string{"has(principal)"},
+							},
+						},
+					},
+					Config: AIGatewayMCPServerConversionListenerConfig{
+						URL:   "http://upstream:8080",
+						Route: AIGatewayMCPServerRouteWithMatcher{Paths: []string{"/mcp"}},
+					},
+				},
+			}),
+			wantErr: "access.defaultResourceAcls is not yet supported on OnPremAIGateway",
+		},
+		{
+			name: "prompts rejected on-prem passthrough-listener",
+			obj: newMCPServer(&AIGatewayMCPServerConfig{
+				Type: AIGatewayMCPServerConfigTypePassthroughListener,
+				PassthroughListener: &AIGatewayMCPServerPassthroughListener{
+					Name: "flights-proxy",
+					Config: AIGatewayMCPServerWithUpstreamConfig{
+						URL:   "http://upstream:8080",
+						Route: AIGatewayMCPServerRouteWithMatcher{Paths: []string{"/mcp/flights"}},
+					},
+					Prompts: []AIGatewayMCPPrompt{{
+						Name: "summarize_flight",
+						Access: AIGatewayMCPPromptAccess{
+							Acls: AIGatewayMCPACLs{Allow: []AIGatewayACLRef{{Name: "ai-gw-consumer-group"}}},
+						},
+					}},
+				},
+			}),
+			wantErr: "prompts is not yet supported on OnPremAIGateway",
+		},
+		{
+			name: "resources rejected on-prem upstream-server",
+			obj: newMCPServer(&AIGatewayMCPServerConfig{
+				Type: AIGatewayMCPServerConfigTypeUpstreamServer,
+				UpstreamServer: &AIGatewayMCPServerUpstreamServer{
+					Name: "flights-upstream",
+					Config: AIGatewayMCPServerUpstreamServerConfig{
+						URL:   "http://upstream:8080",
+						Route: AIGatewayMCPServerRouteWithMatcher{Paths: []string{"/mcp/flights"}},
+					},
+					Resources: []AIGatewayMCPResource{{
+						URI: "file:///flights/schedule",
+						Access: AIGatewayMCPResourceAccess{
+							Acls: AIGatewayMCPACLs{Deny: []AIGatewayACLRef{{Name: "ai-gw-consumer-group"}}},
+						},
+					}},
+				},
+			}),
+			wantErr: "resources is not yet supported on OnPremAIGateway",
 		},
 	}
 
