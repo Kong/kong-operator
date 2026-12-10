@@ -128,6 +128,7 @@
   and metrics scraping for installations such as OLM that cannot create the
   `Secret` in advance. Existing `Secret`s are never overwritten.
   [#6728](https://github.com/Kong/kong-operator/pull/6728)
+  [#7027](https://github.com/Kong/kong-operator/pull/7027)
 
 ## [v2.4.0]
 
