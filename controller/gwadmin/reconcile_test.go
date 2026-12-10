@@ -19,7 +19,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/managedfields"
 	"k8s.io/client-go/tools/events"
@@ -692,39 +691,88 @@ func TestReconcile_PodDisruptionBudget(t *testing.T) {
 		assert.True(t, apierrors.IsNotFound(err), "deleted: %v", err)
 	})
 
-	t.Run("one under its name it didn't create is its own once it asks for one", func(t *testing.T) {
-		// Left by a GWAdmin of the same name deleted before, not collected yet.
-		other := &policyv1.PodDisruptionBudget{
-			Name: "gw", Namespace: testNamespace,
-			OwnerReferences: []metav1.OwnerReference{{
+	// Its PodDisruptionBudget is the one it controls, by UID: the name alone
+	// doesn't make one its own.
+	for name, tc := range map[string]struct {
+		owner   *metav1.OwnerReference
+		message string
+	}{
+		"one nobody owns": {
+			message: `PodDisruptionBudget "gw" already exists and is not managed by this GWAdmin`,
+		},
+		"one of a DataPlane of the same name": {
+			owner: &metav1.OwnerReference{
+				APIVersion: "gateway-operator.konghq.com/v1beta1", Kind: "DataPlane", Name: "gw", UID: "dataplane",
+				Controller: new(true),
+			},
+			message: `PodDisruptionBudget "gw" already exists and is not managed by this GWAdmin`,
+		},
+		"one of a GWAdmin of the same name deleted before": {
+			owner: &metav1.OwnerReference{
 				APIVersion: operatorv1alpha1.SchemeGroupVersion.String(), Kind: "GWAdmin", Name: "gw", UID: "predecessor",
 				Controller: new(true),
-			}},
-		}
-		e := newReconcileEnv(t, interceptor.Funcs{}, newGWAdmin(nil), other)
-		_, _, err := e.reconcile(t)
-		require.NoError(t, err)
-		pdb, err := pdbOf(t, e)
-		require.NoError(t, err, "not deleted by a GWAdmin that never asked for one")
-		require.Len(t, pdb.OwnerReferences, 1)
-		assert.Equal(t, types.UID("predecessor"), pdb.OwnerReferences[0].UID)
+			},
+			message: `PodDisruptionBudget "gw" is still owned by a deleted GWAdmin named "gw": waiting for the garbage collector to delete it`,
+		},
+	} {
+		t.Run(name+" under its name is never written or deleted", func(t *testing.T) {
+			other := &policyv1.PodDisruptionBudget{
+				Name: "gw", Namespace: testNamespace,
+				Labels: map[string]string{"of": "another"},
+				Spec: policyv1.PodDisruptionBudgetSpec{
+					Selector:     &metav1.LabelSelector{MatchLabels: map[string]string{"app": "another"}},
+					MinAvailable: new(intstr.FromInt32(3)),
+				},
+			}
+			if tc.owner != nil {
+				other.OwnerReferences = []metav1.OwnerReference{*tc.owner}
+			}
+			e := newReconcileEnv(t, interceptor.Funcs{}, newGWAdmin(nil), other)
+			unchanged := func() {
+				t.Helper()
+				pdb, err := pdbOf(t, e)
+				require.NoError(t, err)
+				assert.Equal(t, other.OwnerReferences, pdb.OwnerReferences)
+				assert.Equal(t, other.Labels, pdb.Labels)
+				assert.Equal(t, other.Spec, pdb.Spec)
+			}
 
-		setBudget(t, e, &operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{MaxUnavailable: new(intstr.FromInt32(1))})
-		_, _, err = e.reconcile(t)
-		require.NoError(t, err)
-		pdb, err = pdbOf(t, e)
-		require.NoError(t, err)
-		assert.True(t, metav1.IsControlledBy(pdb, e.gw(t)))
-		assert.Len(t, pdb.OwnerReferences, 1, "its only owner")
-		require.NotNil(t, pdb.Spec.MaxUnavailable)
-		assert.Equal(t, intstr.FromInt32(1), *pdb.Spec.MaxUnavailable)
+			res, gw, err := e.reconcile(t)
+			require.NoError(t, err)
+			unchanged()
+			assert.Greater(t, res.RequeueAfter, conflictRequeue, "no conflict for a GWAdmin that asks for none")
+			if ready := readyCondition(gw); assert.NotNil(t, ready) {
+				assert.NotEqual(t, operatorv1alpha1.GWAdminReasonResourceConflict, ready.Reason)
+			}
 
-		setBudget(t, e, nil)
-		_, _, err = e.reconcile(t)
-		require.NoError(t, err)
-		_, err = pdbOf(t, e)
-		assert.True(t, apierrors.IsNotFound(err), "deleted: %v", err)
-	})
+			setBudget(t, e, &operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{MaxUnavailable: new(intstr.FromInt32(1))})
+			res, gw, err = e.reconcile(t)
+			require.NoError(t, err)
+			unchanged()
+			assert.Equal(t, conflictRequeue, res.RequeueAfter, "it isn't watched")
+			if ready := readyCondition(gw); assert.NotNil(t, ready) {
+				assert.Equal(t, metav1.ConditionFalse, ready.Status)
+				assert.Equal(t, operatorv1alpha1.GWAdminReasonResourceConflict, ready.Reason)
+				assert.Equal(t, tc.message, ready.Message)
+			}
+			assert.NotNil(t, e.deployment(t), "the rest is applied")
+
+			setBudget(t, e, nil)
+			_, _, err = e.reconcile(t)
+			require.NoError(t, err)
+			unchanged()
+
+			// Once it is gone, the GWAdmin gets its own.
+			setBudget(t, e, &operatorv1alpha1.GWAdminPodDisruptionBudgetSpec{MaxUnavailable: new(intstr.FromInt32(1))})
+			require.NoError(t, e.cl.Delete(t.Context(), other))
+			_, gw, err = e.reconcile(t)
+			require.NoError(t, err)
+			pdb, err := pdbOf(t, e)
+			require.NoError(t, err)
+			assert.True(t, metav1.IsControlledBy(pdb, gw))
+			assert.Len(t, pdb.OwnerReferences, 1)
+		})
+	}
 
 	t.Run("one changed by hand is set back, whole", func(t *testing.T) {
 		e := newReconcileEnv(t, interceptor.Funcs{}, newGWAdmin(nil))

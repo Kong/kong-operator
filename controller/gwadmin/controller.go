@@ -243,9 +243,15 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 	// rest: it needs nothing of it, and one left as it was, e.g. while the
 	// pods can't start, would keep stopping the drain of a node its GWAdmin
 	// no longer asks it to stop. Nor does it block the rest: its failure is
-	// returned once the reconcile got as far as it can.
-	budgetErr := r.ensurePodDisruptionBudget(ctx, gw)
-	defer func() { err = errors.Join(err, budgetErr) }()
+	// returned once the reconcile got as far as it can, and one that isn't
+	// the GWAdmin's own is looked at again later, as it isn't watched.
+	budgetConflict, budgetErr := r.ensurePodDisruptionBudget(ctx, gw)
+	defer func() {
+		if budgetConflict != "" && err == nil && (res.RequeueAfter == 0 || res.RequeueAfter > conflictRequeue) {
+			res.RequeueAfter = conflictRequeue
+		}
+		err = errors.Join(err, budgetErr)
+	}()
 
 	deployment := &appsv1.Deployment{}
 	if err := r.Get(ctx, types.NamespacedName{Namespace: gw.Namespace, Name: gw.Name}, deployment); err != nil {
@@ -371,6 +377,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonDependenciesNotReady, certificates.Message)
 	case !licensed:
 		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonDependenciesNotReady, conditionMessage(gw, operatorv1alpha1.GWAdminConditionTypeLicenseProvisioned))
+	case budgetConflict != "":
+		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonResourceConflict, budgetConflict)
 	case budgetErr != nil:
 		// Returned, and so retried, once the reconcile returns.
 		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonFailedToApply, budgetErr.Error())
@@ -385,49 +393,61 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 }
 
 // ensurePodDisruptionBudget writes the PodDisruptionBudget a GWAdmin asks
-// for, under its name, and deletes the one of a GWAdmin that no longer asks
-// for it. One that exists under its name is its own once it asks for one,
-// and is set to what it asks for, whole: its spec is replaced, so that
-// nothing set otherwise stays next to it, e.g. minAvailable next to
-// maxUnavailable, which Kubernetes refuses.
-func (r *Reconciler) ensurePodDisruptionBudget(ctx context.Context, gw *operatorv1alpha1.GWAdmin) error {
+// for, under its name, and deletes it once the GWAdmin no longer asks for it.
+//
+// The PodDisruptionBudget of a GWAdmin is the one it controls: its controller
+// owner reference carries the UID of the GWAdmin. The name alone says nothing,
+// as others use it too, e.g. a DataPlane names its PodDisruptionBudget after
+// itself. One under its name that it doesn't control is never written or
+// deleted: it is returned as a conflict when the GWAdmin asks for one, that
+// of a GWAdmin of the same name deleted before included, which the garbage
+// collector deletes.
+//
+// The spec of its own is replaced whole, so that nothing set otherwise stays
+// next to what is asked for, e.g. minAvailable next to maxUnavailable, which
+// Kubernetes refuses.
+func (r *Reconciler) ensurePodDisruptionBudget(ctx context.Context, gw *operatorv1alpha1.GWAdmin) (conflict string, err error) {
 	key := client.ObjectKeyFromObject(gw)
 	desired := generatePodDisruptionBudget(gw)
 	pdb := &policyv1.PodDisruptionBudget{}
 	if err := r.Get(ctx, key, pdb); err != nil {
 		if !apierrors.IsNotFound(err) {
-			return fmt.Errorf("failed to get PodDisruptionBudget %s: %w", key, err)
+			return "", fmt.Errorf("failed to get PodDisruptionBudget %s: %w", key, err)
 		}
 		if desired == nil {
-			return nil
+			return "", nil
 		}
 		if err := r.Create(ctx, desired); err != nil {
-			return fmt.Errorf("failed to create PodDisruptionBudget %s: %w", key, err)
+			return "", fmt.Errorf("failed to create PodDisruptionBudget %s: %w", key, err)
 		}
-		return nil
+		return "", nil
+	}
+	if !metav1.IsControlledBy(pdb, gw) {
+		if desired == nil {
+			return "", nil
+		}
+		return foreignObjectMessage(gw, "PodDisruptionBudget", pdb), nil
 	}
 	if desired == nil {
-		// One the GWAdmin never asked for isn't its own to delete.
-		if !metav1.IsControlledBy(pdb, gw) {
-			return nil
-		}
+		// Only if it is still the one read: one created since under the
+		// same name isn't the GWAdmin's.
 		if err := r.Delete(ctx, pdb, client.Preconditions{UID: &pdb.UID}); client.IgnoreNotFound(err) != nil {
-			return fmt.Errorf("failed to delete PodDisruptionBudget %s: %w", key, err)
+			return "", fmt.Errorf("failed to delete PodDisruptionBudget %s: %w", key, err)
 		}
-		return nil
+		return "", nil
 	}
 	updated, meta := k8sutils.EnsureObjectMetaIsUpdated(pdb.ObjectMeta, desired.ObjectMeta)
 	if !updated && equality.Semantic.DeepEqual(pdb.Spec, desired.Spec) {
-		return nil
+		return "", nil
 	}
 	// Patched, not updated: the disruption controller writes the status of
 	// the object, and an update would conflict with it.
 	old := pdb.DeepCopy()
 	pdb.ObjectMeta, pdb.Spec = meta, desired.Spec
 	if err := r.Patch(ctx, pdb, client.MergeFrom(old)); err != nil {
-		return fmt.Errorf("failed to update PodDisruptionBudget %s: %w", key, err)
+		return "", fmt.Errorf("failed to update PodDisruptionBudget %s: %w", key, err)
 	}
-	return nil
+	return "", nil
 }
 
 // warnOnFailedConditions records a warning event when a condition turns
