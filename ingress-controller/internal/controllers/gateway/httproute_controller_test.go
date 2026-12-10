@@ -327,14 +327,14 @@ func TestParentReferenceKey(t *testing.T) {
 			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo//",
 		},
 		{
-			// An empty group is the core group, so it is not the Gateway API group.
-			name: "empty group is kept",
+			// An empty group is read as the Gateway API group, as ParentRefKind does.
+			name: "empty group defaults to the Gateway API group",
 			ref: gwtypes.ParentReference{
 				Name:  "foo",
 				Group: new(gwtypes.Group("")),
 				Kind:  new(gwtypes.Kind("")),
 			},
-			expected: "/Gateway/route-ns/foo//",
+			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo//",
 		},
 		{
 			name: "ListenerSet",

@@ -164,11 +164,12 @@ func isSupportedParentRefKind(ref gwtypes.ParentReference, listenerSetEnabled bo
 	return kind == gwtypes.KindGateway || listenerSetEnabled
 }
 
-// parentRefWithDefaultGroupKind returns a copy of ref whose missing Group and
-// Kind are set to gateway.networking.k8s.io and Gateway. An empty Group is the
-// core group and is left alone, as ParentRefKind does.
+// parentRefWithDefaultGroupKind returns a copy of ref whose missing or empty
+// Group and Kind are set to gateway.networking.k8s.io and Gateway, as
+// ParentRefKind reads them. An empty Group left in place would not match the
+// Group the parent status writer stores.
 func parentRefWithDefaultGroupKind(ref gwtypes.ParentReference) gwtypes.ParentReference {
-	if ref.Group == nil {
+	if ref.Group == nil || *ref.Group == "" {
 		ref.Group = new(gwtypes.V1Group)
 	}
 	if ref.Kind == nil || *ref.Kind == "" {
