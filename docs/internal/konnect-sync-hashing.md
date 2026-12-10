@@ -238,6 +238,12 @@ The same fallback applies to the first reconcile after a restart, where the pers
 - The GET-verification reads the entity with its GET-by-ID operation. The parser extracts it from the item path.
 - The generator refuses the option unless the entity has a single `KonnectAIGateway` or `KonnectEventGateway` parent,
   a GET-by-ID operation, GET and update operations returning the same schema, and no `ops.responseStatusFields`.
+- A singleton without an ID, such as `AIGatewaySetting` (`/v1/ai-gateways/{gatewayId}/settings`), is read and updated
+  by its parent ID only, with the GET on its own path. The generated GET passes `nil` for the optional parameters of
+  the SDK method (the settings `view`, which defaults to the stored settings). The parent ID scopes the guard, so no
+  Konnect ID is part of the payload hash.
+  Every settings write changes the AI Gateway expected config version, even when nothing changed, so the guard is
+  what keeps a periodic reconcile from pushing a new configuration to the data planes.
   For an entity whose immediate parent differs, such as an Event Gateway virtual cluster referenced by an
   `EventGatewayBackendCluster`, the config scope is the outermost ancestor (`KonnectEventGateway`).
 - `generatedAIGatewaySyncScope` and `generatedEventGatewaySyncScope` tell `ops.Update` which entities are guarded.

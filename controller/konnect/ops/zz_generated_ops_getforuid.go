@@ -72,6 +72,8 @@ func getForUID[
 		return getAIGatewayPolicyForUID(ctx, sdk.GetAIGatewayPoliciesSDK(), ent)
 	case *aiconfigurationv1alpha1.AIGatewaySNI:
 		return getAIGatewaySNIForUID(ctx, sdk.GetAIGatewaySNIsSDK(), ent)
+	case *aiconfigurationv1alpha1.AIGatewaySetting:
+		return getAIGatewaySettingForUID(ctx, sdk.GetAIGatewaySettingsSDK(), ent)
 	case *aiconfigurationv1alpha1.AIGatewayVault:
 		return getAIGatewayVaultForUID(ctx, sdk.GetAIGatewayVaultsSDK(), ent)
 	case *configurationv1alpha1.EventGatewayBackendCluster:

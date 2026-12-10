@@ -24,6 +24,7 @@ type generatedMockSDKWrapper struct {
 	AIGatewayModelProvidersSDK                   *mocks.MockAIGatewayModelProvidersSDK
 	AIGatewayPoliciesSDK                         *mocks.MockAIGatewayPoliciesSDK
 	AIGatewaySNIsSDK                             *mocks.MockAIGatewaySNIsSDK
+	AIGatewaySettingsSDK                         *mocks.MockAIGatewaySettingsSDK
 	AIGatewayVaultsSDK                           *mocks.MockAIGatewayVaultsSDK
 	EventGatewayBackendClustersSDK               *mocks.MockEventGatewayBackendClustersSDK
 	EventGatewayDataPlaneCertificatesSDK         *mocks.MockEventGatewayDataPlaneCertificatesSDK
@@ -65,6 +66,7 @@ func newGeneratedMockSDKWrapper(t *testing.T) generatedMockSDKWrapper {
 		AIGatewayModelProvidersSDK:                   mocks.NewMockAIGatewayModelProvidersSDK(t),
 		AIGatewayPoliciesSDK:                         mocks.NewMockAIGatewayPoliciesSDK(t),
 		AIGatewaySNIsSDK:                             mocks.NewMockAIGatewaySNIsSDK(t),
+		AIGatewaySettingsSDK:                         mocks.NewMockAIGatewaySettingsSDK(t),
 		AIGatewayVaultsSDK:                           mocks.NewMockAIGatewayVaultsSDK(t),
 		EventGatewayBackendClustersSDK:               mocks.NewMockEventGatewayBackendClustersSDK(t),
 		EventGatewayDataPlaneCertificatesSDK:         mocks.NewMockEventGatewayDataPlaneCertificatesSDK(t),
@@ -159,6 +161,11 @@ func (m generatedMockSDKWrapper) GetAIGatewayPoliciesSDK() sdkkonnectgo.AIGatewa
 // GetAIGatewaySNIsSDK returns the SDK to operate AIGatewaySNI.
 func (m generatedMockSDKWrapper) GetAIGatewaySNIsSDK() sdkkonnectgo.AIGatewaySNIsSDK {
 	return m.AIGatewaySNIsSDK
+}
+
+// GetAIGatewaySettingsSDK returns the SDK to operate AIGatewaySetting.
+func (m generatedMockSDKWrapper) GetAIGatewaySettingsSDK() sdkkonnectgo.AIGatewaySettingsSDK {
+	return m.AIGatewaySettingsSDK
 }
 
 // GetAIGatewayVaultsSDK returns the SDK to operate AIGatewayVault.

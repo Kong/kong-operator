@@ -3613,9 +3613,18 @@ func update{{.Entity}}(
 	payload := req
 {{- end}}
 
+{{- if .GetByParent}}
+
+	// A singleton has no Konnect ID: the parent ID scopes the sync guard.
+	err = upsertUnlessInSync(ctx, g, "", payload,
+		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
+			resp, err := sdk.{{.GetSDKMethod}}(ctx, {{$parentID}}{{.GetNilArgs}})
+{{- else}}
+
 	err = upsertUnlessInSync(ctx, g, id, payload,
 		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
 			resp, err := sdk.{{.GetSDKMethod}}(ctx, {{$parentID}}, id)
+{{- end}}
 			if err != nil || resp == nil {
 				return nil, err
 			}
@@ -3624,6 +3633,8 @@ func update{{.Entity}}(
 		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
 {{- if .UpdateFullyWrapped}}
 			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, *req)
+{{- else if .GetByParent}}
+			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, {{$parentID}}, {{if .UpdateReqBodyPointer}}req{{else}}*req{{end}})
 {{- else}}
 			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, sdkkonnectops.{{.UpdateSDKMethod}}Request{
 				{{.ParentIDField}}: {{$parentID}},

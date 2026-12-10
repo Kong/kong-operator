@@ -22,6 +22,7 @@ type GeneratedSDK interface {
 	GetAIGatewayModelProvidersSDK() sdkkonnectgo.AIGatewayModelProvidersSDK
 	GetAIGatewayPoliciesSDK() sdkkonnectgo.AIGatewayPoliciesSDK
 	GetAIGatewaySNIsSDK() sdkkonnectgo.AIGatewaySNIsSDK
+	GetAIGatewaySettingsSDK() sdkkonnectgo.AIGatewaySettingsSDK
 	GetAIGatewayVaultsSDK() sdkkonnectgo.AIGatewayVaultsSDK
 	GetEventGatewayBackendClustersSDK() sdkkonnectgo.EventGatewayBackendClustersSDK
 	GetEventGatewayDataPlaneCertificatesSDK() sdkkonnectgo.EventGatewayDataPlaneCertificatesSDK
@@ -115,6 +116,11 @@ func (w sdkWrapper) GetAIGatewayPoliciesSDK() sdkkonnectgo.AIGatewayPoliciesSDK 
 // GetAIGatewaySNIsSDK returns the SDK to operate AIGatewaySNI.
 func (w sdkWrapper) GetAIGatewaySNIsSDK() sdkkonnectgo.AIGatewaySNIsSDK {
 	return w.sdk.AIGatewaySNIs
+}
+
+// GetAIGatewaySettingsSDK returns the SDK to operate AIGatewaySetting.
+func (w sdkWrapper) GetAIGatewaySettingsSDK() sdkkonnectgo.AIGatewaySettingsSDK {
+	return w.sdk.AIGatewaySettings
 }
 
 // GetAIGatewayVaultsSDK returns the SDK to operate AIGatewayVault.
