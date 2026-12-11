@@ -50,7 +50,7 @@ func updateAIGatewayConsumer(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayConsumersSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *aiconfigurationv1alpha1.AIGatewayConsumer,
 ) error {
 	parentID := obj.GetGatewayID()
@@ -106,12 +106,10 @@ func updateAIGatewayConsumer(
 	case g.notSent():
 		// The entity was verified with a GET: only write the association when it drifted.
 		if err := enforceAIGatewayConsumerConsumerGroupsIfDrifted(ctx, cl, sdk, obj, parentID); err != nil {
-			g.invalidate()
 			return err
 		}
 	default:
 		if err := enforceAIGatewayConsumerConsumerGroups(ctx, cl, sdk, obj, parentID); err != nil {
-			g.invalidate()
 			return err
 		}
 	}

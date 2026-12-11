@@ -1,6 +1,6 @@
 # Konnect Sync Hashing Contract
 
-This document defines the canonicalization, hashing, SDK-coupling, and `hashVersion` migration contract for `status.sync` (`configurationv1alpha1.SyncStatus`) used by `ConfigVersionTracker` in `controller/konnect/ops/`.
+This document defines the canonicalization, hashing, SDK-coupling, and `hashVersion` migration contract for `status.sync` (`configurationv1alpha1.SyncStatus`). The sync plan in `controller/konnect/ops/sync_plan.go` reads and writes this state.
 
 ## Scope
 
@@ -28,6 +28,33 @@ The sync state guard (`upsertUnlessInSync`) covers the 18 Kong Gateway configura
 It also covers the Konnect AI Gateway and Event Gateway entity types whose generated update opts into
 `ops.skipUnchangedUpdates`. Their sync state is persisted in `status.sync`, like Kong Gateway entities.
 See [AI Gateway Entities](#ai-gateway-entities) and [Event Gateway Entities](#event-gateway-entities).
+
+## Sync State and Drift Verification
+
+The entity status is the only sync state. The operator keeps no sync state in memory, so a restart or a leader change needs no PUT of an entity that is in sync.
+
+`status.sync` holds these values:
+
+- `payloadHash` is the hash of the last request the operator sent.
+- `representationHash` is the hash of the representation Konnect returned for that request.
+- `lastVerifiedAt` is the time of the last successful PUT, or of the last GET that returned the recorded representation.
+
+A periodic update of an entity is an update that runs only because the sync period elapsed. The sync plan handles it as follows:
+
+1. If the status holds no usable sync state, or if the payload hash differs from the request, the operator sends the PUT.
+2. If the payload hash matches and `lastVerifiedAt` is inside the drift window, the operator makes no request to Konnect and writes no status.
+3. If the payload hash matches and the drift window elapsed, the operator reads the entity with a GET.
+   When the representation hash matches, the operator records the time in `lastVerifiedAt` and sends no PUT. Otherwise it sends the PUT.
+
+The drift window is the drift check period plus an offset of up to ten percent. The drift check period is one hour by default. The offset depends on the entity UID. It spreads the GET requests of a large control plane over time.
+
+Any other update, for example after a change of the generation, always sends the PUT.
+
+A change made outside the operator produces no event, so the operator finds it at the drift verification only. A change in the cluster is found at once, because the payload hash includes the referenced Konnect IDs.
+
+A status write after a GET verification causes one watch event and one more reconcile. That reconcile skips the entity, because `lastVerifiedAt` is fresh.
+
+If the installed CRD schema predates a field of `status.sync`, Kubernetes prunes it. A pruned `lastVerifiedAt` makes the operator read the entity with a GET on every sync period. Pruned hashes make the operator send one PUT per entity on every sync period.
 
 ## Two-Layer Design
 
@@ -84,11 +111,11 @@ Consequences:
 
 The hash relies on two properties only: a write that changes the entity changes its `updated_at`, and the update response and a following GET return the same `updated_at`.
 It does not rely on how Konnect handles no-op updates.
-Konnect currently changes only `updated_at` on a no-op update of a Kong Gateway or AI Gateway entity, and does not change the expected config version.
-This is a server-side mitigation, not an API contract, and Konnect may remove it:
+Konnect currently changes only `updated_at` on a no-op update of a Kong Gateway or AI Gateway entity.
+This is a server-side mitigation, not an API contract, and Konnect may remove it.
 
 - If a no-op update stops changing `updated_at`, a no-op write outside the operator no longer causes an update.
-- If a no-op update starts changing the expected config version, a no-op write outside the operator causes one verification GET, and the operator's own writes are still recognized by reading the version before and after each write.
+- A change that does not change `updated_at` is not found by the drift verification.
 
 ### Verified Konnect PUT vs GET Behavior
 
@@ -108,6 +135,7 @@ Payload and representation hashes are computed from the serialized JSON of `gith
 
 To prevent silent hash drift during `sdk-konnect-go` upgrades or canonicalization refactors, `TestEntitySyncHashesPerType` in `controller/konnect/ops/configversion_tracker_entity_hashes_test.go` pins exact golden SHA-256 hashes for all 18 entity types (including both `RouteJSON` and `RouteExpression`).
 It also pins keyed HMAC-SHA256 golden hashes, computed with a fixed test key, for the secret-bearing entity types (`KongPluginBinding` and `KongCertificate`), and fails when an entity type's secret-bearing classification does not match its golden fixtures.
+`TestEntitySyncHashesPerGeneratedType` in the same file pins the golden SHA-256 hashes of one AI Gateway and one Event Gateway entity type, because their sync state is also persisted in `status.sync`.
 
 When `TestEntitySyncHashesPerType` fails in CI:
 
@@ -119,10 +147,10 @@ When `TestEntitySyncHashesPerType` fails in CI:
 
 `SyncHashVersion` (in `controller/konnect/ops/configversion_hash.go`) is stored alongside `payloadHash` and `representationHash` in `status.sync.hashVersion`.
 
-- **No cross-version comparison**: `syncGuard.recordFromStatus()` rejects any persisted `SyncStatus` whose `HashVersion != SyncHashVersion`. Hashes produced by different schemes are never compared directly.
+- **No cross-version comparison**: `syncPlan.readStatus()` rejects any persisted `SyncStatus` whose `HashVersion != SyncHashVersion`. Hashes produced by different schemes are never compared directly.
 - **Default migration path (documented one-time re-sync)**: When `SyncHashVersion` is bumped (for example `"v1"` -> `"v2"`), each existing entity's persisted status is treated as unverified on the first reconcile after upgrade.
   The entity is sent to Konnect once via PUT and updated in `status.sync` with the new `SyncHashVersion` and digests.
-  Subsequent reconciles return to skipping unchanged entities and GET-verifying across restarts.
+  Subsequent reconciles skip the unchanged entity inside its drift window.
 - **When to consider N-1 dual-verification**: If a future breaking hash change would cause an unacceptable one-time PUT burst on large control planes, retain the N-1 canonicalizer/hasher for one release.
   GET-verify existing entities with the N-1 scheme first, then rewrite `status.sync` to the new `SyncHashVersion` without sending a PUT.
 - **Release notes**: Any `SyncHashVersion` bump between releases must be noted in `CHANGELOG.md` so operators know to expect a one-time re-sync on upgrade.
@@ -161,7 +189,7 @@ When a new entity type is guarded by `upsertUnlessInSync`, decide whether it is 
 - `keyID` identifies the key: the first 16 hex characters of `HMAC-SHA256(key, "kong-operator/konnect-sync-hash-key-id")`. It does not reveal the key. It is empty for unkeyed digests.
 - `hashVersion` keeps identifying the canonicalization scheme only. The key is identified by `keyID`.
 
-`syncGuard.recordFromStatus()` only accepts persisted hashes whose kind matches the entity type:
+`syncPlan.readStatus()` only accepts persisted hashes whose kind matches the entity type:
 unkeyed hashes without `keyID` for unkeyed types, and keyed hashes whose `keyID` is the current or the previous key for secret-bearing types.
 Anything else is unverifiable and the entity is sent to Konnect once more.
 
@@ -185,8 +213,8 @@ The key is stored in an operator-managed Secret in the operator namespace, named
 ### Key Unavailable
 
 When the Secret cannot be read or created, for example because RBAC was restricted, the operator logs an error and still starts.
-Secret-bearing entities then fall back to the in-memory tracker with unkeyed digests that never leave the process:
-a real PUT clears `status.sync` instead of persisting unkeyed hashes, and the entities are sent to Konnect once after every restart.
+Secret-bearing entities are then sent to Konnect on every sync period:
+a real PUT clears `status.sync` instead of persisting unkeyed hashes, and no sync state can skip the next periodic update.
 Unkeyed entity types are not affected.
 
 ### Key Rotation
@@ -207,36 +235,26 @@ Konnect AI Gateway entities (`aiconfiguration.konghq.com`) skip unchanged period
 
 ### Config Scopes
 
-`ConfigVersionTracker` tracks the expected config version per config scope:
+The sync plan uses one config scope per entity. The scope is part of the payload hash:
 
 - A Kong Gateway control plane, keyed by its ID, read with `GET /v2/control-planes/{id}/expected-config-version`.
-- An AI Gateway, keyed by `sdkops.AIGatewayWriteScope` (`ai-gateways/<id>`), read with `GET /v1/ai-gateways/{id}/expected-config-version`.
-- An Event Gateway, keyed by `sdkops.EventGatewayWriteScope` (`event-gateways/<id>`), read from the `version` field
-  of `GET /v1/event-gateways/{id}`. Event Gateways have no expected-config-version endpoint. The tracker only
-  compares versions for equality, so the version format does not matter.
+- An AI Gateway, keyed by `AIGatewayWriteScope` (`ai-gateways/<id>`).
+- An Event Gateway, keyed by `EventGatewayWriteScope` (`event-gateways/<id>`).
 
-A write that changes an entity changes the version of its scope.
-Konnect currently does not change it for a no-op write, and may not change it for a change of a field that is not sent to data planes, such as `description`.
-The operator relies on neither: it recognizes its own writes by reading the version before and after each write, and the drift check verifies each entity at least once per drift check period, which detects a change that does not change the version.
-The write observer transport reports writes to `/v2/control-planes/{id}`, `/v1/ai-gateways/{id}`, and
-`/v1/event-gateways/{id}`, and the paths below them, to the matching scope. The operator's own writes are therefore
-not mistaken for external changes.
+The operator does not read the config version of a scope. A change made outside the operator is found by the drift verification of each entity.
+The operator does not read the config version before and after its own writes.
 
-### Version Read and Verification Failures
+### Verification Failures
 
-A periodic update whose payload hash matches the recorded hash is skipped only when the expected config version was read successfully and no external change was observed.
-When the version read fails, `upsertUnlessInSync` verifies the entity with a GET instead of sending it. GETs cost Konnect much less than writes and the entity is only sent when the GET shows that it changed.
-The same fallback applies to the first reconcile after a restart, where the persisted `status.sync` provides a record but the in-memory config version state is empty.
+`upsertUnlessInSync` reads the entity with a GET when its drift window elapsed. The entity is sent only when the GET shows that it changed.
 
-- A failed version read is cached for a short retry interval (`versionReadRetryInterval`, 5 seconds) and then retried. It is not cached for the whole sync period, so a scope returns to skipping unchanged entities quickly. At most one version read is in flight per config scope.
-- A `429` from the version read or from the GET verification returns a `RateLimitError` carrying the `Retry-After` of the response. The entity is requeued and is neither verified nor sent.
+- A `429` from the GET returns a `RateLimitError` carrying the `Retry-After` of the response. The entity is requeued and is neither read again nor sent.
 - A GET `404` means the entity no longer exists in Konnect: it is sent as before.
 - Any other GET error is returned so the entity is requeued. It is not sent, because the write would likely fail too.
-- An update with a changed payload, or an entity without a record, is still sent when the version read fails. Only skipping and verification depend on the version read.
 
-### Generated Guard
+### Generated Plan
 
-`ops.skipUnchangedUpdates` in `crd-from-oas/config.yaml` makes the generated `update<Entity>` function take the sync guard from `UpdateGeneratedOps`:
+`ops.skipUnchangedUpdates` in `crd-from-oas/config.yaml` makes the generated `update<Entity>` function take the sync plan from `UpdateGeneratedOps`. It also makes the generator add `status.sync` and its accessors to the entity.
 
 - The payload is the SDK update request, with the Kubernetes metadata labels.
 - The GET-verification reads the entity with its GET-by-ID operation. The parser extracts it from the item path.
@@ -259,7 +277,7 @@ An entity with `associations`, such as the consumer groups of `AIGatewayConsumer
 
 The generator emits `status.sync` (`configurationv1alpha1.SyncStatus`) in the CRD of every entity that opts into
 `ops.skipUnchangedUpdates`, together with the `GetSyncStatus` and `SetSyncStatus` methods used by `ops.Update`.
-`ops.Update` reads the persisted record into the sync guard, and persists the record produced by a real PUT with the
+`ops.Update` reads the persisted record into the sync plan, and persists the record produced by a real PUT with the
 rest of the status. After a restart or a leader change, a persisted record is verified with a GET before it is
 trusted, exactly like a Kong Gateway entity.
 
@@ -268,9 +286,8 @@ The generator also emits `IsKonnectSyncPayloadSecretBearing`, derived from the e
 the others use unkeyed SHA-256 hashes. `isSecretBearingSyncEntity` in
 `controller/konnect/ops/configversion_hmac.go` consults the generated method.
 
-When a CRD installed in the cluster predates the generated `status.sync` field, the API server prunes it. The operator
-then falls back to the in-memory tracker, as documented for `SyncStatus`: the entity is sent once after every restart
-instead of once per sync period.
+When a CRD installed in the cluster predates the generated `status.sync` field, the API server prunes it. The
+operator then has no usable sync state for the entity and sends it on every sync period until the CRD is upgraded.
 
 The generated kinds are covered by `TestGeneratedEntitySyncHashesPerType` in
 `controller/konnect/ops/configversion_tracker_generated_hashes_test.go`. It pins the unkeyed and, for secret-bearing
@@ -282,17 +299,14 @@ contract as `TestEntitySyncHashesPerType`.
 Konnect Event Gateway entities (`configuration.konghq.com`) skip unchanged periodic updates with the same guard and
 canonicalization as AI Gateway entities.
 
-### Config Version and Drift Check
+### Guarded Entity Kinds
 
-For the Event Gateway entity kinds guarded here (backend clusters, listeners, virtual clusters, schema registries,
-and TLS trust bundles), the gateway `version` changes on configuration writes, including a no-op write.
-Two kinds do not change it:
+The sync plan covers these Event Gateway entity kinds: backend clusters, listeners, virtual clusters,
+schema registries, and TLS trust bundles.
+Two kinds are not covered:
 
-- `EventGatewayDataPlaneCertificate`: no write changes `version`, not even a real change, and a deletion does not
-  either. It is therefore not guarded in phase 1a: a certificate deleted outside the operator would not be recreated
-  until the drift check (one hour by default), and a restarted data plane could fail to connect meanwhile. It stays
-  on the periodic write path until a cheap existence check is added, together with `KonnectEventGateway`.
-- `KonnectEventGateway` itself: its periodic update is not guarded yet.
+- `EventGatewayDataPlaneCertificate`: a deletion does not change any field that a GET could compare. A certificate deleted outside the operator is not recreated until the drift verification, and a restarted data plane can fail to connect meanwhile. It stays on the periodic write path.
+- `KonnectEventGateway` itself: its periodic update is not covered.
 
 The sync state is persisted in `status.sync`, like AI Gateway entities. After a restart or a leader change, an
 unchanged entity is verified with a GET and is not written, so it does not increment `version`.
@@ -314,5 +328,5 @@ Each function GETs the complete remote chain and validates that the desired list
 - It requeues after the configured sync period. These chains are excluded from the `shouldUpdate` fast path and are checked on every reconciliation, including reference and scope watches within the sync period, so an external reorder or an incomplete remote set is detected without waiting for the period.
 - A real drift is still written. The next periodic check then sends a single GET instead of a GET and a PUT.
 
-These chains are not tracked in `ConfigVersionTracker`. The Event Gateway `version` field is not needed for them; only the periodic writes are removed.
+These chains have no sync hash and no `status.sync`. Only the periodic writes are removed.
 

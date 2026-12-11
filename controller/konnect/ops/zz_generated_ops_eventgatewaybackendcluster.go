@@ -46,7 +46,7 @@ func updateEventGatewayBackendCluster(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.EventGatewayBackendClustersSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *configurationv1alpha1.EventGatewayBackendCluster,
 ) error {
 	parentID := obj.GetGatewayID()

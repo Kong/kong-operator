@@ -48,7 +48,7 @@ func updateEventGatewaySchemaRegistry(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.EventGatewaySchemaRegistriesSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *configurationv1alpha1.EventGatewaySchemaRegistry,
 ) error {
 	parentID := obj.GetGatewayID()

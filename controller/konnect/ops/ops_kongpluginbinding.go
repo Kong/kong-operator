@@ -70,7 +70,7 @@ func updatePlugin(
 	ctx context.Context,
 	sdk sdkkonnectgo.PluginsSDK,
 	cl client.Client,
-	g *syncGuard,
+	g *syncPlan,
 	pluginBinding *configurationv1alpha1.KongPluginBinding,
 ) error {
 	controlPlaneID := pluginBinding.GetControlPlaneID()

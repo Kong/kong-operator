@@ -54,7 +54,7 @@ func createKongCredentialAPIKey(
 func updateKongCredentialAPIKey(
 	ctx context.Context,
 	sdk sdkkonnectgo.APIKeysSDK,
-	g *syncGuard,
+	g *syncPlan,
 	cred *configurationv1alpha1.KongCredentialAPIKey,
 ) error {
 	cpID := cred.GetControlPlaneID()

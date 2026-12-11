@@ -427,6 +427,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string

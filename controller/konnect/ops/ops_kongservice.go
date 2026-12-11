@@ -70,7 +70,7 @@ func createService(
 func updateService(
 	ctx context.Context,
 	sdk sdkkonnectgo.ServicesSDK,
-	g *syncGuard,
+	g *syncPlan,
 	svc *configurationv1alpha1.KongService,
 ) error {
 	cpID := svc.GetControlPlaneID()

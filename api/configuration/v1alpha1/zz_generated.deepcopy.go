@@ -798,7 +798,7 @@ func (in *EventGatewayBackendClusterStatus) DeepCopyInto(out *EventGatewayBacken
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -1922,7 +1922,7 @@ func (in *EventGatewayListenerStatus) DeepCopyInto(out *EventGatewayListenerStat
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -3910,7 +3910,7 @@ func (in *EventGatewaySchemaRegistryStatus) DeepCopyInto(out *EventGatewaySchema
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -4313,7 +4313,7 @@ func (in *EventGatewayTLSTrustBundleStatus) DeepCopyInto(out *EventGatewayTLSTru
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -5513,7 +5513,7 @@ func (in *EventGatewayVirtualClusterStatus) DeepCopyInto(out *EventGatewayVirtua
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 }
 
@@ -5901,7 +5901,7 @@ func (in *KongCACertificateStatus) DeepCopyInto(out *KongCACertificateStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -6053,7 +6053,7 @@ func (in *KongCertificateStatus) DeepCopyInto(out *KongCertificateStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -6186,7 +6186,7 @@ func (in *KongCredentialACLStatus) DeepCopyInto(out *KongCredentialACLStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -6319,7 +6319,7 @@ func (in *KongCredentialAPIKeyStatus) DeepCopyInto(out *KongCredentialAPIKeyStat
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -6452,7 +6452,7 @@ func (in *KongCredentialBasicAuthStatus) DeepCopyInto(out *KongCredentialBasicAu
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -6600,7 +6600,7 @@ func (in *KongCredentialHMACStatus) DeepCopyInto(out *KongCredentialHMACStatus) 
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -6753,7 +6753,7 @@ func (in *KongCredentialJWTStatus) DeepCopyInto(out *KongCredentialJWTStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -7213,7 +7213,7 @@ func (in *KongKeySetStatus) DeepCopyInto(out *KongKeySetStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -7276,7 +7276,7 @@ func (in *KongKeyStatus) DeepCopyInto(out *KongKeyStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -7506,7 +7506,7 @@ func (in *KongPluginBindingStatus) DeepCopyInto(out *KongPluginBindingStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -7868,7 +7868,7 @@ func (in *KongRouteStatus) DeepCopyInto(out *KongRouteStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -8001,7 +8001,7 @@ func (in *KongSNIStatus) DeepCopyInto(out *KongSNIStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -8205,7 +8205,7 @@ func (in *KongServiceStatus) DeepCopyInto(out *KongServiceStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -8338,7 +8338,7 @@ func (in *KongTargetStatus) DeepCopyInto(out *KongTargetStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -8570,7 +8570,7 @@ func (in *KongUpstreamStatus) DeepCopyInto(out *KongUpstreamStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -8697,7 +8697,7 @@ func (in *KongVaultStatus) DeepCopyInto(out *KongVaultStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions
@@ -9192,6 +9192,10 @@ func (in *ServiceRef) DeepCopy() *ServiceRef {
 // DeepCopyInto is an autogenerated deepcopy function, copying the receiver, writing into out. in must be non-nil.
 func (in *SyncStatus) DeepCopyInto(out *SyncStatus) {
 	*out = *in
+	if in.LastVerifiedAt != nil {
+		in, out := &in.LastVerifiedAt, &out.LastVerifiedAt
+		*out = (*in).DeepCopy()
+	}
 }
 
 // DeepCopy is an autogenerated deepcopy function, copying the receiver, creating a new SyncStatus.

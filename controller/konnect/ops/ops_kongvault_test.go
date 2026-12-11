@@ -260,10 +260,8 @@ func TestUpdateKongVaultSyncGuard(t *testing.T) {
 		configStoreID = "config-store-1"
 	)
 
-	tracker, clock := newTestConfigVersionTracker()
-	version := newFakeConfigVersion(t)
+	opts := testSyncOptions()
 	vaultsSDK := mocks.NewMockVaultsSDK(t)
-
 	var (
 		stored  sdkkonnectcomp.Vault
 		gets    int
@@ -289,7 +287,6 @@ func TestUpdateKongVaultSyncGuard(t *testing.T) {
 
 	sdk := sdkmocks.NewMockSDKWrapperWithT(t)
 	sdk.VaultSDK = vaultsSDK
-	sdk.DPNodesSDK = version.sdk
 
 	cs := programmedConfigStore("vault-sync-config-store", "vault-ns", configStoreID)
 	cl := fake.NewClientBuilder().
@@ -326,70 +323,53 @@ func TestUpdateKongVaultSyncGuard(t *testing.T) {
 		},
 	}
 
-	// 1. First periodic update sends the PUT and persists sync state in status.
-	_, syncResult, err := Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, vault, tracker)
-	require.NoError(t, err)
-	require.NotNil(t, syncResult)
+	// update runs an update after the sync period elapsed, as the reconciler does.
+	update := func() {
+		t.Helper()
+		vault.Status.Conditions[0].LastTransitionTime = metav1.NewTime(time.Now().Add(-time.Hour))
+		_, err := Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, vault, opts)
+		require.NoError(t, err)
+	}
+	// makeDueForDriftCheck moves the last verification of the vault out of its drift window.
+	makeDueForDriftCheck := func() {
+		vault.GetSyncStatus().LastVerifiedAt = verifiedAgo(testDriftCheckPeriod + testDriftCheckPeriod/10)
+	}
+
+	// 1. First periodic update sends the PUT and persists the sync state in status.
+	update()
 	require.NotNil(t, vault.GetSyncStatus())
 	assert.Equal(t, SyncHashVersion, vault.GetSyncStatus().HashVersion)
 	assert.Regexp(t, `^sha256:[0-9a-f]{64}$`, vault.GetSyncStatus().PayloadHash)
 	assert.Regexp(t, `^sha256:[0-9a-f]{64}$`, vault.GetSyncStatus().RepresentationHash)
 	assert.Equal(t, 0, gets)
 	assert.Equal(t, 1, upserts)
-	syncResult.Commit()
 
-	// Backdate Programmed so the next Update call is eligible as a periodic sync.
-	vault.Status.Conditions[0].LastTransitionTime = metav1.NewTime(time.Now().Add(-time.Hour))
-
-	// 2. Unchanged vault with unchanged config version skips both GET and PUT.
-	clock.Advance(testVersionTTL)
-	_, syncResult, err = Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, vault, tracker)
-	require.NoError(t, err)
-	assert.Nil(t, syncResult)
+	// 2. Unchanged vault inside the drift window skips both GET and PUT.
+	update()
 	assert.Equal(t, 0, gets)
 	assert.Equal(t, 1, upserts)
 
-	// 3. External config version bump triggers GET; matching representation skips PUT.
-	version.version = "2"
-	clock.Advance(testVersionTTL)
-	_, syncResult, err = Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, vault, tracker)
-	require.NoError(t, err)
-	assert.Nil(t, syncResult)
+	// 3. The drift check makes a GET; a matching representation needs no PUT.
+	makeDueForDriftCheck()
+	update()
 	assert.Equal(t, 1, gets)
 	assert.Equal(t, 1, upserts)
 
-	// 4. Restarted tracker hydrates from persisted SyncStatus and GET-verifies without PUT.
-	restarted, _ := newTestConfigVersionTracker()
-	_, syncResult, err = Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, vault, restarted)
-	require.NoError(t, err)
-	assert.Nil(t, syncResult)
-	assert.Equal(t, 2, gets)
-	assert.Equal(t, 1, upserts)
-
-	// 5. External drift in Konnect triggers GET followed by PUT.
-	version.version = "3"
+	// 4. External drift in Konnect triggers GET followed by PUT.
 	stored.Description = new("drifted-externally")
-	clock.Advance(testVersionTTL)
-	_, syncResult, err = Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, vault, tracker)
-	require.NoError(t, err)
-	require.NotNil(t, syncResult)
-	assert.Equal(t, 3, gets)
+	makeDueForDriftCheck()
+	update()
+	assert.Equal(t, 2, gets)
 	assert.Equal(t, 2, upserts)
-	syncResult.Commit()
-	vault.Status.Conditions[0].LastTransitionTime = metav1.NewTime(time.Now().Add(-time.Hour))
 
-	// 6. Referenced KonnectConfigStore ID change invalidates payloadHash and sends PUT
-	// even without a control plane config version change or generation bump.
+	// 5. Referenced KonnectConfigStore ID change invalidates the payload hash and sends a PUT
+	// without a GET or a generation bump.
 	cs.Status.ID = "config-store-2"
 	require.NoError(t, cl.Update(t.Context(), cs))
-	clock.Advance(testVersionTTL)
-	_, syncResult, err = Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, vault, tracker)
-	require.NoError(t, err)
-	require.NotNil(t, syncResult)
-	assert.Equal(t, 3, gets)
+	update()
+	assert.Equal(t, 2, gets)
 	assert.Equal(t, 3, upserts)
 	assert.Equal(t, "config-store-2", stored.Config[configurationv1alpha1.KongVaultConfigStoreIDKey])
-	syncResult.Commit()
 }
 
 func TestAdoptKongVault(t *testing.T) {

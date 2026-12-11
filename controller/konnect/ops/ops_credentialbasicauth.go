@@ -54,7 +54,7 @@ func createKongCredentialBasicAuth(
 func updateKongCredentialBasicAuth(
 	ctx context.Context,
 	sdk sdkkonnectgo.BasicAuthCredentialsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	cred *configurationv1alpha1.KongCredentialBasicAuth,
 ) error {
 	cpID := cred.GetControlPlaneID()

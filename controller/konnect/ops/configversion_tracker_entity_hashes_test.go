@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
@@ -1195,4 +1196,105 @@ func volatileFieldPaths(rt reflect.Type, depth int, path string, seen map[reflec
 		topLevel, nested = append(topLevel, top...), append(nested, below...)
 	}
 	return topLevel, nested
+}
+
+// TestEntitySyncHashesPerGeneratedType pins the payload and representation
+// hashes of one AI Gateway and one Event Gateway entity type. Their sync state
+// is persisted in status, so a change of the SDK serialization must be detected
+// like for Kong Gateway entities.
+func TestEntitySyncHashesPerGeneratedType(t *testing.T) {
+	const (
+		gatewayID = "44444444-4444-4444-4444-444444444444"
+		entityID  = "55555555-5555-5555-5555-555555555555"
+	)
+	labels := map[string]string{"k8s-name": "example", "k8s-namespace": "default"}
+	updatedAt := time.Unix(1_700_000_000, 0).UTC()
+
+	testCases := []struct {
+		name                string
+		scope               string
+		payload             func(marker string) any
+		repr                func(marker string) any
+		expectedPayloadHash string
+		expectedReprHash    string
+	}{
+		{
+			name:  "ai-gateway-consumer",
+			scope: AIGatewayWriteScope(gatewayID),
+			payload: func(marker string) any {
+				return syncPayloadWithAssociations{
+					Request: sdkkonnectcomp.UpdateAIGatewayConsumerRequest{
+						DisplayName: "Consumer " + marker,
+						Name:        "consumer-" + marker,
+						Type:        sdkkonnectcomp.UpdateAIGatewayConsumerRequestTypeAPIKey,
+						Labels:      labels,
+					},
+					Associations: map[string]any{
+						"ConsumerGroups": aiGatewayConsumerGroupsSyncState{Names: []string{"konnect-group-a"}},
+					},
+				}
+			},
+			repr: func(marker string) any {
+				return &sdkkonnectcomp.AIGatewayConsumer{
+					ID:          entityID,
+					DisplayName: "Consumer " + marker,
+					Name:        "consumer-" + marker,
+					Type:        sdkkonnectcomp.AIGatewayConsumerTypeAPIKey,
+					Labels:      labels,
+					UpdatedAt:   updatedAt,
+				}
+			},
+			expectedPayloadHash: "sha256:eae526b0d9521b508e10d9127d1e17c3229a82657188da8306de64f483a622d7",
+			expectedReprHash:    "sha256:88b2c7d16ec8b1342990d5759fd51cbe9c1d39922c186ac5d4764e41c552b6eb",
+		},
+		{
+			name:  "event-gateway-listener",
+			scope: EventGatewayWriteScope(gatewayID),
+			payload: func(marker string) any {
+				return sdkkonnectcomp.UpdateEventGatewayListenerRequest{
+					Name:        "listener-" + marker,
+					Description: new("Listener " + marker),
+					Addresses:   []string{"0.0.0.0"},
+					Labels:      labels,
+				}
+			},
+			repr: func(marker string) any {
+				return &sdkkonnectcomp.EventGatewayListener{
+					ID:          entityID,
+					Name:        "listener-" + marker,
+					Description: new("Listener " + marker),
+					Addresses:   []string{"0.0.0.0"},
+					Labels:      labels,
+					UpdatedAt:   updatedAt,
+				}
+			},
+			expectedPayloadHash: "sha256:78ea8552d032b878b5eed4eb5d477dc14830778bf0a2aa0c73b6fb85b6d46666",
+			expectedReprHash:    "sha256:b57c942f6dba8ad5ae5424f84105c8c2d6f3bcba04aa86e7130545cc136a73a3",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			payloadHash, err := entityPayloadHash(syncHasher{}, tc.scope, entityID, tc.payload("a"))
+			require.NoError(t, err)
+			reprHash, err := representationHash(syncHasher{}, tc.repr("a"))
+			require.NoError(t, err)
+			changedPayloadHash, err := entityPayloadHash(syncHasher{}, tc.scope, entityID, tc.payload("b"))
+			require.NoError(t, err)
+			assert.NotEqual(t, payloadHash, changedPayloadHash, "payload change must change the hash")
+			changedReprHash, err := representationHash(syncHasher{}, tc.repr("b"))
+			require.NoError(t, err)
+			assert.NotEqual(t, reprHash, changedReprHash, "representation change must change the hash")
+
+			// The scope is part of the payload hash.
+			otherScopeHash, err := entityPayloadHash(syncHasher{}, "other", entityID, tc.payload("a"))
+			require.NoError(t, err)
+			assert.NotEqual(t, payloadHash, otherScopeHash)
+
+			assert.Equal(t, tc.expectedPayloadHash, payloadHash.String(),
+				"golden payload hash changed for %s; see docs/internal/konnect-sync-hashing.md before updating or bumping SyncHashVersion", tc.name)
+			assert.Equal(t, tc.expectedReprHash, reprHash.String(),
+				"golden representation hash changed for %s; see docs/internal/konnect-sync-hashing.md before updating or bumping SyncHashVersion", tc.name)
+		})
+	}
 }

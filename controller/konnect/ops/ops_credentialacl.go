@@ -54,7 +54,7 @@ func createKongCredentialACL(
 func updateKongCredentialACL(
 	ctx context.Context,
 	sdk sdkkonnectgo.ACLsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	cred *configurationv1alpha1.KongCredentialACL,
 ) error {
 	cpID := cred.GetControlPlaneID()

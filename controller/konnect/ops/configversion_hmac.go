@@ -72,37 +72,6 @@ type SyncHashKeys struct {
 	Previous *SyncHashKey
 }
 
-// SetSyncHashKeys sets the keys used to compute keyed HMAC-SHA256 hashes of
-// secret-bearing entities. Without keys, the sync state of secret-bearing
-// entities is tracked in memory only and never persisted in status.
-//
-// It must be called before the tracker is used.
-func (t *ConfigVersionTracker) SetSyncHashKeys(keys SyncHashKeys) {
-	if t == nil {
-		return
-	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	current := keys.Current
-	t.hashKeys.current = &current
-	t.hashKeys.previous = nil
-	if keys.Previous != nil && keys.Previous.id != current.id {
-		previous := *keys.Previous
-		t.hashKeys.previous = &previous
-	}
-}
-
-type syncHashKeySet struct {
-	current  *SyncHashKey
-	previous *SyncHashKey
-}
-
-func (t *ConfigVersionTracker) syncHashKeys() syncHashKeySet {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.hashKeys
-}
-
 // isSecretBearingSyncEntity reports whether the payload sent to Konnect for the
 // entity can carry secret material read from a Secret that is not readable from
 // the entity itself. The sync hashes of such entities are keyed HMAC-SHA256

@@ -119,7 +119,7 @@ func TestProducePolicyChainGuardedOperations(t *testing.T) {
 				if op == CreateOp {
 					_, err = Create(ctx, sdk, cl, &metricsmocks.MockRecorder{}, chain)
 				} else {
-					_, _, err = Update(ctx, sdk, 0, cl, &metricsmocks.MockRecorder{}, chain, nil)
+					_, err = Update(ctx, sdk, 0, cl, &metricsmocks.MockRecorder{}, chain, nil)
 				}
 				if tt.getErr != nil {
 					require.ErrorIs(t, err, tt.getErr)
@@ -249,7 +249,7 @@ func TestProducePolicyChainScopeWatchWithinSyncPeriod(t *testing.T) {
 					EventGatewayPolicyChainResponse: &sdkkonnectcomp.EventGatewayPolicyChainResponse{Policies: tt.desired},
 				}, nil).Once()
 			}
-			result, _, err := Update(ctx, sdk, time.Hour, cl, &metricsmocks.MockRecorder{}, chain, nil)
+			result, err := Update(ctx, sdk, time.Hour, cl, &metricsmocks.MockRecorder{}, chain, nil)
 			programmed := apimeta.FindStatusCondition(chain.Status.Conditions, "Programmed")
 			require.NotNil(t, programmed)
 			if tt.wantErr != "" {

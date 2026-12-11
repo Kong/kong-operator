@@ -25,7 +25,7 @@ func UpdateGeneratedOps[
 	ctx context.Context,
 	sdk sdkops.SDKWrapper,
 	cl client.Client,
-	g *syncGuard,
+	g *syncPlan,
 	e TEnt,
 ) error {
 	switch ent := any(e).(type) {
@@ -111,7 +111,7 @@ func UpdateGeneratedOps[
 }
 
 // generatedAIGatewaySyncScope returns the ID of the AI Gateway that scopes the
-// sync guard of an entity whose generated update skips unchanged periodic
+// sync plan of an entity whose generated update skips unchanged periodic
 // updates (ops.skipUnchangedUpdates). It returns false for other entities.
 func generatedAIGatewaySyncScope(e any) (string, bool) {
 	switch e.(type) {
@@ -149,7 +149,7 @@ func generatedAIGatewaySyncScope(e any) (string, bool) {
 }
 
 // generatedEventGatewaySyncScope returns the ID of the Event Gateway that scopes
-// the sync guard of an entity whose generated update skips unchanged periodic
+// the sync plan of an entity whose generated update skips unchanged periodic
 // updates (ops.skipUnchangedUpdates). It returns false for other entities.
 func generatedEventGatewaySyncScope(e any) (string, bool) {
 	switch e.(type) {

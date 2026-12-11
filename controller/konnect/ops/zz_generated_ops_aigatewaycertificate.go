@@ -46,7 +46,7 @@ func updateAIGatewayCertificate(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayCertificatesSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *aiconfigurationv1alpha1.AIGatewayCertificate,
 ) error {
 	parentID := obj.GetGatewayID()

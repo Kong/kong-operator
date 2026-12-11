@@ -81,7 +81,7 @@ func TestGenerateOpsUpdate_SkipUnchanged(t *testing.T) {
 	assert.True(t, info.SkipUnchanged)
 	assert.Equal(t, "GetGatewayID", info.ParentIDGetter)
 
-	assert.Contains(t, file.Content, "g *syncGuard,")
+	assert.Contains(t, file.Content, "g *syncPlan,")
 	assert.Contains(t, file.Content, `sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"`)
 	assert.Contains(t, file.Content, "payload := req")
 	assert.Contains(t, file.Content, "err = upsertUnlessInSync(ctx, g, id, payload,")
@@ -127,7 +127,7 @@ func TestGenerateOpsUpdate_SkipUnchangedEventGateway(t *testing.T) {
 	assert.Equal(t, "GetGatewayID", info.ParentIDGetter)
 	assert.Equal(t, "KonnectEventGateway", info.SkipUnchangedParent)
 
-	assert.Contains(t, file.Content, "g *syncGuard,")
+	assert.Contains(t, file.Content, "g *syncPlan,")
 	assert.Contains(t, file.Content, "err = upsertUnlessInSync(ctx, g, id, payload,")
 	assert.Contains(t, file.Content, "resp, err := sdk.GetEventGatewayListener(ctx, parentID, id)")
 	assert.Contains(t, file.Content, "resp, err := sdk.UpdateEventGatewayListener(ctx, sdkkonnectops.UpdateEventGatewayListenerRequest{")
@@ -187,7 +187,7 @@ func TestGenerateOpsUpdate_WithoutSkipUnchanged(t *testing.T) {
 	file, info, err := g.generateOpsUpdate("AIGatewayConsumer", skipUnchangedTestSchema(), opsConfig)
 	require.NoError(t, err)
 	assert.False(t, info.SkipUnchanged)
-	assert.NotContains(t, file.Content, "syncGuard")
+	assert.NotContains(t, file.Content, "syncPlan")
 	assert.NotContains(t, file.Content, "upsertUnlessInSync")
 	assert.Contains(t, file.Content, "_, err = sdk.UpdateAiGatewayConsumer(")
 }
@@ -280,7 +280,7 @@ func TestGenerateOpsUpdateDispatcher_SkipUnchanged(t *testing.T) {
 	file, err := GenerateOpsUpdateDispatcher(infos)
 	require.NoError(t, err)
 
-	assert.Contains(t, file.Content, "g *syncGuard,")
+	assert.Contains(t, file.Content, "g *syncPlan,")
 	assert.Contains(t, file.Content, "return updateAIGatewayConsumer(ctx, cl, sdk.GetAIGatewayConsumersSDK(), g, ent)")
 	assert.Contains(t, file.Content, "return updatePortal(ctx, sdk.GetPortalsSDK(), ent)")
 	assert.Contains(t, file.Content, "func generatedAIGatewaySyncScope(e any) (string, bool) {")

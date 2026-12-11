@@ -46,7 +46,7 @@ func updateEventGatewayTLSTrustBundle(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.EventGatewayTLSTrustBundlesSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *configurationv1alpha1.EventGatewayTLSTrustBundle,
 ) error {
 	parentID := obj.GetGatewayID()

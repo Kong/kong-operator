@@ -1090,37 +1090,34 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 		})
 	}
 
-	konnectConfigVersionTracker := ops.NewConfigVersionTracker(
-		c.KonnectSyncPeriod,
-		consts.DefaultKonnectDriftCheckPeriod,
-	)
-	if c.KonnectSyncHashKeys != nil {
-		konnectConfigVersionTracker.SetSyncHashKeys(*c.KonnectSyncHashKeys)
+	konnectSyncOptions := ops.SyncOptions{
+		DriftCheckPeriod: consts.DefaultKonnectDriftCheckPeriod,
+		HashKeys:         c.KonnectSyncHashKeys,
 	}
 
 	// MCPServer controllers
 	if c.FeatureGates.Enabled(FeatureGateMCPServer) {
 		controllers = append(controllers,
-			newMCPServerControllers(mgr, c, ctrlOpts, ssaProvider, metricRecorder, konnectConfigVersionTracker)...,
+			newMCPServerControllers(mgr, c, ctrlOpts, ssaProvider, metricRecorder, konnectSyncOptions)...,
 		)
 	}
 
 	// Konnect controllers
 	if c.KonnectControllersEnabled {
 		sdkFactory := sdkops.NewSDKFactory(
-			sdkops.WithHTTPClient(httpClientForKonnect(c, konnectConfigVersionTracker)),
+			sdkops.WithHTTPClient(httpClientForKonnect(c)),
 			sdkops.WithAllowedServerURLDomains(c.KonnectServerURLDomains),
 		)
 		ctrlOpts := controllerOptions(ctrlOpts, withMaxConcurrentReconciles(int(c.MaxConcurrentReconcilesKonnect)))
 
 		controllerFactory := konnectControllerFactory{
-			configVersionTracker: konnectConfigVersionTracker,
-			sdkFactory:           sdkFactory,
-			loggingMode:          c.LoggingMode,
-			client:               mgr.GetClient(),
-			syncPeriod:           c.KonnectSyncPeriod,
-			controllerOptions:    ctrlOpts,
-			metricRecorder:       metricRecorder,
+			syncOptions:       konnectSyncOptions,
+			sdkFactory:        sdkFactory,
+			loggingMode:       c.LoggingMode,
+			client:            mgr.GetClient(),
+			syncPeriod:        c.KonnectSyncPeriod,
+			controllerOptions: ctrlOpts,
+			metricRecorder:    metricRecorder,
 		}
 
 		// Add additional Konnect controllers
@@ -1292,13 +1289,13 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 }
 
 type konnectControllerFactory struct {
-	sdkFactory           sdkops.SDKFactory
-	loggingMode          logging.Mode
-	client               client.Client
-	syncPeriod           time.Duration
-	metricRecorder       metrics.Recorder
-	controllerOptions    controller.Options
-	configVersionTracker *ops.ConfigVersionTracker
+	sdkFactory        sdkops.SDKFactory
+	loggingMode       logging.Mode
+	client            client.Client
+	syncPeriod        time.Duration
+	metricRecorder    metrics.Recorder
+	controllerOptions controller.Options
+	syncOptions       ops.SyncOptions
 }
 
 func newKonnectEntityController[
@@ -1314,7 +1311,7 @@ func newKonnectEntityController[
 			konnect.WithKonnectEntitySyncPeriod[T, TEnt](f.syncPeriod),
 			konnect.WithMetricRecorder[T, TEnt](f.metricRecorder),
 			konnect.WithControllerOptions[T, TEnt](f.controllerOptions),
-			konnect.WithConfigVersionTracker[T, TEnt](f.configVersionTracker),
+			konnect.WithSyncOptions[T, TEnt](f.syncOptions),
 		),
 	}
 }
@@ -1353,21 +1350,21 @@ func newMCPServerControllers(
 	ctrlOpts controller.Options,
 	ssaProvider *controllerpkgssa.TypeConverterProvider,
 	metricsRecorder metrics.Recorder,
-	configVersionTracker *ops.ConfigVersionTracker,
+	syncOptions ops.SyncOptions,
 ) []ControllerDef {
 	var (
 		reconcileEventCh     = make(chan event.GenericEvent, mcpserver.TriggerChannelBufSize)
 		sm                   = mcpserver.NewSignalManager(c.LoggingMode, mgr.GetClient(), mgr.GetScheme(), reconcileEventCh)
-		sdkFactory           = sdkops.NewSDKFactory(sdkops.WithHTTPClient(httpClientForKonnect(c, configVersionTracker)), sdkops.WithAllowedServerURLDomains(c.KonnectServerURLDomains))
+		sdkFactory           = sdkops.NewSDKFactory(sdkops.WithHTTPClient(httpClientForKonnect(c)), sdkops.WithAllowedServerURLDomains(c.KonnectServerURLDomains))
 		sdkFactoryForPolling = sdkops.NewSDKFactory(sdkops.WithHTTPClient(httpClientForKonnectLongPolling()), sdkops.WithAllowedServerURLDomains(c.KonnectServerURLDomains))
 		controllerFactory    = konnectControllerFactory{
-			sdkFactory:           sdkFactory,
-			metricRecorder:       metricsRecorder,
-			loggingMode:          c.LoggingMode,
-			client:               mgr.GetClient(),
-			syncPeriod:           c.KonnectSyncPeriod,
-			controllerOptions:    ctrlOpts,
-			configVersionTracker: configVersionTracker,
+			sdkFactory:        sdkFactory,
+			metricRecorder:    metricsRecorder,
+			loggingMode:       c.LoggingMode,
+			client:            mgr.GetClient(),
+			syncPeriod:        c.KonnectSyncPeriod,
+			controllerOptions: ctrlOpts,
+			syncOptions:       syncOptions,
 		}
 	)
 	return []ControllerDef{

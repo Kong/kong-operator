@@ -679,6 +679,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -2946,6 +2949,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -3184,6 +3190,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -3532,6 +3541,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -3998,6 +4010,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -4243,6 +4258,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -4603,6 +4621,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -5873,6 +5894,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -13382,6 +13406,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -27245,6 +27272,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -42959,6 +42989,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -43253,6 +43286,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -43700,6 +43736,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -45259,6 +45298,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -50435,6 +50477,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -51573,6 +51618,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -51896,6 +51944,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -52443,6 +52494,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -56994,6 +57048,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -57288,6 +57345,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -57564,6 +57624,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -58001,6 +58064,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -58228,6 +58294,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -58425,6 +58494,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -58615,6 +58687,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -58810,6 +58885,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -59004,6 +59082,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -59217,6 +59298,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -59815,6 +59899,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -60033,6 +60120,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -60504,6 +60594,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -61136,6 +61229,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -61432,6 +61528,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -61632,6 +61731,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -61842,6 +61944,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
@@ -62609,6 +62714,9 @@ spec:
                   keyID:
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    format: date-time
+                    type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
                     type: string
@@ -62865,6 +62973,9 @@ spec:
                     type: string
                   keyID:
                     pattern: ^[0-9a-f]{16}$
+                    type: string
+                  lastVerifiedAt:
+                    format: date-time
                     type: string
                   payloadHash:
                     pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$

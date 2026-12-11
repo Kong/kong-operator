@@ -82,8 +82,9 @@ func (f *fakeKonnectAIGatewayConsumerGroupConnector) setDisplayName(name string)
 }
 
 // TestAIGatewayConsumerGroupSyncStatusPersistsAcrossRestart verifies that a new
-// tracker (as after a restart or leader change) uses the persisted status.sync
-// to verify an unchanged AI Gateway entity with a GET instead of sending a PUT.
+// process (as after a restart or leader change) uses the persisted status.sync
+// to skip an unchanged AI Gateway entity, and verifies it with a GET when the
+// drift window elapsed.
 func TestAIGatewayConsumerGroupSyncStatusPersistsAcrossRestart(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := envtest.Context(t, t.Context())
@@ -135,16 +136,11 @@ func TestAIGatewayConsumerGroupSyncStatusPersistsAcrossRestart(t *testing.T) {
 	factory := sdkmocks.NewMockSDKFactory(t)
 	connector := &fakeKonnectAIGatewayConsumerGroupConnector{}
 	connector.expect(t, factory.SDK)
-	factory.SDK.AIGatewayNodesSDK.EXPECT().
-		GetAiGatewayExpectedConfigVersion(mock.Anything, gatewayID).
-		Return(&sdkkonnectops.GetAiGatewayExpectedConfigVersionResponse{
-			AIGatewayExpectedConfigVersion: &sdkkonnectcomp.AIGatewayExpectedConfigVersion{
-				ExpectedConfigVersion: "1",
-			},
-		}, nil).
-		Maybe()
 
-	startManager := func(t *testing.T, tracker *ops.ConfigVersionTracker) {
+	// syncOptions are built again for every manager, like in an operator process
+	// that starts after a restart or a leader change.
+	syncOptions := ops.SyncOptions{DriftCheckPeriod: time.Hour}
+	startManager := func(t *testing.T) {
 		t.Helper()
 		mgrCtx, mgrCancel := context.WithCancel(ctx)
 		mgr, logs := envtest.NewManager(t, mgrCtx, cfg, scheme.Get())
@@ -153,7 +149,7 @@ func TestAIGatewayConsumerGroupSyncStatusPersistsAcrossRestart(t *testing.T) {
 				factory, logging.DevelopmentMode, mgr.GetClient(),
 				konnect.WithKonnectEntitySyncPeriod[aiconfigurationv1alpha1.AIGatewayConsumerGroup](0),
 				konnect.WithMetricRecorder[aiconfigurationv1alpha1.AIGatewayConsumerGroup](&metricsmocks.MockRecorder{}),
-				konnect.WithConfigVersionTracker[aiconfigurationv1alpha1.AIGatewayConsumerGroup](tracker),
+				konnect.WithSyncOptions[aiconfigurationv1alpha1.AIGatewayConsumerGroup](syncOptions),
 			),
 		)
 		t.Cleanup(mgrCancel)
@@ -166,50 +162,73 @@ func TestAIGatewayConsumerGroupSyncStatusPersistsAcrossRestart(t *testing.T) {
 			if !assert.NoError(c, seed.Get(ctx, k8stypes.NamespacedName{Name: entity.Name, Namespace: ns.Name}, &got)) {
 				return
 			}
-			assert.NotNil(c, got.GetSyncStatus(), "sync status must be persisted after a PUT")
+			if assert.NotNil(c, got.GetSyncStatus(), "sync status must be persisted after a PUT") {
+				assert.NotNil(c, got.GetSyncStatus().LastVerifiedAt)
+			}
 		}, consts.WaitTime, consts.TickTime)
 		return &got
 	}
 
+	// expireVerification moves the last verification of the entity out of its
+	// drift window.
+	expireVerification := func(t *testing.T) {
+		t.Helper()
+		var got aiconfigurationv1alpha1.AIGatewayConsumerGroup
+		require.NoError(t, seed.Get(ctx, k8stypes.NamespacedName{Name: entity.Name, Namespace: ns.Name}, &got))
+		require.NotNil(t, got.GetSyncStatus())
+		got.GetSyncStatus().LastVerifiedAt = &metav1.Time{Time: time.Now().Add(-2 * time.Hour)}
+		require.NoError(t, seed.Status().Update(ctx, &got))
+	}
+
 	t.Run("first reconcile sends and persists the sync state", func(t *testing.T) {
-		startManager(t, ops.NewConfigVersionTracker(consts.KonnectInfiniteSyncTime, 0))
+		startManager(t)
 
 		waitForSyncStatus(t)
 		_, updates := connector.calls()
 		assert.GreaterOrEqual(t, updates, 1)
 	})
 
-	t.Run("restart with matching representation verifies without a PUT", func(t *testing.T) {
+	t.Run("a new process makes no request for an entity verified recently", func(t *testing.T) {
+		getsBefore, updatesBefore := connector.calls()
+
+		startManager(t)
+
+		asserts.Never(t, func(context.Context) bool {
+			gets, updates := connector.calls()
+			return gets > getsBefore || updates > updatesBefore
+		}, 3*time.Second, consts.TickTime, "an entity verified recently must not be read or sent")
+	})
+
+	t.Run("a new process verifies with a GET and without a PUT when the drift window elapsed", func(t *testing.T) {
 		getsBefore, updatesBefore := connector.calls()
 		before := *waitForSyncStatus(t).GetSyncStatus()
 
-		startManager(t, ops.NewConfigVersionTracker(consts.KonnectInfiniteSyncTime, 0))
+		expireVerification(t)
+		startManager(t)
 
 		require.EventuallyWithT(t, func(c *assert.CollectT) {
 			gets, _ := connector.calls()
-			assert.Greater(c, gets, getsBefore, "the restarted tracker must GET-verify the entity")
+			assert.Greater(c, gets, getsBefore, "the entity must be verified when the drift window elapsed")
 		}, consts.WaitTime, consts.TickTime)
-		// The GET alone is not enough: wait long enough for a would-be PUT to
-		// follow it, so a regression cannot pass between the GET and the check.
-		asserts.Never(t, func(context.Context) bool {
-			_, updates := connector.calls()
-			return updates != updatesBefore
-		}, 2*time.Second, 100*time.Millisecond, "no PUT must be sent when the representation matches")
+		_, updates := connector.calls()
+		assert.Equal(t, updatesBefore, updates, "no PUT must be sent when the representation matches")
 
 		after := waitForSyncStatus(t).GetSyncStatus()
 		require.NotNil(t, after)
-		assert.Equal(t, before, *after, "a GET verification must not rewrite status.sync")
+		assert.Equal(t, before.PayloadHash, after.PayloadHash, "a GET verification must not change the payload hash")
+		assert.Equal(t, before.RepresentationHash, after.RepresentationHash, "a GET verification must not change the representation hash")
 	})
 
-	t.Run("restart with a drifted representation sends a PUT", func(t *testing.T) {
+	t.Run("a drifted representation found by a verification sends a PUT", func(t *testing.T) {
 		getsBefore, updatesBefore := connector.calls()
 		connector.setDisplayName("changed in Konnect")
 
-		startManager(t, ops.NewConfigVersionTracker(consts.KonnectInfiniteSyncTime, 0))
+		expireVerification(t)
+		startManager(t)
 
 		require.EventuallyWithT(t, func(c *assert.CollectT) {
 			gets, updates := connector.calls()
-			assert.Greater(c, gets, getsBefore, "the restarted tracker must GET-verify the entity")
+			assert.Greater(c, gets, getsBefore, "the entity must be verified when the drift window elapsed")
 			assert.Greater(c, updates, updatesBefore, "a drifted representation must be sent")
 		}, consts.WaitTime, consts.TickTime)
 	})

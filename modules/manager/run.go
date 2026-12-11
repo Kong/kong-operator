@@ -152,7 +152,8 @@ type Config struct {
 	KonnectSyncHashKeySecretName string
 	// KonnectSyncHashKeys are the keys read from the KonnectSyncHashKeySecretName
 	// Secret at startup. They are not configured by a flag. When nil, the sync
-	// state of secret-bearing Konnect entities is tracked in memory only.
+	// state of secret-bearing Konnect entities is not persisted, so they are
+	// sent to Konnect on every sync period.
 	KonnectSyncHashKeys   *ops.SyncHashKeys
 	KonnectRequestTimeout time.Duration
 	// KonnectListPageSize is the page size requested when listing Konnect
@@ -619,11 +620,11 @@ func warnIfLegacyDevelopmentModeEnabled(log logr.Logger) {
 // loadKonnectSyncHashKeys reads, or creates, the keys used to compute keyed
 // HMAC-SHA256 hashes of secret-bearing Konnect entities persisted in their
 // status. It runs before the controllers start, so that the first reconcile
-// after a restart can verify persisted hashes instead of sending every entity.
+// after a restart can trust the persisted hashes.
 //
 // A failure does not prevent the operator from starting: the sync state of
-// secret-bearing entities is then tracked in memory only, so they are sent to
-// Konnect once after every restart.
+// secret-bearing entities is then not persisted, so they are sent to Konnect
+// on every sync period.
 func loadKonnectSyncHashKeys(ctx context.Context, log logr.Logger, mgr manager.Manager, cfg Config) *ops.SyncHashKeys {
 	// The manager's client cannot be used before Start because of the
 	// read-your-own-writes cache semantics.
@@ -642,7 +643,7 @@ func loadKonnectSyncHashKeys(ctx context.Context, log logr.Logger, mgr manager.M
 		}
 	}
 	log.Error(err, "Konnect sync hash key unavailable: the sync state of secret-bearing Konnect entities "+
-		"is not persisted in their status, so they are sent to Konnect once after every restart",
+		"is not persisted in their status, so they are sent to Konnect on every sync period",
 		"namespace", cfg.ControllerNamespace, "name", cfg.KonnectSyncHashKeySecretName,
 	)
 	return nil
