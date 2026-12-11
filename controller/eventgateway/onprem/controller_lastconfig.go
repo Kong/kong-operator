@@ -188,7 +188,7 @@ func entitiesInUseBySent(sent gwadminapi.GatewayEntitySet, cfg configuration) ma
 	held := map[string]reportedEntity{}
 	objects := map[string]reportedEntity{}
 	for _, obj := range cfg.allObjects() {
-		e := reportedEntity{typ: reflect.TypeOf(obj), key: client.ObjectKeyFromObject(obj)}
+		e := reportedEntityOf(obj)
 		// The entities sent are under the id of their entity (see
 		// entityIDOf), whether the object is in the configuration or not.
 		id := entityIDKey(obj)

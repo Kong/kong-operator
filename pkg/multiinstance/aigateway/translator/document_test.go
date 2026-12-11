@@ -3090,3 +3090,126 @@ func TestHasSharedAlias(t *testing.T) {
 		})
 	}
 }
+
+// TestRenderDBLessYAML_GeminiAPIEndpoint pins that a Gemini target without
+// apiEndpoint reaches the data plane with the Vertex AI endpoint derived from
+// its location, and that an explicit apiEndpoint is kept. apiEndpoint is
+// optional on AIGatewayModel since AI Gateway 2.4.
+func TestRenderDBLessYAML_GeminiAPIEndpoint(t *testing.T) {
+	t.Parallel()
+
+	testCases := []struct {
+		name        string
+		locationID  string
+		apiEndpoint string
+		expected    string
+	}{
+		{
+			name:       "regional location",
+			locationID: "us-central1",
+			expected:   "us-central1-aiplatform.googleapis.com",
+		},
+		{
+			name:       "global location",
+			locationID: "global",
+			expected:   "aiplatform.googleapis.com",
+		},
+		{
+			name:       "multi-region location",
+			locationID: "eu",
+			expected:   "aiplatform.eu.rep.googleapis.com",
+		},
+		{
+			name:       "us multi-region location",
+			locationID: "us",
+			expected:   "aiplatform.us.rep.googleapis.com",
+		},
+		{
+			name:        "explicit endpoint takes precedence",
+			locationID:  "us-central1",
+			apiEndpoint: "vertex.example.com",
+			expected:    "vertex.example.com",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			scheme := runtime.NewScheme()
+			require.NoError(t, aigatewayv1alpha1.AddToScheme(scheme))
+			require.NoError(t, aiconfigurationv1alpha1.AddToScheme(scheme))
+
+			gw := &aigatewayv1alpha1.OnPremAIGateway{Name: "gw", Namespace: "default"}
+			provider := aiGatewayModelProviderFixture("gemini-provider")
+			provider.Spec.APISpec.AIGatewayModelProviderConfig = &aiconfigurationv1alpha1.AIGatewayModelProviderConfig{
+				Type: aiconfigurationv1alpha1.AIGatewayModelProviderConfigTypeGemini,
+				Gemini: &aiconfigurationv1alpha1.AIGatewayModelProviderGemini{
+					Name:        "gemini-provider",
+					DisplayName: "gemini-provider",
+				},
+			}
+			model := aiGatewayModelFixture("gemini-model")
+			model.Spec.APISpec.Model.Capabilities = []string{"generate"}
+			model.Spec.APISpec.Model.Targets = []aiconfigurationv1alpha1.AIGatewayTarget{{
+				Name:     "gemini-2.5-flash",
+				Provider: aiconfigurationv1alpha1.AIGatewayModelProviderRef{Name: "gemini-provider"},
+				Config: &aiconfigurationv1alpha1.AIGatewayTargetConfig{
+					Type: aiconfigurationv1alpha1.AIGatewayTargetConfigTypeGemini,
+					Gemini: &aiconfigurationv1alpha1.AIGatewayTargetGeminiConfig{
+						GcpEnvironment: aiconfigurationv1alpha1.GCPModelConfig{
+							APIEndpoint: tc.apiEndpoint,
+							LocationID:  tc.locationID,
+							ProjectID:   "my-project",
+						},
+					},
+				},
+			}}
+
+			doc, statuses, err := BuildDocument(t.Context(), newTestBuilder(scheme, gw, provider, model).Build(), client.ObjectKeyFromObject(gw), convert.Options{})
+			require.NoError(t, err)
+			for _, s := range statuses {
+				require.NoError(t, s.Err)
+			}
+			payload, issues, err := RenderDBLessYAML(doc, convert.Options{})
+			require.NoError(t, err)
+			require.Empty(t, issues)
+
+			var content struct {
+				Plugins []struct {
+					Name   string `yaml:"name"`
+					Config struct {
+						Targets []struct {
+							Model struct {
+								Provider string `yaml:"provider"`
+								Options  struct {
+									Gemini struct {
+										APIEndpoint string `yaml:"api_endpoint"`
+										LocationID  string `yaml:"location_id"`
+										ProjectID   string `yaml:"project_id"`
+									} `yaml:"gemini"`
+								} `yaml:"options"`
+							} `yaml:"model"`
+						} `yaml:"targets"`
+					} `yaml:"config"`
+				} `yaml:"plugins"`
+			}
+			require.NoError(t, yaml.Unmarshal(payload, &content))
+
+			var found bool
+			for _, p := range content.Plugins {
+				if p.Name != "ai-proxy-advanced" {
+					continue
+				}
+				require.Len(t, p.Config.Targets, 1)
+				target := p.Config.Targets[0].Model
+				require.Equal(t, "gemini", target.Provider)
+				require.Equal(t, tc.expected, target.Options.Gemini.APIEndpoint)
+				require.Equal(t, tc.locationID, target.Options.Gemini.LocationID)
+				require.Equal(t, "my-project", target.Options.Gemini.ProjectID)
+				found = true
+			}
+			require.True(t, found, "no ai-proxy-advanced plugin rendered:\n%s", payload)
+		})
+	}
+}
