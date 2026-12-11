@@ -240,7 +240,7 @@
     },
     {
       "description": "On main, ship the Go toolchain together with golang.org/x/* in one PR, without waiting for the weekday-morning window. separateMinorPatch would otherwise split the group (x/* bumps are minor, Go releases are patch). New Go minors are proposed here too; release branches stay patch-only through the release/* rules below.",
-      "matchBaseBranches": ["$default"],
+      "matchBaseBranches": ["main"],
       "matchManagers": ["gomod", "dockerfile"],
       "matchPackageNames": ["go", "golang", "golang.org/x/**"],
       "separateMinorPatch": false,
@@ -248,7 +248,7 @@
     },
     {
       "description": "On main, bump the go directive in go.mod. govulncheck reads the Go version from it (go-version-file), and Renovate leaves it alone by default (https://docs.renovatebot.com/modules/manager/gomod/).",
-      "matchBaseBranches": ["$default"],
+      "matchBaseBranches": ["main"],
       "matchManagers": ["gomod"],
       "matchDepNames": ["go"],
       "matchDepTypes": ["golang"],
