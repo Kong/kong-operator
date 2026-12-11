@@ -5,6 +5,7 @@ package v1alpha1
 import (
 	"encoding/json"
 	"fmt"
+	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -153,6 +154,10 @@ type AIGatewayAgentStatus struct {
 	// +optional
 	GatewayID *KonnectEntityRef `json:"gatewayID,omitempty"`
 
+	// Sync contains the internal Konnect synchronization state of the entity.
+	//
+	// +optional
+	Sync *configurationv1alpha1.SyncStatus `json:"sync,omitempty"`
 	// ObservedGeneration is the most recent generation observed
 	//
 	// +optional
