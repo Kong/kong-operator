@@ -564,10 +564,9 @@ type syncGuard struct {
 	// secretBearing is true when the entity payload or representation can carry
 	// secret material, so only keyed hashes may be persisted in status.
 	secretBearing bool
-	// persistable is false when the hashes of the update must not be persisted
-	// in status: an entity whose sync state is tracked in memory only, such as
-	// an AI Gateway entity, or a secret-bearing entity without a configured
-	// sync hash key. The pending record is still committed to memory.
+	// persistable is false for a secret-bearing entity without a configured
+	// sync hash key: its unkeyed hashes must not be persisted in status.
+	// The pending record is still committed to memory.
 	persistable bool
 	// pending is the record produced by a real PUT, or by a GET verification
 	// of hashes persisted with the previous key. It is persisted in status by
@@ -600,12 +599,13 @@ func (t *ConfigVersionTracker) guard(
 
 // aiGatewayGuard returns the guard of an update of an AI Gateway entity. Its
 // config scope is the AI Gateway, whose expected config version is read with
-// sdk. The sync state of AI Gateway entities is tracked in memory only.
+// sdk. The sync state of AI Gateway entities is persisted in status.sync.
 func (t *ConfigVersionTracker) aiGatewayGuard(
 	sdk sdkkonnectgo.AIGatewayNodesSDK,
 	uid types.UID,
 	gatewayID string,
 	periodic bool,
+	persisted *configurationv1alpha1.SyncStatus,
 ) *syncGuard {
 	if t == nil || sdk == nil || gatewayID == "" || uid == "" {
 		return nil
@@ -616,18 +616,20 @@ func (t *ConfigVersionTracker) aiGatewayGuard(
 		uid:         uid,
 		scope:       sdkops.AIGatewayWriteScope(gatewayID),
 		periodic:    periodic,
-		persistable: false,
+		persisted:   persisted,
+		persistable: true,
 	}
 }
 
 // eventGatewayGuard returns the guard of an update of an Event Gateway entity.
 // Its config scope is the Event Gateway, whose version is read with sdk. The
-// sync state of Event Gateway entities is tracked in memory only.
+// sync state of Event Gateway entities is persisted in status.sync.
 func (t *ConfigVersionTracker) eventGatewayGuard(
 	sdk sdkkonnectgo.EventGatewaysSDK,
 	uid types.UID,
 	gatewayID string,
 	periodic bool,
+	persisted *configurationv1alpha1.SyncStatus,
 ) *syncGuard {
 	if t == nil || sdk == nil || gatewayID == "" || uid == "" {
 		return nil
@@ -638,7 +640,8 @@ func (t *ConfigVersionTracker) eventGatewayGuard(
 		uid:         uid,
 		scope:       sdkops.EventGatewayWriteScope(gatewayID),
 		periodic:    periodic,
-		persistable: false,
+		persisted:   persisted,
+		persistable: true,
 	}
 }
 

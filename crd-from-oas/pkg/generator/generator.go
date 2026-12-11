@@ -229,7 +229,35 @@ const (
 	defaultKonnectStatusPackage = "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
 	defaultKonnectStatusAlias   = "konnectv1alpha2"
 	defaultKonnectStatusType    = "KonnectEntityStatus"
+
+	// defaultSyncStatusPackage holds configurationv1alpha1.SyncStatus, the
+	// status field that persists the Konnect sync state of an entity whose
+	// generated update opts into ops.skipUnchangedUpdates.
+	defaultSyncStatusPackage = "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
+	defaultSyncStatusAlias   = "configurationv1alpha1"
+	defaultSyncStatusType    = "SyncStatus"
 )
+
+// syncStatusImport returns the import of the package that holds SyncStatus,
+// or nil when the generated API package is that package itself.
+func (g *Generator) syncStatusImport() *config.ImportConfig {
+	if g.config.APIGroupPackagePath == defaultSyncStatusPackage {
+		return nil
+	}
+	return &config.ImportConfig{
+		Path:  defaultSyncStatusPackage,
+		Alias: defaultSyncStatusAlias,
+	}
+}
+
+// syncStatusTypeName returns the qualified name of SyncStatus in the generated
+// API package.
+func (g *Generator) syncStatusTypeName() string {
+	if g.config.APIGroupPackagePath == defaultSyncStatusPackage {
+		return defaultSyncStatusType
+	}
+	return defaultSyncStatusAlias + "." + defaultSyncStatusType
+}
 
 // hasSecretRefs returns true if the entity has at least one configured
 // data source of type Secret.
@@ -279,6 +307,20 @@ func hasReferenceOfType(refs []config.DataSourceConfig, configMap bool) bool {
 func (g *Generator) entitySupportsMirror(entityName string) bool {
 	sc, ok := g.config.SourceConfig[entityName]
 	return ok && sc != nil && sc.SupportsMirror
+}
+
+// entitySkipsUnchangedUpdates reports whether the entity opted into
+// ops.skipUnchangedUpdates, so its sync state is persisted in status.sync.
+func (g *Generator) entitySkipsUnchangedUpdates(entityName string) bool {
+	oc := g.config.OpsConfig[entityName]
+	return oc != nil && oc.SkipUnchangedUpdates
+}
+
+// entitySyncPayloadSecretBearing reports whether the payload sent to Konnect
+// for the entity can carry data read from a Kubernetes Secret. The generator
+// classifies the entity from its dataSources entries.
+func (g *Generator) entitySyncPayloadSecretBearing(entityName string) bool {
+	return g.hasSecretRefs(entityName)
 }
 
 // buildSensitiveLeaves pre-computes per-schema and per-entity maps of sensitive
@@ -3316,6 +3358,9 @@ func (g *Generator) generateCRDType(name string, schema *parser.Schema) (string,
 		APISpecValidations        []string
 		SupportsMirror            bool
 		NeedsCommonV1Alpha1Import bool
+		SkipUnchanged             bool
+		SyncStatusImport          *config.ImportConfig
+		SyncStatusType            string
 	}{
 		EntityName:                entityName,
 		Schema:                    schema,
@@ -3345,6 +3390,9 @@ func (g *Generator) generateCRDType(name string, schema *parser.Schema) (string,
 		APISpecValidations:        optionalFieldValidations(apiSpecCursor),
 		SupportsMirror:            g.entitySupportsMirror(entityName),
 		NeedsCommonV1Alpha1Import: g.needsCommonV1Alpha1Import(entityName, objectRefImport),
+		SkipUnchanged:             g.entitySkipsUnchangedUpdates(entityName),
+		SyncStatusImport:          g.syncStatusImport(),
+		SyncStatusType:            g.syncStatusTypeName(),
 	}
 
 	if err := tmpl.Execute(&buf, data); err != nil {
@@ -3534,6 +3582,10 @@ func (g *Generator) generateCRDFuncs(name string, schema *parser.Schema) (string
 			Path:  defaultKonnectStatusPackage,
 		})
 	}
+	skipUnchanged := g.entitySkipsUnchangedUpdates(entityName)
+	if skipUnchanged {
+		imports = appendUniqueImportConfig(imports, g.syncStatusImport())
+	}
 
 	funcsFuncMap := template.FuncMap{
 		"lowerCamel":  lowerCamelCase,
@@ -3612,6 +3664,9 @@ func (g *Generator) generateCRDFuncs(name string, schema *parser.Schema) (string
 		SingletonNoID                      bool
 		SupportsMirror                     bool
 		NameAccessor                       *TemplateNameAccessor
+		SkipUnchanged                      bool
+		SyncStatusType                     string
+		SyncPayloadSecretBearing           bool
 	}{
 		EntityName:                entityName,
 		APIVersion:                g.config.APIVersion,
@@ -3658,6 +3713,9 @@ func (g *Generator) generateCRDFuncs(name string, schema *parser.Schema) (string
 		SingletonNoID:            isSingletonNoID(schema),
 		SupportsMirror:           supportsMirror,
 		NameAccessor:             g.entityNameAccessor(schema),
+		SkipUnchanged:            skipUnchanged,
+		SyncStatusType:           g.syncStatusTypeName(),
+		SyncPayloadSecretBearing: g.entitySyncPayloadSecretBearing(entityName),
 	}
 
 	if err := tmpl.Execute(&buf, data); err != nil {
