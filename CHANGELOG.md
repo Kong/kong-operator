@@ -89,6 +89,12 @@
 
 ### Fixes
 
+- `OnPremEventGateway`: an entity being deleted that can't be read no longer
+  stops the push that releases it once nothing of its gateway references it,
+  for example a static key deleted with its `Secret` and the policies using
+  it, as when their namespace is deleted.
+  [#7026](https://github.com/Kong/kong-operator/pull/7026)
+  [#7183](https://github.com/Kong/kong-operator/pull/7183)
 - Reconciles no longer fail with `expected objects with types from the same
   schema` when a CRD the operator manages changes while it compares an object
   with its desired state, for example at startup or during a CRD upgrade. This
