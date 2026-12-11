@@ -492,3 +492,63 @@ func sdkFieldTypeName(expr ast.Expr) (string, bool, error) {
 		return "", false, fmt.Errorf("unsupported request body field type %T", expr)
 	}
 }
+
+// sdkRootImportPath is the import path of the root SDK package, which declares
+// the per-resource SDK interfaces.
+const sdkRootImportPath = "github.com/Kong/sdk-konnect-go"
+
+// sdkInterfaceMethodOptionalParams returns the number of parameters that the
+// method of the root SDK interface ifaceName takes after the context and the
+// first fixed parameters, excluding the trailing variadic options. Generated
+// code passes nil for them, so each one must be a pointer.
+func sdkInterfaceMethodOptionalParams(ifaceName, method string, fixed int) (int, error) {
+	dir, err := resolveGoPackageDir(sdkRootImportPath)
+	if err != nil {
+		return 0, err
+	}
+	index, err := sdkPackageTypeIndex(sdkRootImportPath, dir)
+	if err != nil {
+		return 0, err
+	}
+	expr, ok := index[ifaceName]
+	if !ok {
+		return 0, fmt.Errorf("type %q not found in %q", ifaceName, sdkRootImportPath)
+	}
+	iface, ok := expr.(*ast.InterfaceType)
+	if !ok {
+		return 0, fmt.Errorf("type %q in %q is not an interface", ifaceName, sdkRootImportPath)
+	}
+	for _, m := range iface.Methods.List {
+		if len(m.Names) != 1 || m.Names[0].Name != method {
+			continue
+		}
+		fn, ok := m.Type.(*ast.FuncType)
+		if !ok {
+			return 0, fmt.Errorf("method %s.%s is not a function", ifaceName, method)
+		}
+		var params []ast.Expr
+		for _, p := range fn.Params.List {
+			n := max(len(p.Names), 1)
+			for range n {
+				params = append(params, p.Type)
+			}
+		}
+		if len(params) > 0 {
+			if _, variadic := params[len(params)-1].(*ast.Ellipsis); variadic {
+				params = params[:len(params)-1]
+			}
+		}
+		// The first parameter is the context.
+		if len(params) < 1+fixed {
+			return 0, fmt.Errorf("method %s.%s takes %d parameters, want at least %d", ifaceName, method, len(params), 1+fixed)
+		}
+		optional := params[1+fixed:]
+		for i, p := range optional {
+			if _, ok := p.(*ast.StarExpr); !ok {
+				return 0, fmt.Errorf("method %s.%s: parameter %d is not a pointer and cannot be passed as nil", ifaceName, method, 1+fixed+i)
+			}
+		}
+		return len(optional), nil
+	}
+	return 0, fmt.Errorf("method %s not found on %s", method, ifaceName)
+}
