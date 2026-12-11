@@ -233,6 +233,28 @@
       "groupSlug": "golang"
     },
     {
+      "description": "No release-age delay for Go and golang.org/x/*, on all branches. Go security releases publish stdlib and x/* CVEs to the vuln DB at release time, and govulncheck fails everywhere until both are bumped, so any delay just extends that window. Both are published by the Go team.",
+      "matchManagers": ["gomod", "dockerfile"],
+      "matchPackageNames": ["go", "golang", "golang.org/x/**"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "On main, ship the Go toolchain together with golang.org/x/* in one PR, without waiting for the weekday-morning window. separateMinorPatch would otherwise split the group (x/* bumps are minor, Go releases are patch). New Go minors are proposed here too; release branches stay patch-only through the release/* rules below.",
+      "matchBaseBranches": ["$default"],
+      "matchManagers": ["gomod", "dockerfile"],
+      "matchPackageNames": ["go", "golang", "golang.org/x/**"],
+      "separateMinorPatch": false,
+      "schedule": ["at any time"]
+    },
+    {
+      "description": "On main, bump the go directive in go.mod. govulncheck reads the Go version from it (go-version-file), and Renovate leaves it alone by default (https://docs.renovatebot.com/modules/manager/gomod/).",
+      "matchBaseBranches": ["$default"],
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump"
+    },
+    {
       "description": "Group all go.opentelemetry.io/* module updates (otel core/sdk, contrib, auto, exporters, ...) into one PR: govulncheck fails unless every vulnerable module is fixed together",
       "matchManagers": ["gomod"],
       "matchPackageNames": ["go.opentelemetry.io/**"],
