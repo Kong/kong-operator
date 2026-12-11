@@ -45,6 +45,8 @@ jobs:
       # empty and preflight's required-labels check fails. The label and the
       # binary carry the bare version: the -redhat suffix belongs to the tag
       # only.
+      # The builder mounts its Go caches at $GOPATH and $GOCACHE. An empty
+      # value mounts the cache over the workdir and hides the sources.
       - name: Build and push the UBI operator image
         env:
           COMMIT: ${{ github.event.pull_request.head.sha }}
@@ -58,6 +60,8 @@ jobs:
             --target ubi \
             --build-arg TAG="${IMAGE_TAG%-redhat}" \
             --build-arg COMMIT="${COMMIT}" \
+            --build-arg GOPATH=/go \
+            --build-arg GOCACHE=/root/.cache/go-build \
             -t "${IMAGE}" \
             --push \
             --platform linux/amd64,linux/arm64 \
