@@ -6,7 +6,7 @@ const (
 	// HTTPBinImage is the container image name we use for deploying the "httpbin" HTTP testing tool.
 	// If you need a simple HTTP server for tests you're writing, use this and check the documentation.
 	// See: https://github.com/kong/httpbin
-	HTTPBinImage = "kong/httpbin:0.1.0"
+	HTTPBinImage = "kong/httpbin:0.2.3" // renovate: datasource=docker versioning=docker
 	HTTPBinPort  = 80
 
 	// EchoImage works with TCP, UDP, HTTP, TLS and responds with basic information about its environment and echo
@@ -16,7 +16,7 @@ const (
 	// In namespace foo.
 	// With IP address 10.244.0.13.
 	// See: http://github.com/kong/go-echo
-	EchoImage     = "kong/go-echo:0.5.0"
+	EchoImage     = "kong/go-echo:0.6.1" // renovate: datasource=docker versioning=docker
 	EchoTCPPort   = 1025
 	EchoUDPPort   = 1026
 	EchoHTTPPort  = 1027
@@ -28,6 +28,10 @@ const (
 
 	GRPCBinPort  int32 = 9000
 	GRPCSBinPort int32 = 9001
+
+	// NginxImage is the container image name we use for deploying a plain nginx web server,
+	// which serves the default "Welcome to nginx!" page on port 80.
+	NginxImage = "nginx:1.31.11-alpine" // renovate: datasource=docker versioning=docker
 
 	// EnvironmentCleanupTimeout is the amount of time that will be given by the test suite to the
 	// testing environment to perform its cleanup when the test suite is shutting down.
