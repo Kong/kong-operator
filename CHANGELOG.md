@@ -324,6 +324,14 @@
   never programmed, no longer hangs on the `gateway.konghq.com/konnect-cleanup`
   finalizer.
   [#6755](https://github.com/Kong/kong-operator/pull/6755)
+- With several on-prem `Gateway`s, the admission webhook accepts a
+  `KongPlugin` or `KongClusterPlugin`, or a change to a `Secret` they use, when
+  any of the Kong Gateways accepts it. Before, it validated against one
+  Gateway picked at random and could reject a plugin meant for another
+  Gateway, for example a custom plugin installed on only one of them.
+  Gateways that are still starting, or have no running data plane, are only
+  used when no ready Gateway can validate.
+  [#6893](https://github.com/Kong/kong-operator/pull/6893)
 - The operator now creates the configured cluster CA `Secret` before the
   manager starts when the `Secret` is missing. This enables certificate issuance
   and metrics scraping for installations such as OLM that cannot create the
