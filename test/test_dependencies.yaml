@@ -10,13 +10,13 @@ integration:
   # renovate: datasource=docker depName=kong versioning=docker
   kong-oss: '3.9.5'
   # renovate: datasource=docker depName=kong/kong-gateway versioning=docker
-  kong-ee: '3.16.0.4'
+  kong-ee: '3.16.0.5'
 
 kongintegration:
   # renovate: datasource=docker depName=kong versioning=docker
   kong-oss: '3.9.5'
   # renovate: datasource=docker depName=kong/kong-gateway versioning=docker
-  kong-ee: '3.16.0.4'
+  kong-ee: '3.16.0.5'
   aigw-dp:
     image: kong/kong-ai-gateway-dev
     # renovate: datasource=docker depName=kong/kong-ai-gateway-dev versioning=docker
@@ -24,7 +24,7 @@ kongintegration:
 
 envtests:
   # renovate: datasource=docker depName=kong/kong-gateway versioning=docker
-  kong-ee: '3.16.0.4'
+  kong-ee: '3.16.0.5'
   # This is a version of Kong Gateway that does not support sticky sessions,
   # all versions >= 3.11.0 support sticky sessions.
   kong-without-sticky-sessions: '3.9.1'
@@ -33,7 +33,7 @@ chainsaw:
   kong-ee:
     image: kong/kong-gateway
     # renovate: datasource=docker depName=kong/kong-gateway versioning=docker
-    tag: '3.16.0.4'
+    tag: '3.16.0.5'
   aigw-dp:
     image: kong/kong-ai-gateway-dev
     # renovate: datasource=docker depName=kong/kong-ai-gateway-dev versioning=docker
