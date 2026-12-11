@@ -212,6 +212,12 @@
   they differ. An unchanged chain keeps `Programmed` current and is checked
   again after the sync period.
   [#6943](https://github.com/Kong/kong-operator/pull/6943)
+- Konnect: the sync state of AI Gateway and Event Gateway entities is now
+  persisted in `status.sync`. After a restart or leader change the operator
+  verifies unchanged entities with a GET instead of sending one PUT per
+  entity. Entities whose payload reads a value from a `Secret` use keyed
+  HMAC-SHA256 hashes, like the Kong Gateway secret-bearing entities.
+  [#6954](https://github.com/Kong/kong-operator/pull/6954)
 - Konnect: the sync state persisted in the status of `KongPluginBinding`s and
   `KongCertificate`s, whose payload can carry data read from `Secret`s, uses
   keyed HMAC-SHA256 hashes, so the status cannot be used to guess that data.
@@ -237,6 +243,14 @@
   unchanged vaults and verifying them with a GET across restarts or leader
   changes.
   [#6828](https://github.com/Kong/kong-operator/pull/6828)
+- `AIGatewayModel` Gemini targets no longer require
+  `spec.apiSpec.model.targets[].config.gemini.gcpEnvironment.apiEndpoint`.
+  When it is unset, the data plane derives the Vertex AI endpoint from
+  `locationID`, on both Konnect and on-prem gateways. This needs AI Gateway
+  2.4 or later data planes: set `apiEndpoint` for older ones, because
+  Konnect accepts a target without it regardless of the gateway's
+  `minRuntimeVersion`.
+  [#6920](https://github.com/Kong/kong-operator/pull/6920)
 
 ### Fixes
 
