@@ -502,6 +502,7 @@ AIGatewayAgentStatus defines the observed state of AIGatewayAgent.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -1650,6 +1651,7 @@ AIGatewayAuthStrategyStatus defines the observed state of AIGatewayAuthStrategy.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -1767,6 +1769,7 @@ AIGatewayCACertificateStatus defines the observed state of AIGatewayCACertificat
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -1882,6 +1885,7 @@ AIGatewayCertificateStatus defines the observed state of AIGatewayCertificate.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -2026,6 +2030,7 @@ AIGatewayConsumerGroupStatus defines the observed state of AIGatewayConsumerGrou
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -2060,6 +2065,7 @@ AIGatewayConsumerStatus defines the observed state of AIGatewayConsumer.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -2200,6 +2206,7 @@ AIGatewayCustomPolicyStatus defines the observed state of AIGatewayCustomPolicy.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -2423,6 +2430,7 @@ AIGatewayDatastoreStatus defines the observed state of AIGatewayDatastore.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -3557,6 +3565,7 @@ AIGatewayMCPServerStatus defines the observed state of AIGatewayMCPServer.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -6407,6 +6416,7 @@ AIGatewayModelProviderStatus defines the observed state of AIGatewayModelProvide
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -6672,6 +6682,7 @@ AIGatewayModelStatus defines the observed state of AIGatewayModel.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -7109,6 +7120,7 @@ AIGatewayPolicyStatus defines the observed state of AIGatewayPolicy.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -7653,6 +7665,7 @@ AIGatewaySNIStatus defines the observed state of AIGatewaySNI.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
@@ -9470,6 +9483,7 @@ AIGatewayVaultStatus defines the observed state of AIGatewayVault.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
