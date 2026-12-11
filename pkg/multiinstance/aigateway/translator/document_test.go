@@ -2638,7 +2638,11 @@ func datastoreRefsReferrers(datastoreName string) []client.Object {
 	policy.Spec.APISpec.Datastores = []aiconfigurationv1alpha1.AIGatewayDatastoreNamespacedRef{ref}
 
 	model := aiGatewayModelFixture("model")
-	model.Spec.APISpec.Model.Datastores = []aiconfigurationv1alpha1.AIGatewayDatastoreNamespacedRef{ref}
+	// A model's datastore reference also carries the model feature using the datastore.
+	model.Spec.APISpec.Model.Datastores = []aiconfigurationv1alpha1.AIGatewayModelDatastoreNamespacedRef{{
+		Name:    datastoreName,
+		Purpose: "session-affinity",
+	}}
 
 	provider := aiGatewayModelProviderFixture("provider")
 	provider.Spec.APISpec.Openai.Datastores = []aiconfigurationv1alpha1.AIGatewayDatastoreNamespacedRef{ref}
@@ -2686,6 +2690,7 @@ func TestBuildDocument_DatastoreRefs(t *testing.T) {
 	require.Len(t, doc.Models, 1)
 	require.Len(t, doc.Models[0].Datastores, 1)
 	require.Equal(t, "shared-redis", doc.Models[0].Datastores[0].Name)
+	require.Equal(t, "session-affinity", doc.Models[0].Datastores[0].Purpose)
 	require.Len(t, doc.ModelProviders, 1)
 	require.Len(t, doc.ModelProviders[0].Datastores, 1)
 	require.Equal(t, "shared-redis", doc.ModelProviders[0].Datastores[0].Name)

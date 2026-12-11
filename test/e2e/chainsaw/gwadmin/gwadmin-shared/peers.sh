@@ -2,7 +2,7 @@
 # The peers of a GWAdmin (see peers.yaml): provision every gw-admin pod and
 # check both listeners over mTLS every second, logging ROUND, FAIL and GONE
 # lines, and stand in for the controller of the data plane gwadmin-dp.
-set -u
+set -euo pipefail
 NS=$(cat /var/run/secrets/kubernetes.io/serviceaccount/namespace)
 api="$GWADMIN-api.$NS.svc"
 cp="$GWADMIN-cp.$NS.svc"
@@ -10,7 +10,24 @@ d=/tmp/tls
 mkdir -p "$d"
 printf 'extendedKeyUsage=clientAuth\n' > "$d/dp.ext"
 printf 'extendedKeyUsage=serverAuth\nsubjectAltName=DNS:%s\n' "$cp" > "$d/rogue.ext"
-command -v openssl >/dev/null || apk add --no-cache openssl >/dev/null
+
+# install_openssl: installs openssl unless the image has it. Retried: the
+# package mirror can fail for a moment. The container exits, to be
+# restarted, if openssl still can't be installed.
+MAX_RETRIES="${MAX_RETRIES:-20}"
+RETRY_DELAY="${RETRY_DELAY:-3}"
+install_openssl() {
+  command -v openssl >/dev/null && return 0
+  for i in $(seq 1 "$MAX_RETRIES"); do
+    apk add --no-cache openssl >/dev/null && return 0
+    if [ "$i" -lt "$MAX_RETRIES" ]; then
+      sleep "$RETRY_DELAY"
+    fi
+  done
+  echo "could not install openssl after $MAX_RETRIES attempts" >&2
+  return 1
+}
+install_openssl
 
 # json_key key file: writes the decoded key of the Secret JSON read from
 # stdin to file.
@@ -167,13 +184,14 @@ admit() {
 round=0
 paused=0
 while true; do
-  admit
-  reconcile_dp
+  # A failed round is tried again on the next one.
+  admit || true
+  reconcile_dp || true
   if fetch; then
     ok=0
     for ip in $(alive); do
-      out=$(check "$ip")
-      rc=$?
+      rc=0
+      out=$(check "$ip") || rc=$?
       [ $rc -eq 0 ] && ok=$((ok + 1))
       [ $rc -eq 1 ] || continue
       # Only a pod known to be terminating now is excused.

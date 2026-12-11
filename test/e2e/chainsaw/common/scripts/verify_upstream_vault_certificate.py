@@ -22,6 +22,10 @@ from pathlib import Path
 
 from verify_gateway_vault_certificate import api, get, verify_reference_only_storage
 
+# OpenSSL X509_V_ERR_* codes for the client-side refusals the checks expect.
+X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY = 20
+X509_V_ERR_HOSTNAME_MISMATCH = 62
+
 
 def apply(resource):
     subprocess.run(["kubectl", "apply", "-f", "-"], input=json.dumps(resource).encode(),
@@ -100,10 +104,22 @@ def request(port, context=None, hostname=None):
         return response.status, response.read()
 
 
-def expect_tls_rejection(port, context, hostname):
+def expect_tls_rejection(port, context, hostname, verify_code=None):
+    """Expect the TLS connection to fail on the expected side.
+
+    With verify_code, the client must refuse the server certificate with that
+    OpenSSL verification error. Without it, the server must refuse the client,
+    and a failure of the client's own server certificate verification fails the check.
+    """
     try:
         request(port, context, hostname)
-    except (ssl.SSLError, ConnectionResetError):
+    except ssl.SSLCertVerificationError as error:
+        if error.verify_code != verify_code:
+            raise AssertionError("Unexpected server certificate verification failure: " + str(error)) from error
+        return
+    except (ssl.SSLError, ConnectionResetError) as error:
+        if verify_code is not None:
+            raise AssertionError("Expected the server certificate to be refused, got: " + str(error)) from error
         return
     raise AssertionError("Upstream accepted an invalid TLS connection")
 
@@ -134,11 +150,11 @@ def verify_upstream_controls():
                 status, body = request(port, context, hostname)
                 assert status == 200 and json.loads(body)["client_fingerprint"] == fingerprint(material["tls.crt"])
             with forward(backend_namespace, "upstream", 443) as port:
-                expect_tls_rejection(port, context, "wrong-server.example.test")
+                expect_tls_rejection(port, context, "wrong-server.example.test", X509_V_ERR_HOSTNAME_MISMATCH)
             wrong_ca = ssl.create_default_context(cadata=client_ca)
             wrong_ca.load_cert_chain(cert_file, key_file)
             with forward(backend_namespace, "upstream", 443) as port:
-                expect_tls_rejection(port, wrong_ca, hostname)
+                expect_tls_rejection(port, wrong_ca, hostname, X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY)
 
 
 def external_certificate():

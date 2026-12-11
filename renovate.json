@@ -251,7 +251,6 @@
     },
     {
       "description": "Strip kustomize/ version prefix",
-      "matchBaseBranches": ["$default"],
       "matchPackageNames": ["kubernetes-sigs/kustomize"],
       "extractVersion": "^kustomize/(?<version>.*)$"
     },
@@ -274,11 +273,10 @@
       "enabled": false
     },
     {
-      "description": "Disable sdk-konnect-go require bumps on the default branch: go.mod replaces it with sdk-konnect-go-internal, which Renovate bumps through the replace directive",
+      "description": "Disable sdk-konnect-go require bumps: go.mod replaces it with sdk-konnect-go-internal, which Renovate bumps through the replace directive",
       "matchManagers": ["gomod"],
       "matchDepTypes": ["require"],
       "matchPackageNames": ["github.com/Kong/sdk-konnect-go", "github.com/kong/sdk-konnect-go"],
-      "matchBaseBranches": ["$default"],
       "enabled": false
     },
     {
@@ -334,6 +332,14 @@
       "matchBaseBranches": ["release/*"],
       "matchUpdateTypes": ["major", "minor"],
       "enabled": false
+    },
+    {
+      "description": "Keep the UBI base image current on release branches. A base frozen for the life of a release branch collects unapplied errata, and the errata rule is evaluated on the base the image was built from. No other dependency is re-enabled here.",
+      "matchManagers": ["dockerfile"],
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["/ubi9\\/ubi-minimal/"],
+      "matchBaseBranches": ["release/*"],
+      "enabled": true
     },
     {
       "description": "On release branches, group every enabled update (Go module patches + golang toolchain/image) into a single PR so govulncheck sees all security fixes together. Must be the last rule so it overrides the family groups above on release branches.",

@@ -20,6 +20,15 @@ type OpsUpdateFileInfo struct {
 	// SkipUpdate indicates the entity does not support update. The dispatcher
 	// emits a nil return for this entity instead of calling an update function.
 	SkipUpdate bool
+	// SkipUnchanged indicates the generated update takes the Konnect sync guard
+	// and skips periodic updates of unchanged entities.
+	SkipUnchanged bool
+	// ParentIDGetter is the method returning the Konnect ID of the parent that
+	// scopes the sync guard (e.g. "GetGatewayID"). Set when SkipUnchanged.
+	ParentIDGetter string
+	// SkipUnchangedParent is the kind of the single parent that scopes the sync
+	// guard: "KonnectAIGateway" or "KonnectEventGateway". Set when SkipUnchanged.
+	SkipUnchangedParent string
 }
 
 type updateOpCallShape struct {
@@ -106,6 +115,82 @@ type opsUpdateFuncData struct {
 	// HasNestedResponseStatusFields is true when at least one ResponseStatusFields
 	// entry generates a nested struct (i.e. has Fields, not a scalar RespPath).
 	HasNestedResponseStatusFields bool
+
+	// SkipUnchanged is true when the entity opted into ops.skipUnchangedUpdates:
+	// the update goes through upsertUnlessInSync with the sync guard passed by
+	// UpdateGeneratedOps, and is skipped or verified with a GET when unchanged.
+	SkipUnchanged bool
+	// SkipUnchangedParent is the kind of the Konnect parent whose config version
+	// scopes the sync guard: "KonnectAIGateway" or "KonnectEventGateway". Set
+	// when SkipUnchanged.
+	SkipUnchangedParent string
+	// GetSDKMethod is the SDK method reading the entity by ID, e.g.
+	// "GetAiGatewayConsumer". Set when SkipUnchanged.
+	GetSDKMethod string
+	// GetRespField is the field of the SDK get response wrapper holding the
+	// entity. Set when SkipUnchanged.
+	GetRespField string
+	// UpdateRespField is the field of the SDK update response wrapper holding
+	// the entity. Set when SkipUnchanged.
+	UpdateRespField string
+	// RespType is the SDK components type of the entity representation
+	// returned by both the get and the update operations. Set when SkipUnchanged.
+	RespType string
+}
+
+// skipUnchangedParentEntities are the parent kinds whose children support
+// ops.skipUnchangedUpdates. The sync guard detects Konnect changes through the
+// config version of the AI Gateway or Event Gateway.
+var skipUnchangedParentEntities = map[string]struct{}{
+	"KonnectAIGateway":    {},
+	"KonnectEventGateway": {},
+}
+
+// resolveSkipUnchanged validates that an entity opting into
+// ops.skipUnchangedUpdates has the shape the guarded update template supports,
+// and fills the get fields of data.
+func resolveSkipUnchanged(
+	entityName string,
+	scopeEntityKind string,
+	schema *parser.Schema,
+	callShape *updateOpCallShape,
+	data *opsUpdateFuncData,
+) error {
+	switch {
+	case len(callShape.Parents) != 1:
+		return fmt.Errorf(
+			"entity %q: ops.skipUnchangedUpdates requires a single KonnectAIGateway or KonnectEventGateway parent",
+			entityName,
+		)
+	case !isSkipUnchangedParent(scopeEntityKind):
+		return fmt.Errorf(
+			"entity %q: ops.skipUnchangedUpdates requires a single KonnectAIGateway or KonnectEventGateway parent, got %q",
+			entityName, scopeEntityKind,
+		)
+	case !callShape.Wrapped || callShape.OmitsEntityID:
+		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates requires an update request keyed by parent and entity ID", entityName)
+	case schema.GetOperationID == "" || len(schema.GetPathParams) != 2:
+		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates requires a GET operation keyed by parent and entity ID", entityName)
+	case schema.UpdateSuccessResponseRef == "" || schema.GetSuccessResponseRef != schema.UpdateSuccessResponseRef:
+		return fmt.Errorf(
+			"entity %q: ops.skipUnchangedUpdates requires the GET and update operations to return the same schema, got %q and %q",
+			entityName, schema.GetSuccessResponseRef, schema.UpdateSuccessResponseRef,
+		)
+	case len(data.ResponseStatusFields) > 0:
+		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates does not support ops.responseStatusFields", entityName)
+	}
+	data.SkipUnchanged = true
+	data.GetSDKMethod = pascalFromKebab(schema.GetOperationID)
+	data.GetRespField = schema.GetSuccessResponseRef
+	data.UpdateRespField = schema.UpdateSuccessResponseRef
+	data.RespType = schema.UpdateSuccessResponseRef
+	data.SkipUnchangedParent = scopeEntityKind
+	return nil
+}
+
+func isSkipUnchangedParent(entityName string) bool {
+	_, ok := skipUnchangedParentEntities[entityName]
+	return ok
 }
 
 func qualifiedSDKTypeName(importPath, typeName string) string {
@@ -219,7 +304,7 @@ func (g *Generator) generateOpsUpdateFuncBody(
 		return nil, err
 	}
 
-	return &opsUpdateFuncData{
+	data := &opsUpdateFuncData{
 		APIAlias:                      g.config.APIGroupPackageAlias,
 		Associations:                  associations,
 		Entity:                        entityName,
@@ -247,7 +332,17 @@ func (g *Generator) generateOpsUpdateFuncBody(
 		UpdateSDKInterface:            callShape.SDKInterface,
 		UpdateSDKMethod:               callShape.SDKMethod,
 		UpdateWrapped:                 callShape.Wrapped,
-	}, nil
+	}
+	if opsConfig.SkipUnchangedUpdates {
+		var scopeEntityKind string
+		if rc := g.config.ReconcilerConfig[entityName]; rc != nil {
+			scopeEntityKind = rc.ConfigScopeEntityKind()
+		}
+		if err := resolveSkipUnchanged(entityName, scopeEntityKind, schema, callShape, data); err != nil {
+			return nil, err
+		}
+	}
+	return data, nil
 }
 
 // resolveUpdateLabelsFieldPath returns the dotted Go field path, relative to
@@ -415,12 +510,15 @@ func GenerateOpsUpdateDispatcher(infos []*OpsUpdateFileInfo) (*GeneratedFile, er
 	flat := make([]flatInfo, 0, len(infos))
 	for _, info := range infos {
 		flat = append(flat, flatInfo{
-			Entity:         info.Entity,
-			APIAlias:       info.APIAlias,
-			APIPackagePath: info.APIPackagePath,
-			SDKGetter:      info.SDKGetter,
-			NeedsClient:    info.NeedsClient,
-			SkipUpdate:     info.SkipUpdate,
+			Entity:              info.Entity,
+			APIAlias:            info.APIAlias,
+			APIPackagePath:      info.APIPackagePath,
+			SDKGetter:           info.SDKGetter,
+			NeedsClient:         info.NeedsClient,
+			SkipUpdate:          info.SkipUpdate,
+			SkipUnchanged:       info.SkipUnchanged,
+			ParentIDGetter:      info.ParentIDGetter,
+			SkipUnchangedParent: info.SkipUnchangedParent,
 		})
 	}
 	return buildDispatcherFile("zz_generated_ops_update.go", opsUpdateDispatcherTemplate, "controller/konnect/ops", flat)

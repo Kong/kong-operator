@@ -4875,6 +4875,2238 @@ func (obj *AIGatewayModelProvider) sdkOpsAPISpec(ctx context.Context, cl client.
 			}
 		}
 	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Anthropic != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Azure != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Baseten != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Bedrock != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Cerebras != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Cohere != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Dashscope != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Databricks != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Deepseek != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Fireworks != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Gemini != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Huggingface != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Kimi != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Llama2 != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Meta != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Mistral != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Ollama != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Openai != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Sagemaker != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Togetherai != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Typesafe != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Vercel != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Vllm != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Xai != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.aws.secretAccessKey")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Anthropic != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Azure != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Baseten != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Bedrock != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Cerebras != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Cohere != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Dashscope != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Databricks != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Deepseek != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Fireworks != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Gemini != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Huggingface != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Kimi != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Llama2 != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Meta != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Mistral != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Ollama != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Openai != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Sagemaker != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Togetherai != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Typesafe != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Vercel != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Vllm != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Xai != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.azure.clientSecret")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Anthropic != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Azure != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Baseten != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Bedrock != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Cerebras != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Cohere != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Dashscope != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Databricks != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Deepseek != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Fireworks != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Gemini != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Huggingface != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Kimi != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Llama2 != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Meta != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Mistral != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Ollama != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Openai != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Sagemaker != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Togetherai != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Typesafe != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Vercel != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Vllm != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
+	// Resolve spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON
+	if apiSpec.AIGatewayModelProviderConfig != nil {
+		if apiSpec.AIGatewayModelProviderConfig.Xai != nil {
+			if apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					{
+						src := apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON
+						if src.Type == SensitiveDataSourceTypeSecretRef {
+							if src.SecretRef == nil {
+								return nil, fmt.Errorf("secretRef is nil for spec.apiSpec.*.tokenVault.cache.redis.cloudAuthentication.gcp.serviceAccountJSON")
+							}
+							namespace := obj.GetNamespace()
+							if src.SecretRef.Namespace != nil && *src.SecretRef.Namespace != "" {
+								namespace = *src.SecretRef.Namespace
+							}
+							var secret corev1.Secret
+							if err := cl.Get(ctx, client.ObjectKey{Namespace: namespace, Name: src.SecretRef.Name}, &secret); err != nil {
+								return nil, fmt.Errorf("failed to fetch Secret %s/%s: %w", namespace, src.SecretRef.Name, err)
+							}
+							secretBytes, ok := secret.Data[src.SecretRef.Key]
+							if !ok {
+								return nil, fmt.Errorf("secret %s/%s is missing key %q", namespace, src.SecretRef.Name, src.SecretRef.Key)
+							}
+							resolved := string(secretBytes)
+							apiSpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Value = &resolved
+						}
+					}
+				}
+			}
+		}
+	}
 	return &apiSpec, nil
 }
 
@@ -5714,6 +7946,798 @@ func (obj *AIGatewayModelProvider) GetSensitiveDataSecretRefs() []SensitiveDataS
 		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai != nil {
 			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.Sentinel.Password.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.Sentinel.Password.SecretRef != nil {
 				refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.Sentinel.Password.SecretRef)
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2 != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.AWS != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.AWS.SecretAccessKey.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2 != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.Azure != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.Azure.ClientSecret.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2 != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
+			}
+		}
+	}
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig != nil {
+		if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai != nil {
+			if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication != nil {
+				if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.GCP != nil {
+					if obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.Type == SensitiveDataSourceTypeSecretRef && obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef != nil {
+						refs = append(refs, *obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai.TokenVault.Cache.Redis.CloudAuthentication.GCP.ServiceAccountJSON.SecretRef)
+					}
+				}
 			}
 		}
 	}

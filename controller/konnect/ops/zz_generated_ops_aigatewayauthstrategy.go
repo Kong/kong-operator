@@ -9,6 +9,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
+	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 
 	aiconfigurationv1alpha1 "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1"
@@ -43,25 +44,38 @@ func createAIGatewayAuthStrategy(
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
 	}
 
-	// The response is a (possibly multi-level) discriminated union. Its
-	// MarshalJSON already flattens every nesting level down to the real API
-	// JSON shape, so round-tripping through JSON is the simplest reliable way
-	// to read the "id" field regardless of how deep the union nesting goes.
-	respRootUnionJSON, err := json.Marshal(resp.AIGatewayAuthStrategy)
-	if err != nil {
-		return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+	// The response is a (possibly multi-level) discriminated union. Prefer the
+	// set variant's top-level ID: every response variant carries it, and
+	// marshaling the whole union fails when a partially populated response
+	// (e.g. a test mock) holds a zero nested non-pointer union, whose
+	// MarshalJSON requires one member to be set. Fall back to the JSON
+	// round-trip for unions nested more than one level deep, where MarshalJSON
+	// flattens every level down to the real API JSON shape.
+	var respID string
+	if respID == "" && resp.AIGatewayAuthStrategy.AIGatewayAuthStrategyKeyAuthResponse != nil {
+		respID = resp.AIGatewayAuthStrategy.AIGatewayAuthStrategyKeyAuthResponse.ID
 	}
-	var respRootUnionID struct {
-		ID string `json:"id"`
+	if respID == "" && resp.AIGatewayAuthStrategy.AIGatewayAuthStrategyOpenIDConnectResponse != nil {
+		respID = resp.AIGatewayAuthStrategy.AIGatewayAuthStrategyOpenIDConnectResponse.ID
 	}
-	if err := json.Unmarshal(respRootUnionJSON, &respRootUnionID); err != nil {
-		return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+	if respID == "" {
+		respRootUnionJSON, err := json.Marshal(resp.AIGatewayAuthStrategy)
+		if err != nil {
+			return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+		}
+		var respRootUnionID struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(respRootUnionJSON, &respRootUnionID); err != nil {
+			return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+		}
+		respID = respRootUnionID.ID
 	}
-	if respRootUnionID.ID == "" {
+	if respID == "" {
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
 	}
 
-	obj.SetKonnectID(respRootUnionID.ID)
+	obj.SetKonnectID(respID)
 	return nil
 }
 
@@ -69,6 +83,7 @@ func updateAIGatewayAuthStrategy(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayAuthStrategiesSDK,
+	g *syncGuard,
 	obj *aiconfigurationv1alpha1.AIGatewayAuthStrategy,
 ) error {
 	parentID := obj.GetGatewayID()
@@ -86,12 +101,28 @@ func updateAIGatewayAuthStrategy(
 	if req.AIGatewayAuthStrategyOpenIDConnect != nil {
 		req.AIGatewayAuthStrategyOpenIDConnect.Labels = WithKubernetesMetadataLabels(obj, req.AIGatewayAuthStrategyOpenIDConnect.Labels)
 	}
+	payload := req
 
-	_, err = sdk.UpdateAiGatewayAuthStrategy(ctx, sdkkonnectops.UpdateAiGatewayAuthStrategyRequest{
-		GatewayID:                          parentID,
-		AuthStrategyIDOrName:               id,
-		UpdateAIGatewayAuthStrategyRequest: *req,
-	})
+	err = upsertUnlessInSync(ctx, g, id, payload,
+		func(ctx context.Context) (*sdkkonnectcomp.AIGatewayAuthStrategy, error) {
+			resp, err := sdk.GetAiGatewayAuthStrategy(ctx, parentID, id)
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.AIGatewayAuthStrategy, nil
+		},
+		func(ctx context.Context) (*sdkkonnectcomp.AIGatewayAuthStrategy, error) {
+			resp, err := sdk.UpdateAiGatewayAuthStrategy(ctx, sdkkonnectops.UpdateAiGatewayAuthStrategyRequest{
+				GatewayID:                          parentID,
+				AuthStrategyIDOrName:               id,
+				UpdateAIGatewayAuthStrategyRequest: *req,
+			})
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.AIGatewayAuthStrategy, nil
+		},
+	)
 	if errWrap := wrapErrIfKonnectOpFailed(err, UpdateOp, obj); errWrap != nil {
 		return handleUpdateError(ctx, err, obj, func(ctx context.Context) error {
 			return createAIGatewayAuthStrategy(ctx, cl, sdk, obj)

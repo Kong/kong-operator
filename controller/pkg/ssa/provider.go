@@ -135,11 +135,12 @@ func (p *TypeConverterProvider) TypedToObject(v *typed.TypedValue) (runtime.Obje
 	return p.get().TypedToObject(v)
 }
 
-// Snapshot returns the converter that is current now. Rebuild may swap the
-// provider's converter at any time, so callers that convert two objects and
-// then compare or merge them must use one snapshot for both conversions:
-// TypedValue.Compare and Merge fail when the two values come from different
-// schemas.
+// Snapshot returns the current converter, which a later Rebuild does not
+// change. structured-merge-diff compares and merges only values converted
+// with the same schema object, so code that converts several objects to
+// compare or merge them must convert them all through one Snapshot: a Rebuild
+// between two conversions through the provider gives them different schema
+// objects.
 func (p *TypeConverterProvider) Snapshot() managedfields.TypeConverter {
 	return p.get()
 }

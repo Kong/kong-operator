@@ -138,6 +138,17 @@ spec:
                       config:
                         description: Configuration for the key-auth auth strategy.
                         properties:
+                          headerAuthSchemes:
+                            description: |-
+                              An optional array of authentication schemes, such as `Bearer`.
+                              When set, the plugin only accepts a header value that starts with one of the
+                              schemes followed by a space, and uses the rest of the value as the key.
+                              Applies to headers only.
+
+                              **Requires a minimum runtime version of `2.4`**.
+                            items:
+                              type: string
+                            type: array
                           hideCredentials:
                             description: |-
                               An optional boolean value telling the plugin to show or hide the credential
@@ -227,6 +238,304 @@ spec:
                                 - Disabled
                                 type: string
                             type: object
+                          principalsCache:
+                            description: |-
+                              Shared Redis cache for Kong Identity principal lookups.
+
+                              **Requires a minimum runtime version of `2.4`**.
+                            properties:
+                              pepper:
+                                description: |-
+                                  The secret key for the HMAC-SHA256 that names the entries in the shared
+                                  principal cache.
+                                maxLength: 253
+                                minLength: 32
+                                type: string
+                              redis:
+                                description: |-
+                                  The Redis connection for the shared principal cache.
+                                  If you do not set it, each node uses only its own cache.
+                                properties:
+                                  cloudAuthentication:
+                                    description: |-
+                                      Cloud auth related configs for connecting to a Cloud Provider's Redis
+                                      instance.
+                                    properties:
+                                      authProvider:
+                                        description: |-
+                                          Auth providers to be used to authenticate to a Cloud Provider's Redis
+                                          instance.
+                                        enum:
+                                        - aws
+                                        - azure
+                                        - gcp
+                                        maxLength: 253
+                                        type: string
+                                      awsAccessKeyID:
+                                        description: |-
+                                          AWS Access Key ID to be used for authentication when `auth_provider` is set
+                                          to `aws`.
+                                        maxLength: 253
+                                        type: string
+                                      awsAssumeRoleArn:
+                                        description: |-
+                                          The ARN of the IAM role to assume for generating ElastiCache IAM
+                                          authentication tokens.
+                                        maxLength: 253
+                                        type: string
+                                      awsCacheName:
+                                        description: |-
+                                          The name of the AWS Elasticache cluster when `auth_provider` is set to
+                                          `aws`.
+                                        maxLength: 253
+                                        type: string
+                                      awsIsServerless:
+                                        description: |-
+                                          This flag specifies whether the cluster is serverless when auth_provider is
+                                          set to `aws`.
+                                        enum:
+                                        - Enabled
+                                        - Disabled
+                                        type: string
+                                      awsRegion:
+                                        description: |-
+                                          The region of the AWS ElastiCache cluster when `auth_provider` is set to
+                                          `aws`.
+                                        maxLength: 253
+                                        type: string
+                                      awsRoleSessionName:
+                                        description: The session name for the temporary
+                                          credentials when assuming the IAM role.
+                                        maxLength: 253
+                                        type: string
+                                      awsSecretAccessKey:
+                                        description: |-
+                                          AWS Secret Access Key to be used for authentication when `auth_provider` is
+                                          set to `aws`.
+                                        maxLength: 253
+                                        type: string
+                                      azureClientID:
+                                        description: |-
+                                          Azure Client ID to be used for authentication when `auth_provider` is set to
+                                          `azure`.
+                                        maxLength: 253
+                                        type: string
+                                      azureClientSecret:
+                                        description: |-
+                                          Azure Client Secret to be used for authentication when `auth_provider` is
+                                          set to `azure`.
+                                        maxLength: 253
+                                        type: string
+                                      azureTenantID:
+                                        description: |-
+                                          Azure Tenant ID to be used for authentication when `auth_provider` is set to
+                                          `azure`.
+                                        maxLength: 253
+                                        type: string
+                                      gcpServiceAccountJSON:
+                                        description: |-
+                                          GCP Service Account JSON to be used for authentication when `auth_provider`
+                                          is set to `gcp`.
+                                        maxLength: 253
+                                        type: string
+                                    type: object
+                                  clusterMaxRedirections:
+                                    description: Maximum retry attempts for redirection.
+                                    type: integer
+                                  clusterNodes:
+                                    description: |-
+                                      Cluster addresses to use for Redis connections when the `redis` strategy is
+                                      defined.
+                                      Defining this field implies using a Redis Cluster.
+                                      The minimum length of the array is 1 element.
+                                    items:
+                                      description: |-
+                                        AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisClusterNodes Cluster
+                                        addresses to use for Redis connections when the `redis` strategy is defined.
+                                        Defining this field implies using a Redis Cluster.
+                                        The minimum length of the array is 1 element.
+                                      properties:
+                                        ip:
+                                          description: A string representing a host
+                                            name, such as example.com.
+                                          maxLength: 253
+                                          type: string
+                                        port:
+                                          description: An integer representing a port
+                                            number between 0 and 65535, inclusive.
+                                          maximum: 65535
+                                          minimum: 0
+                                          type: integer
+                                      type: object
+                                    type: array
+                                  connectTimeout:
+                                    description: |-
+                                      An integer representing a timeout in milliseconds.
+                                      Must be between 0 and 2^31-2.
+                                    maximum: 2147483646
+                                    minimum: 0
+                                    type: integer
+                                  connectionIsProxied:
+                                    description: |-
+                                      If the connection to Redis is proxied (e.g.
+                                      Envoy), set it `true`.
+                                      Set the `host` and `port` to point to the proxy address.
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  database:
+                                    description: Database to use for the Redis connection
+                                      when using the `redis` strategy
+                                    type: integer
+                                  host:
+                                    description: A string representing a host name,
+                                      such as example.com.
+                                    maxLength: 253
+                                    type: string
+                                  keepaliveBacklog:
+                                    description: |-
+                                      Limits the total number of opened connections for a pool.
+                                      If the connection pool is full, connection queues above the limit go into
+                                      the backlog queue.
+                                      If the backlog queue is full, subsequent connect operations fail and return
+                                      `nil`.
+                                      Queued operations (subject to set timeouts) resume once the number of
+                                      connections in the pool is less than `keepalive_pool_size`.
+                                      If latency is high or throughput is low, try increasing this value.
+                                      Empirically, this value is larger than `keepalive_pool_size`.
+                                    maximum: 2147483646
+                                    minimum: 0
+                                    type: integer
+                                  keepalivePoolSize:
+                                    description: |-
+                                      The size limit for every cosocket connection pool associated with every
+                                      remote server, per worker process.
+                                      If neither `keepalive_pool_size` nor `keepalive_backlog` is specified, no
+                                      pool is created.
+                                      If `keepalive_pool_size` isn't specified but `keepalive_backlog` is
+                                      specified, then the pool uses the default value.
+                                      Try to increase (e.g.
+                                      512) this value if latency is high or throughput is low.
+                                    maximum: 2147483646
+                                    minimum: 1
+                                    type: integer
+                                  password:
+                                    description: |-
+                                      Password to use for Redis connections.
+                                      If undefined, no AUTH commands are sent to Redis.
+                                    maxLength: 253
+                                    type: string
+                                  port:
+                                    description: An integer representing a port number
+                                      between 0 and 65535, inclusive.
+                                    maximum: 65535
+                                    minimum: 0
+                                    type: integer
+                                  readTimeout:
+                                    description: |-
+                                      An integer representing a timeout in milliseconds.
+                                      Must be between 0 and 2^31-2.
+                                    maximum: 2147483646
+                                    minimum: 0
+                                    type: integer
+                                  sendTimeout:
+                                    description: |-
+                                      An integer representing a timeout in milliseconds.
+                                      Must be between 0 and 2^31-2.
+                                    maximum: 2147483646
+                                    minimum: 0
+                                    type: integer
+                                  sentinelMaster:
+                                    description: |-
+                                      Sentinel master to use for Redis connections.
+                                      Defining this value implies using Redis Sentinel.
+                                    maxLength: 253
+                                    type: string
+                                  sentinelNodes:
+                                    description: |-
+                                      Sentinel node addresses to use for Redis connections when the `redis`
+                                      strategy is defined.
+                                      Defining this field implies using a Redis Sentinel.
+                                      The minimum length of the array is 1 element.
+                                    items:
+                                      description: |-
+                                        AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisSentinelNodes Sentinel
+                                        node addresses to use for Redis connections when the `redis` strategy is
+                                        defined.
+                                        Defining this field implies using a Redis Sentinel.
+                                        The minimum length of the array is 1 element.
+                                      properties:
+                                        host:
+                                          description: A string representing a host
+                                            name, such as example.com.
+                                          maxLength: 253
+                                          type: string
+                                        port:
+                                          description: An integer representing a port
+                                            number between 0 and 65535, inclusive.
+                                          maximum: 65535
+                                          minimum: 0
+                                          type: integer
+                                      type: object
+                                    type: array
+                                  sentinelPassword:
+                                    description: |-
+                                      Sentinel password to authenticate with a Redis Sentinel instance.
+                                      If undefined, no AUTH commands are sent to Redis Sentinels.
+                                    maxLength: 253
+                                    type: string
+                                  sentinelRole:
+                                    description: |-
+                                      Sentinel role to use for Redis connections when the `redis` strategy is
+                                      defined.
+                                      Defining this value implies using Redis Sentinel.
+                                    enum:
+                                    - any
+                                    - master
+                                    - slave
+                                    maxLength: 253
+                                    type: string
+                                  sentinelUsername:
+                                    description: |-
+                                      Sentinel username to authenticate with a Redis Sentinel instance.
+                                      If undefined, ACL authentication won't be performed.
+                                      This requires Redis v6.2.0+.
+                                    maxLength: 253
+                                    type: string
+                                  serverName:
+                                    description: A string representing an SNI (server
+                                      name indication) value for TLS.
+                                    maxLength: 253
+                                    type: string
+                                  ssl:
+                                    description: If set to true, uses SSL to connect
+                                      to Redis.
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  sslVerify:
+                                    description: |-
+                                      If set to true, verifies the validity of the server SSL certificate.
+                                      If setting this parameter, also configure `lua_ssl_trusted_certificate` in
+                                      `kong.conf` to specify the CA (or server) certificate used by your Redis
+                                      server.
+                                      You may also need to configure `lua_ssl_verify_depth` accordingly.
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  username:
+                                    description: |-
+                                      Username to use for Redis connections.
+                                      If undefined, ACL authentication won't be performed.
+                                      This requires Redis v6.0.0+.
+                                      To be compatible with Redis v5.x.y, you can set it to `default`.
+                                    maxLength: 253
+                                    type: string
+                                type: object
+                            type: object
                           realm:
                             description: |-
                               When authentication fails the plugin sends `WWW-Authenticate` header with
@@ -245,13 +554,11 @@ spec:
                         type: object
                       datastores:
                         description: |-
-                          The Token Vault Datastore holding this entity's credential storage: the
-                          directory credentials
-                          are written to, and the encryption keys that seal them.
-                          Required when `token_vault` is set
-                          (on an auth strategy, when its credential manager is enabled), and the
-                          referenced Datastore
-                          must have type `token-vault`. Only one Datastore can be referenced.
+                          The Datastores this auth strategy references.
+                          At most one datastore of each supported type
+                          can be specified (`token-vault` or `redis-ee`).
+                          A `token-vault` Datastore holds the credential
+                          storage and is required when `token_vault` is set.
 
                           **Requires a minimum runtime version of `2.3`**.
                         items:
@@ -278,7 +585,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         description: The display name for this auth strategy instance.
@@ -1732,6 +2039,78 @@ spec:
                               Configuration for Kong Identity principal hydration after token
                               verification.
                             properties:
+                              actors:
+                                description: |-
+                                  Resolve the entities that act on behalf of the subject (for example an AI
+                                  agent or a workload) as Kong Identity principals.
+                                  Kong exposes them with `kong.client.get_actors()`.
+                                  Requires principals.enabled.
+
+                                  **Requires a minimum runtime version of `2.4`**.
+                                properties:
+                                  enabled:
+                                    description: |-
+                                      When true, resolve the actors named by sources after the subject principal
+                                      is found.
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  principalBy:
+                                    description: |-
+                                      Custom identity name for the actor lookups.
+                                      When absent, principals.principal_by applies.
+                                    maxLength: 253
+                                    minLength: 1
+                                    type: string
+                                  sources:
+                                    description: |-
+                                      Ordered list of places to find actors.
+                                      The order of the sources is the order of the actors.
+                                      A source that finds nothing in the token adds no actor.
+                                    items:
+                                      description: |-
+                                        AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActorsSources Ordered list
+                                        of places to find actors.
+                                        The order of the sources is the order of the actors.
+                                        A source that finds nothing in the token adds no actor.
+                                      properties:
+                                        claim:
+                                          description: |-
+                                            Path of the claim that holds the actor identifier.
+                                            Required for `claim`.
+                                            Not allowed for the other types.
+                                          items:
+                                            type: string
+                                          type: array
+                                        maxDepth:
+                                          description: |-
+                                            Maximum number of `act` levels to resolve.
+                                            Used by `act_chain` only.
+                                            Other source types ignore it.
+                                          maximum: 10
+                                          minimum: 1
+                                          type: integer
+                                        type:
+                                          description: |-
+                                            `client_id` uses the client id that the plugin selected for the request.
+                                            `claim` uses the value of the claim in `claim`.
+                                            `act_chain` uses `act.sub`, `act.act.sub`, and so on (RFC 8693).
+                                            A verified `act.iss` at a level selects the issuer of that actor lookup.
+                                            A level with no `act.iss` uses the token issuer.
+                                          enum:
+                                          - act_chain
+                                          - claim
+                                          - client_id
+                                          maxLength: 253
+                                          minLength: 1
+                                          type: string
+                                      required:
+                                      - type
+                                      type: object
+                                    maxItems: 5
+                                    type: array
+                                type: object
                               directory:
                                 description: The Kong Identity directory instance
                                   to look up against.
@@ -1818,6 +2197,20 @@ spec:
                                 items:
                                   type: string
                                 type: array
+                            type: object
+                          principalsCache:
+                            description: |-
+                              Shared Redis cache for Kong Identity principal lookups.
+
+                              **Requires a minimum runtime version of `2.4`**.
+                            properties:
+                              pepper:
+                                description: |-
+                                  The secret key for the HMAC-SHA256 that names the entries in the shared
+                                  principal cache.
+                                maxLength: 253
+                                minLength: 32
+                                type: string
                             type: object
                           proofOfPossessionAuthMethodsValidation:
                             description: |-
@@ -3326,13 +3719,11 @@ spec:
                         type: object
                       datastores:
                         description: |-
-                          The Token Vault Datastore holding this entity's credential storage: the
-                          directory credentials
-                          are written to, and the encryption keys that seal them.
-                          Required when `token_vault` is set
-                          (on an auth strategy, when its credential manager is enabled), and the
-                          referenced Datastore
-                          must have type `token-vault`. Only one Datastore can be referenced.
+                          The Datastores this auth strategy references.
+                          At most one datastore of each supported type
+                          can be specified (`token-vault` or `redis-ee`).
+                          A `token-vault` Datastore holds the credential
+                          storage and is required when `token_vault` is set.
 
                           **Requires a minimum runtime version of `2.3`**.
                         items:
@@ -3359,7 +3750,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         description: The display name for this auth strategy instance.

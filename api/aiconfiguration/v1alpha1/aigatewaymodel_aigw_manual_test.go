@@ -469,6 +469,85 @@ func TestAIGatewayModel_ToAIGWModel_ResolvesVectorDBPassword(t *testing.T) {
 	require.Equal(t, "pg-pass", vectordb["password"])
 }
 
+// TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisCredentials pins that
+// the session affinity Redis password, Sentinel password and cloud-authentication
+// secret come from their Secrets when they use the SensitiveDataSource secretRef
+// shape.
+func TestAIGatewayModel_ToAIGWModel_ResolvesSessionAffinityRedisCredentials(t *testing.T) {
+	t.Parallel()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, AddToScheme(scheme))
+	require.NoError(t, corev1.AddToScheme(scheme))
+
+	obj := &AIGatewayModel{
+		Name: "session-affinity-model", Namespace: "default",
+		Spec: AIGatewayModelSpec{
+			APISpec: AIGatewayModelAPISpec{
+				AIGatewayModelConfig: &AIGatewayModelConfig{
+					Type: AIGatewayModelConfigTypeModel,
+					Model: &AIGatewayModelModel{
+						Config: AIGatewayModelModelConfig{
+							Balancer: &AIGatewayModelModelConfigBalancer{
+								Algorithm: AIGatewayModelModelConfigBalancerTypeRoundRobin,
+								RoundRobin: &AIGatewayModelBalancerRoundRobinConfig{
+									SessionAffinity: AIGatewayModelBalancerSessionAffinity{
+										Storage: &AIGatewayModelBalancerSessionAffinityStorage{
+											Type: AIGatewayModelBalancerSessionAffinityStorageTypeRedis,
+											Redis: &AIGatewaySessionAffinityStorageRedis{
+												Host:     "redis.example.com",
+												Password: redisPasswordRef("redis-credentials", "password"),
+												Sentinel: AIGatewaySessionAffinityStorageRedisSentinel{
+													Password: redisPasswordRef("redis-credentials", "sentinel-password"),
+												},
+												CloudAuthentication: &AIGatewaySessionAffinityStorageRedisCloudAuthentication{
+													Type: AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAWS,
+													AWS: &AIGatewayRedisAWSAuthentication{
+														AccessKeyID:     "AKIAEXAMPLE",
+														SecretAccessKey: redisPasswordRef("redis-credentials", "aws-secret-access-key"),
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	objects := append(aigwFixtureReferences(), &corev1.Secret{
+		Name: "redis-credentials", Namespace: "default",
+		Data: map[string][]byte{
+			"password":              []byte("redis-pass"),
+			"sentinel-password":     []byte("sentinel-pass"),
+			"aws-secret-access-key": []byte("aws-secret"),
+		},
+	})
+	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
+
+	got, err := obj.ToAIGWModel(t.Context(), cl)
+	require.NoError(t, err)
+	require.NotNil(t, got.Config.Balancer)
+	sessionAffinity, ok := got.Config.Balancer.Fields["session_affinity"].(map[string]any)
+	require.True(t, ok, "balancer.session_affinity is not a map: %#v", got.Config.Balancer.Fields)
+	storage, ok := sessionAffinity["storage"].(map[string]any)
+	require.True(t, ok, "session_affinity.storage is not a map: %#v", sessionAffinity)
+	require.Equal(t, "redis", storage["type"])
+	require.Equal(t, "redis-pass", storage["password"])
+	sentinel, ok := storage["sentinel"].(map[string]any)
+	require.True(t, ok, "storage.sentinel is not a map: %#v", storage)
+	require.Equal(t, "sentinel-pass", sentinel["password"])
+	cloudAuth, ok := storage["cloud_authentication"].(map[string]any)
+	require.True(t, ok, "storage.cloud_authentication is not a map: %#v", storage)
+	require.Equal(t, "aws", cloudAuth["type"])
+	require.Equal(t, "AKIAEXAMPLE", cloudAuth["access_key_id"])
+	require.Equal(t, "aws-secret", cloudAuth["secret_access_key"])
+}
+
 // TestAIGatewayModel_ToAIGWModel_SemanticBalancerProviderNamedLikeASibling pins the collision
 // the stripping in lowerSemanticBalancer prevents: the payload's union flattening reads a string
 // naming a sibling map as a discriminator, so an embeddings provider CR named "model" (or "auth")
@@ -660,4 +739,76 @@ func TestAIGatewayModel_ToAIGWModel_ACLWhen(t *testing.T) {
 			require.Equal(t, tc.want, got.Access.ACLs)
 		})
 	}
+}
+
+// TestAIGatewayModel_ToAIGWModel_IntelligentBalancer pins that the intelligent
+// model router reaches the ai-deck-converter document with its classifier and
+// cost/quality tradeoff at the balancer level: unlike the semantic balancer,
+// whose member keys are renamed and reshaped, the intelligent block only needs
+// its member flattened, so a drop there would silently downgrade the gateway to
+// the default algorithm.
+func TestAIGatewayModel_ToAIGWModel_IntelligentBalancer(t *testing.T) {
+	t.Parallel()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, AddToScheme(scheme))
+
+	obj := &AIGatewayModel{
+		Name: "sample-ai-gw-intelligent-model", Namespace: "default",
+		Spec: AIGatewayModelSpec{
+			APISpec: AIGatewayModelAPISpec{
+				AIGatewayModelConfig: &AIGatewayModelConfig{
+					Type: AIGatewayModelConfigTypeModel,
+					Model: &AIGatewayModelModel{
+						Name:         "intelligent-model",
+						DisplayName:  "Intelligent Model",
+						Formats:      []AIGatewayModelFormat{{Type: "openai"}},
+						Capabilities: []string{"generate"},
+						Config: AIGatewayModelModelConfig{
+							Route: AIGatewayModelRouteConfig{Paths: []string{"/lcl/assistant"}},
+							Balancer: &AIGatewayModelModelConfigBalancer{
+								Algorithm: AIGatewayModelModelConfigBalancerTypeIntelligent,
+								Intelligent: &AIGatewayModelBalancerIntelligentConfig{
+									CostQualityTradeoff: "quality",
+									Classifier: &AIGatewayModelBalancerIntelligentConfigClassifier{
+										Type: AIGatewayModelBalancerIntelligentConfigClassifierTypeAIGatewayModelBalancerIntelligentClassifierCustom,
+										AIGatewayModelBalancerIntelligentClassifierCustom: &AIGatewayModelBalancerIntelligentClassifierCustom{
+											ContextWindow: 8192,
+											Name:          "classifier-model",
+											URL:           "https://classifier.example.com",
+										},
+									},
+								},
+							},
+						},
+						Targets: []AIGatewayTarget{
+							{
+								Name:     "gpt-4o",
+								Provider: AIGatewayModelProviderRef{Name: "ai-gw-provider-openai"},
+								Config: &AIGatewayTargetConfig{
+									Type:   AIGatewayTargetConfigTypeOpenai,
+									Openai: &AIGatewayTargetOpenaiConfig{UpstreamURL: "https://api.openai.com/v1/chat/completions"},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(aigwFixtureReferences()...).Build()
+	got, err := obj.ToAIGWModel(t.Context(), cl)
+	require.NoError(t, err)
+
+	require.NotNil(t, got.Config.Balancer)
+	require.Equal(t, "intelligent", got.Config.Balancer.Algorithm)
+
+	balancer := got.Config.Balancer.Fields
+	require.Equal(t, "quality", balancer["cost_quality_tradeoff"])
+	classifier, ok := balancer["classifier"].(map[string]any)
+	require.True(t, ok, "balancer.classifier is not a map: %#v", balancer["classifier"])
+	require.Equal(t, "custom", classifier["type"])
+	require.Equal(t, "classifier-model", classifier["name"])
+	require.Equal(t, "https://classifier.example.com", classifier["url"])
 }

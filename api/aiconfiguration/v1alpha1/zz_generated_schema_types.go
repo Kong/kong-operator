@@ -229,18 +229,16 @@ type AIGatewayAuthStrategyKeyAuth struct {
 	//
 	// +optional
 	Config AIGatewayAuthStrategyKeyAuthConfig `json:"config,omitzero"`
-	// The Token Vault Datastore holding this entity's credential storage: the
-	// directory credentials
-	// are written to, and the encryption keys that seal them.
-	// Required when `token_vault` is set
-	// (on an auth strategy, when its credential manager is enabled), and the
-	// referenced Datastore
-	// must have type `token-vault`. Only one Datastore can be referenced.
+	// The Datastores this auth strategy references.
+	// At most one datastore of each supported type
+	// can be specified (`token-vault` or `redis-ee`).
+	// A `token-vault` Datastore holds the credential
+	// storage and is required when `token_vault` is set.
 	//
 	// **Requires a minimum runtime version of `2.3`**.
 	//
 	// +optional
-	// +kubebuilder:validation:MaxItems=1
+	// +kubebuilder:validation:MaxItems=2
 	Datastores []AIGatewayDatastoreNamespacedRef `json:"datastores,omitempty"`
 	// The display name for this auth strategy instance.
 	//
@@ -284,6 +282,15 @@ type AIGatewayAuthStrategyKeyAuth struct {
 // AIGatewayAuthStrategyKeyAuthConfig Configuration for the key-auth auth
 // strategy.
 type AIGatewayAuthStrategyKeyAuthConfig struct {
+	// An optional array of authentication schemes, such as `Bearer`.
+	// When set, the plugin only accepts a header value that starts with one of the
+	// schemes followed by a space, and uses the rest of the value as the key.
+	// Applies to headers only.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	HeaderAuthSchemes []string `json:"headerAuthSchemes,omitempty"`
 	// An optional boolean value telling the plugin to show or hide the credential
 	// from the upstream service.
 	// If `true`, the plugin strips the credential from the request.
@@ -325,6 +332,12 @@ type AIGatewayAuthStrategyKeyAuthConfig struct {
 	//
 	// +optional
 	Principals AIGatewayAuthStrategyKeyAuthConfigPrincipals `json:"principals,omitzero"`
+	// Shared Redis cache for Kong Identity principal lookups.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	PrincipalsCache AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache `json:"principalsCache,omitzero"`
 	// When authentication fails the plugin sends `WWW-Authenticate` header with
 	// `realm` attribute value.
 	//
@@ -378,6 +391,300 @@ type AIGatewayAuthStrategyKeyAuthConfigPrincipals struct {
 	ErrorOnMiss string `json:"errorOnMiss,omitzero"`
 }
 
+// AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache Shared Redis cache for Kong
+// Identity principal lookups.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewayAuthStrategyKeyAuthConfigPrincipalsCache struct {
+	// The secret key for the HMAC-SHA256 that names the entries in the shared
+	// principal cache.
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MinLength=32
+	// +kubebuilder:validation:MaxLength=253
+	Pepper string `json:"pepper,omitzero"`
+	// The Redis connection for the shared principal cache.
+	// If you do not set it, each node uses only its own cache.
+	//
+	// +optional
+	Redis AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedis `json:"redis,omitzero"`
+}
+
+// AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedis The Redis connection
+// for the shared principal cache.
+// If you do not set it, each node uses only its own cache.
+type AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedis struct {
+	// Cloud auth related configs for connecting to a Cloud Provider's Redis
+	// instance.
+	//
+	// +optional
+	CloudAuthentication AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisCloudAuthentication `json:"cloudAuthentication,omitzero"`
+	// Maximum retry attempts for redirection.
+	//
+	// +optional
+	ClusterMaxRedirections int `json:"clusterMaxRedirections,omitzero"`
+	// Cluster addresses to use for Redis connections when the `redis` strategy is
+	// defined.
+	// Defining this field implies using a Redis Cluster.
+	// The minimum length of the array is 1 element.
+	//
+	// +optional
+	ClusterNodes []AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisClusterNodes `json:"clusterNodes,omitempty"`
+	// An integer representing a timeout in milliseconds.
+	// Must be between 0 and 2^31-2.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=2147483646
+	ConnectTimeout int `json:"connectTimeout,omitzero"`
+	// If the connection to Redis is proxied (e.g.
+	// Envoy), set it `true`.
+	// Set the `host` and `port` to point to the proxy address.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	ConnectionIsProxied string `json:"connectionIsProxied,omitzero"`
+	// Database to use for the Redis connection when using the `redis` strategy
+	//
+	// +optional
+	Database int `json:"database,omitzero"`
+	// A string representing a host name, such as example.com.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Host string `json:"host,omitzero"`
+	// Limits the total number of opened connections for a pool.
+	// If the connection pool is full, connection queues above the limit go into
+	// the backlog queue.
+	// If the backlog queue is full, subsequent connect operations fail and return
+	// `nil`.
+	// Queued operations (subject to set timeouts) resume once the number of
+	// connections in the pool is less than `keepalive_pool_size`.
+	// If latency is high or throughput is low, try increasing this value.
+	// Empirically, this value is larger than `keepalive_pool_size`.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=2147483646
+	KeepaliveBacklog int `json:"keepaliveBacklog,omitzero"`
+	// The size limit for every cosocket connection pool associated with every
+	// remote server, per worker process.
+	// If neither `keepalive_pool_size` nor `keepalive_backlog` is specified, no
+	// pool is created.
+	// If `keepalive_pool_size` isn't specified but `keepalive_backlog` is
+	// specified, then the pool uses the default value.
+	// Try to increase (e.g.
+	// 512) this value if latency is high or throughput is low.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=2147483646
+	KeepalivePoolSize int `json:"keepalivePoolSize,omitzero"`
+	// Password to use for Redis connections.
+	// If undefined, no AUTH commands are sent to Redis.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Password string `json:"password,omitzero"`
+	// An integer representing a port number between 0 and 65535, inclusive.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=65535
+	Port int `json:"port,omitzero"`
+	// An integer representing a timeout in milliseconds.
+	// Must be between 0 and 2^31-2.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=2147483646
+	ReadTimeout int `json:"readTimeout,omitzero"`
+	// An integer representing a timeout in milliseconds.
+	// Must be between 0 and 2^31-2.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=2147483646
+	SendTimeout int `json:"sendTimeout,omitzero"`
+	// Sentinel master to use for Redis connections.
+	// Defining this value implies using Redis Sentinel.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	SentinelMaster string `json:"sentinelMaster,omitzero"`
+	// Sentinel node addresses to use for Redis connections when the `redis`
+	// strategy is defined.
+	// Defining this field implies using a Redis Sentinel.
+	// The minimum length of the array is 1 element.
+	//
+	// +optional
+	SentinelNodes []AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisSentinelNodes `json:"sentinelNodes,omitempty"`
+	// Sentinel password to authenticate with a Redis Sentinel instance.
+	// If undefined, no AUTH commands are sent to Redis Sentinels.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	SentinelPassword string `json:"sentinelPassword,omitzero"`
+	// Sentinel role to use for Redis connections when the `redis` strategy is
+	// defined.
+	// Defining this value implies using Redis Sentinel.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Enum=any;master;slave
+	SentinelRole string `json:"sentinelRole,omitzero"`
+	// Sentinel username to authenticate with a Redis Sentinel instance.
+	// If undefined, ACL authentication won't be performed.
+	// This requires Redis v6.2.0+.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	SentinelUsername string `json:"sentinelUsername,omitzero"`
+	// A string representing an SNI (server name indication) value for TLS.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	ServerName string `json:"serverName,omitzero"`
+	// If set to true, uses SSL to connect to Redis.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	SSL string `json:"ssl,omitzero"`
+	// If set to true, verifies the validity of the server SSL certificate.
+	// If setting this parameter, also configure `lua_ssl_trusted_certificate` in
+	// `kong.conf` to specify the CA (or server) certificate used by your Redis
+	// server.
+	// You may also need to configure `lua_ssl_verify_depth` accordingly.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	SSLVerify string `json:"sslVerify,omitzero"`
+	// Username to use for Redis connections.
+	// If undefined, ACL authentication won't be performed.
+	// This requires Redis v6.0.0+.
+	// To be compatible with Redis v5.x.y, you can set it to `default`.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Username string `json:"username,omitzero"`
+}
+
+// AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisCloudAuthentication
+// Cloud auth related configs for connecting to a Cloud Provider's Redis
+// instance.
+type AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisCloudAuthentication struct {
+	// Auth providers to be used to authenticate to a Cloud Provider's Redis
+	// instance.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Enum=aws;azure;gcp
+	AuthProvider string `json:"authProvider,omitzero"`
+	// AWS Access Key ID to be used for authentication when `auth_provider` is set
+	// to `aws`.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	AwsAccessKeyID string `json:"awsAccessKeyID,omitzero"`
+	// The ARN of the IAM role to assume for generating ElastiCache IAM
+	// authentication tokens.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	AwsAssumeRoleArn string `json:"awsAssumeRoleArn,omitzero"`
+	// The name of the AWS Elasticache cluster when `auth_provider` is set to
+	// `aws`.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	AwsCacheName string `json:"awsCacheName,omitzero"`
+	// This flag specifies whether the cluster is serverless when auth_provider is
+	// set to `aws`.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	AwsIsServerless string `json:"awsIsServerless,omitzero"`
+	// The region of the AWS ElastiCache cluster when `auth_provider` is set to
+	// `aws`.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	AwsRegion string `json:"awsRegion,omitzero"`
+	// The session name for the temporary credentials when assuming the IAM role.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	AwsRoleSessionName string `json:"awsRoleSessionName,omitzero"`
+	// AWS Secret Access Key to be used for authentication when `auth_provider` is
+	// set to `aws`.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	AwsSecretAccessKey string `json:"awsSecretAccessKey,omitzero"`
+	// Azure Client ID to be used for authentication when `auth_provider` is set to
+	// `azure`.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	AzureClientID string `json:"azureClientID,omitzero"`
+	// Azure Client Secret to be used for authentication when `auth_provider` is
+	// set to `azure`.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	AzureClientSecret string `json:"azureClientSecret,omitzero"`
+	// Azure Tenant ID to be used for authentication when `auth_provider` is set to
+	// `azure`.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	AzureTenantID string `json:"azureTenantID,omitzero"`
+	// GCP Service Account JSON to be used for authentication when `auth_provider`
+	// is set to `gcp`.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	GcpServiceAccountJSON string `json:"gcpServiceAccountJSON,omitzero"`
+}
+
+// AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisClusterNodes Cluster
+// addresses to use for Redis connections when the `redis` strategy is defined.
+// Defining this field implies using a Redis Cluster.
+// The minimum length of the array is 1 element.
+type AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisClusterNodes struct {
+	// A string representing a host name, such as example.com.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	IP string `json:"ip,omitzero"`
+	// An integer representing a port number between 0 and 65535, inclusive.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=65535
+	Port int `json:"port,omitzero"`
+}
+
+// AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisSentinelNodes Sentinel
+// node addresses to use for Redis connections when the `redis` strategy is
+// defined.
+// Defining this field implies using a Redis Sentinel.
+// The minimum length of the array is 1 element.
+type AIGatewayAuthStrategyKeyAuthConfigPrincipalsCacheRedisSentinelNodes struct {
+	// A string representing a host name, such as example.com.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Host string `json:"host,omitzero"`
+	// An integer representing a port number between 0 and 65535, inclusive.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=65535
+	Port int `json:"port,omitzero"`
+}
+
 // AIGatewayAuthStrategyOpenIDConnect Configuration for an auth strategy.
 type AIGatewayAuthStrategyOpenIDConnect struct {
 	// Configuration for the OpenID Connect auth strategy.
@@ -385,18 +692,16 @@ type AIGatewayAuthStrategyOpenIDConnect struct {
 	//
 	// +optional
 	Config AIGatewayAuthStrategyOpenIDConnectConfig `json:"config,omitzero"`
-	// The Token Vault Datastore holding this entity's credential storage: the
-	// directory credentials
-	// are written to, and the encryption keys that seal them.
-	// Required when `token_vault` is set
-	// (on an auth strategy, when its credential manager is enabled), and the
-	// referenced Datastore
-	// must have type `token-vault`. Only one Datastore can be referenced.
+	// The Datastores this auth strategy references.
+	// At most one datastore of each supported type
+	// can be specified (`token-vault` or `redis-ee`).
+	// A `token-vault` Datastore holds the credential
+	// storage and is required when `token_vault` is set.
 	//
 	// **Requires a minimum runtime version of `2.3`**.
 	//
 	// +optional
-	// +kubebuilder:validation:MaxItems=1
+	// +kubebuilder:validation:MaxItems=2
 	Datastores []AIGatewayDatastoreNamespacedRef `json:"datastores,omitempty"`
 	// The display name for this auth strategy instance.
 	//
@@ -1186,6 +1491,12 @@ type AIGatewayAuthStrategyOpenIDConnectConfig struct {
 	//
 	// +optional
 	Principals AIGatewayAuthStrategyOpenIDConnectConfigPrincipals `json:"principals,omitzero"`
+	// Shared Redis cache for Kong Identity principal lookups.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	PrincipalsCache AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache `json:"principalsCache,omitzero"`
 	// If set to true, only the auth_methods that are compatible with Proof of
 	// Possession (PoP) can be configured when PoP is enabled.
 	// If set to false, all auth_methods will be configurable and PoP checks will
@@ -1686,7 +1997,7 @@ type AIGatewayAuthStrategyOpenIDConnectConfig struct {
 	//
 	// +optional
 	// +kubebuilder:validation:MaxLength=253
-	UpstreamAccessTokenHeader string `json:"upstreamAccessTokenHeader,omitzero"`
+	UpstreamAccessTokenHeader *string `json:"upstreamAccessTokenHeader,omitempty"`
 	// The upstream access token JWK header.
 	//
 	// +optional
@@ -2233,6 +2544,15 @@ type AIGatewayAuthStrategyOpenIDConnectConfigDownstreamHeaders struct {
 // AIGatewayAuthStrategyOpenIDConnectConfigPrincipals Configuration for Kong
 // Identity principal hydration after token verification.
 type AIGatewayAuthStrategyOpenIDConnectConfigPrincipals struct {
+	// Resolve the entities that act on behalf of the subject (for example an AI
+	// agent or a workload) as Kong Identity principals.
+	// Kong exposes them with `kong.client.get_actors()`.
+	// Requires principals.enabled.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	Actors AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActors `json:"actors,omitzero"`
 	// The Kong Identity directory instance to look up against.
 	//
 	// +optional
@@ -2294,6 +2614,68 @@ type AIGatewayAuthStrategyOpenIDConnectConfigPrincipals struct {
 	PrincipalClaim []string `json:"principalClaim,omitempty"`
 }
 
+// AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActors Resolve the entities
+// that act on behalf of the subject (for example an AI agent or a workload) as
+// Kong Identity principals.
+// Kong exposes them with `kong.client.get_actors()`.
+// Requires principals.enabled.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActors struct {
+	// When true, resolve the actors named by sources after the subject principal
+	// is found.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Enabled string `json:"enabled,omitzero"`
+	// Custom identity name for the actor lookups.
+	// When absent, principals.principal_by applies.
+	//
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	PrincipalBy string `json:"principalBy,omitzero"`
+	// Ordered list of places to find actors.
+	// The order of the sources is the order of the actors.
+	// A source that finds nothing in the token adds no actor.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxItems=5
+	Sources []AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActorsSources `json:"sources,omitempty"`
+}
+
+// AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActorsSources Ordered list
+// of places to find actors.
+// The order of the sources is the order of the actors.
+// A source that finds nothing in the token adds no actor.
+type AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActorsSources struct {
+	// Path of the claim that holds the actor identifier.
+	// Required for `claim`.
+	// Not allowed for the other types.
+	//
+	// +optional
+	Claim []string `json:"claim,omitempty"`
+	// Maximum number of `act` levels to resolve.
+	// Used by `act_chain` only.
+	// Other source types ignore it.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=10
+	MaxDepth int `json:"maxDepth,omitzero"`
+	// `client_id` uses the client id that the plugin selected for the request.
+	// `claim` uses the value of the claim in `claim`.
+	// `act_chain` uses `act.sub`, `act.act.sub`, and so on (RFC 8693).
+	// A verified `act.iss` at a level selects the issuer of that actor lookup.
+	// A level with no `act.iss` uses the token issuer.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Enum=act_chain;claim;client_id
+	Type string `json:"type,omitzero"`
+}
+
 // AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsJit Token claims to share
 // with the Kong Identity principal lookup.
 // Kong Identity, not this plugin, decides whether the claims are used: a
@@ -2316,6 +2698,21 @@ type AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsJit struct {
 	//
 	// +optional
 	Claims []string `json:"claims,omitempty"`
+}
+
+// AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache Shared Redis cache
+// for Kong Identity principal lookups.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsCache struct {
+	// The secret key for the HMAC-SHA256 that names the entries in the shared
+	// principal cache.
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MinLength=32
+	// +kubebuilder:validation:MaxLength=253
+	Pepper string `json:"pepper,omitzero"`
 }
 
 // AIGatewayAuthStrategyOpenIDConnectConfigProtectedResourceMetadata When
@@ -3593,6 +3990,9 @@ type AIGatewayMCPServerConversionListener struct {
 	// server.
 	//
 	// +required
+	// +kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"
+	// +kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"
+	// +kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != 'consistent-hashing' || !self.targets.exists(t, has(t.failover) && t.failover == 'Enabled')",message="failover targets are not supported with the consistent-hashing algorithm"
 	Config AIGatewayMCPServerConversionListenerConfig `json:"config,omitzero"`
 	// The Token Vault Datastore holding this entity's credential storage: the
 	// directory credentials
@@ -3787,6 +4187,7 @@ type AIGatewayMCPServerConversionListenerConfig struct {
 	// **Requires a minimum runtime version of `2.4`**.
 	//
 	// +optional
+	// +kubebuilder:validation:MinItems=1
 	Targets []AIGatewayUpstreamTarget `json:"targets,omitempty"`
 	// Configuration applied when proxying to the upstream service, including
 	// authentication.
@@ -5169,6 +5570,9 @@ type AIGatewayMCPServerPassthroughListener struct {
 	// Routing, logging, and server configuration for the MCP Server.
 	//
 	// +required
+	// +kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"
+	// +kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"
+	// +kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != 'consistent-hashing' || !self.targets.exists(t, has(t.failover) && t.failover == 'Enabled')",message="failover targets are not supported with the consistent-hashing algorithm"
 	Config AIGatewayMCPServerWithUpstreamConfig `json:"config,omitzero"`
 	// The Token Vault Datastore holding this entity's credential storage: the
 	// directory credentials
@@ -5770,6 +6174,9 @@ type AIGatewayMCPServerUpstreamServer struct {
 	// Routing, logging, and server configuration for the MCP Server.
 	//
 	// +required
+	// +kubebuilder:validation:XValidation:rule="has(self.url) != has(self.targets)",message="exactly one of url and targets must be set"
+	// +kubebuilder:validation:XValidation:rule="(!has(self.balancer) && !has(self.protocol) && !has(self.path)) || has(self.targets)",message="balancer, protocol, and path are only valid with targets"
+	// +kubebuilder:validation:XValidation:rule="!has(self.balancer) || self.balancer.algorithm != 'consistent-hashing' || !self.targets.exists(t, has(t.failover) && t.failover == 'Enabled')",message="failover targets are not supported with the consistent-hashing algorithm"
 	Config AIGatewayMCPServerUpstreamServerConfig `json:"config,omitzero"`
 	// The Token Vault Datastore holding this entity's credential storage: the
 	// directory credentials
@@ -5944,6 +6351,7 @@ type AIGatewayMCPServerUpstreamServerConfig struct {
 	// **Requires a minimum runtime version of `2.4`**.
 	//
 	// +optional
+	// +kubebuilder:validation:MinItems=1
 	Targets []AIGatewayUpstreamTarget `json:"targets,omitempty"`
 	// The time-to-live (TTL) for the upstream tools cache in seconds.
 	// Set to `0` to refresh on
@@ -6647,6 +7055,7 @@ type AIGatewayMCPServerWithUpstreamConfig struct {
 	// **Requires a minimum runtime version of `2.4`**.
 	//
 	// +optional
+	// +kubebuilder:validation:MinItems=1
 	Targets []AIGatewayUpstreamTarget `json:"targets,omitempty"`
 	// Configuration applied when proxying to the upstream service, including
 	// authentication.
@@ -6923,6 +7332,12 @@ func (s *AIGatewayMCPServerWithUpstreamConfig) UnmarshalJSON(data []byte) error 
 // AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig Routing, logging,
 // and request body size limits for the MCP Server.
 type AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig struct {
+	// Load balancing configuration for `targets`. Only valid with `targets`.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	Balancer *AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer `json:"balancer,omitempty"`
 	// The CA certificates used to verify the TLS certificate of the
 	// upstream MCP server.
 	// Each entry references an AIGatewayCACertificate in the cluster.
@@ -6951,6 +7366,24 @@ type AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig struct {
 	//
 	// +optional
 	MaxRequestBodySize *int `json:"maxRequestBodySize,omitempty"`
+	// The path prefix of requests sent to the `targets`.
+	// Only valid with `targets`.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^/`
+	Path string `json:"path,omitzero"`
+	// The protocol used to reach the `targets`.
+	// Only valid with `targets`.
+	// If unset, the gateway uses `https`.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Protocol AIGatewayUpstreamProtocol `json:"protocol,omitzero"`
 	// Route configuration for an MCP Server that terminates its own listener.
 	// At least one
 	// of `hosts`, `paths`, `methods`, or `headers` must be set so the route can
@@ -6960,6 +7393,13 @@ type AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig struct {
 	//
 	// +optional
 	Route AIGatewayMCPServerRouteWithMatcher `json:"route,omitzero"`
+	// List of targets the upstream load balances requests across.
+	// Replaces `url`: set exactly one of `url` or `targets`.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	Targets []AIGatewayUpstreamTarget `json:"targets,omitempty"`
 	// Configuration applied when proxying to the upstream service, including
 	// authentication.
 	// Applies to `conversion-listener`, `conversion-only`, and `upstream-server`
@@ -6994,6 +7434,171 @@ type AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigLogging struct {
 	// +optional
 	// +kubebuilder:validation:Enum=Enabled;Disabled
 	Payloads string `json:"payloads,omitzero"`
+}
+
+// AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer represents a union type for balancer.
+// Only one of the fields should be set based on the Algorithm.
+type AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer struct {
+	// Algorithm designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=consistent-hashing;least-connections;lowest-latency;round-robin
+	Algorithm AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType `json:"algorithm,omitempty"`
+
+	// ConsistentHashing configuration.
+	//
+	// +optional
+	ConsistentHashing *AIGatewayUpstreamBalancerConsistentHashingConfig `json:"consistent-hashing,omitempty"`
+	// LeastConnections configuration.
+	//
+	// +optional
+	LeastConnections *AIGatewayUpstreamBalancerLeastConnectionsConfig `json:"least-connections,omitempty"`
+	// LowestLatency configuration.
+	//
+	// +optional
+	LowestLatency *AIGatewayUpstreamBalancerLowestLatencyConfig `json:"lowest-latency,omitempty"`
+	// RoundRobin configuration.
+	//
+	// +optional
+	RoundRobin *AIGatewayUpstreamBalancerRoundRobinConfig `json:"round-robin,omitempty"`
+}
+
+// AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType represents the type of balancer.
+type AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType string
+
+// AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType values.
+const (
+	AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeConsistentHashing AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType = "consistent-hashing"
+	AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeLeastConnections  AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType = "least-connections"
+	AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeLowestLatency     AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType = "lowest-latency"
+	AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeRoundRobin        AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType = "round-robin"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Algorithm {
+	case AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeConsistentHashing:
+		if u.ConsistentHashing != nil {
+			raw, err := json.Marshal(u.ConsistentHashing)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer consistent-hashing: %w", err)
+			}
+			m["consistent-hashing"] = raw
+		}
+	case AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeLeastConnections:
+		if u.LeastConnections != nil {
+			raw, err := json.Marshal(u.LeastConnections)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer least-connections: %w", err)
+			}
+			m["least-connections"] = raw
+		}
+	case AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeLowestLatency:
+		if u.LowestLatency != nil {
+			raw, err := json.Marshal(u.LowestLatency)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer lowest-latency: %w", err)
+			}
+			m["lowest-latency"] = raw
+		}
+	case AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerTypeRoundRobin:
+		if u.RoundRobin != nil {
+			raw, err := json.Marshal(u.RoundRobin)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer round-robin: %w", err)
+			}
+			m["round-robin"] = raw
+		}
+	}
+	if u.Algorithm != "" {
+		typeBytes, err := json.Marshal(string(u.Algorithm))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer algorithm: %w", err)
+		}
+		m["algorithm"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer: nil receiver")
+	}
+	var probe struct {
+		Algorithm string `json:"algorithm"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Algorithm = AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancerType(probe.Algorithm)
+	switch probe.Algorithm {
+	case "consistent-hashing":
+		payload, ok := raw["consistent-hashing"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewayUpstreamBalancerConsistentHashingConfig
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer consistent-hashing: %w", err)
+		}
+		u.ConsistentHashing = &val
+	case "least-connections":
+		payload, ok := raw["least-connections"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewayUpstreamBalancerLeastConnectionsConfig
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer least-connections: %w", err)
+		}
+		u.LeastConnections = &val
+	case "lowest-latency":
+		payload, ok := raw["lowest-latency"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewayUpstreamBalancerLowestLatencyConfig
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer lowest-latency: %w", err)
+		}
+		u.LowestLatency = &val
+	case "round-robin":
+		payload, ok := raw["round-robin"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewayUpstreamBalancerRoundRobinConfig
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer round-robin: %w", err)
+		}
+		u.RoundRobin = &val
+	}
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (s *AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig) UnmarshalJSON(data []byte) error {
+	if s == nil {
+		return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig: nil receiver")
+	}
+	type alias AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig
+	aux := alias{}
+	aux.Balancer = &AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfigBalancer{}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return fmt.Errorf("unmarshaling AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig: %w", err)
+	}
+	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.RoundRobin == nil {
+		aux.Balancer = nil
+	}
+	*s = AIGatewayMCPServerWithUpstreamNoProxyConfigNoServerConfig(aux)
+	return nil
 }
 
 // AIGatewayMCPToolAccess Access-control rules for a tool.
@@ -7204,7 +7809,7 @@ type AIGatewayModelAPI struct {
 	// The Datastores this model references, with the feature that uses each one.
 	//
 	// +optional
-	Datastores []AIGatewayDatastoreNamespacedRef `json:"datastores,omitempty"`
+	Datastores []AIGatewayModelDatastoreNamespacedRef `json:"datastores,omitempty"`
 	// The display name for this model instance.
 	//
 	// +required
@@ -7258,6 +7863,7 @@ type AIGatewayModelAPI struct {
 	// One or more backend models that this model entry routes to.
 	//
 	// +required
+	// +kubebuilder:validation:MaxItems=64
 	Targets []AIGatewayTarget `json:"targets,omitempty"`
 }
 
@@ -8009,7 +8615,7 @@ type AIGatewayModelBalancerConsistentHashingConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// The header to use for consistent-hashing.
 	//
 	// +optional
@@ -8443,7 +9049,7 @@ type AIGatewayModelBalancerIntelligentConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -8470,6 +9076,20 @@ type AIGatewayModelBalancerIntelligentConfig struct {
 	// +kubebuilder:validation:Minimum=0
 	// +kubebuilder:validation:Maximum=32767
 	Retries int `json:"retries,omitzero"`
+	// Sends later requests in a conversation to the target that served the earlier
+	// turn, if that
+	// target can still take the request.
+	// This improves reuse of the provider's prompt cache.
+	// Requests are matched by conversation content and provider response IDs, not
+	// by a session
+	// header.
+	// Requests with the same conversation content can go to the same target.
+	// If the
+	// preferred target is not available, the balancer algorithm picks the target.
+	//
+	//
+	// +optional
+	SessionAffinity AIGatewayModelBalancerSessionAffinity `json:"sessionAffinity,omitzero"`
 	// The number of slots in the load balancer algorithm.
 	//
 	// +optional
@@ -8607,7 +9227,7 @@ type AIGatewayModelBalancerLeastConnectionsConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -8634,6 +9254,20 @@ type AIGatewayModelBalancerLeastConnectionsConfig struct {
 	// +kubebuilder:validation:Minimum=0
 	// +kubebuilder:validation:Maximum=32767
 	Retries int `json:"retries,omitzero"`
+	// Sends later requests in a conversation to the target that served the earlier
+	// turn, if that
+	// target can still take the request.
+	// This improves reuse of the provider's prompt cache.
+	// Requests are matched by conversation content and provider response IDs, not
+	// by a session
+	// header.
+	// Requests with the same conversation content can go to the same target.
+	// If the
+	// preferred target is not available, the balancer algorithm picks the target.
+	//
+	//
+	// +optional
+	SessionAffinity AIGatewayModelBalancerSessionAffinity `json:"sessionAffinity,omitzero"`
 	// The number of slots in the load balancer algorithm.
 	//
 	// +optional
@@ -8669,7 +9303,7 @@ type AIGatewayModelBalancerLowestLatencyConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// What metrics to use for latency.
 	// Available values are: `tpot` (time-per-output-token) and `e2e`.
 	//
@@ -8704,6 +9338,20 @@ type AIGatewayModelBalancerLowestLatencyConfig struct {
 	// +kubebuilder:validation:Minimum=0
 	// +kubebuilder:validation:Maximum=32767
 	Retries int `json:"retries,omitzero"`
+	// Sends later requests in a conversation to the target that served the earlier
+	// turn, if that
+	// target can still take the request.
+	// This improves reuse of the provider's prompt cache.
+	// Requests are matched by conversation content and provider response IDs, not
+	// by a session
+	// header.
+	// Requests with the same conversation content can go to the same target.
+	// If the
+	// preferred target is not available, the balancer algorithm picks the target.
+	//
+	//
+	// +optional
+	SessionAffinity AIGatewayModelBalancerSessionAffinity `json:"sessionAffinity,omitzero"`
 	// The number of slots in the load balancer algorithm.
 	//
 	// +optional
@@ -8739,7 +9387,7 @@ type AIGatewayModelBalancerLowestUsageConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -8766,6 +9414,20 @@ type AIGatewayModelBalancerLowestUsageConfig struct {
 	// +kubebuilder:validation:Minimum=0
 	// +kubebuilder:validation:Maximum=32767
 	Retries int `json:"retries,omitzero"`
+	// Sends later requests in a conversation to the target that served the earlier
+	// turn, if that
+	// target can still take the request.
+	// This improves reuse of the provider's prompt cache.
+	// Requests are matched by conversation content and provider response IDs, not
+	// by a session
+	// header.
+	// Requests with the same conversation content can go to the same target.
+	// If the
+	// preferred target is not available, the balancer algorithm picks the target.
+	//
+	//
+	// +optional
+	SessionAffinity AIGatewayModelBalancerSessionAffinity `json:"sessionAffinity,omitzero"`
 	// The number of slots in the load balancer algorithm.
 	//
 	// +optional
@@ -8808,7 +9470,7 @@ type AIGatewayModelBalancerPriorityConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -8835,6 +9497,20 @@ type AIGatewayModelBalancerPriorityConfig struct {
 	// +kubebuilder:validation:Minimum=0
 	// +kubebuilder:validation:Maximum=32767
 	Retries int `json:"retries,omitzero"`
+	// Sends later requests in a conversation to the target that served the earlier
+	// turn, if that
+	// target can still take the request.
+	// This improves reuse of the provider's prompt cache.
+	// Requests are matched by conversation content and provider response IDs, not
+	// by a session
+	// header.
+	// Requests with the same conversation content can go to the same target.
+	// If the
+	// preferred target is not available, the balancer algorithm picks the target.
+	//
+	//
+	// +optional
+	SessionAffinity AIGatewayModelBalancerSessionAffinity `json:"sessionAffinity,omitzero"`
 	// The number of slots in the load balancer algorithm.
 	//
 	// +optional
@@ -8870,7 +9546,7 @@ type AIGatewayModelBalancerRoundRobinConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -8897,6 +9573,20 @@ type AIGatewayModelBalancerRoundRobinConfig struct {
 	// +kubebuilder:validation:Minimum=0
 	// +kubebuilder:validation:Maximum=32767
 	Retries int `json:"retries,omitzero"`
+	// Sends later requests in a conversation to the target that served the earlier
+	// turn, if that
+	// target can still take the request.
+	// This improves reuse of the provider's prompt cache.
+	// Requests are matched by conversation content and provider response IDs, not
+	// by a session
+	// header.
+	// Requests with the same conversation content can go to the same target.
+	// If the
+	// preferred target is not available, the balancer algorithm picks the target.
+	//
+	//
+	// +optional
+	SessionAffinity AIGatewayModelBalancerSessionAffinity `json:"sessionAffinity,omitzero"`
 	// The number of slots in the load balancer algorithm.
 	//
 	// +optional
@@ -8936,7 +9626,7 @@ type AIGatewayModelBalancerSemanticConfig struct {
 	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 	//
 	// +optional
-	FailoverCriteria []string `json:"failoverCriteria,omitempty"`
+	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
 	// Number of unsuccessful attempts to communicate with a target that should
 	// occur in the duration defined by `fail_timeout` before the target is
 	// considered unavailable.
@@ -8963,6 +9653,20 @@ type AIGatewayModelBalancerSemanticConfig struct {
 	// +kubebuilder:validation:Minimum=0
 	// +kubebuilder:validation:Maximum=32767
 	Retries int `json:"retries,omitzero"`
+	// Sends later requests in a conversation to the target that served the earlier
+	// turn, if that
+	// target can still take the request.
+	// This improves reuse of the provider's prompt cache.
+	// Requests are matched by conversation content and provider response IDs, not
+	// by a session
+	// header.
+	// Requests with the same conversation content can go to the same target.
+	// If the
+	// preferred target is not available, the balancer algorithm picks the target.
+	//
+	//
+	// +optional
+	SessionAffinity AIGatewayModelBalancerSessionAffinity `json:"sessionAffinity,omitzero"`
 	// The number of slots in the load balancer algorithm.
 	//
 	// +optional
@@ -9362,6 +10066,159 @@ func (s *AIGatewayModelBalancerSemanticConfig) UnmarshalJSON(data []byte) error 
 	return nil
 }
 
+// AIGatewayModelBalancerSessionAffinity Sends later requests in a conversation
+// to the target that served the earlier turn, if that
+// target can still take the request.
+// This improves reuse of the provider's prompt cache.
+// Requests are matched by conversation content and provider response IDs, not
+// by a session
+// header.
+// Requests with the same conversation content can go to the same target.
+// If the
+// preferred target is not available, the balancer algorithm picks the target.
+type AIGatewayModelBalancerSessionAffinity struct {
+	// Whether session affinity is enabled.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Enabled string `json:"enabled,omitzero"`
+	// Where session affinity state is stored.
+	//
+	// +optional
+	Storage *AIGatewayModelBalancerSessionAffinityStorage `json:"storage,omitempty"`
+	// The time in seconds that a conversation's preferred target is kept.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=2147483646
+	Ttl int `json:"ttl,omitzero"`
+}
+
+// AIGatewayModelBalancerSessionAffinityStorage represents a union type for storage.
+// Only one of the fields should be set based on the Type.
+type AIGatewayModelBalancerSessionAffinityStorage struct {
+	// Type designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=local;redis
+	Type AIGatewayModelBalancerSessionAffinityStorageType `json:"type,omitempty"`
+
+	// Local configuration.
+	//
+	// +optional
+	Local *AIGatewaySessionAffinityStorageLocal `json:"local,omitempty"`
+	// Redis configuration.
+	//
+	// +optional
+	Redis *AIGatewaySessionAffinityStorageRedis `json:"redis,omitempty"`
+}
+
+// AIGatewayModelBalancerSessionAffinityStorageType represents the type of storage.
+type AIGatewayModelBalancerSessionAffinityStorageType string
+
+// AIGatewayModelBalancerSessionAffinityStorageType values.
+const (
+	AIGatewayModelBalancerSessionAffinityStorageTypeLocal AIGatewayModelBalancerSessionAffinityStorageType = "local"
+	AIGatewayModelBalancerSessionAffinityStorageTypeRedis AIGatewayModelBalancerSessionAffinityStorageType = "redis"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u AIGatewayModelBalancerSessionAffinityStorage) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Type {
+	case AIGatewayModelBalancerSessionAffinityStorageTypeLocal:
+		if u.Local != nil {
+			raw, err := json.Marshal(u.Local)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewayModelBalancerSessionAffinityStorage local: %w", err)
+			}
+			m["local"] = raw
+		}
+	case AIGatewayModelBalancerSessionAffinityStorageTypeRedis:
+		if u.Redis != nil {
+			raw, err := json.Marshal(u.Redis)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewayModelBalancerSessionAffinityStorage redis: %w", err)
+			}
+			m["redis"] = raw
+		}
+	}
+	if u.Type != "" {
+		typeBytes, err := json.Marshal(string(u.Type))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling AIGatewayModelBalancerSessionAffinityStorage type: %w", err)
+		}
+		m["type"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *AIGatewayModelBalancerSessionAffinityStorage) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling AIGatewayModelBalancerSessionAffinityStorage: nil receiver")
+	}
+	var probe struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Type = AIGatewayModelBalancerSessionAffinityStorageType(probe.Type)
+	switch probe.Type {
+	case "local":
+		payload, ok := raw["local"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewaySessionAffinityStorageLocal
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewayModelBalancerSessionAffinityStorage local: %w", err)
+		}
+		u.Local = &val
+	case "redis":
+		payload, ok := raw["redis"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewaySessionAffinityStorageRedis
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewayModelBalancerSessionAffinityStorage redis: %w", err)
+		}
+		u.Redis = &val
+	}
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (s *AIGatewayModelBalancerSessionAffinity) UnmarshalJSON(data []byte) error {
+	if s == nil {
+		return fmt.Errorf("unmarshaling AIGatewayModelBalancerSessionAffinity: nil receiver")
+	}
+	type alias AIGatewayModelBalancerSessionAffinity
+	aux := alias{}
+	aux.Storage = &AIGatewayModelBalancerSessionAffinityStorage{}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return fmt.Errorf("unmarshaling AIGatewayModelBalancerSessionAffinity: %w", err)
+	}
+	if aux.Storage != nil && aux.Storage.Type == "" && aux.Storage.Local == nil && aux.Storage.Redis == nil {
+		aux.Storage = nil
+	}
+	*s = AIGatewayModelBalancerSessionAffinity(aux)
+	return nil
+}
+
+// AIGatewayModelFailoverCriteria Specifies in which cases an upstream response
+// should be failover to the next target.
+// Each option in the array is equivalent to the function of
+// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
+type AIGatewayModelFailoverCriteria []string
+
 // AIGatewayModelFormat Request and response format supported by this model.
 type AIGatewayModelFormat struct {
 	// The request and response format this model supports.
@@ -9404,7 +10261,7 @@ type AIGatewayModelModel struct {
 	// The Datastores this model references, with the feature that uses each one.
 	//
 	// +optional
-	Datastores []AIGatewayDatastoreNamespacedRef `json:"datastores,omitempty"`
+	Datastores []AIGatewayModelDatastoreNamespacedRef `json:"datastores,omitempty"`
 	// The display name for this model instance.
 	//
 	// +required
@@ -9458,6 +10315,7 @@ type AIGatewayModelModel struct {
 	// One or more backend models that this model entry routes to.
 	//
 	// +required
+	// +kubebuilder:validation:MaxItems=64
 	Targets []AIGatewayTarget `json:"targets,omitempty"`
 }
 
@@ -13677,8 +14535,7 @@ type AIGatewayRedisAWSAuthentication struct {
 	//
 	//
 	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	SecretAccessKey string `json:"secretAccessKey,omitzero"`
+	SecretAccessKey SensitiveDataSource `json:"secretAccessKey,omitzero"`
 }
 
 // AIGatewayRedisAzureAuthentication Azure specific configs for connecting to a
@@ -13698,8 +14555,7 @@ type AIGatewayRedisAzureAuthentication struct {
 	//
 	//
 	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	ClientSecret string `json:"clientSecret,omitzero"`
+	ClientSecret SensitiveDataSource `json:"clientSecret,omitzero"`
 	// Azure Tenant ID.
 	// This field is
 	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
@@ -14211,8 +15067,7 @@ type AIGatewayRedisGCPAuthentication struct {
 	//
 	//
 	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	ServiceAccountJSON string `json:"serviceAccountJSON,omitzero"`
+	ServiceAccountJSON SensitiveDataSource `json:"serviceAccountJSON,omitzero"`
 }
 
 // AIGatewayRouteConfig Configuration for an AI Gateway route.
@@ -14329,6 +15184,702 @@ type AIGatewayServiceTierFactor struct {
 	Tier string `json:"tier,omitzero"`
 }
 
+// AIGatewaySessionAffinityStorage represents a union type for AIGatewaySessionAffinityStorage.
+// Only one of the fields should be set based on the Type.
+type AIGatewaySessionAffinityStorage struct {
+	// Type designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=local;redis
+	Type AIGatewaySessionAffinityStorageType `json:"type,omitempty"`
+
+	// Local configuration.
+	//
+	// +optional
+	Local *AIGatewaySessionAffinityStorageLocal `json:"local,omitempty"`
+	// Redis configuration.
+	//
+	// +optional
+	Redis *AIGatewaySessionAffinityStorageRedis `json:"redis,omitempty"`
+}
+
+// AIGatewaySessionAffinityStorageType represents the type of AIGatewaySessionAffinityStorage.
+type AIGatewaySessionAffinityStorageType string
+
+// AIGatewaySessionAffinityStorageType values.
+const (
+	AIGatewaySessionAffinityStorageTypeLocal AIGatewaySessionAffinityStorageType = "local"
+	AIGatewaySessionAffinityStorageTypeRedis AIGatewaySessionAffinityStorageType = "redis"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u AIGatewaySessionAffinityStorage) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Type {
+	case AIGatewaySessionAffinityStorageTypeLocal:
+		if u.Local != nil {
+			raw, err := json.Marshal(u.Local)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewaySessionAffinityStorage local: %w", err)
+			}
+			m["local"] = raw
+		}
+	case AIGatewaySessionAffinityStorageTypeRedis:
+		if u.Redis != nil {
+			raw, err := json.Marshal(u.Redis)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewaySessionAffinityStorage redis: %w", err)
+			}
+			m["redis"] = raw
+		}
+	}
+	if u.Type != "" {
+		typeBytes, err := json.Marshal(string(u.Type))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling AIGatewaySessionAffinityStorage type: %w", err)
+		}
+		m["type"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *AIGatewaySessionAffinityStorage) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorage: nil receiver")
+	}
+	var probe struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Type = AIGatewaySessionAffinityStorageType(probe.Type)
+	switch probe.Type {
+	case "local":
+		payload, ok := raw["local"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewaySessionAffinityStorageLocal
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorage local: %w", err)
+		}
+		u.Local = &val
+	case "redis":
+		payload, ok := raw["redis"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewaySessionAffinityStorageRedis
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorage redis: %w", err)
+		}
+		u.Redis = &val
+	}
+	return nil
+}
+
+// AIGatewaySessionAffinityStorageLocal Stores session affinity state in the
+// memory of each data plane node.
+// A request that
+// reaches a different node does not find the earlier target, so the balancer
+// algorithm
+// picks the target.
+type AIGatewaySessionAffinityStorageLocal struct {
+}
+
+// AIGatewaySessionAffinityStorageRedis Stores session affinity state in Redis,
+// so that all data plane nodes share it.
+// Set the inline connection details or reference a Datastore with purpose
+// `session-affinity`.
+// The Datastore overrides the inline details and must have type `redis-ee`.
+type AIGatewaySessionAffinityStorageRedis struct {
+	// Auth related config for connecting to a Cloud Provider's Redis instance.
+	//
+	// +optional
+	CloudAuthentication *AIGatewaySessionAffinityStorageRedisCloudAuthentication `json:"cloudAuthentication,omitempty"`
+	// Cluster configuration for the Redis connection.
+	//
+	// +optional
+	Cluster AIGatewaySessionAffinityStorageRedisCluster `json:"cluster,omitzero"`
+	// An integer representing a timeout in milliseconds.
+	// Must be between 0 and 2^31-2.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=2147483646
+	ConnectTimeout int `json:"connectTimeout,omitzero"`
+	// If the connection to Redis is proxied (e.g.
+	// Envoy), set it `true`.
+	// Set the `host` and `port` to point to the proxy address.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	ConnectionIsProxied string `json:"connectionIsProxied,omitzero"`
+	// Database to use for the Redis connection when using the `redis` strategy
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=2147483646
+	Database int `json:"database,omitzero"`
+	// A string representing a host name, such as example.com.
+	// This field is
+	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Host string `json:"host,omitzero"`
+	// Keepalive configuration for the Redis connection.
+	//
+	// +optional
+	Keepalive AIGatewaySessionAffinityStorageRedisKeepalive `json:"keepalive,omitzero"`
+	// Password to use for Redis connections.
+	// If undefined, no AUTH commands are sent to Redis.
+	// This field is
+	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
+	//
+	//
+	// +optional
+	Password SensitiveDataSource `json:"password,omitzero"`
+	// An integer representing a port number between 0 and 65535, inclusive.
+	// This field is
+	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
+	//
+	//
+	// +optional
+	Port *AIGatewaySessionAffinityStorageRedisPort `json:"port,omitempty"`
+	// An integer representing a timeout in milliseconds.
+	// Must be between 0 and 2^31-2.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=2147483646
+	ReadTimeout int `json:"readTimeout,omitzero"`
+	// An integer representing a timeout in milliseconds.
+	// Must be between 0 and 2^31-2.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=2147483646
+	SendTimeout int `json:"sendTimeout,omitzero"`
+	// Configuration for Redis Sentinel.
+	//
+	// +optional
+	Sentinel AIGatewaySessionAffinityStorageRedisSentinel `json:"sentinel,omitzero"`
+	// A string representing an SNI (server name indication) value for TLS.
+	// This field is
+	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	ServerName string `json:"serverName,omitzero"`
+	// If set to true, uses SSL to connect to Redis.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	SSL string `json:"ssl,omitzero"`
+	// If set to true, verifies the validity of the server SSL certificate.
+	// If setting this parameter, also configure `lua_ssl_trusted_certificate` in
+	// `kong.conf` to specify the CA (or server) certificate used by your Redis
+	// server.
+	// You may also need to configure `lua_ssl_verify_depth` accordingly.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	SSLVerify string `json:"sslVerify,omitzero"`
+	// Username to use for Redis connections.
+	// If undefined, ACL authentication won't be performed.
+	// This requires Redis v6.0.0+.
+	// To be compatible with Redis v5.x.y, you can set it to `default`.
+	// This field is
+	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Username string `json:"username,omitzero"`
+}
+
+// AIGatewaySessionAffinityStorageRedisCluster Cluster configuration for the
+// Redis connection.
+type AIGatewaySessionAffinityStorageRedisCluster struct {
+	// Maximum retry attempts for redirection.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=2147483646
+	MaxRedirections int `json:"maxRedirections,omitzero"`
+	// Cluster addresses to use for Redis connections when the `redis` strategy is
+	// defined.
+	// Defining this field implies using a Redis Cluster.
+	// The minimum length of the array is 1 element.
+	//
+	// +optional
+	Nodes []AIGatewaySessionAffinityStorageRedisClusterNodes `json:"nodes,omitempty"`
+}
+
+// AIGatewaySessionAffinityStorageRedisClusterNodes Cluster addresses to use for
+// Redis connections when the `redis` strategy is defined.
+// Defining this field implies using a Redis Cluster.
+// The minimum length of the array is 1 element.
+type AIGatewaySessionAffinityStorageRedisClusterNodes struct {
+	// A string representing a host name, such as example.com.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	IP string `json:"ip,omitzero"`
+	// An integer representing a port number between 0 and 65535, inclusive.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=65535
+	Port int `json:"port,omitzero"`
+}
+
+// AIGatewaySessionAffinityStorageRedisKeepalive Keepalive configuration for the
+// Redis connection.
+type AIGatewaySessionAffinityStorageRedisKeepalive struct {
+	// Limits the total number of opened connections for a pool.
+	// If the connection pool is full, connection queues above the limit go into
+	// the backlog queue.
+	// If the backlog queue is full, subsequent connect operations fail and return
+	// `nil`.
+	// Queued operations (subject to set timeouts) resume once the number of
+	// connections in the pool is less than `pool_size`.
+	// If latency is high or throughput is low, try increasing this value.
+	// Empirically, this value is larger than `pool_size`.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=2147483646
+	Backlog int `json:"backlog,omitzero"`
+	// The size limit for every cosocket connection pool associated with every
+	// remote server, per worker process.
+	// If neither `pool_size` nor `backlog` is specified, no pool is created.
+	// If `pool_size` isn't specified but `backlog` is specified, then the pool
+	// uses the default value.
+	// Try to increase (e.g.
+	// 512) this value if latency is high or throughput is low.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=2147483646
+	PoolSize int `json:"poolSize,omitzero"`
+}
+
+// AIGatewaySessionAffinityStorageRedisSentinel Configuration for Redis
+// Sentinel.
+type AIGatewaySessionAffinityStorageRedisSentinel struct {
+	// Sentinel master to use for Redis connections.
+	// Defining this value implies using Redis Sentinel.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Master string `json:"master,omitzero"`
+	// Sentinel node addresses to use for Redis connections when the `redis`
+	// strategy is defined.
+	// Defining this field implies using a Redis Sentinel.
+	// The minimum length of the array is 1 element.
+	//
+	// +optional
+	Nodes []AIGatewaySessionAffinityStorageRedisSentinelNodes `json:"nodes,omitempty"`
+	// Sentinel password to authenticate with a Redis Sentinel instance.
+	// If undefined, no AUTH commands are sent to Redis Sentinels.
+	// This field is
+	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
+	//
+	//
+	// +optional
+	Password SensitiveDataSource `json:"password,omitzero"`
+	// Sentinel role to use for Redis connections when the `redis` strategy is
+	// defined.
+	// Defining this value implies using Redis Sentinel.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Enum=any;master;slave
+	Role string `json:"role,omitzero"`
+	// Sentinel username to authenticate with a Redis Sentinel instance.
+	// If undefined, ACL authentication won't be performed.
+	// This requires Redis v6.2.0+.
+	// This field is
+	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Username string `json:"username,omitzero"`
+}
+
+// AIGatewaySessionAffinityStorageRedisSentinelNodes Sentinel node addresses to
+// use for Redis connections when the `redis` strategy is defined.
+// Defining this field implies using a Redis Sentinel.
+// The minimum length of the array is 1 element.
+type AIGatewaySessionAffinityStorageRedisSentinelNodes struct {
+	// A string representing a host name, such as example.com.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	Host string `json:"host,omitzero"`
+	// An integer representing a port number between 0 and 65535, inclusive.
+	//
+	// +optional
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=65535
+	Port int `json:"port,omitzero"`
+}
+
+// AIGatewaySessionAffinityStorageRedisCloudAuthentication represents a union type for cloud_authentication.
+// Only one of the fields should be set based on the Type.
+type AIGatewaySessionAffinityStorageRedisCloudAuthentication struct {
+	// Type designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=aws;azure;gcp
+	Type AIGatewaySessionAffinityStorageRedisCloudAuthenticationType `json:"type,omitempty"`
+
+	// AWS configuration.
+	//
+	// +optional
+	AWS *AIGatewayRedisAWSAuthentication `json:"aws,omitempty"`
+	// Azure configuration.
+	//
+	// +optional
+	Azure *AIGatewayRedisAzureAuthentication `json:"azure,omitempty"`
+	// GCP configuration.
+	//
+	// +optional
+	GCP *AIGatewayRedisGCPAuthentication `json:"gcp,omitempty"`
+}
+
+// AIGatewaySessionAffinityStorageRedisCloudAuthenticationType represents the type of cloud_authentication.
+type AIGatewaySessionAffinityStorageRedisCloudAuthenticationType string
+
+// AIGatewaySessionAffinityStorageRedisCloudAuthenticationType values.
+const (
+	AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAWS   AIGatewaySessionAffinityStorageRedisCloudAuthenticationType = "aws"
+	AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAzure AIGatewaySessionAffinityStorageRedisCloudAuthenticationType = "azure"
+	AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeGCP   AIGatewaySessionAffinityStorageRedisCloudAuthenticationType = "gcp"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u AIGatewaySessionAffinityStorageRedisCloudAuthentication) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Type {
+	case AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAWS:
+		if u.AWS != nil {
+			raw, err := json.Marshal(u.AWS)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewaySessionAffinityStorageRedisCloudAuthentication aws: %w", err)
+			}
+			m["aws"] = raw
+		}
+	case AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAzure:
+		if u.Azure != nil {
+			raw, err := json.Marshal(u.Azure)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewaySessionAffinityStorageRedisCloudAuthentication azure: %w", err)
+			}
+			m["azure"] = raw
+		}
+	case AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeGCP:
+		if u.GCP != nil {
+			raw, err := json.Marshal(u.GCP)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewaySessionAffinityStorageRedisCloudAuthentication gcp: %w", err)
+			}
+			m["gcp"] = raw
+		}
+	}
+	if u.Type != "" {
+		typeBytes, err := json.Marshal(string(u.Type))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling AIGatewaySessionAffinityStorageRedisCloudAuthentication type: %w", err)
+		}
+		m["type"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *AIGatewaySessionAffinityStorageRedisCloudAuthentication) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorageRedisCloudAuthentication: nil receiver")
+	}
+	var probe struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Type = AIGatewaySessionAffinityStorageRedisCloudAuthenticationType(probe.Type)
+	switch probe.Type {
+	case "aws":
+		payload, ok := raw["aws"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewayRedisAWSAuthentication
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorageRedisCloudAuthentication aws: %w", err)
+		}
+		u.AWS = &val
+	case "azure":
+		payload, ok := raw["azure"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewayRedisAzureAuthentication
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorageRedisCloudAuthentication azure: %w", err)
+		}
+		u.Azure = &val
+	case "gcp":
+		payload, ok := raw["gcp"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewayRedisGCPAuthentication
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorageRedisCloudAuthentication gcp: %w", err)
+		}
+		u.GCP = &val
+	}
+	return nil
+}
+
+// AIGatewaySessionAffinityStorageRedisPortVariant1 is a type alias.
+type AIGatewaySessionAffinityStorageRedisPortVariant1 int
+
+// AIGatewaySessionAffinityStorageRedisPortVariant2 is a type alias.
+type AIGatewaySessionAffinityStorageRedisPortVariant2 string
+
+// AIGatewaySessionAffinityStorageRedisPort represents a union type for port.
+// Only one of the fields should be set based on the Type.
+type AIGatewaySessionAffinityStorageRedisPort struct {
+	// Type designates the type of configuration.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Enum=variant1;variant2
+	Type AIGatewaySessionAffinityStorageRedisPortType `json:"type,omitempty"`
+
+	// Variant1 configuration.
+	//
+	// +optional
+	Variant1 *AIGatewaySessionAffinityStorageRedisPortVariant1 `json:"variant1,omitempty"`
+	// Variant2 configuration.
+	//
+	// +optional
+	Variant2 *AIGatewaySessionAffinityStorageRedisPortVariant2 `json:"variant2,omitempty"`
+}
+
+// AIGatewaySessionAffinityStorageRedisPortType represents the type of port.
+type AIGatewaySessionAffinityStorageRedisPortType string
+
+// AIGatewaySessionAffinityStorageRedisPortType values.
+const (
+	AIGatewaySessionAffinityStorageRedisPortTypeVariant1 AIGatewaySessionAffinityStorageRedisPortType = "variant1"
+	AIGatewaySessionAffinityStorageRedisPortTypeVariant2 AIGatewaySessionAffinityStorageRedisPortType = "variant2"
+)
+
+// MarshalJSON implements json.Marshaler.
+func (u AIGatewaySessionAffinityStorageRedisPort) MarshalJSON() ([]byte, error) {
+	m := map[string]json.RawMessage{}
+	switch u.Type {
+	case AIGatewaySessionAffinityStorageRedisPortTypeVariant1:
+		if u.Variant1 != nil {
+			raw, err := json.Marshal(u.Variant1)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewaySessionAffinityStorageRedisPort Variant1: %w", err)
+			}
+			m["variant1"] = raw
+		}
+	case AIGatewaySessionAffinityStorageRedisPortTypeVariant2:
+		if u.Variant2 != nil {
+			raw, err := json.Marshal(u.Variant2)
+			if err != nil {
+				return nil, fmt.Errorf("marshaling AIGatewaySessionAffinityStorageRedisPort Variant2: %w", err)
+			}
+			m["variant2"] = raw
+		}
+	}
+	if u.Type != "" {
+		typeBytes, err := json.Marshal(string(u.Type))
+		if err != nil {
+			return nil, fmt.Errorf("marshaling AIGatewaySessionAffinityStorageRedisPort type: %w", err)
+		}
+		m["type"] = typeBytes
+	}
+	return json.Marshal(m)
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (u *AIGatewaySessionAffinityStorageRedisPort) UnmarshalJSON(data []byte) error {
+	if u == nil {
+		return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorageRedisPort: nil receiver")
+	}
+	var probe struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return err
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	u.Type = AIGatewaySessionAffinityStorageRedisPortType(probe.Type)
+	switch probe.Type {
+	case "variant1":
+		payload, ok := raw["variant1"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewaySessionAffinityStorageRedisPortVariant1
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorageRedisPort Variant1: %w", err)
+		}
+		u.Variant1 = &val
+	case "variant2":
+		payload, ok := raw["variant2"]
+		if !ok || len(payload) == 0 {
+			return nil
+		}
+		var val AIGatewaySessionAffinityStorageRedisPortVariant2
+		if err := json.Unmarshal(payload, &val); err != nil {
+			return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorageRedisPort Variant2: %w", err)
+		}
+		u.Variant2 = &val
+	}
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (s *AIGatewaySessionAffinityStorageRedis) UnmarshalJSON(data []byte) error {
+	if s == nil {
+		return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorageRedis: nil receiver")
+	}
+	type alias AIGatewaySessionAffinityStorageRedis
+	aux := alias{}
+	aux.CloudAuthentication = &AIGatewaySessionAffinityStorageRedisCloudAuthentication{}
+	aux.Port = &AIGatewaySessionAffinityStorageRedisPort{}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return fmt.Errorf("unmarshaling AIGatewaySessionAffinityStorageRedis: %w", err)
+	}
+	if aux.CloudAuthentication != nil && aux.CloudAuthentication.Type == "" && aux.CloudAuthentication.AWS == nil && aux.CloudAuthentication.Azure == nil && aux.CloudAuthentication.GCP == nil {
+		aux.CloudAuthentication = nil
+	}
+	if aux.Port != nil && aux.Port.Type == "" && aux.Port.Variant1 == nil && aux.Port.Variant2 == nil {
+		aux.Port = nil
+	}
+	*s = AIGatewaySessionAffinityStorageRedis(aux)
+	return nil
+}
+
+// AIGatewaySettingsAccessPolicyEngine The access policy engine for all traffic
+// of the AI Gateway.
+// When enabled, the access
+// policies of the organization are evaluated on every request of the AI
+// Gateway.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewaySettingsAccessPolicyEngine struct {
+	// Whether access policies are evaluated on every request.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Enabled string `json:"enabled,omitzero"`
+}
+
+// AIGatewaySettingsBudgetStatus Budget status information for the callers of
+// the AI Gateway.
+// When exposed, a caller can
+// use their own credential to read the spend recorded for them and the budgets
+// that apply to
+// them. A caller can only read their own information.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewaySettingsBudgetStatus struct {
+	// Whether callers can read their spend and budgets from the AI Gateway.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Exposed string `json:"exposed,omitzero"`
+}
+
+// AIGatewaySettingsObservability Observability for all traffic of the AI
+// Gateway.
+// Traces, access logs and captured payloads
+// are sent to Konnect.
+//
+// **Requires a minimum runtime version of `2.4`**.
+type AIGatewaySettingsObservability struct {
+	// Access logs for all traffic of the AI Gateway.
+	//
+	// +optional
+	AccessLogs AIGatewaySettingsObservabilityAccessLogs `json:"accessLogs,omitzero"`
+	// Payload capture for all traffic of the AI Gateway.
+	// It adds to the payload logging of models,
+	// agents and MCP servers: a payload is captured when the entity that serves
+	// the request logs
+	// payloads, or when payload capture is enabled and the request matches
+	// `sampling_rule`.
+	//
+	//
+	// +optional
+	PayloadCapture AIGatewaySettingsObservabilityPayloadCapture `json:"payloadCapture,omitzero"`
+}
+
+// AIGatewaySettingsObservabilityAccessLogs Access logs for all traffic of the
+// AI Gateway.
+type AIGatewaySettingsObservabilityAccessLogs struct {
+	// Whether access logs are recorded.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Enabled string `json:"enabled,omitzero"`
+}
+
+// AIGatewaySettingsObservabilityPayloadCapture Payload capture for all traffic
+// of the AI Gateway.
+// It adds to the payload logging of models,
+// agents and MCP servers: a payload is captured when the entity that serves the
+// request logs
+// payloads, or when payload capture is enabled and the request matches
+// `sampling_rule`.
+type AIGatewaySettingsObservabilityPayloadCapture struct {
+	// Whether request payloads are captured.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Enabled string `json:"enabled,omitzero"`
+	// A CEL boolean expression evaluated against the request context, with the
+	// same variables
+	// as the `allow_when` and `deny_when` access rules.
+	// Only requests that match the expression
+	// are captured. If omitted, every request is captured.
+	//
+	//
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=1024
+	SamplingRule string `json:"samplingRule,omitzero"`
+}
+
 // AIGatewayTarget A target instance a model entry routes requests to.
 type AIGatewayTarget struct {
 	// When enabled, request-level auth parameters (such as API keys or bearer
@@ -14389,6 +15940,8 @@ func (s *AIGatewayTarget) UnmarshalJSON(data []byte) error {
 }
 
 // AIGatewayTargetAnthropicConfig Anthropic-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetAnthropicConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -14507,6 +16060,8 @@ type AIGatewayTargetAnthropicConfig struct {
 }
 
 // AIGatewayTargetAzureConfig Azure-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetAzureConfig struct {
 	// The Azure OpenAI API version to use.
 	//
@@ -14656,6 +16211,8 @@ type AIGatewayTargetAzureConfig struct {
 // or use passthrough format.
 //
 // **Requires a minimum runtime version of `2.3`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetBasetenConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -14769,6 +16326,8 @@ type AIGatewayTargetBasetenConfig struct {
 }
 
 // AIGatewayTargetBedrockConfig AWS Bedrock-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetBedrockConfig struct {
 	// S3 bucket prefix for batch inference jobs.
 	//
@@ -14934,6 +16493,8 @@ type AIGatewayTargetBedrockConfig struct {
 }
 
 // AIGatewayTargetCerebrasConfig Cerebras-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetCerebrasConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -15047,6 +16608,8 @@ type AIGatewayTargetCerebrasConfig struct {
 }
 
 // AIGatewayTargetCohereConfig Cohere-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetCohereConfig struct {
 	// Cohere API version. `v1` uses the legacy `/v1/chat` endpoint; `v2` (default)
 	// uses `/v2/chat` and supports tool calling.
@@ -15787,6 +17350,8 @@ func (u *AIGatewayTargetConfig) UnmarshalJSON(data []byte) error {
 
 // AIGatewayTargetDashscopeConfig Alibaba DashScope-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetDashscopeConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -15906,6 +17471,8 @@ type AIGatewayTargetDashscopeConfig struct {
 
 // AIGatewayTargetDatabricksConfig Databricks-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetDatabricksConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16018,13 +17585,15 @@ type AIGatewayTargetDatabricksConfig struct {
 	UpstreamURL string `json:"upstreamURL,omitzero"`
 	// The Databricks workspace instance ID.
 	//
-	// +required
+	// +optional
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
 	WorkspaceInstanceID string `json:"workspaceInstanceID,omitzero"`
 }
 
 // AIGatewayTargetDeepseekConfig Deepseek-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetDeepseekConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16154,6 +17723,8 @@ type AIGatewayTargetDeepseekConfig struct {
 // `max_tokens` truncation behavior, are returned as produced by Fireworks.
 //
 // **Requires a minimum runtime version of `2.4`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetFireworksConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16267,6 +17838,8 @@ type AIGatewayTargetFireworksConfig struct {
 }
 
 // AIGatewayTargetGeminiConfig Google Gemini-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetGeminiConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16385,6 +17958,8 @@ type AIGatewayTargetGeminiConfig struct {
 
 // AIGatewayTargetHuggingfaceConfig Hugging Face-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetHuggingfaceConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16509,6 +18084,8 @@ type AIGatewayTargetHuggingfaceConfig struct {
 
 // AIGatewayTargetKimiConfig Kimi (Moonshot AI)-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetKimiConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16636,6 +18213,8 @@ type AIGatewayTargetKimiConfig struct {
 // `openai` provider
 // with `upstream_url` set, or to the `vllm` provider; `raw` has no replacement
 // provider.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetLlama2Config struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16750,7 +18329,7 @@ type AIGatewayTargetLlama2Config struct {
 	UpstreamBaseURL string `json:"upstreamBaseURL,omitzero"`
 	// The upstream URL for the model endpoint.
 	//
-	// +required
+	// +optional
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
 	UpstreamURL string `json:"upstreamURL,omitzero"`
@@ -16774,6 +18353,8 @@ type AIGatewayTargetLlama2Config struct {
 // target (or the `vllm` provider); the `llama2` provider is deprecated.
 //
 // **Requires a minimum runtime version of `2.4`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetMetaConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -16887,6 +18468,8 @@ type AIGatewayTargetMetaConfig struct {
 }
 
 // AIGatewayTargetMistralConfig Mistral-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetMistralConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17007,6 +18590,8 @@ type AIGatewayTargetMistralConfig struct {
 }
 
 // AIGatewayTargetOllamaConfig Ollama-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetOllamaConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17120,6 +18705,8 @@ type AIGatewayTargetOllamaConfig struct {
 }
 
 // AIGatewayTargetOpenaiConfig Openai-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetOpenaiConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17234,6 +18821,8 @@ type AIGatewayTargetOpenaiConfig struct {
 
 // AIGatewayTargetSagemakerConfig AWS SageMaker-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetSagemakerConfig struct {
 	//
 	//
@@ -17411,6 +19000,8 @@ type AIGatewayTargetSagemakerConfigTarget struct {
 // Override the base URL with `upstream_url`.
 //
 // **Requires a minimum runtime version of `2.4`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetTogetheraiConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17526,6 +19117,8 @@ type AIGatewayTargetTogetheraiConfig struct {
 // AIGatewayTargetTypesafeConfig Typesafe-specific configuration for a model.
 //
 // **Requires a minimum runtime version of `2.2`**.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetTypesafeConfig struct {
 	// Cost per 1M input tokens for billing and cost tracking.
 	//
@@ -17537,6 +19130,15 @@ type AIGatewayTargetTypesafeConfig struct {
 	// +optional
 	// +kubebuilder:validation:Minimum=0
 	OutputCost float64 `json:"outputCost,omitzero"`
+	// Base URL used instead of the default Typesafe endpoint.
+	// The gateway appends the forwarded request path to this base URL.
+	// Mutually exclusive with `upstream_url`.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	UpstreamBaseURL string `json:"upstreamBaseURL,omitzero"`
 	// The upstream URL for the model endpoint.
 	//
 	// +optional
@@ -17546,6 +19148,8 @@ type AIGatewayTargetTypesafeConfig struct {
 
 // AIGatewayTargetVercelConfig Vercel AI Gateway-specific configuration for a
 // model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetVercelConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17659,6 +19263,8 @@ type AIGatewayTargetVercelConfig struct {
 }
 
 // AIGatewayTargetVllmConfig Vllm-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetVllmConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -17766,13 +19372,15 @@ type AIGatewayTargetVllmConfig struct {
 	UpstreamBaseURL string `json:"upstreamBaseURL,omitzero"`
 	// The upstream URL for the model endpoint.
 	//
-	// +required
+	// +optional
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
 	UpstreamURL string `json:"upstreamURL,omitzero"`
 }
 
 // AIGatewayTargetXaiConfig Xai-specific configuration for a model.
+//
+// +kubebuilder:validation:AtMostOneOf=upstreamURL;upstreamBaseURL
 type AIGatewayTargetXaiConfig struct {
 	// Cost per 1M cache-read (cached) prompt tokens for billing and cost tracking.
 	//
@@ -19275,9 +20883,16 @@ type EnvironmentVariableVaultConfig struct {
 
 // GCPModelConfig Configuration for a model hosted on Google Cloud Project.
 type GCPModelConfig struct {
-	// The custom API endpoint for the Gemini model.
+	// The Vertex AI API endpoint (hostname) for the Gemini model.
+	// When unset, it is derived from `location_id` as `aiplatform.googleapis.com`
+	// when the location is `global`, `aiplatform.{us,eu}.rep.googleapis.com`
+	// when the location is `us` or `eu`, and
+	// `{location_id}-aiplatform.googleapis.com`
+	// otherwise.
+	// An explicitly set value always takes precedence over the derived endpoint.
 	//
-	// +required
+	//
+	// +optional
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=253
 	APIEndpoint string `json:"apiEndpoint,omitzero"`

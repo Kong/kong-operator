@@ -149,6 +149,10 @@ rows:
     type: '`bool`'
     description: "Enable the Gateway API experimental features."
     default: '`false`'
+  - flag: '`--enable-hybrid-gateway-endpointslice-priority`'
+    type: '`bool`'
+    description: "Reconcile Hybrid Gateway routes affected by an EndpointSlice change before other queued routes."
+    default: '`true`'
   - flag: '`--enable-read-your-own-writes-consistency`'
     type: '`bool`'
     description: "Make cached reads wait until the cache has observed the operator's own preceding writes. Disable only if the cache does not watch every object the operator writes to."
@@ -197,6 +201,10 @@ rows:
     type: '`string`'
     description: "Comma-separated list of domains a KonnectAPIAuthConfiguration serverURL host must belong to. A host outside the list is refused and reported with an APIAuthValid=False condition. Must not be empty: a deployment that needs another domain adds it here. Default: konghq.com,konghq.tech."
     default: '`"konghq.com,konghq.tech"`'
+  - flag: '`--konnect-sync-hash-key-secret`'
+    type: '`string`'
+    description: "Name of the Secret, in the operator namespace, holding the key used to compute keyed HMAC-SHA256 hashes of secret-bearing Konnect entities persisted in their status. The operator creates the Secret when it does not exist."
+    default: '`kong-operator-konnect-sync-hash-key`'
   - flag: '`--konnect-sync-period`'
     type: '`duration`'
     description: "Sync period for Konnect entities. Must be greater than 0. After a successful reconciliation of Konnect entities the controller will wait this duration before enforcing configuration on Konnect once again."

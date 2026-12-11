@@ -146,7 +146,9 @@ type SensitiveDataSource struct {
 	// Required when type is 'inline'.
 	//
 	// +optional
+{{- if .SensitiveDataSourceValueMaxLength}}
 	// +kubebuilder:validation:MaxLength={{ .SensitiveDataSourceValueMaxLength }}
+{{- end}}
 	Value *string ` + "`" + `json:"value,omitempty"` + "`" + `
 
 	// SecretRef is a reference to a Kubernetes Secret containing the sensitive data.
@@ -546,7 +548,20 @@ func flattenSDKUnionsWalk(v any, paths [][]string) any {
 	return v
 }
 
+{{if .SDKUnionDiscriminators -}}
+// sdkUnionDiscriminatorKeys are the only keys read as union discriminators,
+// in their CRD and SDK forms.
+var sdkUnionDiscriminatorKeys = []string{ {{- range $i, $d := .SDKUnionDiscriminators}}{{if $i}}, {{end}}"{{$d}}"{{end -}} }
+
+{{end -}}
 func nestedSDKUnionMember(object map[string]any) (string, string, any, bool) {
+{{- if .SDKUnionDiscriminators}}
+	for _, key := range sdkUnionDiscriminatorKeys {
+		if value, inner, ok := nestedSDKUnionMemberForKey(object, key); ok {
+			return key, value, inner, true
+		}
+	}
+{{- else}}
 	preferred := []string{"type", "op", "kind", "mode"}
 	for _, key := range preferred {
 		if value, inner, ok := nestedSDKUnionMemberForKey(object, key); ok {
@@ -558,6 +573,7 @@ func nestedSDKUnionMember(object map[string]any) (string, string, any, bool) {
 			return key, value, inner, true
 		}
 	}
+{{- end}}
 	return "", "", nil, false
 }
 

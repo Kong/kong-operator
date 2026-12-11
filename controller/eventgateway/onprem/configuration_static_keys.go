@@ -19,6 +19,7 @@ package onprem
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"sync"
@@ -208,9 +209,9 @@ type keyInputs struct {
 	hash string
 }
 
-// staticKeyRequest returns the request of a static key, checking its
-// fingerprint against the one recorded: one whose value changed can't be
-// sent (see keyInputs).
+// staticKeyRequest returns the request of a static key, checking its value is
+// a key keg takes, and its fingerprint against the one recorded: one whose
+// value changed can't be sent (see keyInputs).
 func (c *configuration) staticKeyRequest(ctx context.Context, cl client.Client, k *configurationv1alpha1.EventGatewayStaticKey) (any, error) {
 	req, err := k.ToEventGatewayStaticKeyCreate(ctx, cl)
 	var hash string
@@ -221,9 +222,14 @@ func (c *configuration) staticKeyRequest(ctx context.Context, cl client.Client, 
 		c.keyInputs[k.UID] = keyInputs{}
 		return nil, err
 	}
+	c.keyInputs[k.UID] = keyInputs{hash: hash}
+	if !isStaticKeyValue(req.Value) {
+		// gw-admin takes it, and keg then refuses the whole configuration:
+		// one being deleted is sent as it was pushed.
+		return nil, sentAsPushedWhenDeletedError{errors.New(staticKeyValueInvalid)}
+	}
 	recorded := c.recordedHash(k)
 	changed := recorded != "" && hash != recorded
-	c.keyInputs[k.UID] = keyInputs{hash: hash}
 	// One being deleted, held while the configuration sent uses it, is sent
 	// with the value it has: its deletion is the way out of a value that
 	// changed, and accepts that the records it encrypted are no longer
@@ -234,6 +240,20 @@ func (c *configuration) staticKeyRequest(ctx context.Context, cl client.Client, 
 		return nil, errors.New("its value " + keyValueChanged)
 	}
 	return req, nil
+}
+
+// staticKeyValueInvalid tells why a static key whose value isn't a 256-bit
+// key can't be sent.
+const staticKeyValueInvalid = "its value isn't a 256-bit key: the base64 of 32 bytes, or 32 bytes that aren't base64"
+
+// isStaticKeyValue tells whether the value is a 256-bit key as keg and
+// Konnect read it: decoded as base64, line breaks ignored, or taken as it is
+// when it isn't base64. The CRD checks an inline value the same way.
+func isStaticKeyValue(value string) bool {
+	if key, err := base64.StdEncoding.DecodeString(value); err == nil {
+		return len(key) == 32
+	}
+	return len(value) == 32
 }
 
 // keyValueChanged tells why a static key whose value changed since it was

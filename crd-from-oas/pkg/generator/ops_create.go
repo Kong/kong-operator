@@ -277,12 +277,15 @@ func (g *Generator) opsAssociations(entityName string) []opsAssociationData {
 }
 
 type flatInfo struct {
-	Entity         string
-	APIAlias       string
-	APIPackagePath string
-	SDKGetter      string
-	NeedsClient    bool
-	SkipUpdate     bool
+	Entity              string
+	APIAlias            string
+	APIPackagePath      string
+	SDKGetter           string
+	NeedsClient         bool
+	SkipUpdate          bool
+	SkipUnchanged       bool
+	ParentIDGetter      string
+	SkipUnchangedParent string
 }
 
 // GenerateOpsCreateDispatcher emits zz_generated_ops_create.go with

@@ -47,6 +47,9 @@ run = "make generate.crds"
 description = "Generate deepcopy methods"
 dir = ".."
 run = "mise r generate-deepcopy"
+# generate-list-funcs rewrites files under api/, which controller-gen reads:
+# running both at once can make controller-gen read a half-written file.
+wait_for = [ "generate-list-funcs" ]
 
 [tasks.generate]
 description = "Generate everything"

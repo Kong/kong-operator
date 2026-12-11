@@ -37,7 +37,8 @@ func TestProducePolicyChainGuardedOperations(t *testing.T) {
 			retryAfter                             time.Duration
 		}{
 			{name: "nested order", desired: []string{"parent", "second", "first", "root"}, remote: []string{"root", "parent", "first", "second"}, response: []string{"parent", "second", "first", "root"}, put: true},
-			{name: "explicit empty", desired: []string{}, remote: []string{}, response: []string{}, put: true},
+			{name: "explicit empty", desired: []string{}, remote: []string{}, response: []string{}},
+			{name: "unchanged non-empty", desired: []string{"parent", "child"}, remote: []string{"parent", "child"}},
 			{name: "missing snapshot is not empty", wantErr: "supplied explicitly"},
 			{name: "roots only", desired: []string{"parent", "root"}, remote: []string{"parent", "child", "root"}, wantErr: "complete remote produce policy chain"},
 			{name: "children only", desired: []string{"child"}, remote: []string{"parent", "child"}, wantErr: "complete remote produce policy chain"},
@@ -57,18 +58,18 @@ func TestProducePolicyChainGuardedOperations(t *testing.T) {
 			}, wantErr: "rate limited", retryAfter: 3 * time.Second},
 			{name: "GET nil response", desired: []string{}, nilGet: true, wantErr: ErrNilResponse.Error()},
 			{name: "GET nil body", desired: []string{}, nilGetBody: true, wantErr: ErrNilResponse.Error()},
-			{name: "PUT conflict", desired: []string{}, remote: []string{}, put: true, putErr: &sdkkonnecterrs.SDKError{StatusCode: http.StatusConflict, Message: "concurrent policy-set change"}, wantErr: "concurrent policy-set change"},
-			{name: "PUT rate limit", desired: []string{}, remote: []string{}, put: true, putErr: &sdkkonnecterrs.SDKError{
+			{name: "PUT conflict", desired: []string{"second", "first"}, remote: []string{"first", "second"}, put: true, putErr: &sdkkonnecterrs.SDKError{StatusCode: http.StatusConflict, Message: "concurrent policy-set change"}, wantErr: "concurrent policy-set change"},
+			{name: "PUT rate limit", desired: []string{"second", "first"}, remote: []string{"first", "second"}, put: true, putErr: &sdkkonnecterrs.SDKError{
 				StatusCode: http.StatusTooManyRequests, Message: "rate limited",
 				RawResponse: &http.Response{Header: http.Header{"Retry-After": []string{"3"}}},
 			}, wantErr: "rate limited", retryAfter: 3 * time.Second},
-			{name: "PUT nil response", desired: []string{}, remote: []string{}, put: true, nilPut: true, wantErr: ErrNilResponse.Error()},
-			{name: "PUT nil body", desired: []string{}, remote: []string{}, put: true, nilPutBody: true, wantErr: ErrNilResponse.Error()},
-			{name: "PUT null is not empty", desired: []string{}, remote: []string{}, put: true, wantErr: "does not match"},
+			{name: "PUT nil response", desired: []string{"second", "first"}, remote: []string{"first", "second"}, put: true, nilPut: true, wantErr: ErrNilResponse.Error()},
+			{name: "PUT nil body", desired: []string{"second", "first"}, remote: []string{"first", "second"}, put: true, nilPutBody: true, wantErr: ErrNilResponse.Error()},
+			{name: "PUT null is not empty", desired: []string{"second", "first"}, remote: []string{"first", "second"}, put: true, wantErr: "does not match"},
 			{name: "PUT ignored order", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"first", "second"}, put: true, wantErr: "does not match"},
-			{name: "PUT omitted child", desired: []string{"parent", "child"}, remote: []string{"parent", "child"}, response: []string{"parent"}, put: true, wantErr: "does not match"},
-			{name: "PUT unknown ID", desired: []string{"parent", "child"}, remote: []string{"parent", "child"}, response: []string{"parent", "foreign"}, put: true, wantErr: "does not match"},
-			{name: "PUT duplicate ID", desired: []string{"parent", "child"}, remote: []string{"parent", "child"}, response: []string{"parent", "parent"}, put: true, wantErr: "does not match"},
+			{name: "PUT omitted child", desired: []string{"parent", "child"}, remote: []string{"child", "parent"}, response: []string{"parent"}, put: true, wantErr: "does not match"},
+			{name: "PUT unknown ID", desired: []string{"parent", "child"}, remote: []string{"child", "parent"}, response: []string{"parent", "foreign"}, put: true, wantErr: "does not match"},
+			{name: "PUT duplicate ID", desired: []string{"parent", "child"}, remote: []string{"child", "parent"}, response: []string{"parent", "parent"}, put: true, wantErr: "does not match"},
 		} {
 			t.Run(string(op)+"/"+tt.name, func(t *testing.T) {
 				chain := &configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain{
@@ -160,7 +161,7 @@ func TestProducePolicyChainMissingAncestry(t *testing.T) {
 			cl := fake.NewClientBuilder().WithScheme(scheme.Get()).Build()
 			sdk := sdkmocks.NewMockSDKWrapperWithT(t)
 			for _, op := range []Op{CreateOp, UpdateOp} {
-				_, err := applyEventGatewayVirtualClusterProducePolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterProducePoliciesSDK(), chain, op, true)
+				_, err := applyEventGatewayVirtualClusterProducePolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterProducePoliciesSDK(), chain, op)
 				var missing CantPerformOperationWithoutParentIDError
 				require.ErrorAs(t, err, &missing)
 				require.Equal(t, tt.missing, missing.Parent)

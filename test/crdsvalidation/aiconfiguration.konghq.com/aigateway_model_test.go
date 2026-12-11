@@ -1,6 +1,7 @@
 package crdsvalidation_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/samber/lo"
@@ -258,6 +259,213 @@ func TestAIGatewayModel(t *testing.T) {
 					return obj
 				}(),
 				ExpectedErrorMessage: new("spec.apiSpec.model.targets[0].config.openai.inputCost in body should be greater than or equal to 0"),
+			},
+		}.RunWithConfig(t, cfg, scheme)
+	})
+
+	t.Run("target config upstreamURL and upstreamBaseURL are mutually exclusive", func(t *testing.T) {
+		withOpenaiUpstream := func(upstreamURL, upstreamBaseURL string) *aiconfigurationv1alpha1.AIGatewayModel {
+			obj := validAIGatewayModel(ns.Name)
+			cfg := obj.Spec.APISpec.Model.Targets[0].Config.Openai
+			cfg.UpstreamURL = upstreamURL
+			cfg.UpstreamBaseURL = upstreamBaseURL
+			return obj
+		}
+		withTargetConfig := func(targetConfig *aiconfigurationv1alpha1.AIGatewayTargetConfig) *aiconfigurationv1alpha1.AIGatewayModel {
+			obj := validAIGatewayModel(ns.Name)
+			obj.Spec.APISpec.AIGatewayModelConfig.Model.Targets[0].Config = targetConfig
+			return obj
+		}
+
+		common.TestCasesGroup[*aiconfigurationv1alpha1.AIGatewayModel]{
+			{
+				Name:       "only upstreamURL is valid",
+				TestObject: withOpenaiUpstream("https://llm.example.com/v1/chat/completions", ""),
+			},
+			{
+				Name:       "only upstreamBaseURL is valid",
+				TestObject: withOpenaiUpstream("", "https://llm.example.com"),
+			},
+			{
+				Name:                 "both upstreamURL and upstreamBaseURL is invalid",
+				TestObject:           withOpenaiUpstream("https://llm.example.com/v1/chat/completions", "https://llm.example.com"),
+				ExpectedErrorMessage: new("at most one of the fields in [upstreamURL upstreamBaseURL] may be set"),
+			},
+			{
+				Name: "both upstreamURL and upstreamBaseURL is invalid for anthropic",
+				TestObject: withTargetConfig(&aiconfigurationv1alpha1.AIGatewayTargetConfig{
+					Type: aiconfigurationv1alpha1.AIGatewayTargetConfigTypeAnthropic,
+					Anthropic: &aiconfigurationv1alpha1.AIGatewayTargetAnthropicConfig{
+						UpstreamURL:     "https://llm.example.com/v1/messages",
+						UpstreamBaseURL: "https://llm.example.com",
+					},
+				}),
+				ExpectedErrorMessage: new("at most one of the fields in [upstreamURL upstreamBaseURL] may be set"),
+			},
+			{
+				// Previously vllm allowed both upstreamURL and upstreamBaseURL to be set, but now it is invalid.
+				Name: "both upstreamURL and upstreamBaseURL is invalid for vllm",
+				TestObject: withTargetConfig(&aiconfigurationv1alpha1.AIGatewayTargetConfig{
+					Type: aiconfigurationv1alpha1.AIGatewayTargetConfigTypeVllm,
+					Vllm: &aiconfigurationv1alpha1.AIGatewayTargetVllmConfig{
+						UpstreamURL:     "https://llm.example.com/v1/chat/completions",
+						UpstreamBaseURL: "https://llm.example.com",
+					},
+				}),
+				ExpectedErrorMessage: new("at most one of the fields in [upstreamURL upstreamBaseURL] may be set"),
+			},
+		}.RunWithConfig(t, cfg, scheme)
+	})
+
+	t.Run("targets maxItems validation", func(t *testing.T) {
+		// targets is capped to keep the CEL cost of the per-target rules
+		// within the Kubernetes per-CRD budget.
+		withTargets := func(n int) *aiconfigurationv1alpha1.AIGatewayModel {
+			obj := validAIGatewayModel(ns.Name)
+			model := obj.Spec.APISpec.Model
+			target := model.Targets[0]
+			model.Targets = make([]aiconfigurationv1alpha1.AIGatewayTarget, n)
+			for i := range model.Targets {
+				model.Targets[i] = *target.DeepCopy()
+				model.Targets[i].Name = fmt.Sprintf("target%d", i)
+			}
+			return obj
+		}
+
+		common.TestCasesGroup[*aiconfigurationv1alpha1.AIGatewayModel]{
+			{
+				Name:       "64 targets is valid",
+				TestObject: withTargets(64),
+			},
+			{
+				Name:                 "65 targets is invalid",
+				TestObject:           withTargets(65),
+				ExpectedErrorMessage: new("spec.apiSpec.model.targets: Too many: 65: must have at most 64 items"),
+			},
+		}.RunWithConfig(t, cfg, scheme)
+	})
+
+	t.Run("datastore references", func(t *testing.T) {
+		withDatastores := func(refs ...aiconfigurationv1alpha1.AIGatewayModelDatastoreNamespacedRef) *aiconfigurationv1alpha1.AIGatewayModel {
+			obj := validAIGatewayModel(ns.Name)
+			obj.Spec.APISpec.Model.Datastores = refs
+			return obj
+		}
+
+		common.TestCasesGroup[*aiconfigurationv1alpha1.AIGatewayModel]{
+			{
+				Name: "every documented purpose is valid",
+				TestObject: withDatastores(
+					aiconfigurationv1alpha1.AIGatewayModelDatastoreNamespacedRef{Name: "vector-store", Purpose: "semantic-balancer"},
+					aiconfigurationv1alpha1.AIGatewayModelDatastoreNamespacedRef{Name: "redis", Purpose: "session-affinity"},
+				),
+				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
+					refs := obj.Spec.APISpec.Model.Datastores
+					assert.Equal(t, "semantic-balancer", refs[0].Purpose)
+					assert.Equal(t, "session-affinity", refs[1].Purpose)
+				},
+			},
+			{
+				Name:                 "an unknown purpose is invalid",
+				TestObject:           withDatastores(aiconfigurationv1alpha1.AIGatewayModelDatastoreNamespacedRef{Name: "redis", Purpose: "not-a-purpose"}),
+				ExpectedErrorMessage: new(`spec.apiSpec.model.datastores[0].purpose: Unsupported value: "not-a-purpose"`),
+			},
+		}.RunWithConfig(t, cfg, scheme)
+	})
+
+	t.Run("apiSpec.config.balancer sessionAffinity redis storage", func(t *testing.T) {
+		withRedisStorage := func(redis aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis) *aiconfigurationv1alpha1.AIGatewayModel {
+			obj := validAIGatewayModel(ns.Name)
+			obj.Spec.APISpec.Model.Config.Balancer = &aiconfigurationv1alpha1.AIGatewayModelModelConfigBalancer{
+				Algorithm: aiconfigurationv1alpha1.AIGatewayModelModelConfigBalancerTypeRoundRobin,
+				RoundRobin: &aiconfigurationv1alpha1.AIGatewayModelBalancerRoundRobinConfig{
+					SessionAffinity: aiconfigurationv1alpha1.AIGatewayModelBalancerSessionAffinity{
+						Storage: &aiconfigurationv1alpha1.AIGatewayModelBalancerSessionAffinityStorage{
+							Type:  aiconfigurationv1alpha1.AIGatewayModelBalancerSessionAffinityStorageTypeRedis,
+							Redis: &redis,
+						},
+					},
+				},
+			}
+			return obj
+		}
+		redisOf := func(obj *aiconfigurationv1alpha1.AIGatewayModel) *aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis {
+			return obj.Spec.APISpec.Model.Config.Balancer.RoundRobin.SessionAffinity.Storage.Redis
+		}
+
+		common.TestCasesGroup[*aiconfigurationv1alpha1.AIGatewayModel]{
+			{
+				Name: "inline passwords are valid",
+				TestObject: withRedisStorage(aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis{
+					Host: "redis.example.com",
+					Password: aiconfigurationv1alpha1.SensitiveDataSource{
+						Type:  aiconfigurationv1alpha1.SensitiveDataSourceTypeInline,
+						Value: new("redis-password"),
+					},
+					Sentinel: aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedisSentinel{
+						Password: aiconfigurationv1alpha1.SensitiveDataSource{
+							Type:  aiconfigurationv1alpha1.SensitiveDataSourceTypeInline,
+							Value: new("sentinel-password"),
+						},
+					},
+				}),
+				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
+					redis := redisOf(obj)
+					assert.Equal(t, "redis-password", redis.Password.GetValue())
+					assert.Equal(t, "sentinel-password", redis.Sentinel.Password.GetValue())
+				},
+			},
+			{
+				Name: "secretRef passwords are valid",
+				TestObject: withRedisStorage(aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis{
+					Host: "redis.example.com",
+					Password: aiconfigurationv1alpha1.SensitiveDataSource{
+						Type:      aiconfigurationv1alpha1.SensitiveDataSourceTypeSecretRef,
+						SecretRef: &aiconfigurationv1alpha1.SensitiveDataSecretRef{Name: "redis-credentials", Key: "password"},
+					},
+					Sentinel: aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedisSentinel{
+						Password: aiconfigurationv1alpha1.SensitiveDataSource{
+							Type:      aiconfigurationv1alpha1.SensitiveDataSourceTypeSecretRef,
+							SecretRef: &aiconfigurationv1alpha1.SensitiveDataSecretRef{Name: "redis-credentials", Key: "sentinel-password"},
+						},
+					},
+				}),
+				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
+					redis := redisOf(obj)
+					assert.Equal(t, "password", redis.Password.SecretRef.Key)
+					assert.Equal(t, "sentinel-password", redis.Sentinel.Password.SecretRef.Key)
+				},
+			},
+			{
+				Name: "secretRef cloud authentication secret is valid",
+				TestObject: withRedisStorage(aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis{
+					Host: "redis.example.com",
+					CloudAuthentication: &aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedisCloudAuthentication{
+						Type: aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedisCloudAuthenticationTypeAWS,
+						AWS: &aiconfigurationv1alpha1.AIGatewayRedisAWSAuthentication{
+							AccessKeyID: "AKIAEXAMPLE",
+							SecretAccessKey: aiconfigurationv1alpha1.SensitiveDataSource{
+								Type:      aiconfigurationv1alpha1.SensitiveDataSourceTypeSecretRef,
+								SecretRef: &aiconfigurationv1alpha1.SensitiveDataSecretRef{Name: "redis-credentials", Key: "aws-secret-access-key"},
+							},
+						},
+					},
+				}),
+				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
+					aws := redisOf(obj).CloudAuthentication.AWS
+					assert.Equal(t, "AKIAEXAMPLE", aws.AccessKeyID)
+					assert.Equal(t, "aws-secret-access-key", aws.SecretAccessKey.SecretRef.Key)
+				},
+			},
+			{
+				Name: "secretRef password without secretRef is invalid",
+				TestObject: withRedisStorage(aiconfigurationv1alpha1.AIGatewaySessionAffinityStorageRedis{
+					Host: "redis.example.com",
+					Password: aiconfigurationv1alpha1.SensitiveDataSource{
+						Type: aiconfigurationv1alpha1.SensitiveDataSourceTypeSecretRef,
+					},
+				}),
+				ExpectedErrorMessage: new("value required when type=inline; secretRef required when type=secretRef"),
 			},
 		}.RunWithConfig(t, cfg, scheme)
 	})

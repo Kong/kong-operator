@@ -39,7 +39,7 @@ jobs:
             enterprise: false
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -135,8 +135,12 @@ jobs:
         env:
           GOTESTSUM_JUNITFILE: ${{ env.GOTESTSUM_JUNITFILE }}
           KONG_CUSTOM_DOMAIN: konghq.tech
-          KONG_TEST_KONNECT_SERVER_URL: us.api.konghq.tech
-          KONG_TEST_KONNECT_ACCESS_TOKEN: ${{ secrets.KONG_TEST_KONNECT_ACCESS_TOKEN }}
+          # The Konnect golden-output test requires the real Konnect
+          # environment and skips itself when the token is empty. Konnect is
+          # disabled until the repository variable KONNECT_TESTS_ENABLED is set
+          # to "true".
+          KONG_TEST_KONNECT_SERVER_URL: ${{ vars.KONNECT_TESTS_ENABLED == 'true' && 'us.api.konghq.tech' || '' }}
+          KONG_TEST_KONNECT_ACCESS_TOKEN: ${{ vars.KONNECT_TESTS_ENABLED == 'true' && secrets.KONG_TEST_KONNECT_ACCESS_TOKEN || '' }}
           KONG_LICENSE_DATA: ${{ steps.license.outputs.license }}
 
       - name: collect test coverage

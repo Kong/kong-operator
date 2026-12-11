@@ -557,8 +557,11 @@ var realSchemaCRDManifests = []string{
 // newRealSchemaTypeConverter is memoized (via [sync.OnceValue]) since it is
 // expensive to build (reads + parses CRD manifests, builds OpenAPI schemas)
 // and is read-only/safe to share across tests.
-// buildRealSchemaTypeConverter builds a TypeConverter from the real CRD
-// manifests. Each call returns a converter with its own schema.
+var newRealSchemaTypeConverter = sync.OnceValue(buildRealSchemaTypeConverter)
+
+// buildRealSchemaTypeConverter builds a TypeConverter from
+// realSchemaCRDManifests. Each call returns a converter with a schema object of
+// its own, as each Rebuild of a TypeConverterProvider does.
 func buildRealSchemaTypeConverter() managedfields.TypeConverter {
 	var specs []*kubespec3.OpenAPI
 	for _, file := range realSchemaCRDManifests {
@@ -598,8 +601,6 @@ func buildRealSchemaTypeConverter() managedfields.TypeConverter {
 	}
 	return tc
 }
-
-var newRealSchemaTypeConverter = sync.OnceValue(buildRealSchemaTypeConverter)
 
 // kongServiceWithHost returns a KongService named "svc" with the given host.
 func kongServiceWithHost(host string) *unstructured.Unstructured {

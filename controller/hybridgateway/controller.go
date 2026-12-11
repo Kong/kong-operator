@@ -11,9 +11,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8smanagedfields "k8s.io/apimachinery/pkg/util/managedfields"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"sigs.k8s.io/controller-runtime/pkg/handler"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
@@ -99,6 +99,8 @@ type HybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjectPt
 	// ReferenceGrantVersion is the ReferenceGrant API GroupVersion (v1 or v1beta1)
 	// served by the cluster. It's done this way to be able to support GWAPI < v1.5.
 	referenceGrantVersion schema.GroupVersion
+	// endpointSlicePriority gives a higher queue priority to routes enqueued by EndpointSlice events.
+	endpointSlicePriority bool
 }
 
 // NewHybridGatewayReconciler creates a new instance of GatewayAPIHybridReconciler for the specified
@@ -109,6 +111,7 @@ func NewHybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjec
 	clusterDomain string,
 	typeConverter k8smanagedfields.TypeConverter,
 	referenceGrantVersion schema.GroupVersion,
+	endpointSlicePriority bool,
 ) *HybridGatewayReconciler[t, tPtr] {
 	return &HybridGatewayReconciler[t, tPtr]{
 		Client:                mgr.GetClient(),
@@ -117,6 +120,7 @@ func NewHybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjec
 		clusterDomain:         clusterDomain,
 		typeConverter:         typeConverter,
 		referenceGrantVersion: referenceGrantVersion,
+		endpointSlicePriority: endpointSlicePriority,
 	}
 }
 
@@ -134,26 +138,29 @@ func (r *HybridGatewayReconciler[t, tPtr]) SetupWithManager(ctx context.Context,
 		return err
 	}
 
-	builder := ctrl.NewControllerManagedBy(mgr).For(obj)
+	b := ctrl.NewControllerManagedBy(mgr).For(obj)
 
 	// Add filtering predicates if applicable.
 	if predicateFuncs, err := watch.FilterBy(ctx, r.Client, obj); err != nil {
 		return err
 	} else if predicateFuncs != nil {
-		builder = builder.WithEventFilter(*predicateFuncs)
+		b = b.WithEventFilter(*predicateFuncs)
 	}
+
+	ignoreConditionTimestampOnly := builder.WithPredicates(watch.IgnoreConditionTimestampOnlyUpdates())
 
 	// Add watches for owned resources.
-	for _, owned := range watch.Owns(obj) {
-		builder = builder.Owns(owned)
+	for _, o := range watch.Owns(obj) {
+		b = b.Owns(o, ignoreConditionTimestampOnly)
 	}
 
-	// Add watches for other resources.
+	// Add watches for other resources. Generated entities that are not owned,
+	// such as client-certificate KongCertificates, are only watched here.
 	for _, w := range watch.Watches(obj, r.Client, r.referenceGrantVersion) {
-		builder = builder.Watches(w.Object, handler.EnqueueRequestsFromMapFunc(w.MapFunc))
+		b = b.Watches(w.Object, w.Handler(r.endpointSlicePriority), ignoreConditionTimestampOnly)
 	}
 
-	return builder.Complete(reconcile.AsReconciler[tPtr](r.Client, r))
+	return b.Complete(reconcile.AsReconciler[tPtr](r.Client, r))
 }
 
 // Reconcile reconciles the state of a custom resource by fetching the object,

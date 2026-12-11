@@ -300,8 +300,7 @@ func TestGatewayReconciler_Reconcile(t *testing.T) {
 
 				t.Log("adding a LoadBalancer IP to the dataplane service")
 				dataplaneService.Spec.Type = corev1.ServiceTypeLoadBalancer
-				require.NoError(t, reconciler.Update(ctx, dataplaneService))
-				dataplaneService.Status = corev1.ServiceStatus{
+				loadBalancerStatus := corev1.ServiceStatus{
 					LoadBalancer: corev1.LoadBalancerStatus{
 						Ingress: []corev1.LoadBalancerIngress{
 							{
@@ -313,6 +312,18 @@ func TestGatewayReconciler_Reconcile(t *testing.T) {
 						},
 					},
 				}
+				loadBalancerAddresses := []gwtypes.GatewayStatusAddress{
+					{
+						Type:  new(gatewayv1.IPAddressType),
+						Value: loadBalancerIP,
+					},
+					{
+						Type:  new(gatewayv1.IPAddressType),
+						Value: otherBalancerIP,
+					},
+				}
+				require.NoError(t, reconciler.Update(ctx, dataplaneService))
+				dataplaneService.Status = loadBalancerStatus
 				require.NoError(t, reconciler.Client.Status().Update(ctx, dataplaneService))
 				err = reconcileGateway(gatewayReq)
 				require.NoError(t, err, "reconciliation returned an error")
@@ -322,19 +333,46 @@ func TestGatewayReconciler_Reconcile(t *testing.T) {
 				require.True(t, found)
 				require.Equal(t, metav1.ConditionTrue, condition.Status)
 				require.Equal(t, kcfgdataplane.ResourceReadyReason, kcfgconsts.ConditionReason(condition.Reason))
-				require.Equal(t,
-					[]gwtypes.GatewayStatusAddress{
-						{
-							Type:  new(gatewayv1.IPAddressType),
-							Value: loadBalancerIP,
-						},
-						{
-							Type:  new(gatewayv1.IPAddressType),
-							Value: otherBalancerIP,
-						},
-					},
-					currentGateway.Status.Addresses,
+				require.Equal(t, loadBalancerAddresses, currentGateway.Status.Addresses)
+
+				t.Log("dataplane becomes not ready, its service keeps the LoadBalancer addresses")
+				dataplane := new(operatorv1beta1.DataPlane)
+				require.NoError(t, reconciler.Get(ctx, types.NamespacedName{Namespace: "test-namespace", Name: "test-dataplane"}, dataplane))
+				k8sutils.SetCondition(
+					k8sutils.NewConditionWithGeneration(
+						kcfgdataplane.ReadyType,
+						metav1.ConditionFalse,
+						kcfgdataplane.WaitingToBecomeReadyReason,
+						kcfgdataplane.WaitingToBecomeReadyMessage,
+						dataplane.Generation,
+					),
+					dataplane,
 				)
+				require.NoError(t, reconciler.Status().Update(ctx, dataplane))
+				// The first reconciliation records the condition transition, the next one reaches the addresses.
+				require.NoError(t, reconcileGateway(gatewayReq))
+				require.NoError(t, reconcileGateway(gatewayReq))
+				require.NoError(t, reconciler.Get(ctx, gatewayReq.NamespacedName, &currentGateway))
+				require.Equal(t, loadBalancerAddresses, currentGateway.Status.Addresses)
+
+				t.Log("dataplane not ready, its service has no address: the stale addresses are removed")
+				dataplaneService.Status = corev1.ServiceStatus{}
+				require.NoError(t, reconciler.Client.Status().Update(ctx, dataplaneService))
+				require.NoError(t, reconcileGateway(gatewayReq))
+				require.NoError(t, reconciler.Get(ctx, gatewayReq.NamespacedName, &currentGateway))
+				require.Empty(t, currentGateway.Status.Addresses)
+
+				t.Log("dataplane ready again with the LoadBalancer addresses")
+				dataplaneService.Status = loadBalancerStatus
+				require.NoError(t, reconciler.Client.Status().Update(ctx, dataplaneService))
+				require.NoError(t, reconciler.Get(ctx, types.NamespacedName{Namespace: "test-namespace", Name: "test-dataplane"}, dataplane))
+				k8sutils.SetReadyWithGeneration(dataplane, dataplane.Generation)
+				require.NoError(t, reconciler.Status().Update(ctx, dataplane))
+				require.NoError(t, reconcileGateway(gatewayReq))
+				require.NoError(t, reconcileGateway(gatewayReq))
+				require.NoError(t, reconciler.Get(ctx, gatewayReq.NamespacedName, &currentGateway))
+				require.Equal(t, loadBalancerAddresses, currentGateway.Status.Addresses)
+				require.True(t, k8sutils.IsProgrammed(gatewayConditionsAndListenersAware(&currentGateway)))
 
 				t.Log("replacing LoadBalancer IP with hostname")
 				dataplaneService.Status = corev1.ServiceStatus{

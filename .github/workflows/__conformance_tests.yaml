@@ -11,7 +11,106 @@ env:
   MISE_DEBUG: 1
 
 jobs:
+  # Build the test matrix here instead of hard-coding it on the test job so
+  # Konnect-dependent legs can be dropped with one switch.
+  #
+  # The real Konnect environment is currently unavailable. Konnect tests stay
+  # disabled until the repository variable KONNECT_TESTS_ENABLED is set to
+  # "true" (Settings -> Secrets and variables -> Actions -> Variables).
+  # Envtest and CRD validation "konnect" tests use mocks and are not affected.
+  prepare-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.matrix.outputs.include }}
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - id: matrix
+        env:
+          KONNECT_TESTS_ENABLED: ${{ vars.KONNECT_TESTS_ENABLED }}
+        run: |
+          include="$(yq -o=json -I=0 '.include' <<'EOF'
+          include:
+            # Standard legs run the whole suite in a single job: their runtime is
+            # dominated by the tests themselves rather than by hybrid's per-test
+            # isolation sleep, so sharding them would multiply the per-job setup
+            # cost without shortening the workflow's critical path.
+            - router-flavor: traditional_compatible
+              gateway-type: standard
+              ip_family: ipv4
+            - router-flavor: expressions
+              gateway-type: standard
+              ip_family: ipv4
+            - router-flavor: traditional_compatible
+              gateway-type: standard
+              ip_family: ipv6
+            - router-flavor: expressions
+              gateway-type: standard
+              ip_family: ipv6
+            # Hybrid legs sleep 30s between tests so stale Konnect configuration
+            # can drain from the data plane (see test/conformance/conformance_test.go),
+            # which makes the whole suite take over an hour and dominate the
+            # workflow. Shard them: every shard gets its own runner, cluster and
+            # Konnect control plane and executes a balanced subset of the tests.
+            # These legs are dropped while KONNECT_TESTS_ENABLED is not "true".
+            - router-flavor: traditional_compatible
+              gateway-type: hybrid
+              ip_family: ipv4
+              shard_index: 1
+              shard_total: 4
+            - router-flavor: traditional_compatible
+              gateway-type: hybrid
+              ip_family: ipv4
+              shard_index: 2
+              shard_total: 4
+            - router-flavor: traditional_compatible
+              gateway-type: hybrid
+              ip_family: ipv4
+              shard_index: 3
+              shard_total: 4
+            - router-flavor: traditional_compatible
+              gateway-type: hybrid
+              ip_family: ipv4
+              shard_index: 4
+              shard_total: 4
+            # Hybrid makes real Konnect API calls, which on an ipv6-only
+            # cluster needs NAT64/DNS64 (see e2e chainsaw's hybridgateway
+            # ipv6 leg). That needs the cluster to exist before the Go test
+            # binary starts (to patch CoreDNS), so this leg pre-creates its
+            # own cluster via the ktf CLI and hands it to `make
+            # test.conformance` as an existing cluster (KONG_TEST_CLUSTER)
+            # instead of letting the test binary create+own it.
+            - router-flavor: traditional_compatible
+              gateway-type: hybrid
+              ip_family: ipv6
+              shard_index: 1
+              shard_total: 4
+            - router-flavor: traditional_compatible
+              gateway-type: hybrid
+              ip_family: ipv6
+              shard_index: 2
+              shard_total: 4
+            - router-flavor: traditional_compatible
+              gateway-type: hybrid
+              ip_family: ipv6
+              shard_index: 3
+              shard_total: 4
+            - router-flavor: traditional_compatible
+              gateway-type: hybrid
+              ip_family: ipv6
+              shard_index: 4
+              shard_total: 4
+          EOF
+          )"
+          if [[ "$KONNECT_TESTS_ENABLED" != "true" ]]; then
+            include="$(jq -c 'map(select(."gateway-type" != "hybrid"))' <<< "$include")"
+          fi
+          echo "include=$include" >> "$GITHUB_OUTPUT"
+
   conformance-tests:
+    needs: prepare-matrix
     # Keep 30m above CONFORMANCE_TEST_TIMEOUT (90m in the Makefile) for
     # tool installation, cluster setup, the race build and artifact uploads.
     timeout-minutes: ${{ fromJSON(vars.GHA_EXTENDED_TIMEOUT_MINUTES || 120) }}
@@ -25,79 +124,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Standard legs run the whole suite in a single job: their runtime is
-          # dominated by the tests themselves rather than by hybrid's per-test
-          # isolation sleep, so sharding them would multiply the per-job setup
-          # cost without shortening the workflow's critical path.
-          - router-flavor: traditional_compatible
-            gateway-type: standard
-            ip_family: ipv4
-          - router-flavor: expressions
-            gateway-type: standard
-            ip_family: ipv4
-          - router-flavor: traditional_compatible
-            gateway-type: standard
-            ip_family: ipv6
-          - router-flavor: expressions
-            gateway-type: standard
-            ip_family: ipv6
-          # Hybrid legs sleep 30s between tests so stale Konnect configuration
-          # can drain from the data plane (see test/conformance/conformance_test.go),
-          # which makes the whole suite take over an hour and dominate the
-          # workflow. Shard them: every shard gets its own runner, cluster and
-          # Konnect control plane and executes a balanced subset of the tests.
-          - router-flavor: traditional_compatible
-            gateway-type: hybrid
-            ip_family: ipv4
-            shard_index: 1
-            shard_total: 4
-          - router-flavor: traditional_compatible
-            gateway-type: hybrid
-            ip_family: ipv4
-            shard_index: 2
-            shard_total: 4
-          - router-flavor: traditional_compatible
-            gateway-type: hybrid
-            ip_family: ipv4
-            shard_index: 3
-            shard_total: 4
-          - router-flavor: traditional_compatible
-            gateway-type: hybrid
-            ip_family: ipv4
-            shard_index: 4
-            shard_total: 4
-          # Hybrid makes real Konnect API calls, which on an ipv6-only
-          # cluster needs NAT64/DNS64 (see e2e chainsaw's hybridgateway
-          # ipv6 leg). That needs the cluster to exist before the Go test
-          # binary starts (to patch CoreDNS), so this leg pre-creates its
-          # own cluster via the ktf CLI and hands it to `make
-          # test.conformance` as an existing cluster (KONG_TEST_CLUSTER)
-          # instead of letting the test binary create+own it.
-          - router-flavor: traditional_compatible
-            gateway-type: hybrid
-            ip_family: ipv6
-            shard_index: 1
-            shard_total: 4
-          - router-flavor: traditional_compatible
-            gateway-type: hybrid
-            ip_family: ipv6
-            shard_index: 2
-            shard_total: 4
-          - router-flavor: traditional_compatible
-            gateway-type: hybrid
-            ip_family: ipv6
-            shard_index: 3
-            shard_total: 4
-          - router-flavor: traditional_compatible
-            gateway-type: hybrid
-            ip_family: ipv6
-            shard_index: 4
-            shard_total: 4
+        include: ${{ fromJSON(needs.prepare-matrix.outputs.include) }}
 
     steps:
     - name: Harden Runner
-      uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
       with:
         egress-policy: audit
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

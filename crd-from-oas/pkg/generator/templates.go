@@ -1051,6 +1051,33 @@ func (obj *{{$.EntityName}}) {{.MethodName}}(ctx context.Context, cl client.Clie
 	}
 {{- else if .DirectScalarRef}}
 	payload["{{.SDKJSONFieldName}}"] = resolved{{.GoResolverName}}[0]
+{{- else if .ItemExtraFields}}
+{{- $ref := .}}
+	// Each item keeps its OAS object shape, with the resolved Konnect value
+	// under "{{.ItemObjectKey}}" and the reference's other item fields copied
+	// next to it.
+	refs{{.GoResolverName}} := {{.RefsExpr}}
+	if len(refs{{.GoResolverName}}) != len(resolved{{.GoResolverName}}) {
+		return nil, fmt.Errorf("resolving {{.Path}} references: resolved %d of %d references", len(resolved{{.GoResolverName}}), len(refs{{.GoResolverName}}))
+	}
+	wrapped{{.GoResolverName}} := make([]map[string]any, 0, len(resolved{{.GoResolverName}}))
+	for i, v := range resolved{{.GoResolverName}} {
+		item := map[string]any{"{{.ItemObjectKey}}": v}
+{{- range .ItemExtraFields}}
+{{- if .Pointer}}
+		if refs{{$ref.GoResolverName}}[i].{{.GoName}} != nil {
+			item["{{.PayloadKey}}"] = *refs{{$ref.GoResolverName}}[i].{{.GoName}}
+		}
+{{- else}}
+		if refs{{$ref.GoResolverName}}[i].{{.GoName}} != {{.Zero}} {
+			item["{{.PayloadKey}}"] = refs{{$ref.GoResolverName}}[i].{{.GoName}}
+		}
+{{- end}}
+{{- end}}
+		wrapped{{.GoResolverName}} = append(wrapped{{.GoResolverName}}, item)
+	}
+	// Always include the resolved list, including an explicit empty list.
+	payload["{{.SDKJSONFieldName}}"] = wrapped{{.GoResolverName}}
 {{- else if .ItemObjectKey}}
 	// Each item keeps its OAS object shape, with the resolved Konnect value
 	// under "{{.ItemObjectKey}}".
@@ -1945,10 +1972,36 @@ func (obj *{{$.EntityName}}) CrossNamespaceSiblingReferences() []CrossNamespaceR
 			return nil, fmt.Errorf("resolving {{.RefPath}} references: %w", err)
 		}
 {{- if $inj.ItemObjectKey}}
+{{- if $inj.ItemExtraFields}}
+{{- $v := .}}
+		// The reference's other item fields are copied next to the resolved
+		// value.
+		refs{{.ResolverName}} := {{$inj.RefsExpr}}
+		if len(refs{{.ResolverName}}) != len(resolved{{.ResolverName}}) {
+			return nil, fmt.Errorf("resolving {{.RefPath}} references: resolved %d of %d references", len(resolved{{.ResolverName}}), len(refs{{.ResolverName}}))
+		}
+		wrapped{{.ResolverName}} := make([]map[string]any, 0, len(resolved{{.ResolverName}}))
+		for i, v := range resolved{{.ResolverName}} {
+			item := map[string]any{"{{$inj.ItemObjectKey}}": v}
+{{- range $inj.ItemExtraFields}}
+{{- if .Pointer}}
+			if refs{{$v.ResolverName}}[i].{{.GoName}} != nil {
+				item["{{.PayloadKey}}"] = *refs{{$v.ResolverName}}[i].{{.GoName}}
+			}
+{{- else}}
+			if refs{{$v.ResolverName}}[i].{{.GoName}} != {{.Zero}} {
+				item["{{.PayloadKey}}"] = refs{{$v.ResolverName}}[i].{{.GoName}}
+			}
+{{- end}}
+{{- end}}
+			wrapped{{.ResolverName}} = append(wrapped{{.ResolverName}}, item)
+		}
+{{- else}}
 		wrapped{{.ResolverName}} := make([]map[string]string, 0, len(resolved{{.ResolverName}}))
 		for _, v := range resolved{{.ResolverName}} {
 			wrapped{{.ResolverName}} = append(wrapped{{.ResolverName}}, map[string]string{"{{$inj.ItemObjectKey}}": v})
 		}
+{{- end}}
 {{- if $inj.SkipEmpty}}
 		if len(wrapped{{.ResolverName}}) > 0 {
 			{{$inj.TargetVar}}["{{.LeafSDKKey}}"] = wrapped{{.ResolverName}}
@@ -2899,7 +2952,7 @@ func TestUpdate{{.Entity}}_UsesSDKOpsConversion(t *testing.T) {
 		Maybe()
 {{- end}}
 
-	require.NoError(t, update{{.Entity}}(ctx, {{if .Update.NeedsClient}}cl, {{end}}sdk, obj))
+	require.NoError(t, update{{.Entity}}(ctx, {{if .Update.NeedsClient}}cl, {{end}}sdk, {{if .Update.SkipUnchanged}}nil, {{end}}obj))
 }
 
 func TestUpdate{{.Entity}}_PropagatesSDKError(t *testing.T) {
@@ -2979,7 +3032,7 @@ func TestUpdate{{.Entity}}_PropagatesSDKError(t *testing.T) {
 		Maybe()
 {{- end}}
 
-	err = update{{.Entity}}(ctx, {{if .Update.NeedsClient}}cl, {{end}}sdk, obj)
+	err = update{{.Entity}}(ctx, {{if .Update.NeedsClient}}cl, {{end}}sdk, {{if .Update.SkipUnchanged}}nil, {{end}}obj)
 	require.ErrorContains(t, err, sdkErr.Error())
 }
 {{- if $.SupportsMirror}}
@@ -2996,7 +3049,7 @@ func TestUpdate{{.Entity}}_MirrorIsNoOp(t *testing.T) {
 	obj.Spec.Source = new(commonv1alpha1.EntitySourceMirror)
 	obj.SetKonnectID("{{$.FixtureName}}-id")
 
-	require.NoError(t, update{{.Entity}}(ctx, {{if .Update.NeedsClient}}cl, {{end}}sdk, obj))
+	require.NoError(t, update{{.Entity}}(ctx, {{if .Update.NeedsClient}}cl, {{end}}sdk, {{if .Update.SkipUnchanged}}nil, {{end}}obj))
 }
 {{- end}}
 {{- end}}
@@ -3394,25 +3447,37 @@ func create{{.Entity}}(
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
 	}
 
-	// The response is a (possibly multi-level) discriminated union. Its
-	// MarshalJSON already flattens every nesting level down to the real API
-	// JSON shape, so round-tripping through JSON is the simplest reliable way
-	// to read the "id" field regardless of how deep the union nesting goes.
-	respRootUnionJSON, err := json.Marshal(resp.{{.RespField}})
-	if err != nil {
-		return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+	// The response is a (possibly multi-level) discriminated union. Prefer the
+	// set variant's top-level ID: every response variant carries it, and
+	// marshaling the whole union fails when a partially populated response
+	// (e.g. a test mock) holds a zero nested non-pointer union, whose
+	// MarshalJSON requires one member to be set. Fall back to the JSON
+	// round-trip for unions nested more than one level deep, where MarshalJSON
+	// flattens every level down to the real API JSON shape.
+	var respID string
+	{{- range .RespRootUnion.VariantFieldNames}}
+	if respID == "" && resp.{{$.RespField}}.{{.}} != nil {
+		respID = resp.{{$.RespField}}.{{.}}.ID
 	}
-	var respRootUnionID struct {
-		ID string ` + "`json:\"id\"`" + `
+	{{- end}}
+	if respID == "" {
+		respRootUnionJSON, err := json.Marshal(resp.{{.RespField}})
+		if err != nil {
+			return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+		}
+		var respRootUnionID struct {
+			ID string ` + "`json:\"id\"`" + `
+		}
+		if err := json.Unmarshal(respRootUnionJSON, &respRootUnionID); err != nil {
+			return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+		}
+		respID = respRootUnionID.ID
 	}
-	if err := json.Unmarshal(respRootUnionJSON, &respRootUnionID); err != nil {
-		return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
-	}
-	if respRootUnionID.ID == "" {
+	if respID == "" {
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
 	}
 
-	obj.SetKonnectID(respRootUnionID.ID)
+	obj.SetKonnectID(respID)
 {{- else if .RespIDIsPointer}}
 	if resp == nil || resp.{{.RespField}} == nil || resp.{{.RespField}}.ID == nil || *resp.{{.RespField}}.ID == "" {
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
@@ -3466,6 +3531,9 @@ func update{{.Entity}}(
 	cl client.Client,
 	{{- end}}
 	sdk sdkkonnectgo.{{.UpdateSDKInterface}},
+	{{- if .SkipUnchanged}}
+	g *syncGuard,
+	{{- end}}
 	obj *{{.APIAlias}}.{{.Entity}},
 ) error {
 {{- if .SupportsMirror}}
@@ -3518,7 +3586,58 @@ func update{{.Entity}}(
 {{- end}}
 {{- end}}
 {{- end}}
+{{- if .SkipUnchanged}}
+{{- $parentID := (index .Parents 0).VarName}}
 {{- if .UpdateFullyWrapped}}
+{{- range .Parents}}
+	req.{{.SDKFieldName}} = {{.VarName}}
+{{- end}}
+	req.{{.EntityIDField}} = id
+{{- end}}
+{{- if .Associations}}
+
+	// Associations are not part of the entity, so their resolved state is part
+	// of the payload: the entity is sent again when they change.
+	payload := syncPayloadWithAssociations{Request: req, Associations: map[string]any{}}
+{{- range .Associations}}
+	if state, stateErr := syncState{{$.Entity}}{{.GoFieldName}}(ctx, cl, obj); stateErr != nil {
+		// A change cannot be detected without the association state: always send.
+		g = nil
+	} else {
+		payload.Associations["{{.GoFieldName}}"] = state
+	}
+{{- end}}
+{{- else if .UpdateFullyWrapped}}
+	payload := *req
+{{- else}}
+	payload := req
+{{- end}}
+
+	err = upsertUnlessInSync(ctx, g, id, payload,
+		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
+			resp, err := sdk.{{.GetSDKMethod}}(ctx, {{$parentID}}, id)
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.{{.GetRespField}}, nil
+		},
+		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
+{{- if .UpdateFullyWrapped}}
+			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, *req)
+{{- else}}
+			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, sdkkonnectops.{{.UpdateSDKMethod}}Request{
+				{{.ParentIDField}}: {{$parentID}},
+				{{.EntityIDField}}: id,
+				{{.UpdateBodyField}}: {{if .UpdateReqBodyPointer}}req{{else}}*req{{end}},
+			})
+{{- end}}
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.{{.UpdateRespField}}, nil
+		},
+	)
+{{- else if .UpdateFullyWrapped}}
 {{- range .Parents}}
 	req.{{.SDKFieldName}} = {{.VarName}}
 {{- end}}
@@ -3568,10 +3687,29 @@ func update{{.Entity}}(
 	}
 {{- end}}
 {{- range .Associations}}
+{{- if $.SkipUnchanged}}
+
+	switch {
+	case g.skipped():
+		// Neither the entity nor its associations changed: nothing to enforce.
+	case g.notSent():
+		// The entity was verified with a GET: only write the association when it drifted.
+		if err := enforce{{$.Entity}}{{.GoFieldName}}IfDrifted(ctx, cl, sdk, obj, {{(index $.Parents 0).VarName}}); err != nil {
+			g.invalidate()
+			return err
+		}
+	default:
+		if err := enforce{{$.Entity}}{{.GoFieldName}}(ctx, cl, sdk, obj, {{(index $.Parents 0).VarName}}); err != nil {
+			g.invalidate()
+			return err
+		}
+	}
+{{- else}}
 
 	if err := enforce{{$.Entity}}{{.GoFieldName}}(ctx, cl, sdk, obj, {{(index $.Parents 0).VarName}}); err != nil {
 		return err
 	}
+{{- end}}
 {{- end}}
 	return nil
 }
@@ -3720,6 +3858,7 @@ func UpdateGeneratedOps[
 	ctx context.Context,
 	sdk sdkops.SDKWrapper,
 	cl client.Client,
+	g *syncGuard,
 	e TEnt,
 ) error {
 	switch ent := any(e).(type) {
@@ -3729,11 +3868,43 @@ func UpdateGeneratedOps[
 		return nil // Entity does not support update.
 {{- else}}
 	case *{{.APIAlias}}.{{.Entity}}:
-		return update{{.Entity}}(ctx, {{if .NeedsClient}}cl, {{end}}sdk.{{.SDKGetter}}(), ent)
+		return update{{.Entity}}(ctx, {{if .NeedsClient}}cl, {{end}}sdk.{{.SDKGetter}}(), {{if .SkipUnchanged}}g, {{end}}ent)
 {{- end}}
 {{- end}}
 	default:
 		return fmt.Errorf("unsupported entity type %T", ent)
+	}
+}
+
+// generatedAIGatewaySyncScope returns the ID of the AI Gateway that scopes the
+// sync guard of an entity whose generated update skips unchanged periodic
+// updates (ops.skipUnchangedUpdates). It returns false for other entities.
+func generatedAIGatewaySyncScope(e any) (string, bool) {
+	switch e.(type) {
+{{- range .Cases}}
+{{- if and .SkipUnchanged (eq .SkipUnchangedParent "KonnectAIGateway")}}
+	case *{{.APIAlias}}.{{.Entity}}:
+		return e.(*{{.APIAlias}}.{{.Entity}}).{{.ParentIDGetter}}(), true
+{{- end}}
+{{- end}}
+	default:
+		return "", false
+	}
+}
+
+// generatedEventGatewaySyncScope returns the ID of the Event Gateway that scopes
+// the sync guard of an entity whose generated update skips unchanged periodic
+// updates (ops.skipUnchangedUpdates). It returns false for other entities.
+func generatedEventGatewaySyncScope(e any) (string, bool) {
+	switch e.(type) {
+{{- range .Cases}}
+{{- if and .SkipUnchanged (eq .SkipUnchangedParent "KonnectEventGateway")}}
+	case *{{.APIAlias}}.{{.Entity}}:
+		return e.(*{{.APIAlias}}.{{.Entity}}).{{.ParentIDGetter}}(), true
+{{- end}}
+{{- end}}
+	default:
+		return "", false
 	}
 }
 `
@@ -4636,5 +4807,5 @@ type {{.TypeName}} struct {
 	//
 	// +optional
 {{end}}	Namespace string ` + "`" + `json:"namespace,omitempty"` + "`" + `
-}
+{{.ExtraFields}}}
 {{end}}`

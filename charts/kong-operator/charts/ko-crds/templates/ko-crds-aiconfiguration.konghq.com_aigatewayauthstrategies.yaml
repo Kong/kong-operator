@@ -97,6 +97,10 @@ spec:
                     properties:
                       config:
                         properties:
+                          headerAuthSchemes:
+                            items:
+                              type: string
+                            type: array
                           hideCredentials:
                             enum:
                             - Enabled
@@ -152,6 +156,156 @@ spec:
                                 - Disabled
                                 type: string
                             type: object
+                          principalsCache:
+                            properties:
+                              pepper:
+                                maxLength: 253
+                                minLength: 32
+                                type: string
+                              redis:
+                                properties:
+                                  cloudAuthentication:
+                                    properties:
+                                      authProvider:
+                                        enum:
+                                        - aws
+                                        - azure
+                                        - gcp
+                                        maxLength: 253
+                                        type: string
+                                      awsAccessKeyID:
+                                        maxLength: 253
+                                        type: string
+                                      awsAssumeRoleArn:
+                                        maxLength: 253
+                                        type: string
+                                      awsCacheName:
+                                        maxLength: 253
+                                        type: string
+                                      awsIsServerless:
+                                        enum:
+                                        - Enabled
+                                        - Disabled
+                                        type: string
+                                      awsRegion:
+                                        maxLength: 253
+                                        type: string
+                                      awsRoleSessionName:
+                                        maxLength: 253
+                                        type: string
+                                      awsSecretAccessKey:
+                                        maxLength: 253
+                                        type: string
+                                      azureClientID:
+                                        maxLength: 253
+                                        type: string
+                                      azureClientSecret:
+                                        maxLength: 253
+                                        type: string
+                                      azureTenantID:
+                                        maxLength: 253
+                                        type: string
+                                      gcpServiceAccountJSON:
+                                        maxLength: 253
+                                        type: string
+                                    type: object
+                                  clusterMaxRedirections:
+                                    type: integer
+                                  clusterNodes:
+                                    items:
+                                      properties:
+                                        ip:
+                                          maxLength: 253
+                                          type: string
+                                        port:
+                                          maximum: 65535
+                                          minimum: 0
+                                          type: integer
+                                      type: object
+                                    type: array
+                                  connectTimeout:
+                                    maximum: 2147483646
+                                    minimum: 0
+                                    type: integer
+                                  connectionIsProxied:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  database:
+                                    type: integer
+                                  host:
+                                    maxLength: 253
+                                    type: string
+                                  keepaliveBacklog:
+                                    maximum: 2147483646
+                                    minimum: 0
+                                    type: integer
+                                  keepalivePoolSize:
+                                    maximum: 2147483646
+                                    minimum: 1
+                                    type: integer
+                                  password:
+                                    maxLength: 253
+                                    type: string
+                                  port:
+                                    maximum: 65535
+                                    minimum: 0
+                                    type: integer
+                                  readTimeout:
+                                    maximum: 2147483646
+                                    minimum: 0
+                                    type: integer
+                                  sendTimeout:
+                                    maximum: 2147483646
+                                    minimum: 0
+                                    type: integer
+                                  sentinelMaster:
+                                    maxLength: 253
+                                    type: string
+                                  sentinelNodes:
+                                    items:
+                                      properties:
+                                        host:
+                                          maxLength: 253
+                                          type: string
+                                        port:
+                                          maximum: 65535
+                                          minimum: 0
+                                          type: integer
+                                      type: object
+                                    type: array
+                                  sentinelPassword:
+                                    maxLength: 253
+                                    type: string
+                                  sentinelRole:
+                                    enum:
+                                    - any
+                                    - master
+                                    - slave
+                                    maxLength: 253
+                                    type: string
+                                  sentinelUsername:
+                                    maxLength: 253
+                                    type: string
+                                  serverName:
+                                    maxLength: 253
+                                    type: string
+                                  ssl:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  sslVerify:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  username:
+                                    maxLength: 253
+                                    type: string
+                                type: object
+                            type: object
                           realm:
                             maxLength: 253
                             type: string
@@ -177,7 +331,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         maxLength: 256
@@ -1049,6 +1203,42 @@ spec:
                             type: string
                           principals:
                             properties:
+                              actors:
+                                properties:
+                                  enabled:
+                                    enum:
+                                    - Enabled
+                                    - Disabled
+                                    type: string
+                                  principalBy:
+                                    maxLength: 253
+                                    minLength: 1
+                                    type: string
+                                  sources:
+                                    items:
+                                      properties:
+                                        claim:
+                                          items:
+                                            type: string
+                                          type: array
+                                        maxDepth:
+                                          maximum: 10
+                                          minimum: 1
+                                          type: integer
+                                        type:
+                                          enum:
+                                          - act_chain
+                                          - claim
+                                          - client_id
+                                          maxLength: 253
+                                          minLength: 1
+                                          type: string
+                                      required:
+                                      - type
+                                      type: object
+                                    maxItems: 5
+                                    type: array
+                                type: object
                               directory:
                                 maxLength: 253
                                 pattern: ^[a-zA-Z0-9_-]+$
@@ -1093,6 +1283,13 @@ spec:
                                 items:
                                   type: string
                                 type: array
+                            type: object
+                          principalsCache:
+                            properties:
+                              pepper:
+                                maxLength: 253
+                                minLength: 32
+                                type: string
                             type: object
                           proofOfPossessionAuthMethodsValidation:
                             enum:
@@ -1951,7 +2148,7 @@ spec:
                           required:
                           - name
                           type: object
-                        maxItems: 1
+                        maxItems: 2
                         type: array
                       displayName:
                         maxLength: 256

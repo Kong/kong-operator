@@ -124,7 +124,7 @@ func TestUpdateEventGatewayBackendCluster_UsesSDKOpsConversion(t *testing.T) {
 		Return(&sdkkonnectops.UpdateEventGatewayBackendClusterResponse{}, nil).
 		Once()
 
-	require.NoError(t, updateEventGatewayBackendCluster(ctx, cl, sdk, obj))
+	require.NoError(t, updateEventGatewayBackendCluster(ctx, cl, sdk, nil, obj))
 }
 
 func TestUpdateEventGatewayBackendCluster_PropagatesSDKError(t *testing.T) {
@@ -154,7 +154,7 @@ func TestUpdateEventGatewayBackendCluster_PropagatesSDKError(t *testing.T) {
 		Return(nil, sdkErr).
 		Once()
 
-	err = updateEventGatewayBackendCluster(ctx, cl, sdk, obj)
+	err = updateEventGatewayBackendCluster(ctx, cl, sdk, nil, obj)
 	require.ErrorContains(t, err, sdkErr.Error())
 }
 

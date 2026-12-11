@@ -9,6 +9,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
+	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 
 	aiconfigurationv1alpha1 "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1"
@@ -43,25 +44,38 @@ func createAIGatewayCustomPolicy(
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
 	}
 
-	// The response is a (possibly multi-level) discriminated union. Its
-	// MarshalJSON already flattens every nesting level down to the real API
-	// JSON shape, so round-tripping through JSON is the simplest reliable way
-	// to read the "id" field regardless of how deep the union nesting goes.
-	respRootUnionJSON, err := json.Marshal(resp.AIGatewayCustomPolicy)
-	if err != nil {
-		return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+	// The response is a (possibly multi-level) discriminated union. Prefer the
+	// set variant's top-level ID: every response variant carries it, and
+	// marshaling the whole union fails when a partially populated response
+	// (e.g. a test mock) holds a zero nested non-pointer union, whose
+	// MarshalJSON requires one member to be set. Fall back to the JSON
+	// round-trip for unions nested more than one level deep, where MarshalJSON
+	// flattens every level down to the real API JSON shape.
+	var respID string
+	if respID == "" && resp.AIGatewayCustomPolicy.AIGatewayCustomPolicyInstalled != nil {
+		respID = resp.AIGatewayCustomPolicy.AIGatewayCustomPolicyInstalled.ID
 	}
-	var respRootUnionID struct {
-		ID string `json:"id"`
+	if respID == "" && resp.AIGatewayCustomPolicy.AIGatewayCustomPolicyStreaming != nil {
+		respID = resp.AIGatewayCustomPolicy.AIGatewayCustomPolicyStreaming.ID
 	}
-	if err := json.Unmarshal(respRootUnionJSON, &respRootUnionID); err != nil {
-		return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+	if respID == "" {
+		respRootUnionJSON, err := json.Marshal(resp.AIGatewayCustomPolicy)
+		if err != nil {
+			return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+		}
+		var respRootUnionID struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(respRootUnionJSON, &respRootUnionID); err != nil {
+			return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+		}
+		respID = respRootUnionID.ID
 	}
-	if respRootUnionID.ID == "" {
+	if respID == "" {
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
 	}
 
-	obj.SetKonnectID(respRootUnionID.ID)
+	obj.SetKonnectID(respID)
 	return nil
 }
 
@@ -69,6 +83,7 @@ func updateAIGatewayCustomPolicy(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayCustomPoliciesSDK,
+	g *syncGuard,
 	obj *aiconfigurationv1alpha1.AIGatewayCustomPolicy,
 ) error {
 	parentID := obj.GetGatewayID()
@@ -86,12 +101,28 @@ func updateAIGatewayCustomPolicy(
 	if req.UpdateAIGatewayCustomPolicyStreamingRequest != nil {
 		req.UpdateAIGatewayCustomPolicyStreamingRequest.Labels = WithKubernetesMetadataLabels(obj, req.UpdateAIGatewayCustomPolicyStreamingRequest.Labels)
 	}
+	payload := req
 
-	_, err = sdk.UpdateAiGatewayCustomPolicy(ctx, sdkkonnectops.UpdateAiGatewayCustomPolicyRequest{
-		GatewayID:                          parentID,
-		CustomPolicyIDOrName:               id,
-		UpdateAIGatewayCustomPolicyRequest: *req,
-	})
+	err = upsertUnlessInSync(ctx, g, id, payload,
+		func(ctx context.Context) (*sdkkonnectcomp.AIGatewayCustomPolicy, error) {
+			resp, err := sdk.GetAiGatewayCustomPolicy(ctx, parentID, id)
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.AIGatewayCustomPolicy, nil
+		},
+		func(ctx context.Context) (*sdkkonnectcomp.AIGatewayCustomPolicy, error) {
+			resp, err := sdk.UpdateAiGatewayCustomPolicy(ctx, sdkkonnectops.UpdateAiGatewayCustomPolicyRequest{
+				GatewayID:                          parentID,
+				CustomPolicyIDOrName:               id,
+				UpdateAIGatewayCustomPolicyRequest: *req,
+			})
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.AIGatewayCustomPolicy, nil
+		},
+	)
 	if errWrap := wrapErrIfKonnectOpFailed(err, UpdateOp, obj); errWrap != nil {
 		return handleUpdateError(ctx, err, obj, func(ctx context.Context) error {
 			return createAIGatewayCustomPolicy(ctx, cl, sdk, obj)

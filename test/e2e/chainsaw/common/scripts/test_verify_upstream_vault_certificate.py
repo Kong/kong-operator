@@ -34,14 +34,14 @@ class UpstreamMTLSTest(unittest.TestCase):
             "basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n"
         )
         for ca in ("client-ca", "server-ca"):
-            openssl("req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+            openssl("req", "-new", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-384", "-nodes", "-days", "1",
                     "-subj", "/CN=" + ca, "-keyout", ca + ".key", "-out", ca + ".crt",
                     "-config", "ca.conf", "-extensions", "v3_ca")
         for name, ca, usage in (
             ("server", "server-ca", "serverAuth"), ("client", "client-ca", "clientAuth"),
             ("rotated", "client-ca", "clientAuth"), ("untrusted", "server-ca", "clientAuth"),
         ):
-            openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=" + name,
+            openssl("req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-384", "-nodes", "-subj", "/CN=" + name,
                     "-keyout", name + ".key", "-out", name + ".csr")
             (cls.root / "extensions").write_text(
                 "basicConstraints=critical,CA:FALSE\nsubjectKeyIdentifier=hash\n"
@@ -92,8 +92,23 @@ class UpstreamMTLSTest(unittest.TestCase):
                 expect_tls_rejection(self.port, self.context(client), "upstream.example.test")
 
     def test_server_trust_and_hostname_are_independent(self):
-        expect_tls_rejection(self.port, self.context("client"), "wrong.example.test")
-        expect_tls_rejection(self.port, self.context("client", "client-ca"), "upstream.example.test")
+        expect_tls_rejection(self.port, self.context("client"), "wrong.example.test",
+                             verifier.X509_V_ERR_HOSTNAME_MISMATCH)
+        expect_tls_rejection(self.port, self.context("client", "client-ca"), "upstream.example.test",
+                             verifier.X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY)
+
+    def test_client_side_verification_failure_is_not_a_server_rejection(self):
+        # The client does not trust the server CA: the connection fails before
+        # the server can judge the client, so it must not pass as a server rejection.
+        for client in (None, "untrusted", "client"):
+            with self.subTest(client=client):
+                with self.assertRaisesRegex(AssertionError, "Unexpected server certificate verification failure"):
+                    expect_tls_rejection(self.port, self.context(client, "client-ca"), "upstream.example.test")
+
+    def test_server_rejection_is_not_a_client_side_refusal(self):
+        with self.assertRaisesRegex(AssertionError, "Expected the server certificate to be refused"):
+            expect_tls_rejection(self.port, self.context(), "upstream.example.test",
+                                 verifier.X509_V_ERR_HOSTNAME_MISMATCH)
 
     def test_new_handshakes_observe_rotated_client(self):
         observed = []

@@ -9,6 +9,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
+	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 
 	aiconfigurationv1alpha1 "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1"
@@ -109,25 +110,104 @@ func createAIGatewayModelProvider(
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
 	}
 
-	// The response is a (possibly multi-level) discriminated union. Its
-	// MarshalJSON already flattens every nesting level down to the real API
-	// JSON shape, so round-tripping through JSON is the simplest reliable way
-	// to read the "id" field regardless of how deep the union nesting goes.
-	respRootUnionJSON, err := json.Marshal(resp.AIGatewayModelProvider)
-	if err != nil {
-		return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+	// The response is a (possibly multi-level) discriminated union. Prefer the
+	// set variant's top-level ID: every response variant carries it, and
+	// marshaling the whole union fails when a partially populated response
+	// (e.g. a test mock) holds a zero nested non-pointer union, whose
+	// MarshalJSON requires one member to be set. Fall back to the JSON
+	// round-trip for unions nested more than one level deep, where MarshalJSON
+	// flattens every level down to the real API JSON shape.
+	var respID string
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderAnthropic != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderAnthropic.ID
 	}
-	var respRootUnionID struct {
-		ID string `json:"id"`
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderAzure != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderAzure.ID
 	}
-	if err := json.Unmarshal(respRootUnionJSON, &respRootUnionID); err != nil {
-		return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderBaseten != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderBaseten.ID
 	}
-	if respRootUnionID.ID == "" {
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderBedrock != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderBedrock.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderCerebras != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderCerebras.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderCohere != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderCohere.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderDashscope != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderDashscope.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderDatabricks != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderDatabricks.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderDeepseek != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderDeepseek.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderFireworks != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderFireworks.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderGemini != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderGemini.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderHuggingface != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderHuggingface.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderKimi != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderKimi.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderLlama2 != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderLlama2.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderMeta != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderMeta.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderMistral != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderMistral.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderOllama != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderOllama.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderOpenai != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderOpenai.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderVercel != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderVercel.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderVllm != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderVllm.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderXai != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderXai.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderSagemaker != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderSagemaker.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderTogetherai != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderTogetherai.ID
+	}
+	if respID == "" && resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderTypesafe != nil {
+		respID = resp.AIGatewayModelProvider.AIGatewayModelProviderAIGatewayModelProviderTypesafe.ID
+	}
+	if respID == "" {
+		respRootUnionJSON, err := json.Marshal(resp.AIGatewayModelProvider)
+		if err != nil {
+			return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+		}
+		var respRootUnionID struct {
+			ID string `json:"id"`
+		}
+		if err := json.Unmarshal(respRootUnionJSON, &respRootUnionID); err != nil {
+			return fmt.Errorf("failed extracting Konnect ID for %s: %w", obj.GetTypeName(), err)
+		}
+		respID = respRootUnionID.ID
+	}
+	if respID == "" {
 		return fmt.Errorf("failed creating %s: %w", obj.GetTypeName(), ErrNilResponse)
 	}
 
-	obj.SetKonnectID(respRootUnionID.ID)
+	obj.SetKonnectID(respID)
 	return nil
 }
 
@@ -135,6 +215,7 @@ func updateAIGatewayModelProvider(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayModelProvidersSDK,
+	g *syncGuard,
 	obj *aiconfigurationv1alpha1.AIGatewayModelProvider,
 ) error {
 	parentID := obj.GetGatewayID()
@@ -218,12 +299,28 @@ func updateAIGatewayModelProvider(
 	if req.AIGatewayModelProviderTypesafe != nil {
 		req.AIGatewayModelProviderTypesafe.Labels = WithKubernetesMetadataLabels(obj, req.AIGatewayModelProviderTypesafe.Labels)
 	}
+	payload := req
 
-	_, err = sdk.UpdateAiGatewayModelProvider(ctx, sdkkonnectops.UpdateAiGatewayModelProviderRequest{
-		GatewayID:                           parentID,
-		ModelProviderIDOrName:               id,
-		UpdateAIGatewayModelProviderRequest: *req,
-	})
+	err = upsertUnlessInSync(ctx, g, id, payload,
+		func(ctx context.Context) (*sdkkonnectcomp.AIGatewayModelProvider, error) {
+			resp, err := sdk.GetAiGatewayModelProvider(ctx, parentID, id)
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.AIGatewayModelProvider, nil
+		},
+		func(ctx context.Context) (*sdkkonnectcomp.AIGatewayModelProvider, error) {
+			resp, err := sdk.UpdateAiGatewayModelProvider(ctx, sdkkonnectops.UpdateAiGatewayModelProviderRequest{
+				GatewayID:                           parentID,
+				ModelProviderIDOrName:               id,
+				UpdateAIGatewayModelProviderRequest: *req,
+			})
+			if err != nil || resp == nil {
+				return nil, err
+			}
+			return resp.AIGatewayModelProvider, nil
+		},
+	)
 	if errWrap := wrapErrIfKonnectOpFailed(err, UpdateOp, obj); errWrap != nil {
 		return handleUpdateError(ctx, err, obj, func(ctx context.Context) error {
 			return createAIGatewayModelProvider(ctx, cl, sdk, obj)

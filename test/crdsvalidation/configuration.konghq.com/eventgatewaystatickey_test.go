@@ -71,7 +71,7 @@ func TestEventGatewayStaticKey(t *testing.T) {
 				Name: "inline type with value passes",
 				TestObject: func() *configurationv1alpha1.EventGatewayStaticKey {
 					obj := validStaticKey(ns.Name)
-					obj.Spec.APISpec.Value = inlineSDS("key-value")
+					obj.Spec.APISpec.Value = inlineSDS("Y2hhaW5zYXctc3RhdGljLWtleS0zMi1ieXRlcy1vayE=")
 					return obj
 				}(),
 			},

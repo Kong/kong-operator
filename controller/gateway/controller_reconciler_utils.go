@@ -26,6 +26,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/strategicpatch"
+	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
@@ -60,6 +61,7 @@ func (r *Reconciler) createDataPlane(
 	gateway *gwtypes.Gateway,
 	gatewayConfig *GatewayConfiguration,
 	konnectExtension *konnectv1alpha2.KonnectExtension,
+	listeners []effectiveListener,
 ) (*operatorv1beta1.DataPlane, error) {
 	dataplane := &operatorv1beta1.DataPlane{}
 	setObjectNamespaceName(gateway, dataplane)
@@ -76,7 +78,7 @@ func (r *Reconciler) createDataPlane(
 
 	if err := setDataPlaneOptionsForListeners(
 		&dataplane.Spec.DataPlaneOptions,
-		gateway.Spec.Listeners,
+		listeners,
 		gatewayConfig.Spec.ListenersOptions,
 		r.DataPlaneIPFamily,
 	); err != nil {
@@ -317,37 +319,6 @@ func (r *Reconciler) enforceKonnectExtensionSpec(
 		return false, fmt.Errorf("failed patching KonnectExtension %s spec: %w", konnectExt.Name, err)
 	}
 	return true, nil
-}
-
-func (r *Reconciler) getGatewayAddresses(
-	ctx context.Context,
-	dataplane *operatorv1beta1.DataPlane,
-) ([]gwtypes.GatewayStatusAddress, error) {
-	services, err := k8sutils.ListServicesForOwner(
-		ctx,
-		r.Client,
-		dataplane.Namespace,
-		dataplane.UID,
-		client.MatchingLabels{
-			consts.GatewayOperatorManagedByLabel: consts.DataPlaneManagedLabelValue,
-			consts.DataPlaneServiceTypeLabel:     string(consts.DataPlaneIngressServiceLabelValue),
-		},
-	)
-	if err != nil {
-		return []gwtypes.GatewayStatusAddress{}, err
-	}
-
-	count := len(services)
-	// if too many dataplane services are found here, this is a temporary situation.
-	// the number of services will be reduced to 1 by the dataplane controller.
-	if count > 1 {
-		return []gwtypes.GatewayStatusAddress{}, fmt.Errorf("DataPlane %s/%s has multiple Services", dataplane.Namespace, dataplane.Name)
-	}
-
-	if count == 0 {
-		return []gwtypes.GatewayStatusAddress{}, fmt.Errorf("no Services found for DataPlane %s/%s", dataplane.Namespace, dataplane.Name)
-	}
-	return gatewayAddressesFromService(services[0])
 }
 
 func gatewayConfigDataPlaneOptionsToDataPlaneOptions(
@@ -1105,8 +1076,11 @@ func (g *gatewayConditionsAndListenersAwareT) initListenersStatus() {
 
 // setAcceptedAndAttachedRoutes sets the listeners and gateway Accepted condition according to the Gateway API specification.
 // It also sets the AttachedRoutes field in the listener status.
+// portUnavailable holds the message of each listener that the Kong port reservation
+// refused, keyed by listener name (see portUnavailableGatewayListeners). Those listeners
+// get Accepted=False with reason PortUnavailable.
 func (g *gatewayConditionsAndListenersAwareT) setAcceptedAndAttachedRoutes(
-	ctx context.Context, c client.Client, installedRouteKinds routeKindSet,
+	ctx context.Context, c client.Client, installedRouteKinds routeKindSet, portUnavailable map[gatewayv1.SectionName]string,
 ) error {
 	for i, listener := range g.Spec.Listeners {
 		acceptedCondition := metav1.Condition{
@@ -1131,6 +1105,14 @@ func (g *gatewayConditionsAndListenersAwareT) setAcceptedAndAttachedRoutes(
 		); ok && conflicted.Status == metav1.ConditionTrue {
 			acceptedCondition.Status = metav1.ConditionFalse
 			acceptedCondition.Reason = conflicted.Reason
+		}
+		// A listener refused by the Kong port reservation is not accepted either.
+		// Only the Accepted condition carries PortUnavailable: Conflicted stays as
+		// setConflicted() computed it.
+		if msg, refused := portUnavailable[listener.Name]; refused {
+			acceptedCondition.Status = metav1.ConditionFalse
+			acceptedCondition.Reason = string(gatewayv1.ListenerReasonPortUnavailable)
+			acceptedCondition.Message = msg
 		}
 		// SetCondition keeps the stored condition (including LastTransitionTime)
 		// when nothing changed, instead of re-timestamping on every reconcile.
@@ -1428,26 +1410,9 @@ func (g *gatewayConditionsAndListenersAwareT) setConflicted() {
 			if i == j {
 				continue
 			}
-			// If two listeners specify the same port and different protocols, they have a protocol conflict,
-			// and the conflicted condition must be updated accordingly.
-			if l.Port == l2.Port && l.Protocol != l2.Protocol {
+			if reason, ok := listenersConflictReason(l, l2); ok {
 				conflictedCondition.Status = metav1.ConditionTrue
-				conflictedCondition.Reason = string(gatewayv1.ListenerReasonProtocolConflict)
-				break
-			}
-			// TODO: support multiple TLS listeners sharing the same port (e.g. via SNI).
-			// Tracked in https://github.com/Kong/kong-operator/issues/3511.
-			// Until then, a TLS listener that shares its port with any other listener is conflicted.
-			if l.Port == l2.Port && l.Protocol == gatewayv1.TLSProtocolType {
-				conflictedCondition.Status = metav1.ConditionTrue
-				conflictedCondition.Reason = string(gatewayv1.ListenerReasonProtocolConflict)
-				break
-			}
-			// If two listeners specify the same hostname, they have a hostname conflict, and
-			// the conflicted condition must be updated accordingly.
-			if l.Hostname != nil && l2.Hostname != nil && *l.Hostname == *l2.Hostname {
-				conflictedCondition.Status = metav1.ConditionTrue
-				conflictedCondition.Reason = string(gatewayv1.ListenerReasonHostnameConflict)
+				conflictedCondition.Reason = string(reason)
 				break
 			}
 		}
@@ -1492,8 +1457,14 @@ func (g *gatewayConditionsAndListenersAwareT) setListenersStatus(status metav1.C
 			LastTransitionTime: metav1.Now(),
 		}
 		listenerStatus := listenerConditionsAware(listener)
-		rCond, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionResolvedRefs), listenerStatus)
-		if ok && rCond.Status == metav1.ConditionFalse {
+		accepted, hasAccepted := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionAccepted), listenerStatus)
+		resolved, hasResolved := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionResolvedRefs), listenerStatus)
+		switch {
+		case hasAccepted && accepted.Status == metav1.ConditionFalse && accepted.Reason == string(gatewayv1.ListenerReasonPortUnavailable):
+			programmedCondition.Status = metav1.ConditionFalse
+			programmedCondition.Reason = string(gatewayv1.ListenerReasonInvalid)
+			programmedCondition.Message = "Listener is not accepted: its port is unavailable."
+		case hasResolved && resolved.Status == metav1.ConditionFalse:
 			programmedCondition.Status = metav1.ConditionFalse
 			programmedCondition.Reason = string(gatewayv1.ListenerReasonPending)
 			programmedCondition.Message = "Listener references are not resolved yet."
@@ -1502,11 +1473,13 @@ func (g *gatewayConditionsAndListenersAwareT) setListenersStatus(status metav1.C
 	}
 }
 
-// setDataPlaneOptionsForListeners configures DataPlaneOptions in generated DataPlane from listeners of the gateway.
-// It includes configuring deployment options and ingress service options.
+// setDataPlaneOptionsForListeners configures DataPlaneOptions in generated DataPlane from the
+// effective listener list of the Gateway (see buildEffectiveListeners). It includes
+// configuring deployment options and ingress service options. Only the entries that render
+// ports are used (see effectiveListener.rendersPorts).
 func setDataPlaneOptionsForListeners(
 	opts *operatorv1beta1.DataPlaneOptions,
-	listeners []gatewayv1.Listener,
+	listeners []effectiveListener,
 	listenersOpts []operatorv2beta1.GatewayConfigurationListenerOptions,
 	dataPlaneIPFamily ipfamily.IPFamily,
 ) error {
@@ -1518,17 +1491,19 @@ func setDataPlaneOptionsForListeners(
 	return setDataPlaneIngressServicePorts(opts, listeners, listenersOpts, listenerPortToKongListenPort)
 }
 
-// isKnownPort returns true if the required listener port number is a well-known port (below 1024)
-// that we usually cannot listen on Kong DP.
-func isKnownPort(portNumber int) bool {
-	return portNumber < 1024
-}
-
 // setDataPlaneDeploymentListenPorts configures deploymentOptions to set listen ports of the generated DataPlane.
-// It returns the map from the listener's port to the port.
+// It returns the map from the listener's port to the Kong port.
+//
+// Only the entries that render ports are used. The first such entry in list order decides
+// the Kong port of its listener port (see effectiveListener.kongPort). KONG_PORT_MAPS lists
+// each listener port once, sorted by Kong port and then by listener port.
+// KONG_STREAM_LISTEN holds one listen per Kong port and socket type (TCP and TLS share
+// the TCP socket, UDP has its own), from the first stream entry in list order, sorted by
+// Kong port and then by protocol. Only entries whose listener port maps to their own Kong
+// port get a listen. TLS listeners that share a port therefore share one `ssl` listen.
 func setDataPlaneDeploymentListenPorts(
 	opts *operatorv1beta1.DataPlaneOptions,
-	listeners []gatewayv1.Listener,
+	listeners []effectiveListener,
 	dataPlaneIPFamily ipfamily.IPFamily,
 ) (map[int]int, error) {
 
@@ -1541,79 +1516,55 @@ func setDataPlaneDeploymentListenPorts(
 	}
 
 	listenerPortToKongListenPort := map[int]int{}
-	kongPortOccupied := map[int]struct{}{
-		consts.DataPlaneProxyPort:    {},
-		consts.DataPlaneProxySSLPort: {},
-		consts.DataPlaneMetricsPort:  {},
-		// Currently DataPlaneMetricsPort and DataPlaneStatusPort are the same port.
-		// We should uncomment this if they are changed to use different ports.
-		// consts.DataPlaneStatusPort:   {},
-		consts.DataPlaneAdminAPIPort: {},
-	}
-
-	// Extract stream (TLS/TCP/UDP) listeners with the Kong port they map to.
-	var streamPorts []streamListenPort
 	var errs error
-	// assignedPortNumber and assignedPortMax defines the interval of ports to assign to listen on Kong stream proxy
-	// if the specified port in the listener is already occupied on Kong DataPlane.
-	assignedPortNumber := consts.DataPlaneAssignedPortStart
-	assignedPortMax := consts.DataPlaneAssignedPortStart + 1024
-
-	assignStreamPort := func(i int, portNumber int) {
-		_, occupied := kongPortOccupied[portNumber]
-		if isKnownPort(portNumber) || occupied {
-			for ; assignedPortNumber < assignedPortMax; assignedPortNumber++ {
-				if _, occupied := kongPortOccupied[assignedPortNumber]; !occupied {
-					listenerPortToKongListenPort[portNumber] = assignedPortNumber
-					kongPortOccupied[assignedPortNumber] = struct{}{}
-					break
-				}
-			}
-			if assignedPortNumber >= assignedPortMax {
-				errs = errors.Join(errs, fmt.Errorf("listener %d's port %d already occupied and no available ports can be assigned", i, portNumber))
-			}
-		} else {
-			listenerPortToKongListenPort[portNumber] = portNumber
-			kongPortOccupied[portNumber] = struct{}{}
-		}
-	}
-
 	for i, l := range listeners {
-		switch l.Protocol {
-		case gatewayv1.HTTPProtocolType:
-			listenerPortToKongListenPort[int(l.Port)] = consts.DataPlaneProxyPort
-		case gatewayv1.HTTPSProtocolType:
-			listenerPortToKongListenPort[int(l.Port)] = consts.DataPlaneProxySSLPort
-		case gatewayv1.TLSProtocolType:
-			portNumber := int(l.Port)
-			// TODO: support multiple listeners using the same port:
-			// https://github.com/Kong/kong-operator/issues/3511
-			assignStreamPort(i, portNumber)
-			streamPorts = append(streamPorts, streamListenPort{
-				kongPort: listenerPortToKongListenPort[portNumber],
-				protocol: gatewayv1.TLSProtocolType,
-			})
-		case gatewayv1.UDPProtocolType:
-			portNumber := int(l.Port)
-			assignStreamPort(i, portNumber)
-			streamPorts = append(streamPorts, streamListenPort{
-				kongPort: listenerPortToKongListenPort[portNumber],
-				protocol: gatewayv1.UDPProtocolType,
-			})
-		case gatewayv1.TCPProtocolType:
-			portNumber := int(l.Port)
-			assignStreamPort(i, portNumber)
-			streamPorts = append(streamPorts, streamListenPort{
-				kongPort: listenerPortToKongListenPort[portNumber],
-				protocol: gatewayv1.TCPProtocolType,
-			})
+		if !l.rendersPorts() {
+			continue
+		}
+		switch l.Listener.Protocol {
+		case gatewayv1.HTTPProtocolType, gatewayv1.HTTPSProtocolType,
+			gatewayv1.TLSProtocolType, gatewayv1.TCPProtocolType, gatewayv1.UDPProtocolType:
 		default:
-			errs = errors.Join(errs, fmt.Errorf("listener %d uses unsupported protocol %s", i, l.Protocol))
+			errs = errors.Join(errs, fmt.Errorf("listener %d uses unsupported protocol %s", i, l.Listener.Protocol))
+			continue
+		}
+		// The first entry on a listener port wins it.
+		if _, ok := listenerPortToKongListenPort[int(l.Listener.Port)]; !ok {
+			listenerPortToKongListenPort[int(l.Listener.Port)] = l.kongPort()
 		}
 	}
 
 	if errs != nil {
 		return nil, errs
+	}
+
+	// Extract stream (TLS/TCP/UDP) listeners with the Kong port they map to. A stream
+	// listener whose listener port is held by an entry with another Kong port gets no
+	// listen, since no traffic reaches its Kong port.
+	//
+	// Kong (nginx) cannot listen twice on the same address and port with the same socket
+	// type, so TCP and TLS listeners (both TCP sockets) on one Kong port share a single
+	// listen: the first entry in list order decides whether it uses `ssl`. This only
+	// happens for conflicted Gateway listeners.
+	type streamSocket struct {
+		kongPort int
+		udp      bool
+	}
+	var streamPorts []streamListenPort
+	seenStreamSockets := map[streamSocket]struct{}{}
+	for _, l := range listeners {
+		if !l.rendersPorts() || !isStreamProtocol(l.Listener.Protocol) {
+			continue
+		}
+		if listenerPortToKongListenPort[int(l.Listener.Port)] != l.kongPort() {
+			continue
+		}
+		socket := streamSocket{kongPort: l.kongPort(), udp: l.Listener.Protocol == gatewayv1.UDPProtocolType}
+		if _, ok := seenStreamSockets[socket]; ok {
+			continue
+		}
+		seenStreamSockets[socket] = struct{}{}
+		streamPorts = append(streamPorts, streamListenPort{kongPort: l.kongPort(), protocol: l.Listener.Protocol})
 	}
 
 	// Configure env `KONG_STREAM_LISTEN` if there are stream listeners.
@@ -1651,8 +1602,14 @@ func setDataPlaneDeploymentListenPorts(
 				}
 			}
 		}
-		// Sort by the Kong port to keep the env value stable when listeners do not change.
-		sort.Slice(streamPorts, func(i, j int) bool { return streamPorts[i].kongPort < streamPorts[j].kongPort })
+		// Sort by the Kong port, then by protocol, to keep the env value stable when
+		// listeners do not change.
+		sort.Slice(streamPorts, func(i, j int) bool {
+			if streamPorts[i].kongPort != streamPorts[j].kongPort {
+				return streamPorts[i].kongPort < streamPorts[j].kongPort
+			}
+			return streamPorts[i].protocol < streamPorts[j].protocol
+		})
 		streamListenEnvs := make([]string, 0, len(streamPorts)*len(templates))
 		for _, sp := range streamPorts {
 			tokens := streamListenProtocolTokens(sp.protocol)
@@ -1668,9 +1625,15 @@ func setDataPlaneDeploymentListenPorts(
 	}
 
 	// Configure env KONG_PORT_MAPS.
-	// Also we sort the ports here to make the env stable.
+	// The ports are sorted by Kong port, then by listener port, to make the env stable.
 	listenerPorts := lo.Keys(listenerPortToKongListenPort)
-	sort.Ints(listenerPorts)
+	sort.Slice(listenerPorts, func(i, j int) bool {
+		ki, kj := listenerPortToKongListenPort[listenerPorts[i]], listenerPortToKongListenPort[listenerPorts[j]]
+		if ki != kj {
+			return ki < kj
+		}
+		return listenerPorts[i] < listenerPorts[j]
+	})
 	portMapEnvs := make([]string, 0, len(listenerPorts))
 	for _, portNumber := range listenerPorts {
 		portMapEnvs = append(portMapEnvs, fmt.Sprintf("%d:%d", portNumber, listenerPortToKongListenPort[portNumber]))
@@ -1683,23 +1646,28 @@ func setDataPlaneDeploymentListenPorts(
 	return listenerPortToKongListenPort, nil
 }
 
+// setDataPlaneIngressServicePorts configures the ports of the ingress Service of the
+// generated DataPlane. Only the entries that render ports are used, and only when their
+// listener port maps to their own Kong port in servicePortMap. Each (port, protocol)
+// gets one Service port, taken from the first such entry in list order and named by
+// servicePortName. servicePortMap maps listener ports to Kong ports (see
+// setDataPlaneDeploymentListenPorts) and gives the target port of stream listeners.
+//
+// The names in listenersOpts must match Gateway listeners. A NodePort from listenersOpts
+// applies only to a Service port taken from a Gateway listener.
 func setDataPlaneIngressServicePorts(
 	opts *operatorv1beta1.DataPlaneOptions,
-	listeners []gatewayv1.Listener,
+	listeners []effectiveListener,
 	listenersOpts []operatorv2beta1.GatewayConfigurationListenerOptions,
 	servicePortMap map[int]int,
 ) error {
 	// Check if all the names in GatewayConfiguration's spec.listenersOptions matches a listener in Gateway.
 	for i, listenerOpts := range listenersOpts {
-		if !lo.ContainsBy(listeners, func(l gatewayv1.Listener) bool {
-			return l.Name == listenerOpts.Name
+		if !lo.ContainsBy(listeners, func(l effectiveListener) bool {
+			return l.Origin.IsGateway() && l.Listener.Name == listenerOpts.Name
 		}) {
 			return fmt.Errorf("GatewayConfiguration.spec.listenersOptions[%d]: name '%s' not in gateway's listeners", i, listenerOpts.Name)
 		}
-	}
-
-	if len(listeners) == 0 {
-		return nil
 	}
 
 	if opts.Network.Services == nil {
@@ -1715,18 +1683,20 @@ func setDataPlaneIngressServicePorts(
 		servicePortMap = map[int]int{}
 	}
 
+	type servicePortKey struct {
+		port     int32
+		protocol corev1.Protocol
+	}
+	seenPorts := map[servicePortKey]struct{}{}
+	usedNames := map[string]struct{}{}
+
 	var errs error
-	for i, l := range listeners {
-		var name string
-		// If the listener name is set, use it. Otherwise, we need to be sure the
-		// port name is unique at the service level, hence the trimmed uuid.
-		if l.Name != "" {
-			name = string(l.Name)
-		} else {
-			name = fmt.Sprintf("%s-%s", l.Protocol, uuid.NewString()[:6])
+	for i, el := range listeners {
+		if !el.rendersPorts() {
+			continue
 		}
+		l := el.Listener
 		port := operatorv1beta1.DataPlaneServicePort{
-			Name:     name,
 			Port:     l.Port,
 			Protocol: corev1.ProtocolTCP,
 		}
@@ -1755,16 +1725,84 @@ func setDataPlaneIngressServicePorts(
 			continue
 		}
 
+		// An entry whose listener port is held by an entry with another Kong port gets no
+		// Service port: Kong does not serve it there (see setDataPlaneDeploymentListenPorts).
+		if kongPort, ok := servicePortMap[int(l.Port)]; ok && kongPort != el.kongPort() {
+			continue
+		}
+
+		// The first entry on a (port, protocol) wins it.
+		key := servicePortKey{port: port.Port, protocol: port.Protocol}
+		if _, ok := seenPorts[key]; ok {
+			continue
+		}
+		seenPorts[key] = struct{}{}
+
+		port.Name = servicePortName(el, usedNames)
+		usedNames[port.Name] = struct{}{}
+
 		// Update the service port by GatewayConfiguration's spec.listenersOptions if there is a matching item by listener name.
-		if listenerOpt, found := lo.Find(listenersOpts, func(listenerOpts operatorv2beta1.GatewayConfigurationListenerOptions) bool {
-			return listenerOpts.Name == l.Name
-		}); found {
-			port.NodePort = listenerOpt.NodePort
+		if el.Origin.IsGateway() {
+			if listenerOpt, found := lo.Find(listenersOpts, func(listenerOpts operatorv2beta1.GatewayConfigurationListenerOptions) bool {
+				return listenerOpts.Name == l.Name
+			}); found {
+				port.NodePort = listenerOpt.NodePort
+			}
 		}
 
 		opts.Network.Services.Ingress.Ports = append(opts.Network.Services.Ingress.Ports, port)
 	}
 	return errs
+}
+
+// servicePortName returns the name of the ingress Service port taken from the listener.
+// used holds the names of the Service ports named so far; it is not modified.
+//   - A Gateway listener gives its name. A Gateway listener without a name
+//     gives its protocol followed by a random suffix.
+//   - A ListenerSet listener gives "<listenerset>-<listener>", with "." replaced by "-",
+//     truncated to a DNS label of at most 63 characters.
+//
+// If the name is used, append "-<port>" or fall back to "p-<port>-<protocol>".
+// If the fallback is also used, append a numeric suffix starting at "-2".
+func servicePortName(l effectiveListener, used map[string]struct{}) string {
+	var name string
+	if l.Origin.IsGateway() {
+		name = string(l.Listener.Name)
+		if name == "" {
+			name = fmt.Sprintf("%s-%s", l.Listener.Protocol, uuid.NewString()[:6])
+		}
+	} else {
+		name = truncateDNSLabel(
+			strings.ReplaceAll(l.Origin.ListenerSet.Name+"-"+string(l.Listener.Name), ".", "-"),
+			validation.DNS1123LabelMaxLength,
+		)
+	}
+	if _, ok := used[name]; !ok {
+		return name
+	}
+	suffix := fmt.Sprintf("-%d", l.Listener.Port)
+	name = truncateDNSLabel(name, validation.DNS1123LabelMaxLength-len(suffix)) + suffix
+	if _, ok := used[name]; !ok {
+		return name
+	}
+	base := fmt.Sprintf("p-%d-%s", l.Listener.Port, strings.ToLower(string(l.Listener.Protocol)))
+	name = base
+	for i := 2; ; i++ {
+		if _, ok := used[name]; !ok {
+			return name
+		}
+		suffix := fmt.Sprintf("-%d", i)
+		name = truncateDNSLabel(base, validation.DNS1123LabelMaxLength-len(suffix)) + suffix
+	}
+}
+
+// truncateDNSLabel truncates s to at most maxLen characters and trims the trailing
+// dashes, which a DNS label cannot end with.
+func truncateDNSLabel(s string, maxLen int) string {
+	if len(s) > maxLen {
+		s = s[:maxLen]
+	}
+	return strings.TrimRight(s, "-")
 }
 
 // getSupportedKindsWithResolvedRefsCondition returns all the route kinds supported by the listener, along with the resolvedRefs

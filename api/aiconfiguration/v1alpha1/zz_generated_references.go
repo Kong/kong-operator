@@ -243,6 +243,41 @@ type AIGatewayMCPServerRef struct {
 	Namespace string `json:"namespace,omitempty"`
 }
 
+// AIGatewayModelDatastoreNamespacedRef references an AIGatewayDatastore in the cluster. The referenced
+// object's Konnect name is used where the Konnect API accepts it.
+type AIGatewayModelDatastoreNamespacedRef struct {
+	// Kind is the kind of the referenced object.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=AIGatewayDatastore
+	// +kubebuilder:default=AIGatewayDatastore
+	Kind string `json:"kind,omitempty"`
+
+	// Name is the name of the referenced object.
+	//
+	// +required
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
+
+	// Namespace defaults to the referrer's namespace. If set, it must be
+	// the same as the referrer's namespace; cross-namespace references are
+	// not supported.
+	//
+	// +optional
+	Namespace string `json:"namespace,omitempty"`
+
+	// The model feature that uses the datastore.
+	// `semantic-balancer` supplies the connection of the
+	// model vector store.
+	//
+	// **`session-affinity` requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Enum=semantic-balancer;session-affinity
+	Purpose string `json:"purpose,omitzero"`
+}
+
 // AIGatewayModelProviderRef references an AIGatewayModelProvider in the cluster. The referenced
 // object's Konnect name is used where the Konnect API accepts it.
 type AIGatewayModelProviderRef struct {

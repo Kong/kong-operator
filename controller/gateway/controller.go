@@ -93,6 +93,10 @@ type Reconciler struct {
 	// installedRouteKinds holds the route kinds whose CRDs exist at startup.
 	// The watches use the same set, so a CRD installed later needs an operator restart.
 	installedRouteKinds routeKindSet
+
+	// listenerSetInstalled is true when the cluster serves the ListenerSet CRD at startup.
+	// A CRD installed later needs an operator restart.
+	listenerSetInstalled bool
 }
 
 // provisionDataPlaneFailRequeueAfter is the time duration after which we retry provisioning
@@ -181,6 +185,20 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 	r.installedRouteKinds, err = detectInstalledRouteKinds(r.RESTMapper())
 	if err != nil {
 		return err
+	}
+
+	// Detect whether the cluster serves the ListenerSet CRD: the Gateway lists the
+	// ListenerSets attached to it only when it does. ListenerSets are not watched.
+	r.listenerSetInstalled, err = k8sutils.CRDExists(r.RESTMapper(), schema.GroupVersionResource{
+		Group:    gatewayv1.GroupVersion.Group,
+		Version:  "v1",
+		Resource: "listenersets",
+	})
+	if err != nil {
+		return fmt.Errorf("failed to check if ListenerSet CRD exists: %w", err)
+	}
+	if !r.listenerSetInstalled {
+		log.Info(mgr.GetLogger(), "ListenerSet CRD not found in cluster, ListenerSets are ignored")
 	}
 
 	// Add TLSRoute watch only if TLSRoute CRD is present in the cluster.
@@ -294,7 +312,20 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	log.Trace(logger, "resource is supported that it gets marked as accepted")
 	gwConditionAware.initListenersStatus()
 	gwConditionAware.setConflicted()
-	if err = gwConditionAware.setAcceptedAndAttachedRoutes(ctx, r.Client, r.installedRouteKinds); err != nil {
+	// The effective listener list reads the Conflicted conditions that setConflicted()
+	// has just computed. It is built once and also drives DataPlane provisioning below.
+	sets, err := r.listAttachedListenerSets(ctx, gateway)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	inUse, err := r.kongPortsInUse(ctx, gateway)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	effective := buildEffectiveListeners(gateway, sets, inUse)
+	if err = gwConditionAware.setAcceptedAndAttachedRoutes(
+		ctx, r.Client, r.installedRouteKinds, portUnavailableGatewayListeners(effective),
+	); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -430,7 +461,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	// Provision dataplane creates a dataplane and adds the DataPlaneReady=True
 	// condition to the Gateway status if the dataplane is ready. If not ready
 	// the status DataPlaneReady=False will be set instead.
-	dataplane, provisionErr := r.provisionDataPlane(ctx, logger, gateway, gatewayConfig, konnectExtension)
+	dataplane, provisionErr := r.provisionDataPlane(ctx, logger, gateway, gatewayConfig, konnectExtension, effective)
 	// Use the same admin API decision as the DataPlane controller.
 	var adminAPIDisabled bool
 	if provisionErr == nil && dataplane != nil {
@@ -632,13 +663,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 			return ctrl.Result{}, errors.New("unexpected error, controlplane is nil. Returning to avoid panic")
 		}
 	}
-	// If the dataplane has not been marked as ready yet, clear any stale addresses
-	// and return to wait for the next reconciliation loop.
-	// Clearing addresses prevents the Gateway from advertising an IP for a service
-	// that may no longer exist (e.g. after DataPlane deletion and recreation).
+	// Addresses come from the ingress Service, which exists at this point. They are
+	// kept while the DataPlane is degraded (e.g. 1/2 replicas) so that DNS records
+	// for the Gateway are not deleted. A recreated DataPlane gets a new Service with
+	// no address yet, so stale addresses are cleared here as well.
+	gateway.Status.Addresses, err = gatewayAddressesFromService(ingressServices[0])
+	// If the dataplane has not been marked as ready yet, return to wait for the next reconciliation loop.
 	if !k8sutils.HasConditionTrue(kcfggateway.DataPlaneReadyType, gwConditionAware) {
 		log.Debug(logger, "dataplane is not ready yet")
-		gateway.Status.Addresses = nil
 		if err := r.applyStatusPatch(ctx, logger, gateway, oldGateway); err != nil {
 			return requeueOnConflict(err)
 		}
@@ -646,7 +678,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	}
 
 	log.Trace(logger, "ensuring DataPlane connectivity for Gateway")
-	gateway.Status.Addresses, err = r.getGatewayAddresses(ctx, dataplane)
 	if err == nil {
 		k8sutils.SetCondition(k8sutils.NewConditionWithGeneration(kcfggateway.GatewayServiceType, metav1.ConditionTrue, kcfgdataplane.ResourceReadyReason, "", gateway.Generation),
 			gatewayConditionsAndListenersAware(gateway))
@@ -679,6 +710,7 @@ func (r *Reconciler) provisionDataPlane(
 	gateway *gwtypes.Gateway,
 	gatewayConfig *GatewayConfiguration,
 	konnectExtension *konnectv1alpha2.KonnectExtension,
+	listeners []effectiveListener,
 ) (*operatorv1beta1.DataPlane, error) {
 	logger = logger.WithName("dataplaneProvisioning")
 
@@ -712,7 +744,7 @@ func (r *Reconciler) provisionDataPlane(
 		return nil, err
 	}
 	if count == 0 {
-		dataplane, err := r.createDataPlane(ctx, gateway, gatewayConfig, konnectExtension)
+		dataplane, err := r.createDataPlane(ctx, gateway, gatewayConfig, konnectExtension, listeners)
 		if err != nil {
 			errWrap := fmt.Errorf("dataplane creation failed - error: %w", err)
 			k8sutils.SetCondition(
@@ -745,7 +777,7 @@ func (r *Reconciler) provisionDataPlane(
 	// so it cannot be overridden by spec.infrastructure).
 	setGatewayNameLabelInDataPlane(expectedDataPlaneOptions, gateway.Name)
 
-	err = setDataPlaneOptionsForListeners(expectedDataPlaneOptions, gateway.Spec.Listeners, gatewayConfig.Spec.ListenersOptions, r.DataPlaneIPFamily)
+	err = setDataPlaneOptionsForListeners(expectedDataPlaneOptions, listeners, gatewayConfig.Spec.ListenersOptions, r.DataPlaneIPFamily)
 	if err != nil {
 		errWrap := fmt.Errorf("dataplane creation failed - error: %w", err)
 		k8sutils.SetCondition(
