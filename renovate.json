@@ -364,11 +364,12 @@
       "enabled": true
     },
     {
-      "description": "On release branches, group every enabled update (Go module patches + golang toolchain/image) into a single PR so govulncheck sees all security fixes together. Must be the last rule so it overrides the family groups above on release branches.",
+      "description": "On release branches, group every enabled update (Go module patches + golang toolchain/image and digests) into a single PR so govulncheck sees all security fixes together. separateMinorPatch is disabled because a digest update is not a patch, so the global setting would put the digest in a branch of its own. Must be the last rule so it overrides the family groups above on release branches.",
       "matchBaseBranches": ["release/*"],
       "matchManagers": ["gomod", "dockerfile"],
       "groupName": "release-branch-updates",
-      "groupSlug": "release-branch-updates"
+      "groupSlug": "release-branch-updates",
+      "separateMinorPatch": false
     }
   ]
 }
