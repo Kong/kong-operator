@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/blang/semver/v4"
 	"github.com/go-logr/zapr"
 	"github.com/kong/go-database-reconciler/pkg/dump"
 	"github.com/kong/go-database-reconciler/pkg/file"
@@ -20,7 +19,6 @@ import (
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/sendconfig"
 	managercfg "github.com/kong/kong-operator/v2/ingress-controller/pkg/manager/config"
 	"github.com/kong/kong-operator/v2/ingress-controller/test/kongintegration/containers"
-	"github.com/kong/kong-operator/v2/ingress-controller/test/testenv"
 )
 
 func TestUpdateStrategyDBMode(t *testing.T) {
@@ -42,16 +40,13 @@ func TestUpdateStrategyDBMode(t *testing.T) {
 	kongClient, err := adminapi.NewKongAPIClient(kongC.AdminURL(ctx, t), managercfg.AdminAPIClientConfig{}, "")
 	require.NoError(t, err)
 
-	gatewayTag := testenv.KongTag()
-	gatewayTag = trimEnterpriseTagToSemver(gatewayTag)
-
 	logbase, err := zap.NewDevelopment()
 	require.NoError(t, err)
 	logger := zapr.NewLogger(logbase)
 	sut := sendconfig.NewUpdateStrategyDBMode(
 		kongClient,
 		dump.Config{},
-		semver.MustParse(gatewayTag),
+		kongVersionUnderTest(t),
 		concurrency,
 		logger,
 	)
@@ -128,11 +123,10 @@ func TestUpdateStrategyDBMode_CollectsSyncStats(t *testing.T) {
 	kongClient, err := adminapi.NewKongAPIClient(kongC.AdminURL(ctx, t), managercfg.AdminAPIClientConfig{}, "")
 	require.NoError(t, err)
 
-	gatewayTag := trimEnterpriseTagToSemver(testenv.KongTag())
 	sut := sendconfig.NewUpdateStrategyDBMode(
 		kongClient,
 		dump.Config{},
-		semver.MustParse(gatewayTag),
+		kongVersionUnderTest(t),
 		concurrency,
 		zapr.NewLogger(zap.NewNop()),
 	)

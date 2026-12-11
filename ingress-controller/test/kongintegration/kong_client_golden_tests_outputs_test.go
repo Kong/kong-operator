@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/blang/semver/v4"
 	"github.com/go-logr/logr"
 	"github.com/go-logr/zapr"
 	"github.com/kong/go-database-reconciler/pkg/dump"
@@ -128,8 +127,7 @@ func TestKongClientGoldenTestsOutputs_Konnect(t *testing.T) {
 
 	ctx := t.Context()
 
-	gatewayTag := testenv.KongTag()
-	gatewayTag = trimEnterpriseTagToSemver(gatewayTag)
+	kongVersion := kongVersionUnderTest(t)
 
 	systemAccountID := konnect.CreateTestSystemAccount(ctx, t)
 	_, token := konnect.CreateTestSystemAccountToken(ctx, t, systemAccountID)
@@ -146,7 +144,7 @@ func TestKongClientGoldenTestsOutputs_Konnect(t *testing.T) {
 				dump.Config{
 					KonnectControlPlane: cpID,
 				},
-				semver.MustParse(gatewayTag),
+				kongVersion,
 				concurrency,
 				logger,
 			)
