@@ -625,8 +625,8 @@ func TestReconcile_ManualCAKeyKongOperatorCantParse(t *testing.T) {
 }
 
 // TestReconcile_PodDisruptionBudget checks a GWAdmin only gets the
-// PodDisruptionBudget it asks for, under its name, updated with it and
-// deleted once it no longer asks.
+// PodDisruptionBudget it asks for, under a generated name and found by its
+// owner, updated with it and deleted once it no longer asks.
 func TestReconcile_PodDisruptionBudget(t *testing.T) {
 	// pdbsOf returns the PodDisruptionBudgets the GWAdmin controls.
 	pdbsOf := func(t *testing.T, e *reconcileEnv) []policyv1.PodDisruptionBudget {
