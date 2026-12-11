@@ -387,6 +387,11 @@
   Kong entities, gw-admin, MCP servers, and the status of `OnPremEventGateway`s
   and `OnPremAIGateway`s.
   [#6895](https://github.com/Kong/kong-operator/pull/6895)
+- `OnPremEventGateway`: an entity being deleted that can't be read no longer
+  stops the push that releases it once nothing of its gateway references it,
+  for example a static key deleted with its `Secret` and the policies using
+  it, as when their namespace is deleted.
+  [#7026](https://github.com/Kong/kong-operator/pull/7026)
 
 ## [v2.4.0]
 

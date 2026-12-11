@@ -87,19 +87,27 @@ spec:
 // controllers, and allows a full stop before starting a fresh reconciler.
 func (f *consumeChainFixture) start() func() {
 	f.t.Helper()
-	ctx, cancel := context.WithCancel(f.t.Context())
-	mgr, logs := newManagerWithoutResync(f.t, ctx, f.cfg)
-	require.NoError(f.t, kgomanager.SetupCacheIndexes(ctx, mgr, kgomanager.Config{OnPremEventGatewayControllerEnabled: true}))
-	require.NoError(f.t, f.admin.reconciler(ctx, mgr).SetupWithManager(ctx, mgr))
+	return startOnPremController(f.t, f.cfg, f.admin)
+}
+
+// startOnPremController runs only the on-prem controller, without periodic
+// resync or Konnect controllers, and returns what stops it, fully, so that a
+// fresh reconciler can be started afterwards.
+func startOnPremController(t *testing.T, cfg *rest.Config, admin *testGWAdmin) func() {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	mgr, logs := newManagerWithoutResync(t, ctx, cfg)
+	require.NoError(t, kgomanager.SetupCacheIndexes(ctx, mgr, kgomanager.Config{OnPremEventGatewayControllerEnabled: true}))
+	require.NoError(t, admin.reconciler(ctx, mgr).SetupWithManager(ctx, mgr))
 	done := make(chan error, 1)
 	go func() { done <- mgr.Start(ctx) }()
 	stop := sync.OnceFunc(func() {
 		cancel()
-		require.NoError(f.t, <-done)
-		envtest.DumpLogsIfTestFailed(f.t, logs)
+		require.NoError(t, <-done)
+		envtest.DumpLogsIfTestFailed(t, logs)
 	})
-	f.t.Cleanup(stop)
-	require.True(f.t, mgr.GetCache().WaitForCacheSync(ctx))
+	t.Cleanup(stop)
+	require.True(t, mgr.GetCache().WaitForCacheSync(ctx))
 	return stop
 }
 
