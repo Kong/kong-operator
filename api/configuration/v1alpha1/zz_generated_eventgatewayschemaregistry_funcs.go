@@ -24,6 +24,23 @@ func (obj *EventGatewaySchemaRegistry) GetKonnectID() string {
 	return obj.Status.ID
 }
 
+// GetSyncStatus returns the internal Konnect synchronization state of the entity.
+func (obj *EventGatewaySchemaRegistry) GetSyncStatus() *SyncStatus {
+	return obj.Status.Sync
+}
+
+// SetSyncStatus sets the internal Konnect synchronization state of the entity.
+func (obj *EventGatewaySchemaRegistry) SetSyncStatus(s *SyncStatus) {
+	obj.Status.Sync = s
+}
+
+// IsKonnectSyncPayloadSecretBearing reports whether the payload sent to Konnect
+// for the entity can carry data read from a Kubernetes Secret. Its sync hashes
+// are keyed then, so status.sync cannot be used to guess secret values offline.
+func (obj *EventGatewaySchemaRegistry) IsKonnectSyncPayloadSecretBearing() bool {
+	return true
+}
+
 // GetKonnectName returns the EventGatewaySchemaRegistry's identifying name (the Konnect
 // API's "name" field), distinct from GetName's Kubernetes object name.
 func (obj *EventGatewaySchemaRegistry) GetKonnectName() string {
