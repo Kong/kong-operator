@@ -230,6 +230,14 @@
   unchanged vaults and verifying them with a GET across restarts or leader
   changes.
   [#6828](https://github.com/Kong/kong-operator/pull/6828)
+- `AIGatewayModel` Gemini targets no longer require
+  `spec.apiSpec.model.targets[].config.gemini.gcpEnvironment.apiEndpoint`.
+  When it is unset, the data plane derives the Vertex AI endpoint from
+  `locationID`, on both Konnect and on-prem gateways. This needs AI Gateway
+  2.4 or later data planes: set `apiEndpoint` for older ones, because
+  Konnect accepts a target without it regardless of the gateway's
+  `minRuntimeVersion`.
+  [#6920](https://github.com/Kong/kong-operator/pull/6920)
 
 ### Fixes
 
