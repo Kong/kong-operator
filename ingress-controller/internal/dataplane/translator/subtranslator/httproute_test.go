@@ -2490,9 +2490,45 @@ func TestProtocolsFromHTTPRoutesGatewayListeners(t *testing.T) {
 	testCases := []struct {
 		name                 string
 		gateways             []*gwtypes.Gateway
+		listenerSets         []*gwtypes.ListenerSet
+		parentRefKind        *gwtypes.Kind
 		parentRefSectionName *gwtypes.SectionName
 		expectedProtocols    []*string
 	}{
+		{
+			name: "ListenerSet with a single HTTPS listener results in https protocol",
+			gateways: []*gwtypes.Gateway{
+				{
+					Name:      "test-gateway",
+					Namespace: "default",
+					Spec: gwtypes.GatewaySpec{
+						AllowedListeners: &gwtypes.AllowedListeners{
+							Namespaces: &gwtypes.ListenerNamespaces{From: new(gwtypes.NamespacesFromAll)},
+						},
+						Listeners: []gwtypes.Listener{{Name: "http", Protocol: gwtypes.HTTPProtocolType}},
+					},
+				},
+			},
+			listenerSets: []*gwtypes.ListenerSet{
+				{
+					TypeMeta:  gwtypes.ListenerSetTypeMeta,
+					Namespace: "default", Name: "test-gateway", Generation: 1,
+					Spec: gwtypes.ListenerSetSpec{
+						ParentRef: gwtypes.ParentGatewayReference{Name: "test-gateway"},
+						Listeners: []gwtypes.ListenerEntry{{Name: "https", Protocol: gwtypes.HTTPSProtocolType}},
+					},
+					Status: gwtypes.ListenerSetStatus{
+						Conditions: []metav1.Condition{{
+							Type:               string(gwtypes.ListenerSetConditionAccepted),
+							Status:             metav1.ConditionTrue,
+							ObservedGeneration: 1,
+						}},
+					},
+				},
+			},
+			parentRefKind:     new(gwtypes.KindListenerSet),
+			expectedProtocols: kong.StringSlice("https"),
+		},
 		{
 			name: "gateway with only HTTP listener and no section name results in http protocol",
 			gateways: []*gwtypes.Gateway{
@@ -2588,7 +2624,8 @@ func TestProtocolsFromHTTPRoutesGatewayListeners(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			fakeStore, err := store.NewFakeStore(store.FakeObjects{
-				Gateways: tc.gateways,
+				Gateways:     tc.gateways,
+				ListenerSets: tc.listenerSets,
 			})
 			require.NoError(t, err)
 
@@ -2600,6 +2637,7 @@ func TestProtocolsFromHTTPRoutesGatewayListeners(t *testing.T) {
 						ParentRefs: []gwtypes.ParentReference{
 							{
 								Name:        "test-gateway",
+								Kind:        tc.parentRefKind,
 								SectionName: tc.parentRefSectionName,
 							},
 						},

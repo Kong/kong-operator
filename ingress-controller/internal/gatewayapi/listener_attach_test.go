@@ -260,3 +260,106 @@ func TestListenerProgrammedFalseForSettledReason(t *testing.T) {
 		assert.False(t, ListenerProgrammedFalseForSettledReason("tls", 2, lss))
 	})
 }
+
+func TestListenerSupportsRouteInStatus(t *testing.T) {
+	httpRouteGVK := gwtypes.RouteGroupKind{
+		Group: new(gwtypes.Group(gwtypes.GroupVersion.Group)),
+		Kind:  "HTTPRoute",
+	}
+
+	testCases := []struct {
+		name    string
+		lss     []gwtypes.ListenerStatus
+		wantErr error
+	}{
+		{
+			name:    "no listener status",
+			wantErr: ErrUnmatchedListenerName,
+		},
+		{
+			name: "listener status under another name",
+			lss: []gwtypes.ListenerStatus{{
+				Name:           "other",
+				SupportedKinds: []gwtypes.RouteGroupKind{httpRouteGVK},
+			}},
+			wantErr: ErrUnmatchedListenerName,
+		},
+		{
+			name: "listener status without a supported kind for the route",
+			lss: []gwtypes.ListenerStatus{{
+				Name: "https",
+				SupportedKinds: []gwtypes.RouteGroupKind{{
+					Group: new(gwtypes.Group(gwtypes.GroupVersion.Group)),
+					Kind:  "TLSRoute",
+				}},
+			}},
+			wantErr: ErrUnsupportedRouteKind,
+		},
+		{
+			name: "listener status supporting the route kind",
+			lss: []gwtypes.ListenerStatus{{
+				Name:           "https",
+				SupportedKinds: []gwtypes.RouteGroupKind{httpRouteGVK},
+			}},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ListenerSupportsRouteInStatus(&gwtypes.HTTPRoute{}, "https", tc.lss)
+			if tc.wantErr == nil {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorIs(t, err, tc.wantErr)
+		})
+	}
+}
+
+func TestListenerProgrammed(t *testing.T) {
+	condition := func(status metav1.ConditionStatus) metav1.Condition {
+		return metav1.Condition{Type: string(gwtypes.ListenerConditionProgrammed), Status: status}
+	}
+
+	testCases := []struct {
+		name    string
+		lss     []gwtypes.ListenerStatus
+		wantErr error
+	}{
+		{
+			name:    "no listener status",
+			wantErr: ErrUnmatchedListenerName,
+		},
+		{
+			name:    "listener status without Programmed condition",
+			lss:     []gwtypes.ListenerStatus{{Name: "https"}},
+			wantErr: ErrListenerNoProgrammedCondition,
+		},
+		{
+			name: "listener not programmed",
+			lss: []gwtypes.ListenerStatus{{
+				Name:       "https",
+				Conditions: []metav1.Condition{condition(metav1.ConditionFalse)},
+			}},
+			wantErr: ErrListenerNotProgrammedYet,
+		},
+		{
+			name: "listener programmed",
+			lss: []gwtypes.ListenerStatus{{
+				Name:       "https",
+				Conditions: []metav1.Condition{condition(metav1.ConditionTrue)},
+			}},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ListenerProgrammed("https", tc.lss)
+			if tc.wantErr == nil {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorIs(t, err, tc.wantErr)
+		})
+	}
+}

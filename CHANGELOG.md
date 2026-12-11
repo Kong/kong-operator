@@ -119,6 +119,15 @@
 
 ### Added
 
+- The Kong Ingress Controller resolves Gateway API `ListenerSet` parents and
+  listeners behind the `GWAPI_LISTENERSET` switch: routes attach to a set's
+  listeners, their status is reported per parent kind, the set's TLS listeners
+  are programmed with their certificate SNIs, and translation follows the
+  set's ports, protocols, hostnames and Gateway tags. The switch is off by
+  default: routes on a set need the ListenerSet status writer, which arrives
+  with [#6848](https://github.com/Kong/kong-operator/issues/6848), and stay
+  `Pending` until it lands.
+  [#6850](https://github.com/Kong/kong-operator/issues/6850)
 - The listeners of the `ListenerSet`s attached to a `Gateway` now get a DataPlane
   port and an ingress Service port, after the Gateway's own listeners. They use
   the same Kong port rules, and a listener that collides with a Gateway listener
@@ -233,6 +242,16 @@
 
 ### Fixes
 
+- KIC picks the TLS mode of a `TLSRoute` per listener hostname: a route
+  attached to both a Terminate and a Passthrough listener now emits separate
+  `tls` and `tls_passthrough` routes instead of sending every hostname through
+  one mode. A `sectionName` parentRef still pins the mode.
+  [#3511](https://github.com/Kong/kubernetes-ingress-controller/issues/3511)
+- KIC with `--watch-namespaces` no longer retries a route forever when a
+  `parentRef` names a Gateway, or a ListenerSet or its Gateway, in a namespace
+  it does not watch: that parent is treated as absent. A KIC instance also no
+  longer removes another instance's route status for such a parent.
+  [#6850](https://github.com/Kong/kong-operator/issues/6850)
 - `AIGatewayMCPServer` prompt and resource ACLs (`defaultPromptAcls`,
   `defaultResourceAcls`, and each prompt's or resource's `access.acls`) are now
   resolved to the referenced consumer groups' names before being sent to

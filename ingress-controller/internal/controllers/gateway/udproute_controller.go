@@ -14,6 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -54,6 +55,13 @@ type UDPRouteReconciler struct {
 	// If GatewayNN is set,
 	// only resources managed by the specified Gateway are reconciled.
 	GatewayNN controllers.OptionalNamespacedName
+
+	// ListenerSetEnabled tells whether routes can attach to ListenerSets.
+	ListenerSetEnabled bool
+
+	// WatchedNamespaces is the set of namespaces the cache watches. Nil means
+	// every namespace is watched.
+	WatchedNamespaces sets.Set[string]
 }
 
 // SetupWithManager sets up the controller with the Manager.
@@ -84,8 +92,18 @@ func (r *UDPRouteReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// removed from data-plane configurations, and any routes that are now supported
 		// due to that change get added to data-plane configurations.
 		Watches(&gwtypes.Gateway{},
-			handler.EnqueueRequestsFromMapFunc(r.listUDPRoutesForGateway),
+			handler.EnqueueRequestsFromMapFunc(listRoutesForGateway[*gwtypes.UDPRoute](r.Client, r.Log, r.GatewayNN, r.ListenerSetEnabled, func() client.ObjectList { return &gwtypes.UDPRouteList{} })),
 		)
+
+	// if a ListenerSet updates then we need to enqueue the UDPRoutes attached to it,
+	// as the set's listeners, status and Gateway decide whether these routes attach.
+	if r.ListenerSetEnabled {
+		blder.Watches(&gwtypes.ListenerSet{},
+			handler.EnqueueRequestsFromMapFunc(listRoutesForListenerSet[*gwtypes.UDPRoute](
+				r.Client, r.Log, func() client.ObjectList { return &gwtypes.UDPRouteList{} },
+			)),
+		)
+	}
 
 	blder.Watches(k8sutils.NewReferenceGrant(r.ReferenceGrantVersion),
 		handler.EnqueueRequestsFromMapFunc(r.listUDPRoutesForReferenceGrant),
@@ -113,7 +131,7 @@ func (r *UDPRouteReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return blder.
 		For(&gwtypes.UDPRoute{},
 			builder.WithPredicates(
-				IsRouteAttachedToReconciledGatewayPredicate[*gwtypes.UDPRoute](r.Client, mgr.GetLogger(), r.GatewayNN),
+				IsRouteAttachedToReconciledGatewayPredicate[*gwtypes.UDPRoute](r.Client, mgr.GetLogger(), r.GatewayNN, r.ListenerSetEnabled, r.WatchedNamespaces),
 			),
 		).
 		Complete(r)
@@ -193,65 +211,6 @@ func (r *UDPRouteReconciler) listUDPRoutesForGatewayClass(ctx context.Context, o
 						Name:      udproute.Name,
 					})
 				}
-			}
-		}
-	}
-
-	return queue
-}
-
-// listUDPRoutesForGateway is a controller-runtime event.Handler which enqueues UDPRoute
-// objects for changes to Gateway objects. The relationship between UDPRoutes and their
-// Gateways (by way of .Spec.ParentRefs) must be discovered by object relation, so this
-// implementation effectively does a map reduce to determine inclusion. This relies heavily
-// on the inherent performance benefits of the cached manager client to avoid API overhead.
-//
-// NOTE:
-// due to a race condition where a Gateway and a GatewayClass may be updated at the
-// same time and could cause a changed Gateway object to look like it wasn't in-class
-// while in reality it may still have active data-plane configurations because it was
-// recently in-class, we can't reliably filter Gateway objects based on class as we
-// can't verify that didn't change since we received the object. As such the current
-// implementation enqueues ALL UDPRoute objects for reconciliation every time a Gateway
-// changes. This is not ideal, but after communicating with other members of the
-// community this appears to be a standard approach across multiple implementations at
-// the moment for v1alpha2. As future releases of Gateway come out we'll need to
-// continue iterating on this and perhaps advocating for upstream changes to help avoid
-// this kind of problem without having to enqueue extra objects.
-func (r *UDPRouteReconciler) listUDPRoutesForGateway(ctx context.Context, obj client.Object) []reconcile.Request {
-	// verify that the object is a Gateway
-	gw, ok := obj.(*gwtypes.Gateway)
-	if !ok {
-		r.Log.Error(fmt.Errorf("invalid type"), "Found invalid type in event handlers", "expected", "Gateway", "found", reflect.TypeOf(obj))
-		return nil
-	}
-
-	// If the flag `--gateway-to-reconcile` is set, KIC will only reconcile the specified gateway.
-	// https://github.com/Kong/kubernetes-ingress-controller/issues/5322
-	if !r.GatewayNN.Matches(gw) {
-		return nil
-	}
-
-	// map all UDPRoute objects
-	udprouteList := gwtypes.UDPRouteList{}
-	if err := r.List(ctx, &udprouteList); err != nil {
-		r.Log.Error(err, "Failed to list udproute objects from the cached client")
-		return nil
-	}
-
-	// reduce for UDPRoute objects bound to the Gateway
-	queue := make([]reconcile.Request, 0)
-	for _, udproute := range udprouteList.Items {
-		for _, parentRef := range udproute.Spec.ParentRefs {
-			namespace := udproute.Namespace
-			if parentRef.Namespace != nil {
-				namespace = string(*parentRef.Namespace)
-			}
-			if namespace == gw.Namespace && string(parentRef.Name) == gw.Name {
-				queue = append(queue, reconcile.Request{
-					Namespace: udproute.Namespace,
-					Name:      udproute.Name,
-				})
 			}
 		}
 	}
@@ -352,13 +311,13 @@ func (r *UDPRouteReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	// we need to pull the Gateway parent objects for the UDPRoute to verify
 	// routing behavior and ensure compatibility with Gateway configurations.
 	debug(log, udproute, "Retrieving GatewayClass and Gateway for route")
-	gateways, err := getSupportedGatewayForRoute(ctx, log, r.Client, udproute, r.GatewayNN)
+	gateways, err := getSupportedGatewayForRoute(ctx, log, r.Client, udproute, r.GatewayNN, r.ListenerSetEnabled, r.WatchedNamespaces)
 	if err != nil {
 		if errors.Is(err, ErrNoSupportedGateway) {
 			// if there's no supported Gateway then this route could have been previously
 			// supported by this controller. As such we ensure that no supported Gateway
 			// references exist in the object status any longer.
-			_, err := ensureGatewayReferenceStatusRemoved(ctx, r.Client, log, udproute, r.GatewayNN)
+			_, err := ensureGatewayReferenceStatusRemoved(ctx, r.Client, log, udproute, r.GatewayNN, r.WatchedNamespaces)
 			if err != nil {
 				// some failure happened so we need to retry to avoid orphaned statuses
 				return ctrl.Result{}, err
@@ -481,11 +440,16 @@ func (r *UDPRouteReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 func (r *UDPRouteReconciler) ensureGatewayReferenceStatusAdded(
 	ctx context.Context, udproute *gwtypes.UDPRoute, gateways ...supportedGatewayWithCondition,
 ) (bool, ctrl.Result, error) {
-	parentStatuses, statusChangesWereMade := parentStatusesForRoute(
+	parentStatuses, statusChangesWereMade, err := parentStatusesForRoute(
 		udproute,
 		udproute.Status.Parents,
+		newClientParentLookup(ctx, r.Client, r.WatchedNamespaces),
+		r.GatewayNN,
 		gateways...,
 	)
+	if err != nil {
+		return false, ctrl.Result{}, err
+	}
 
 	parentStatuses, resolvedRefsChanged, err := r.setRouteConditionResolvedRefsCondition(ctx, udproute, parentStatuses)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-logr/logr"
 	"github.com/kong/go-kong/kong"
+	"github.com/samber/lo"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/kongstate"
@@ -121,6 +122,13 @@ func generateKongServiceFromBackendRefWithRuleNumber(
 func applyExpressionToIngressRules(result *ingressRules) {
 	for _, svc := range result.ServiceNameToServices {
 		for i := range svc.Routes {
+			// Kong rejects a tls_passthrough route without snis, and rejects snis
+			// together with an expression, so those routes stay traditional.
+			if lo.ContainsBy(svc.Routes[i].Protocols, func(p *string) bool {
+				return p != nil && *p == "tls_passthrough"
+			}) {
+				continue
+			}
 			subtranslator.ApplyExpressionToL4KongRoute(&svc.Routes[i])
 			svc.Routes[i].Destinations = nil
 			svc.Routes[i].SNIs = nil

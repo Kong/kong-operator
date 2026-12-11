@@ -78,7 +78,7 @@ func TestCollectL4ListenersByGateway(t *testing.T) {
 			got := collectL4ListenersByGateway(storer, []*gwtypes.UDPRoute{route}, gatewayv1.UDPProtocolType)
 			assert.Len(t, got, tc.wantCount)
 			if tc.wantCount > 0 {
-				assert.Contains(t, got, types.NamespacedName{Namespace: "gw-ns", Name: tc.gatewayRef})
+				assert.Contains(t, got, l4Parent{kind: gwtypes.KindGateway, nn: types.NamespacedName{Namespace: "gw-ns", Name: tc.gatewayRef}})
 			}
 		})
 	}

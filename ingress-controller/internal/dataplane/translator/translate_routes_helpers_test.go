@@ -5,8 +5,10 @@ import (
 
 	"github.com/kong/go-kong/kong"
 	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/kongstate"
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/store"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 )
@@ -285,4 +287,64 @@ func TestGenerateKongRoutesFromRouteRule_TLS(t *testing.T) {
 			require.Equal(t, tc.expected, kongRoutes)
 		})
 	}
+}
+
+func TestGetGatewayListeningPorts_ListenerSet(t *testing.T) {
+	gw := &gwtypes.Gateway{
+		TypeMeta:  gwtypes.V1GatewayTypeMeta,
+		Namespace: "infra", Name: "shared",
+		Spec: gwtypes.GatewaySpec{
+			AllowedListeners: &gwtypes.AllowedListeners{
+				Namespaces: &gwtypes.ListenerNamespaces{From: new(gwtypes.NamespacesFromAll)},
+			},
+			Listeners: []gwtypes.Listener{{Name: "gw-tcp", Port: 9000, Protocol: gwtypes.TCPProtocolType}},
+		},
+	}
+	newSet := func(acceptedGeneration, generation int64) *gwtypes.ListenerSet {
+		return &gwtypes.ListenerSet{
+			TypeMeta:   gwtypes.ListenerSetTypeMeta,
+			Namespace:  "team-a",
+			Name:       "ls",
+			Generation: generation,
+			Spec: gwtypes.ListenerSetSpec{
+				ParentRef: gwtypes.ParentGatewayReference{
+					Name:      "shared",
+					Namespace: new(gwtypes.Namespace("infra")),
+				},
+				Listeners: []gwtypes.ListenerEntry{{Name: "tcp-6514", Port: 6514, Protocol: gwtypes.TCPProtocolType}},
+			},
+			Status: gwtypes.ListenerSetStatus{
+				Conditions: []metav1.Condition{{
+					Type:               string(gwtypes.ListenerSetConditionAccepted),
+					Status:             metav1.ConditionTrue,
+					ObservedGeneration: acceptedGeneration,
+				}},
+			},
+		}
+	}
+	newTranslator := func(t *testing.T, sets ...*gwtypes.ListenerSet) *Translator {
+		t.Helper()
+		storer, err := store.NewFakeStore(store.FakeObjects{Gateways: []*gwtypes.Gateway{gw}, ListenerSets: sets})
+		require.NoError(t, err)
+		return mustNewTranslator(t, storer)
+	}
+	setRef := gwtypes.ParentReference{Kind: new(gwtypes.KindListenerSet), Name: "ls"}
+	gatewayRef := gwtypes.ParentReference{Name: "shared", Namespace: new(gwtypes.Namespace("infra"))}
+
+	t.Run("a set parent contributes its listener ports", func(t *testing.T) {
+		tr := newTranslator(t, newSet(1, 1))
+		require.Equal(t, []gwtypes.PortNumber{6514},
+			tr.getGatewayListeningPorts("team-a", gwtypes.TCPProtocolType, []gwtypes.ParentReference{setRef}))
+	})
+
+	t.Run("a Gateway parent contributes only the Gateway's ports", func(t *testing.T) {
+		tr := newTranslator(t, newSet(1, 1))
+		require.Equal(t, []gwtypes.PortNumber{9000},
+			tr.getGatewayListeningPorts("team-a", gwtypes.TCPProtocolType, []gwtypes.ParentReference{gatewayRef}))
+	})
+
+	t.Run("a Pending set contributes no port", func(t *testing.T) {
+		tr := newTranslator(t, newSet(1, 2))
+		require.Empty(t, tr.getGatewayListeningPorts("team-a", gwtypes.TCPProtocolType, []gwtypes.ParentReference{setRef}))
+	})
 }

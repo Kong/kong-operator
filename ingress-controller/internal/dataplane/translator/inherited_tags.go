@@ -122,18 +122,17 @@ func (r *inheritedTagResolver) forGateway(gw *gwtypes.Gateway) util.InheritedTag
 // The Gateways are ordered by namespace and name, so the result does not depend on the order of
 // the parentRefs in the route's spec.
 func (r *inheritedTagResolver) forParentRefs(routeNamespace string, parentRefs []gwtypes.ParentReference) util.InheritedTags {
+	lookup := store.NewParentLookup(r.storer)
 	gatewayNNs := make([]k8stypes.NamespacedName, 0, len(parentRefs))
 	seen := map[k8stypes.NamespacedName]struct{}{}
 	for _, pr := range parentRefs {
-		// Only Gateways contribute tags.
-		if pr.Group != nil && *pr.Group != gwtypes.V1Group {
+		// A ListenerSet parent inherits the tags of its Gateway.
+		parent, ok, err := gatewayapi.ResolveRouteParent(lookup, routeNamespace, pr, true)
+		if err != nil || !ok || parent.Attachment != gatewayapi.ParentAttachmentAccepted {
 			continue
 		}
-		if pr.Kind != nil && *pr.Kind != KindGateway {
-			continue
-		}
-		nn := parentRefGatewayNN(pr, routeNamespace)
-		// A route may reference the same Gateway multiple times (e.g. for different listeners).
+		nn := k8stypes.NamespacedName{Namespace: parent.Gateway.Namespace, Name: parent.Gateway.Name}
+		// A route may reference the same Gateway multiple times (e.g. for different listeners or sets).
 		if _, ok := seen[nn]; ok {
 			continue
 		}
