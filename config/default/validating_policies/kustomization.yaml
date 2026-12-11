@@ -7,3 +7,4 @@ resources:
 - ./service
 - ./konnect
 - ./eventgateway
+- ./gwadmin
