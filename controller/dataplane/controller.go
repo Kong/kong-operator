@@ -56,6 +56,9 @@ type Reconciler struct {
 	LoggingMode            logging.Mode
 	ValidateDataPlaneImage bool
 	CertTTL                time.Duration
+	// KongPluginInstallationEnabled is true when the KongPluginInstallation controller runs.
+	// It adds the watch on KongPluginInstallations that use ImageVolume delivery.
+	KongPluginInstallationEnabled bool
 	// DataPlaneIPFamily controls which IP family (or families) DataPlanes'
 	// Kong listens bind to.
 	DataPlaneIPFamily ipfamily.IPFamily
@@ -65,7 +68,7 @@ type Reconciler struct {
 func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
 	r.eventRecorder = mgr.GetEventRecorder("dataplane")
 
-	return DataPlaneWatchBuilder(mgr, r.KonnectEnabled).
+	return DataPlaneWatchBuilder(mgr, r.KonnectEnabled, r.KongPluginInstallationEnabled).
 		WithOptions(r.ControllerOptions).
 		Complete(reconcile.AsReconciler[*operatorv1beta1.DataPlane](r.Client, r))
 }
@@ -239,14 +242,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, dataplane *operatorv1beta1.D
 	}
 
 	log.Trace(logger, "ensuring generation of deployment configuration for KongPluginInstallations configured for DataPlane")
-	kpisForDeployment, requeue, err := ensureMappedConfigMapToKongPluginInstallationForDataPlane(ctx, logger, r.Client, dataplane, r.ConfigMapLabelSelector)
+	plugins, unusedConfigMaps, requeue, err := ensureCustomPluginsForDataPlane(ctx, logger, r.Client, dataplane, r.ConfigMapLabelSelector)
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("cannot ensure KongPluginInstallation for DataPlane: %w", err)
 	}
 	if requeue {
 		return ctrl.Result{Requeue: true}, nil
 	}
-	deploymentOpts = append(deploymentOpts, withCustomPlugins(kpisForDeployment...))
+	deploymentOpts = append(deploymentOpts, withCustomPlugins(plugins...))
 
 	deploymentBuilder := NewDeploymentBuilder(logger.WithName("deployment_builder"), r.Client).
 		WithClusterCertificate(certSecretName).
@@ -263,6 +266,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, dataplane *operatorv1beta1.D
 	}
 	if res != op.Noop {
 		return ctrl.Result{}, nil
+	}
+
+	// Runs every reconcile so the copies converge once the rollout no longer needs them.
+	if err := deleteUnusedConfigMaps(ctx, logger, r.Client, dataplane, unusedConfigMaps); err != nil {
+		return ctrl.Result{}, err
 	}
 
 	if adminAPIDisabled {

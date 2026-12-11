@@ -86,19 +86,18 @@ func (r *Reconciler) ensureDataPlaneAddressesStatus(
 	return false, nil
 }
 
-// ensureMappedConfigMapToKongPluginInstallationForDataPlane ensures that the KongPluginInstallation
-// resources referenced by the DataPlane are resolved and DataPlane is configured to use them.
-// During resolving for each DataPlane based on each instance of KongPluginInstallation
-// ConfigMap is created and mounted. The DataPlane manages its lifecycle. It returns a slice
-// of custom plugins that are intended to be used to generate a Deployment.
-func ensureMappedConfigMapToKongPluginInstallationForDataPlane(
+// ensureCustomPluginsForDataPlane resolves the KongPluginInstallations that the DataPlane lists in
+// spec.pluginsToInstall, in the same order. For ConfigMap delivery it also makes sure the DataPlane
+// has its own copy of the plugin ConfigMap. It returns the copies the DataPlane no longer uses;
+// deleteUnusedConfigMaps deletes them once no Deployment mounts them.
+func ensureCustomPluginsForDataPlane(
 	ctx context.Context, logger logr.Logger, c client.Client, dataplane *operatorv1beta1.DataPlane, configMapLabelSelector string,
-) (cps []customPlugin, requeue bool, err error) {
+) (plugins []customPlugin, unusedConfigMaps []corev1.ConfigMap, requeue bool, err error) {
 	configMapsOwned, err := findCustomPluginConfigMapsOwnedByDataPlane(ctx, c, dataplane)
 	if err != nil {
-		return nil, false, err
+		return nil, nil, false, err
 	}
-	configMapsToRetain := make(map[types.NamespacedName]struct{}, len(configMapsOwned))
+	usedConfigMaps := make(map[types.NamespacedName]struct{}, len(configMapsOwned))
 
 	for _, kpiNN := range dataplane.Spec.PluginsToInstall {
 		kpiNN := types.NamespacedName(kpiNN)
@@ -106,25 +105,79 @@ func ensureMappedConfigMapToKongPluginInstallationForDataPlane(
 			kpiNN.Namespace = dataplane.Namespace
 		}
 
-		var cp customPlugin
-		cp, requeue, err = populateDedicatedConfigMapForKongPluginInstallation(
-			ctx, logger, c, configMapsOwned, kpiNN, dataplane, configMapLabelSelector,
-		)
-		if err != nil || requeue {
-			return nil, requeue, err
+		kpi, ready, err := verifyKPIReadinessForDataPlane(ctx, logger, c, dataplane, kpiNN)
+		if err != nil || !ready {
+			return nil, nil, !ready, err
 		}
-		configMapsToRetain[cp.ConfigMapNN] = struct{}{}
-		cps = append(cps, cp)
-	}
-	for _, cm := range configMapsOwned {
-		if _, retain := configMapsToRetain[client.ObjectKeyFromObject(&cm)]; !retain {
-			if err := c.Delete(ctx, &cm); client.IgnoreNotFound(err) != nil {
-				return nil, false, err
+
+		switch kpi.Spec.Delivery {
+		// Empty means ConfigMap, the default: the CRD in the cluster may predate the delivery field.
+		case operatorv1alpha1.KongPluginInstallationDeliveryConfigMap, "":
+			plugin, requeue, err := populateDedicatedConfigMapForKongPluginInstallation(
+				ctx, logger, c, configMapsOwned, &kpi, dataplane, configMapLabelSelector,
+			)
+			if err != nil || requeue {
+				return nil, nil, requeue, err
 			}
+			usedConfigMaps[plugin.ConfigMapNN] = struct{}{}
+			plugins = append(plugins, plugin)
+
+		case operatorv1alpha1.KongPluginInstallationDeliveryImageVolume:
+			plugins = append(plugins, customPlugin{
+				Name:       kpi.Name,
+				Delivery:   kpi.Spec.Delivery,
+				Reference:  kpi.Spec.Image,
+				Generation: kpi.Generation,
+			})
+
+		default:
+			return nil, nil, false, fmt.Errorf("kongplugininstallation %s has an unsupported delivery: %q", kpiNN, kpi.Spec.Delivery)
 		}
 	}
 
-	return cps, false, nil
+	unusedConfigMaps = lo.Reject(configMapsOwned, func(cm corev1.ConfigMap, _ int) bool {
+		_, used := usedConfigMaps[client.ObjectKeyFromObject(&cm)]
+		return used
+	})
+	return plugins, unusedConfigMaps, false, nil
+}
+
+// deleteUnusedConfigMaps deletes the plugin ConfigMap copies that the DataPlane no longer uses, once no
+// Deployment of the DataPlane mounts them. Until a rollout completes, pods of the previous ReplicaSet
+// may still mount them. With --enforce-config=false, a Deployment keeps mounting a copy until the
+// DataPlane spec changes.
+func deleteUnusedConfigMaps(
+	ctx context.Context, logger logr.Logger, c client.Client, dataplane *operatorv1beta1.DataPlane, configMaps []corev1.ConfigMap,
+) error {
+	if len(configMaps) == 0 {
+		return nil
+	}
+	deployments, err := k8sutils.ListDeploymentsForOwner(ctx, c, dataplane.Namespace, dataplane.UID)
+	if err != nil {
+		return fmt.Errorf("failed listing Deployments for DataPlane %s/%s: %w", dataplane.Namespace, dataplane.Name, err)
+	}
+	mounted := make(map[string]struct{})
+	for _, d := range deployments {
+		if !deploymentRolledOut(&d) {
+			return nil
+		}
+		for _, v := range d.Spec.Template.Spec.Volumes {
+			if v.ConfigMap != nil {
+				mounted[v.ConfigMap.Name] = struct{}{}
+			}
+		}
+	}
+	unmounted := lo.Reject(configMaps, func(cm corev1.ConfigMap, _ int) bool {
+		_, ok := mounted[cm.Name]
+		return ok
+	})
+	for i := range unmounted {
+		log.Trace(logger, fmt.Sprintf("Delete ConfigMap %s that the DataPlane no longer uses", client.ObjectKeyFromObject(&unmounted[i])))
+		if err := c.Delete(ctx, &unmounted[i]); client.IgnoreNotFound(err) != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func findCustomPluginConfigMapsOwnedByDataPlane(
@@ -145,18 +198,10 @@ func populateDedicatedConfigMapForKongPluginInstallation(
 	logger logr.Logger,
 	c client.Client,
 	cms []corev1.ConfigMap,
-	kpiNN types.NamespacedName,
+	kpi *operatorv1alpha1.KongPluginInstallation,
 	dataplane *operatorv1beta1.DataPlane,
 	configMapLabelSelector string,
 ) (cp customPlugin, requeue bool, err error) {
-	kpi, ready, err := verifyKPIReadinessForDataPlane(ctx, logger, c, dataplane, kpiNN)
-	if err != nil {
-		return customPlugin{}, false, err
-	}
-	if !ready {
-		return customPlugin{}, true, nil
-	}
-
 	var underlyingCM corev1.ConfigMap
 	backingCMNN := types.NamespacedName{
 		Namespace: kpi.Namespace,
@@ -170,7 +215,7 @@ func populateDedicatedConfigMapForKongPluginInstallation(
 	log.Trace(logger, "Find ConfigMap mapped to KongPluginInstallation")
 	mappedConfigMapForKPI := lo.Filter(cms, func(cm corev1.ConfigMap, _ int) bool {
 		kpiNN := cm.Annotations[consts.AnnotationMappedToKongPluginInstallation]
-		return kpiNN == client.ObjectKeyFromObject(&kpi).String()
+		return kpiNN == client.ObjectKeyFromObject(kpi).String()
 	})
 	var cm corev1.ConfigMap
 	switch len(mappedConfigMapForKPI) {
@@ -181,7 +226,7 @@ func populateDedicatedConfigMapForKongPluginInstallation(
 		k8sresources.SetLabel(&cm, configMapLabelSelector, "true")
 		k8sutils.SetOwnerForObject(&cm, dataplane)
 		k8sresources.LabelObjectAsDataPlaneManaged(&cm)
-		k8sresources.AnnotateConfigMapWithKongPluginInstallation(&cm, kpi)
+		k8sresources.AnnotateConfigMapWithKongPluginInstallation(&cm, *kpi)
 		cm.Data = underlyingCM.Data
 		if err := c.Create(ctx, &cm); err != nil {
 			return customPlugin{}, false, fmt.Errorf("could not create new ConfigMap for KongPluginInstallation: %w", err)
@@ -212,18 +257,24 @@ func populateDedicatedConfigMapForKongPluginInstallation(
 	return customPlugin{
 		Name:        kpi.Name,
 		ConfigMapNN: client.ObjectKeyFromObject(&cm),
-		Generation:  kpi.Generation,
+		// Not kpi.Spec.Delivery, which may be empty: see ensureCustomPluginsForDataPlane.
+		Delivery:   operatorv1alpha1.KongPluginInstallationDeliveryConfigMap,
+		Generation: kpi.Generation,
 	}, false, nil
 }
 
 // verifyKPIReadinessForDataPlane updates DataPlane status conditions based on status of KPI object.
 // Possible states: it does not exist or it hasn't been fully reconciled yet, or it's failing. Those
-// problems can be fixed by the user or they're transient. Use returned kpi only when ready is true.
+// problems can be fixed by the user or they're transient, provided the KongPluginInstallation
+// controller runs: it is the only writer of the Accepted condition this gate waits for. On
+// deployments where that controller is disabled, DataPlanes referencing plugins stay not ready.
+// Use returned kpi only when ready is true.
 func verifyKPIReadinessForDataPlane(
 	ctx context.Context, logger logr.Logger, c client.Client, dataplane *operatorv1beta1.DataPlane, kpiNN types.NamespacedName,
 ) (kpi operatorv1alpha1.KongPluginInstallation, ready bool, err error) {
 	// Report to user when KPI does not exist or it hasn't been fully reconciled yet.
-	// It can be fixed by the user or it's transient.
+	// It can be fixed by the user or it's transient, provided the KongPluginInstallation
+	// controller runs: it is the only writer of the Accepted condition.
 	if err := c.Get(ctx, kpiNN, &kpi); err != nil {
 		if apierrors.IsNotFound(err) {
 			msg := fmt.Sprintf("referenced KongPluginInstallation %s not found", kpiNN)
@@ -233,22 +284,20 @@ func verifyKPIReadinessForDataPlane(
 			return kpi, true, err
 		}
 	}
-	if len(kpi.Status.Conditions) == 0 || lo.ContainsBy(kpi.Status.Conditions, func(c metav1.Condition) bool {
-		return c.Type == string(operatorv1alpha1.KongPluginInstallationConditionStatusAccepted) &&
-			c.Status == metav1.ConditionFalse &&
-			c.Reason == string(operatorv1alpha1.KongPluginInstallationReasonPending)
-	}) {
+
+	// A condition observed at an older generation describes the previous spec. For example, an
+	// installation that just switched from ImageVolume to ConfigMap still reads Ready, but has no
+	// ConfigMap yet.
+	accepted, found := acceptedCondition(&kpi)
+	if !found || accepted.ObservedGeneration < kpi.Generation ||
+		(accepted.Status == metav1.ConditionFalse && accepted.Reason == string(operatorv1alpha1.KongPluginInstallationReasonPending)) {
 		msgPending := fmt.Sprintf("please wait, referenced KongPluginInstallation %s has not been fully reconciled yet", kpiNN)
 		markErr := ensureDataPlaneIsMarkedNotReady(
 			ctx, logger, c, dataplane, kcfgdataplane.DataPlaneConditionReferencedResourcesNotAvailable, msgPending,
 		)
 		return kpi, false, markErr
 	}
-	if lo.ContainsBy(kpi.Status.Conditions, func(c metav1.Condition) bool {
-		return c.Type == string(operatorv1alpha1.KongPluginInstallationConditionStatusAccepted) &&
-			c.Status == metav1.ConditionFalse &&
-			c.Reason == string(operatorv1alpha1.KongPluginInstallationReasonFailed)
-	}) {
+	if accepted.Status == metav1.ConditionFalse && accepted.Reason == string(operatorv1alpha1.KongPluginInstallationReasonFailed) {
 		msgFailed := fmt.Sprintf("something wrong with referenced KongPluginInstallation %s, please check it", kpiNN)
 		markErr := ensureDataPlaneIsMarkedNotReady(
 			ctx, logger, c, dataplane, kcfgdataplane.DataPlaneConditionReferencedResourcesNotAvailable, msgFailed,

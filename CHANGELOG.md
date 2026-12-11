@@ -242,6 +242,11 @@
 
 ### Fixes
 
+- DataPlanes now react to changes of the KongPluginInstallations they reference when only the
+  DataPlane controllers are enabled. The DataPlane indexes were registered only when the
+  ControlPlane or Gateway controller was enabled, so those updates were missed. The
+  KongPluginInstallation controller must still be enabled.
+  [#6914](https://github.com/Kong/kong-operator/pull/6914)
 - `AIGatewayMCPServer` prompt and resource ACLs (`defaultPromptAcls`,
   `defaultResourceAcls`, and each prompt's or resource's `access.acls`) are now
   resolved to the referenced consumer groups' names before being sent to
