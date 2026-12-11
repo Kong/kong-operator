@@ -199,14 +199,6 @@ func (p *syncPlan) skipped() bool {
 	return p != nil && p.outcome == syncOutcomeSkipped
 }
 
-// invalidate drops the sync state produced by this update, so an update that
-// failed after it sent or verified the entity is not recorded as in sync.
-func (p *syncPlan) invalidate() {
-	if p != nil {
-		p.pending = nil
-	}
-}
-
 // pendingStatusWrite reports whether the update produced a sync state that must
 // replace status.sync. It is true after a real PUT and after a GET verification.
 func (p *syncPlan) pendingStatusWrite() bool {

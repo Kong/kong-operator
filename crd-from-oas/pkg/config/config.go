@@ -770,8 +770,9 @@ type typeOpsYAML struct {
 	TrackCreateInputs bool `yaml:"trackCreateInputs,omitempty"`
 	// SkipUnchangedUpdates makes the generated update skip periodic updates of
 	// entities whose update request did not change and that did not change in
-	// Konnect. Konnect changes are detected through the expected config version
-	// of the parent, so only children of a KonnectAIGateway support it.
+	// Konnect. The sync plan finds Konnect changes with the drift verification
+	// of the entity, so only children of a KonnectAIGateway or KonnectEventGateway
+	// support it.
 	SkipUnchangedUpdates bool `yaml:"skipUnchangedUpdates,omitempty"`
 	// RequireClient indicates that generated ops for this entity need a
 	// controller-runtime client to fetch cluster data such as Secrets.
@@ -862,7 +863,7 @@ type EntityOpsConfig struct {
 	// TrackCreateInputs enables fingerprints for create-only entities.
 	TrackCreateInputs bool
 	// SkipUnchangedUpdates makes the generated update skip periodic updates of
-	// unchanged entities through the Konnect sync guard.
+	// unchanged entities through the Konnect sync plan.
 	SkipUnchangedUpdates bool
 	// Ops maps operation names (e.g. "create", "update") to their SDK type configs.
 	Ops map[string]*OpConfig

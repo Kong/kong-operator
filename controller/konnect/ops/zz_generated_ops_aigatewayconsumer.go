@@ -106,12 +106,10 @@ func updateAIGatewayConsumer(
 	case g.notSent():
 		// The entity was verified with a GET: only write the association when it drifted.
 		if err := enforceAIGatewayConsumerConsumerGroupsIfDrifted(ctx, cl, sdk, obj, parentID); err != nil {
-			g.invalidate()
 			return err
 		}
 	default:
 		if err := enforceAIGatewayConsumerConsumerGroups(ctx, cl, sdk, obj, parentID); err != nil {
-			g.invalidate()
 			return err
 		}
 	}

@@ -20,14 +20,14 @@ type OpsUpdateFileInfo struct {
 	// SkipUpdate indicates the entity does not support update. The dispatcher
 	// emits a nil return for this entity instead of calling an update function.
 	SkipUpdate bool
-	// SkipUnchanged indicates the generated update takes the Konnect sync guard
+	// SkipUnchanged indicates the generated update takes the Konnect sync plan
 	// and skips periodic updates of unchanged entities.
 	SkipUnchanged bool
 	// ParentIDGetter is the method returning the Konnect ID of the parent that
-	// scopes the sync guard (e.g. "GetGatewayID"). Set when SkipUnchanged.
+	// scopes the sync plan (e.g. "GetGatewayID"). Set when SkipUnchanged.
 	ParentIDGetter string
 	// SkipUnchangedParent is the kind of the single parent that scopes the sync
-	// guard: "KonnectAIGateway" or "KonnectEventGateway". Set when SkipUnchanged.
+	// plan: "KonnectAIGateway" or "KonnectEventGateway". Set when SkipUnchanged.
 	SkipUnchangedParent string
 }
 
@@ -117,12 +117,11 @@ type opsUpdateFuncData struct {
 	HasNestedResponseStatusFields bool
 
 	// SkipUnchanged is true when the entity opted into ops.skipUnchangedUpdates:
-	// the update goes through upsertUnlessInSync with the sync guard passed by
+	// the update goes through upsertUnlessInSync with the sync plan passed by
 	// UpdateGeneratedOps, and is skipped or verified with a GET when unchanged.
 	SkipUnchanged bool
-	// SkipUnchangedParent is the kind of the Konnect parent whose config version
-	// scopes the sync guard: "KonnectAIGateway" or "KonnectEventGateway". Set
-	// when SkipUnchanged.
+	// SkipUnchangedParent is the kind of the Konnect parent that scopes the sync
+	// plan: "KonnectAIGateway" or "KonnectEventGateway". Set when SkipUnchanged.
 	SkipUnchangedParent string
 	// GetSDKMethod is the SDK method reading the entity by ID, e.g.
 	// "GetAiGatewayConsumer". Set when SkipUnchanged.
@@ -139,8 +138,8 @@ type opsUpdateFuncData struct {
 }
 
 // skipUnchangedParentEntities are the parent kinds whose children support
-// ops.skipUnchangedUpdates. The sync guard detects Konnect changes through the
-// config version of the AI Gateway or Event Gateway.
+// ops.skipUnchangedUpdates. The sync plan finds Konnect changes through the
+// drift verification of each entity.
 var skipUnchangedParentEntities = map[string]struct{}{
 	"KonnectAIGateway":    {},
 	"KonnectEventGateway": {},

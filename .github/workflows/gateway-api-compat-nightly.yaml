@@ -285,9 +285,9 @@ jobs:
           version="commit $(echo "$COMMIT" | cut -c1-7)"
         fi
         if [ "$FAILED" = "true" ]; then
-          text=":red_circle: Gateway API :gateway-api: compatibility tests failed (GWAPI versions: ${VERSIONS}; ${version}): <${RUN_URL}|workflow run> cc: <!subteam^${SLACK_TEAM_ID}>"
+          text=":red_circle: Gateway API compatibility tests failed (GWAPI versions: ${VERSIONS}; ${version}): <${RUN_URL}|workflow run> cc: <!subteam^${SLACK_TEAM_ID}>"
         else
-          text=":white_check_mark: Gateway API :gateway-api: compatibility tests passed (GWAPI versions: ${VERSIONS}; ${version}): <${RUN_URL}|workflow run>"
+          text=":white_check_mark: Gateway API compatibility tests passed (GWAPI versions: ${VERSIONS}; ${version}): <${RUN_URL}|workflow run>"
         fi
         payload=$(jq -n --arg text "${text}" '{text: $text}')
         curl -fsS -X POST -H 'Content-type: application/json' --data "${payload}" "${SLACK_WEBHOOK_URL}"

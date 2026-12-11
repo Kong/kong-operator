@@ -185,7 +185,9 @@
 - Konnect: the per-entity sync state is persisted in `status.sync` of Kong
   Gateway configuration entities. The status is the only sync state. After a
   restart or a leader change, the operator sends no PUT for an entity that is in
-  sync. `status.sync` has a new field, `lastVerifiedAt`.
+  sync. `status.sync` has a new field, `lastVerifiedAt`. If the CRD is older,
+  the API server removes `lastVerifiedAt` from the status. The operator then
+  reads every entity with a GET on every sync period.
   [#6768](https://github.com/kong/kong-operator/pull/6768)
 - Konnect: AI Gateway entities are no longer sent to Konnect on every sync
   period. Like Kong Gateway entities, they are sent only when their desired
@@ -215,6 +217,8 @@
   The key is stored in an operator-managed `Secret` named by
   `--konnect-sync-hash-key-secret`, created on first start, and can be rotated
   without a PUT of every entity by moving it to the `previousKey` data key.
+  When the key cannot be read or created, these entities hold no sync hashes in
+  their status. The operator then sends them to Konnect on every sync period.
   [#6833](https://github.com/kong/kong-operator/pull/6833)
 - A `TCP`, `TLS` or `UDP` `Gateway` listener on a port below 1024, or on a port
   Kong itself uses (8000, 8100, 8443, 8444), now gets a Kong port computed from
