@@ -27,6 +27,7 @@ import (
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/internal/utils/gatewayclass"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 	"github.com/kong/kong-operator/v2/pkg/vars"
 )
@@ -396,7 +397,7 @@ func listGatewaysAttachedByRoute[T gwtypes.SupportedRoute, TPtr gwtypes.Supporte
 	recs := make([]reconcile.Request, 0, len(gwtypes.GetSpecParentRefs(*route)))
 	seen := make(map[types.NamespacedName]struct{})
 	for _, parentRef := range gwtypes.GetSpecParentRefs(*route) {
-		if parentRef.Group != nil && string(*parentRef.Group) != gatewayv1.GroupName {
+		if gatewayapipkg.ParentRefGroup(parentRef) != gatewayv1.GroupName {
 			continue
 		}
 		if parentRef.Kind != nil && string(*parentRef.Kind) != "Gateway" {

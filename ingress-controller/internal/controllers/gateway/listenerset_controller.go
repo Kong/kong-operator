@@ -95,7 +95,12 @@ func (r *ListenerSetReconciler) isListenerSetOfReconciledGateway(obj client.Obje
 	}
 	gatewayNN, ok := gatewayapipkg.ListenerSetParentNN(ls)
 	if !ok {
-		return false
+		// A refused set is still queued when it names a reconciled Gateway, so
+		// that Reconcile reports why it is refused instead of dropping it silently.
+		var names bool
+		if gatewayNN, names = gatewayapipkg.ListenerSetParentGatewayNN(ls); !names {
+			return false
+		}
 	}
 	if r.GatewayNN.IsPresent() {
 		return r.GatewayNN.MatchesNN(gatewayNN)
@@ -186,10 +191,18 @@ func (r *ListenerSetReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 
 // isAttachedToReconciledGateway reports whether the ListenerSet's parentRef
 // points to an existing Gateway that matches GatewayNN, when set, and whose
-// GatewayClass is controlled by this controller.
+// GatewayClass is controlled by this controller. A parentRef with an explicit
+// empty group is refused with an error instead of being dropped, once it is
+// known to name a Gateway of this controller.
 func (r *ListenerSetReconciler) isAttachedToReconciledGateway(ctx context.Context, ls *gwtypes.ListenerSet) (bool, error) {
-	gatewayNN, ok := gatewayapipkg.ListenerSetParentNN(ls)
-	if !ok || !r.GatewayNN.MatchesNN(gatewayNN) {
+	gatewayNN, accepted := gatewayapipkg.ListenerSetParentNN(ls)
+	if !accepted {
+		var names bool
+		if gatewayNN, names = gatewayapipkg.ListenerSetParentGatewayNN(ls); !names || *ls.Spec.ParentRef.Group != "" {
+			return false, nil
+		}
+	}
+	if !r.GatewayNN.MatchesNN(gatewayNN) {
 		return false, nil
 	}
 	// The set may reference a Gateway in a namespace the cache does not watch:
@@ -205,7 +218,22 @@ func (r *ListenerSetReconciler) isAttachedToReconciledGateway(ctx context.Contex
 	if err != nil || gatewayClass == nil {
 		return false, err
 	}
-	return isGatewayClassControlled(gatewayClass), nil
+	controlled := isGatewayClassControlled(gatewayClass)
+	if accepted {
+		return controlled, nil
+	}
+	if !controlled {
+		return false, nil
+	}
+	// Drop a set that its Gateway served before the group became invalid, then
+	// stop retrying: only a spec edit can make the reference valid again.
+	if err := r.removeListenerSet(ls); err != nil {
+		return false, err
+	}
+	return false, reconcile.TerminalError(fmt.Errorf(
+		"ListenerSet %s/%s: spec.parentRef.group %q is the core API group, not %s, so the set is not attached to Gateway %s; omit the group or set it to %s",
+		ls.Namespace, ls.Name, *ls.Spec.ParentRef.Group, gwtypes.V1Group, gatewayNN, gwtypes.V1Group,
+	))
 }
 
 // removeListenerSet removes the ListenerSet and its references to Secrets from

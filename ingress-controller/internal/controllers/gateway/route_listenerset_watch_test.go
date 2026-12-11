@@ -231,7 +231,7 @@ func TestIndexRouteOnListenerSetParent(t *testing.T) {
 			expected: []string{"team-b/ls"},
 		},
 		{
-			name: "a ListenerSet with an empty group is indexed",
+			name: "a ListenerSet in an empty group produces the route namespace key",
 			refs: []gwtypes.ParentReference{{
 				Group: new(gwtypes.Group("")), Kind: new(gwtypes.KindListenerSet), Name: "ls",
 			}},

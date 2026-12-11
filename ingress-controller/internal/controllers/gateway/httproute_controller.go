@@ -810,8 +810,10 @@ func ensureNoStaleParentStatus(httproute *gwtypes.HTTPRoute) (wasAnyStatusRemove
 }
 
 // parentReferenceKey returns a string key for a parentRef of a route. It can be used for indexing a map.
-// The key is "<group>/<kind>/<namespace>/<name>/<section>/<port>". A missing or empty group and kind
-// default to gateway.networking.k8s.io and Gateway, and a missing namespace to routeNamespace.
+// The key is "<kind>/<namespace>/<name>/<section>/<port>". A missing or empty kind defaults to Gateway
+// and a missing namespace to routeNamespace. The group is left out: every parent it supports is in
+// gateway.networking.k8s.io, and the status writer always stores that group, so keying on it only
+// splits a parentRef that an empty group would otherwise match.
 func parentReferenceKey(routeNamespace string, parentRef gwtypes.ParentReference) string {
 	parentRef = parentRefWithDefaultGroupKind(parentRef)
 	namespace := routeNamespace
@@ -827,5 +829,5 @@ func parentReferenceKey(routeNamespace string, parentRef gwtypes.ParentReference
 		portNumber = strconv.Itoa(int(*parentRef.Port))
 	}
 
-	return fmt.Sprintf("%s/%s/%s/%s/%s/%s", *parentRef.Group, *parentRef.Kind, namespace, parentRef.Name, sectionName, portNumber)
+	return fmt.Sprintf("%s/%s/%s/%s/%s", *parentRef.Kind, namespace, parentRef.Name, sectionName, portNumber)
 }

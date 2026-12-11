@@ -84,6 +84,23 @@ func TestGatewaysOnRoute_HTTPRoute(t *testing.T) {
 			want: nil,
 		},
 		{
+			name: "parentref with an empty group",
+			obj: &gwtypes.HTTPRoute{
+				Namespace: "ns1",
+				Spec: gwtypes.HTTPRouteSpec{
+					CommonRouteSpec: gwtypes.CommonRouteSpec{
+						ParentRefs: []gwtypes.ParentReference{
+							{
+								Name:  "gw5",
+								Group: ptrGroup(""),
+							},
+						},
+					},
+				},
+			},
+			want: []string{"ns1/gw5"},
+		},
+		{
 			name: "multiple parentrefs, dedup",
 			obj: &gwtypes.HTTPRoute{
 				Namespace: "ns1",
