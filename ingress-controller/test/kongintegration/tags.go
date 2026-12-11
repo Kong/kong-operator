@@ -40,7 +40,7 @@ func kongVersionUnderTest(t *testing.T) semver.Version {
 
 	v, err := semver.Parse(trimEnterpriseTagToSemver(raw))
 	require.NoErrorf(t, err,
-		"failed to parse Kong version %q from %s as semver; set TEST_KONG_EFFECTIVE_VERSION when the image tag is not a semver",
+		"failed to parse Kong version %q from %s as semver; set TEST_KONG_EFFECTIVE_VERSION to the image's semver when its tag is not one",
 		raw, source,
 	)
 	return v
