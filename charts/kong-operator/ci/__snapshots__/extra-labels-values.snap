@@ -77260,6 +77260,10 @@ spec:
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
+    - description: How the plugin is delivered to the DataPlane
+      jsonPath: .spec.delivery
+      name: Delivery
+      type: string
     - description: The Resource is accepted
       jsonPath: .status.conditions[?(@.type=='Accepted')].status
       name: Accepted
@@ -77276,6 +77280,12 @@ spec:
             type: object
           spec:
             properties:
+              delivery:
+                default: ConfigMap
+                enum:
+                - ConfigMap
+                - ImageVolume
+                type: string
               image:
                 type: string
               imagePullSecretRef:
@@ -77306,6 +77316,10 @@ spec:
             required:
             - image
             type: object
+            x-kubernetes-validations:
+            - fieldPath: .imagePullSecretRef
+              message: 'imagePullSecretRef must not be set when delivery is ImageVolume: the kubelet pulls the image with the DataPlane pod''s credentials (podTemplateSpec.spec.imagePullSecrets, its ServiceAccount, or the node''s credentials)'
+              rule: '!has(self.delivery) || self.delivery != ''ImageVolume'' || !has(self.imagePullSecretRef)'
           status:
             properties:
               conditions:
