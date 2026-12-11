@@ -1,6 +1,6 @@
 module github.com/kong/kong-operator/v2
 
-go 1.27.4
+go 1.27.5
 
 require (
 	cloud.google.com/go/container v1.56.1
