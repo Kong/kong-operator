@@ -221,24 +221,24 @@ func TestConfigVersionTrackerEventGatewayScope(t *testing.T) {
 		assert.True(t, changedAt.IsZero(), "the Event Gateway scope is unaffected")
 	})
 
-	t.Run("guard uses the Event Gateway scope and is memory-only", func(t *testing.T) {
+	t.Run("guard uses the Event Gateway scope and persists status", func(t *testing.T) {
 		tracker, _ := newTestConfigVersionTracker()
 		f := newFakeEventGatewayVersion(t)
 		uid := k8stypes.UID("eg-entity-uid")
 
-		g := tracker.eventGatewayGuard(f.sdk, uid, testEventGatewayID, true)
+		g := tracker.eventGatewayGuard(f.sdk, uid, testEventGatewayID, true, nil)
 		require.NotNil(t, g)
 		assert.Equal(t, sdkops.EventGatewayWriteScope(testEventGatewayID), g.scope)
-		assert.False(t, g.persistable)
+		assert.True(t, g.persistable)
 		source, ok := g.source.(eventGatewayVersionSource)
 		require.True(t, ok)
 		assert.Equal(t, testEventGatewayID, source.gatewayID)
 
-		assert.Nil(t, tracker.eventGatewayGuard(nil, uid, testEventGatewayID, true))
-		assert.Nil(t, tracker.eventGatewayGuard(f.sdk, uid, "", true))
-		assert.Nil(t, tracker.eventGatewayGuard(f.sdk, "", testEventGatewayID, true))
+		assert.Nil(t, tracker.eventGatewayGuard(nil, uid, testEventGatewayID, true, nil))
+		assert.Nil(t, tracker.eventGatewayGuard(f.sdk, uid, "", true, nil))
+		assert.Nil(t, tracker.eventGatewayGuard(f.sdk, "", testEventGatewayID, true, nil))
 		var nilTracker *ConfigVersionTracker
-		assert.Nil(t, nilTracker.eventGatewayGuard(f.sdk, uid, testEventGatewayID, true))
+		assert.Nil(t, nilTracker.eventGatewayGuard(f.sdk, uid, testEventGatewayID, true, nil))
 	})
 }
 
@@ -252,7 +252,7 @@ func TestEventGatewayListenerGuardedUpdate(t *testing.T) {
 
 	update := func() *syncGuard {
 		t.Helper()
-		g := tracker.eventGatewayGuard(version.sdk, listener.GetUID(), testEventGatewayID, true)
+		g := tracker.eventGatewayGuard(version.sdk, listener.GetUID(), testEventGatewayID, true, nil)
 		require.NoError(t, updateEventGatewayListener(t.Context(), listeners.sdk, g, listener))
 		if rec, ok := g.pendingRecord(); ok {
 			tracker.store(listener.GetUID(), rec)
@@ -290,4 +290,36 @@ func TestEventGatewayListenerGuardedUpdate(t *testing.T) {
 	gets, updates = listeners.calls()
 	assert.Equal(t, 1, gets)
 	assert.Equal(t, 1, updates, "drift is reverted")
+}
+
+// TestEventGatewayListenerSyncStatusPersistsAcrossRestart verifies that a new
+// tracker (as after a restart or leader change) uses the persisted status.sync
+// to verify an unchanged Event Gateway entity with a GET instead of a PUT.
+func TestEventGatewayListenerSyncStatusPersistsAcrossRestart(t *testing.T) {
+	tracker, _ := newTestConfigVersionTracker()
+	version := newFakeEventGatewayVersion(t)
+	listeners := newFakeEventGatewayListeners(t)
+	listener := testGeneratedEventGatewayListenerForSDKOps()
+	listener.SetGatewayID(testEventGatewayID)
+	listener.SetKonnectID("listener-id")
+
+	g := tracker.eventGatewayGuard(version.sdk, listener.GetUID(), testEventGatewayID, true, nil)
+	require.NoError(t, updateEventGatewayListener(t.Context(), listeners.sdk, g, listener))
+	require.Equal(t, syncOutcomeSent, g.outcome)
+	persisted := g.pendingStatus()
+	require.NotNil(t, persisted, "the first update must persist status.sync")
+	require.Equal(t, SyncHashVersion, persisted.HashVersion)
+
+	getsBefore, updatesBefore := listeners.gets, listeners.updates
+
+	// A new tracker starts with the sync state that the reconciler persisted.
+	restartedTracker, _ := newTestConfigVersionTracker()
+	restarted := restartedTracker.eventGatewayGuard(
+		version.sdk, listener.GetUID(), testEventGatewayID, true, persisted,
+	)
+	require.NoError(t, updateEventGatewayListener(t.Context(), listeners.sdk, restarted, listener))
+
+	assert.Equal(t, syncOutcomeVerified, restarted.outcome, "an unchanged entity must be verified with a GET")
+	assert.Greater(t, listeners.gets, getsBefore, "the restarted tracker must GET-verify the entity")
+	assert.Equal(t, updatesBefore, listeners.updates, "no PUT must be sent when the representation matches")
 }

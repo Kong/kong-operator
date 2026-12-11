@@ -117,7 +117,14 @@ func (t *ConfigVersionTracker) syncHashKeys() syncHashKeySet {
 // Credentials and KongKey are not secret-bearing in this sense: their secret is
 // part of the entity spec, also when it is copied from a KongConsumer
 // credential Secret, so anyone who can read their status can read it already.
+//
+// Generated entities whose update opts into ops.skipUnchangedUpdates implement
+// secretBearingSyncPayload. The generator classifies them from their
+// dataSources entries in crd-from-oas/config.yaml.
 func isSecretBearingSyncEntity(e any) bool {
+	if sb, ok := e.(secretBearingSyncPayload); ok {
+		return sb.IsKonnectSyncPayloadSecretBearing()
+	}
 	switch e.(type) {
 	case *configurationv1alpha1.KongPluginBinding,
 		*configurationv1alpha1.KongCertificate:
@@ -125,4 +132,10 @@ func isSecretBearingSyncEntity(e any) bool {
 	default:
 		return false
 	}
+}
+
+// secretBearingSyncPayload is implemented by generated entities that can send
+// secret material read from a Kubernetes Secret to Konnect.
+type secretBearingSyncPayload interface {
+	IsKonnectSyncPayloadSecretBearing() bool
 }

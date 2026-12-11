@@ -165,7 +165,7 @@ func newAIGatewayConsumerSync(t *testing.T) *aiGatewayConsumerSync {
 
 func (s *aiGatewayConsumerSync) update(periodic bool) (*syncGuard, aiGatewayConsumerCalls) {
 	s.t.Helper()
-	g := s.tracker.aiGatewayGuard(s.version.sdk, s.consumer.GetUID(), testAIGatewayID, periodic)
+	g := s.tracker.aiGatewayGuard(s.version.sdk, s.consumer.GetUID(), testAIGatewayID, periodic, nil)
 	require.NoError(s.t, updateAIGatewayConsumer(s.t.Context(), s.cl, s.consumers.sdk, g, s.consumer))
 	if rec, ok := g.pendingRecord(); ok {
 		s.tracker.store(s.consumer.GetUID(), rec)
@@ -284,7 +284,7 @@ func TestAIGatewayConsumerGuardedUpdate(t *testing.T) {
 	t.Run("a referenced group becoming available sends the consumer again", func(t *testing.T) {
 		s := newAIGatewayConsumerSync(t)
 		s.consumer.Spec.ConsumerGroups = append(s.consumer.Spec.ConsumerGroups, aiconfigurationv1alpha1.AIGatewayConsumerGroupRef{Name: "group-c"})
-		g := s.tracker.aiGatewayGuard(s.version.sdk, s.consumer.GetUID(), testAIGatewayID, true)
+		g := s.tracker.aiGatewayGuard(s.version.sdk, s.consumer.GetUID(), testAIGatewayID, true, nil)
 		err := updateAIGatewayConsumer(t.Context(), s.cl, s.consumers.sdk, g, s.consumer)
 		require.Error(t, err, "an invalid reference is reported")
 		_, ok := s.tracker.record(s.consumer.GetUID())
@@ -297,6 +297,32 @@ func TestAIGatewayConsumerGuardedUpdate(t *testing.T) {
 		assert.Equal(t, aiGatewayConsumerCalls{updates: 1, groupPuts: 1}, calls)
 		assert.Contains(t, s.consumers.groups, "konnect-group-c")
 	})
+}
+
+// TestAIGatewayConsumerSyncStatusPersistsAcrossRestart verifies that a new
+// tracker (as after a restart or leader change) uses the persisted status.sync
+// to verify an unchanged AI Gateway entity with a GET instead of sending a PUT.
+func TestAIGatewayConsumerSyncStatusPersistsAcrossRestart(t *testing.T) {
+	s := newAIGatewayConsumerSync(t)
+
+	g, _ := s.update(true)
+	require.Equal(t, syncOutcomeSent, g.outcome)
+	persisted := g.pendingStatus()
+	require.NotNil(t, persisted, "the first update must persist status.sync")
+	require.Equal(t, SyncHashVersion, persisted.HashVersion)
+
+	getsBefore, updatesBefore := s.consumers.gets, s.consumers.updates
+
+	// A new tracker starts with the sync state that the reconciler persisted.
+	tracker, _ := newTestConfigVersionTracker()
+	restarted := tracker.aiGatewayGuard(
+		s.version.sdk, s.consumer.GetUID(), testAIGatewayID, true, persisted,
+	)
+	require.NoError(t, updateAIGatewayConsumer(t.Context(), s.cl, s.consumers.sdk, restarted, s.consumer))
+
+	assert.Equal(t, syncOutcomeVerified, restarted.outcome, "an unchanged entity must be verified with a GET")
+	assert.Greater(t, s.consumers.gets, getsBefore, "the restarted tracker must GET-verify the entity")
+	assert.Equal(t, updatesBefore, s.consumers.updates, "no PUT must be sent when the representation matches")
 }
 
 func TestConfigVersionTrackerAIGatewayScope(t *testing.T) {
@@ -340,23 +366,23 @@ func TestConfigVersionTrackerAIGatewayScope(t *testing.T) {
 		assert.Equal(t, aiGatewayConsumerCalls{}, calls)
 	})
 
-	t.Run("the sync state is tracked in memory only", func(t *testing.T) {
+	t.Run("the sync state is persisted in status", func(t *testing.T) {
 		s := newAIGatewayConsumerSync(t)
-		g := s.tracker.aiGatewayGuard(s.version.sdk, s.consumer.GetUID(), testAIGatewayID, true)
+		g := s.tracker.aiGatewayGuard(s.version.sdk, s.consumer.GetUID(), testAIGatewayID, true, nil)
 		require.NoError(t, updateAIGatewayConsumer(t.Context(), s.cl, s.consumers.sdk, g, s.consumer))
 		require.Equal(t, syncOutcomeSent, g.outcome)
-		assert.False(t, g.persistable)
-		assert.Nil(t, g.pendingStatus(), "AI Gateway entities have no status.sync to persist")
+		assert.True(t, g.persistable)
+		assert.NotNil(t, g.pendingStatus(), "AI Gateway entities persist status.sync after a PUT")
 		_, ok := g.pendingRecord()
 		assert.True(t, ok, "the record is still committed to memory after the status patch")
 	})
 
 	t.Run("nil guard always sends", func(t *testing.T) {
 		tracker, _ := newTestConfigVersionTracker()
-		assert.Nil(t, tracker.aiGatewayGuard(nil, "uid", testAIGatewayID, true))
-		assert.Nil(t, tracker.aiGatewayGuard(newFakeAIGatewayVersion(t).sdk, "uid", "", true))
+		assert.Nil(t, tracker.aiGatewayGuard(nil, "uid", testAIGatewayID, true, nil))
+		assert.Nil(t, tracker.aiGatewayGuard(newFakeAIGatewayVersion(t).sdk, "uid", "", true, nil))
 		var nilTracker *ConfigVersionTracker
-		assert.Nil(t, nilTracker.aiGatewayGuard(newFakeAIGatewayVersion(t).sdk, "uid", testAIGatewayID, true))
+		assert.Nil(t, nilTracker.aiGatewayGuard(newFakeAIGatewayVersion(t).sdk, "uid", testAIGatewayID, true, nil))
 	})
 }
 
