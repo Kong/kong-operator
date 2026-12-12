@@ -139,6 +139,10 @@ func Create[
 	case *konnectv1alpha1.MCPServer:
 		// MCPServer is mirror-only, so we use Konnect as the source of truth for it.
 		err = ensureMCPServer(ctx, sdk.GetMCPServersSDK(), ent)
+	case *configurationv1alpha1.EventGatewayListener:
+		err = createChecked(ctx, cl, ent, checkEventGatewayListener, func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+	case *configurationv1alpha1.EventGatewayListenerPolicy:
+		err = createChecked(ctx, cl, ent, checkEventGatewayListenerPolicy, func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
 
 	// ---------------------------------------------------------------------
 	// TODO: add other manually maintained Konnect types here
@@ -180,6 +184,8 @@ func Create[
 
 			SetKonnectEntityProgrammedConditionFalse(e, kcfgkonnect.KonnectEntitiesFailedToCreateReason, err)
 		}
+	case IsNotSent(err):
+		SetKonnectEntityProgrammedConditionFalse(e, konnectv1alpha1.KonnectEntityProgrammedReasonInvalid, err)
 	case err != nil:
 		if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
 			statusCode = errSDK.StatusCode
@@ -211,7 +217,10 @@ func Create[
 
 	logOpComplete(ctx, start, CreateOp, e, err)
 
-	if err != nil {
+	switch {
+	case IsNotSent(err), isCheckFailed(err):
+		// Not sent: no create to record.
+	case err != nil:
 		metricRecorder.RecordKonnectEntityOperationFailure(
 			sdk.GetServerURL(),
 			metrics.KonnectEntityOperationCreate,
@@ -219,7 +228,7 @@ func Create[
 			time.Since(start),
 			statusCode,
 		)
-	} else if !isMirror {
+	case !isMirror:
 		metricRecorder.RecordKonnectEntityOperationSuccess(
 			sdk.GetServerURL(),
 			metrics.KonnectEntityOperationCreate,
@@ -1097,6 +1106,12 @@ func logOpComplete[
 	if crossnamespace.IsReferenceNotGranted(err) {
 		// Don't log errors due to missing KongReferenceGrant,
 		// as they are expected until the user creates the required resource.
+		return
+	}
+
+	if IsNotSent(err) || isCheckFailed(err) {
+		// No create took place: Programmed tells why, and a failed check
+		// is returned, and logged, as an error.
 		return
 	}
 

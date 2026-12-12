@@ -118,6 +118,9 @@ type configuration struct {
 	// gateway that could be sent, the one it records (see lastGoodConfig), or
 	// nil when it isn't known.
 	sent map[uuid.UUID]any
+	// sentListeners holds, by the id of each listener policy in sent, the id
+	// of the listener it was sent under.
+	sentListeners map[uuid.UUID]uuid.UUID
 	// sentUnknown tells the gateway records a configuration whose entities
 	// sent doesn't hold, e.g. after a restart of the operator, before it is
 	// read back from a gw-admin pod: whether an entity was sent isn't known
@@ -129,16 +132,25 @@ type configuration struct {
 	parentsNotGranted map[string]string
 }
 
-// uniqueValue is a value of an entity that no other entity of the gateway may
+// uniqueKey is a value of an entity that no other entity of the gateway may
 // have in the same scope: the name of an entity among the entities of its
 // kind, as gw-admin requires, or a value across kinds, e.g. the name of a
-// policy among every policy, as Konnect requires.
-type uniqueValue struct {
+// policy among every policy, as Konnect requires. Two entities clash when
+// they have the same key.
+type uniqueKey struct {
 	// kind, when set, is the kind of the entities the value is unique among.
 	kind string
 	// scope names what the value is, e.g. "policy name".
 	scope string
 	value string
+}
+
+// uniqueValue is a unique value of an entity, as its kind returns it: its key,
+// and, when set, the text messages show instead of the value of the key.
+type uniqueValue struct {
+	uniqueKey
+
+	text string
 }
 
 // claimant is an object converted into its entity, with the unique values of
@@ -150,10 +162,37 @@ type claimant struct {
 	obj  client.Object
 	// values are the unique values of its entity, and sent those of its
 	// entity in the last configuration that could be sent.
-	values, sent []uniqueValue
+	values, sent []uniqueKey
+	// texts are what messages show for its values, by key (see
+	// uniqueValue.text).
+	texts map[uniqueKey]string
 	// requires, when set, names its parent policy (see ownerOf): it is added
 	// only along with it.
 	requires string
+}
+
+// shown returns what messages show for a value of the claimant.
+func (c claimant) shown(v uniqueKey) string {
+	if text, ok := c.texts[v]; ok {
+		return text
+	}
+	return v.value
+}
+
+// keysOf returns the keys of the values, and their texts by key.
+func keysOf(values []uniqueValue) ([]uniqueKey, map[uniqueKey]string) {
+	var texts map[uniqueKey]string
+	out := make([]uniqueKey, 0, len(values))
+	for _, v := range values {
+		if v.text != "" {
+			if texts == nil {
+				texts = map[uniqueKey]string{}
+			}
+			texts[v.uniqueKey] = v.text
+		}
+		out = append(out, v.uniqueKey)
+	}
+	return out, texts
 }
 
 // ownerOf names an object as messages name it: its kind, namespace and name.
@@ -163,7 +202,8 @@ func ownerOf(kind string, obj client.Object) string {
 
 // reserve decides which claimants have their unique values, recording in
 // conflicts why each other one can't. A value goes to the claimant sent with
-// it, or else to the oldest claimant: an object taking a value later, e.g.
+// it, or to each one when held together (see heldTogether), or else to the
+// oldest claimant: an object taking a value later, e.g.
 // created after, renamed or fixed, is the one left out, not the entity
 // running with it. A claimant has all its values or none: one that can't have
 // one of them, or whose parent policy is out, is out and claims none, so it
@@ -190,17 +230,26 @@ func (c *configuration) reserve(claimants []claimant) {
 	for _, cand := range sorted {
 		if parent, v, ok := sharedWithParent(cand, byKey); ok {
 			active[cand.key] = false
-			c.conflicts[cand.key] = fmt.Sprintf("its %s %q is the one of its parent policy %s", v.scope, v.value, parent)
+			c.conflicts[cand.key] = fmt.Sprintf("its %s %q is the one of its parent policy %s", v.scope, cand.shown(v), parent)
 		}
 	}
 	for {
-		owners := map[uniqueValue]string{}
+		owners := map[uniqueKey]string{}
+		// held are, by value held together, the claimants sent with it: each
+		// keeps it (see heldTogether).
+		held := map[uniqueKey]map[string]bool{}
 		for _, sentFirst := range []bool{true, false} {
 			for _, cand := range sorted {
 				if !active[cand.key] {
 					continue
 				}
 				for _, v := range cand.values {
+					if sentFirst && heldTogether(v) && slices.Contains(cand.sent, v) {
+						if held[v] == nil {
+							held[v] = map[string]bool{}
+						}
+						held[v][cand.key] = true
+					}
 					if _, owned := owners[v]; owned || (sentFirst && !slices.Contains(cand.sent, v)) {
 						continue
 					}
@@ -209,13 +258,13 @@ func (c *configuration) reserve(claimants []claimant) {
 			}
 		}
 		// lost returns the first value of the claimant another one owns.
-		lost := func(cand claimant) (uniqueValue, bool) {
+		lost := func(cand claimant) (uniqueKey, bool) {
 			for _, v := range cand.values {
-				if owners[v] != cand.key {
+				if owners[v] != cand.key && !held[v][cand.key] {
 					return v, true
 				}
 			}
-			return uniqueValue{}, false
+			return uniqueKey{}, false
 		}
 		// settled tells the claimant has its values for good: it loses none,
 		// and neither do its parent policies.
@@ -265,7 +314,7 @@ func (c *configuration) reserve(claimants []claimant) {
 		for _, cand := range out {
 			active[cand.key] = false
 			if v, ok := lost(cand); ok {
-				c.conflicts[cand.key] = fmt.Sprintf("its %s %q is already the one of %s", v.scope, v.value, owners[v])
+				c.conflicts[cand.key] = fmt.Sprintf("its %s %q is already the one of %s", v.scope, cand.shown(v), owners[v])
 			}
 		}
 	}
@@ -274,7 +323,7 @@ func (c *configuration) reserve(claimants []claimant) {
 // sharedWithParent returns a parent policy of the claimant, up its parents,
 // that has one of its values, with the value: the claimant can't be in, as it
 // needs that parent, which can't have the value while it has it.
-func sharedWithParent(cand claimant, byKey map[string]claimant) (string, uniqueValue, bool) {
+func sharedWithParent(cand claimant, byKey map[string]claimant) (string, uniqueKey, bool) {
 	seen := map[string]bool{cand.key: true}
 	for key := cand.requires; key != "" && !seen[key]; key = byKey[key].requires {
 		parent, ok := byKey[key]
@@ -288,7 +337,7 @@ func sharedWithParent(cand claimant, byKey map[string]claimant) (string, uniqueV
 		}
 		seen[key] = true
 	}
-	return "", uniqueValue{}, false
+	return "", uniqueKey{}, false
 }
 
 // wasSent tells whether the entity of the object was in the last
@@ -355,7 +404,22 @@ func sentEntities(set *gwadminapi.GatewayEntitySet) map[uuid.UUID]any {
 	return sent
 }
 
-// policyNameScope is the scope of the names of the policies (see uniqueValue).
+// sentListenersOfPolicies returns, by the id of each listener policy of the
+// configuration, the id of its listener, or nil when there is none.
+func sentListenersOfPolicies(set *gwadminapi.GatewayEntitySet) map[uuid.UUID]uuid.UUID {
+	if set == nil {
+		return nil
+	}
+	listeners := map[uuid.UUID]uuid.UUID{}
+	for _, l := range set.Listeners {
+		for _, p := range l.Policies {
+			listeners[p.Id] = l.Id
+		}
+	}
+	return listeners
+}
+
+// policyNameScope is the scope of the names of the policies (see uniqueKey).
 const policyNameScope = "policy name"
 
 // policyName returns the name of a policy entity, as a unique value: Konnect
@@ -465,15 +529,16 @@ func buildConfigurationWith(
 	sent *gwadminapi.GatewayEntitySet, inputsHashes *sync.Map,
 ) (configuration, error) {
 	cfg := configuration{
-		namespace:   gateway.Namespace,
-		secretHint:  secretHint,
-		objects:     map[string]string{},
-		entities:    noEntities(),
-		previous:    previous,
-		sent:        sentEntities(sent),
-		sentUnknown: sent == nil && gateway.Status.ConfigRevision != 0,
-		built:       map[types.UID]any{},
-		keyInputs:   map[types.UID]keyInputs{},
+		namespace:     gateway.Namespace,
+		secretHint:    secretHint,
+		objects:       map[string]string{},
+		entities:      noEntities(),
+		previous:      previous,
+		sent:          sentEntities(sent),
+		sentListeners: sentListenersOfPolicies(sent),
+		sentUnknown:   sent == nil && gateway.Status.ConfigRevision != 0,
+		built:         map[types.UID]any{},
+		keyInputs:     map[types.UID]keyInputs{},
 
 		inputsHashes: inputsHashes,
 	}
@@ -555,9 +620,20 @@ type entityKind[PT entityObject, E any] struct {
 	// name, when set, returns the name of an entity, which must be unique
 	// among the entities of the kind.
 	name func(E) string
-	// unique, when set, returns the values of an entity no other entity of
-	// the gateway may have, whatever its kind (see uniqueValue).
-	unique func(E) []uniqueValue
+	// unique, when set, returns the values of the entity of an object no
+	// other entity of the gateway may have, whatever its kind (see
+	// uniqueValue).
+	unique func(PT, E) []uniqueValue
+	// policy, when set, makes the name of the entity a policy name, unique
+	// among every policy (see policyName).
+	policy bool
+	// uniqueSent, when set, returns those of the entity last sent for the
+	// object instead of unique, e.g. when they depend on where it was sent.
+	uniqueSent func(PT, E) []uniqueValue
+	// prepare, when set, is given the objects of the kind converted, with
+	// their entities, before their unique values are taken, e.g. for values
+	// that depend on the other entities of the kind.
+	prepare func([]PT, []E)
 	// list returns the path of the list of the configuration the entity of
 	// an object is added to, e.g. backend_clusters, and the list.
 	list func(PT) (string, *[]E)
@@ -617,15 +693,18 @@ func isLive(obj client.Object) bool {
 	return obj.GetDeletionTimestamp().IsZero() || (isHeldKind(reflect.TypeOf(obj)) && controllerutil.ContainsFinalizer(obj, FinalizerInUse))
 }
 
-// uniqueValues returns the unique values of an entity of the kind: its name
-// among the entities of the kind, and those unique returns.
-func (k entityKind[PT, E]) uniqueValues(e E) []uniqueValue {
+// uniqueValues returns the unique values of the entity of an object of the
+// kind: its name among the entities of the kind, and those unique returns.
+func (k entityKind[PT, E]) uniqueValues(obj PT, e E) []uniqueValue {
 	var values []uniqueValue
 	if k.name != nil {
 		values = append(values, uniqueValue{kind: k.kind, scope: "spec.apiSpec.name", value: k.name(e)})
 	}
+	if k.policy {
+		values = append(values, policyName(e)...)
+	}
 	if k.unique != nil {
-		values = append(values, k.unique(e)...)
+		values = append(values, k.unique(obj, e)...)
 	}
 	return values
 }
@@ -663,14 +742,30 @@ func convertEntities[PT entityObject, E any](ctx context.Context, c *configurati
 // of their entities. parentOf, when set, returns the parent policy of an
 // object, of its own kind.
 func claimantsOf[PT entityObject, E any](c *configuration, pending []pendingEntity[PT, E], k entityKind[PT, E], parentOf func(PT) (client.ObjectKey, bool)) []claimant {
+	if k.prepare != nil {
+		var objs []PT
+		var entities []E
+		for _, p := range pending {
+			if p.ok {
+				objs = append(objs, p.obj)
+				entities = append(entities, p.conv.entity)
+			}
+		}
+		k.prepare(objs, entities)
+	}
 	claimants := make([]claimant, 0, len(pending))
 	for _, p := range pending {
 		if !p.ok {
 			continue
 		}
-		next := claimant{key: ownerOf(k.kind, p.obj), kind: k.kind, obj: p.obj, values: k.uniqueValues(p.conv.entity)}
+		next := claimant{key: ownerOf(k.kind, p.obj), kind: k.kind, obj: p.obj}
+		next.values, next.texts = keysOf(k.uniqueValues(p.obj, p.conv.entity))
 		if last, ok := c.sentEntity(p.obj).(E); ok {
-			next.sent = k.uniqueValues(last)
+			sentKind := k
+			if k.uniqueSent != nil {
+				sentKind.unique = k.uniqueSent
+			}
+			next.sent, _ = keysOf(sentKind.uniqueValues(p.obj, last))
 		}
 		if parentOf != nil {
 			if parent, ok := parentOf(p.obj); ok {

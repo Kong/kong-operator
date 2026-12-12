@@ -327,6 +327,26 @@
   An `OnPremEventGateway` no longer pushes a static key from a Secret that
   isn't a 256-bit key: the key reports it, and stops the push.
   [#6891](https://github.com/Kong/kong-operator/pull/6891)
+- Event Gateway listeners and listener policies keg can't run are no longer
+  sent:
+  - a port must be from 1 to 65535, and a range of ports must not start after
+    it ends; the CRD checks string ports, now written without leading zeros;
+  - two listeners of a gateway can't share a port on overlapping addresses:
+    the same address however written, `::`, or `0.0.0.0` for IPv4;
+  - two policies of a listener can't both forward by port mapping, even
+    disabled, as keg runs only the first.
+
+  Of two that clash, the one already sent with that port or port mapping, or
+  else the oldest, is sent. The other one reports why with the reason
+  `Invalid`, and is sent once the clash goes. Two that clash and were both
+  sent stay as they are. On Konnect, the ports and addresses of a listener,
+  and how a policy forwards, can't change once it is in Konnect, nor the
+  gateway of a listener: create a new one instead. Two listeners created
+  within the same second can both reach Konnect. On an `OnPremEventGateway`,
+  a listener or a policy never sent is only left out, with the policies and
+  policy chain of the listener, or from the policy chain listing the policy;
+  one already sent, or with ports keg can't read, stops the push.
+  [#6996](https://github.com/Kong/kong-operator/pull/6996)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that
