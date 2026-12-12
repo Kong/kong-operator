@@ -85,6 +85,11 @@
   exponential backoff applies.
   [#6008](https://github.com/Kong/kong-operator/pull/6008)
   [#6813](https://github.com/Kong/kong-operator/pull/6813)
+- Konnect: the membership of a `KonnectGatewayControlPlane` group is only sent
+  to Konnect when it differs from the current membership. An unchanged group
+  is no longer PUT on every sync period, so its expected config version stays
+  the same and its data planes no longer resync periodically.
+  [#6945](https://github.com/Kong/kong-operator/pull/6945)
 - Konnect entities: a 4xx error that the Konnect SDK does not declare, no longer
   puts the per-request trace ID in the `Programmed` condition.
   [#6797](https://github.com/Kong/kong-operator/pull/6797)

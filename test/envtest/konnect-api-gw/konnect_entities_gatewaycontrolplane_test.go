@@ -194,6 +194,7 @@ var konnectGatewayControlPlaneTestCases = []konnectEntityReconcilerTestCase{
 					nil,
 				)
 
+			expectListGroupMembers(sdk, "12346")
 			sdk.ControlPlaneGroupSDK.EXPECT().
 				PutControlPlanesIDGroupMemberships(
 					mock.Anything,
@@ -340,6 +341,7 @@ var konnectGatewayControlPlaneTestCases = []konnectEntityReconcilerTestCase{
 					nil,
 				)
 
+			expectListGroupMembers(sdk, "123467")
 			sdk.ControlPlaneGroupSDK.EXPECT().
 				PutControlPlanesIDGroupMemberships(
 					mock.Anything,
@@ -673,6 +675,7 @@ var konnectGatewayControlPlaneTestCases = []konnectEntityReconcilerTestCase{
 					nil,
 				)
 
+			expectListGroupMembers(sdk, "group-123456")
 			sdk.ControlPlaneGroupSDK.EXPECT().
 				PutControlPlanesIDGroupMemberships(
 					mock.Anything,
@@ -787,6 +790,7 @@ var konnectGatewayControlPlaneTestCases = []konnectEntityReconcilerTestCase{
 					nil,
 				)
 
+			expectListGroupMembers(sdk, "cpg-id", "stale-member")
 			sdk.ControlPlaneGroupSDK.EXPECT().
 				PutControlPlanesIDGroupMemberships(
 					mock.Anything,
@@ -922,6 +926,32 @@ var konnectGatewayControlPlaneTestCases = []konnectEntityReconcilerTestCase{
 			)
 		},
 	},
+}
+
+// expectListGroupMembers sets up the expectation for listing the members of a
+// control plane group, returning memberIDs as the current membership in
+// Konnect.
+func expectListGroupMembers(
+	sdk *sdkmocks.MockSDKWrapper,
+	groupID string,
+	memberIDs ...string,
+) {
+	members := make([]sdkkonnectcomp.ControlPlane, 0, len(memberIDs))
+	for _, id := range memberIDs {
+		members = append(members, sdkkonnectcomp.ControlPlane{ID: id})
+	}
+	sdk.ControlPlaneGroupSDK.EXPECT().
+		GetControlPlanesIDGroupMemberships(
+			mock.Anything,
+			mock.MatchedBy(func(r sdkkonnectops.GetControlPlanesIDGroupMembershipsRequest) bool {
+				return r.ControlPlaneID == groupID
+			}),
+		).
+		Return(&sdkkonnectops.GetControlPlanesIDGroupMembershipsResponse{
+			ListGroupMemberships: &sdkkonnectcomp.ListGroupMemberships{
+				Data: members,
+			},
+		}, nil)
 }
 
 func conditionsContainProgrammedWithReason(
