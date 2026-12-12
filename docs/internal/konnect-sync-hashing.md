@@ -127,6 +127,25 @@ When `TestEntitySyncHashesPerType` fails in CI:
   GET-verify existing entities with the N-1 scheme first, then rewrite `status.sync` to the new `SyncHashVersion` without sending a PUT.
 - **Release notes**: Any `SyncHashVersion` bump between releases must be noted in `CHANGELOG.md` so operators know to expect a one-time re-sync on upgrade.
 
+## CRDs Without `status.sync`
+
+An operator can run against CRDs that predate `status.sync`, for example after an operator upgrade without a CRD
+upgrade. The API server then prunes `status.sync` from every status write, and the operator keeps the sync state
+in the in-memory tracker only. This applies to every kind that persists `status.sync`, including the generated
+AI Gateway and Event Gateway kinds.
+
+- The record of a real PUT is committed to the in-memory tracker after the status patch that carries it succeeds.
+  A pruned `status.sync` does not make the patch fail, so the record is committed.
+- Periodic reconciles of an unchanged entity use the in-memory record: they skip the update, or verify the entity
+  with a GET, as with a CRD that has `status.sync`. A skipped or verified update does not write status, so the
+  operator does not retry the pruned `status.sync` write on every reconcile.
+- After a restart or a leader change, there is no persisted record to verify, so each entity is sent to Konnect
+  once and recorded in memory again. With a current CRD, the entity would only be verified with a GET.
+
+`TestKongServiceSyncStatusWithoutCRDField` in `test/envtest/konnect-api-gw/` removes `status.sync` from the
+`KongService` CRD and covers this behavior: one PUT on the first reconcile and after each restart, then no PUT,
+GET, or status write while the entity is unchanged.
+
 ## Keyed HMAC-SHA256 Hashes
 
 `status.sync` is readable by anyone who can read the entity, which is often a wider audience than the one that can read the Secrets the entity is built from.
@@ -269,8 +288,8 @@ the others use unkeyed SHA-256 hashes. `isSecretBearingSyncEntity` in
 `controller/konnect/ops/configversion_hmac.go` consults the generated method.
 
 When a CRD installed in the cluster predates the generated `status.sync` field, the API server prunes it. The operator
-then falls back to the in-memory tracker, as documented for `SyncStatus`: the entity is sent once after every restart
-instead of once per sync period.
+then falls back to the in-memory tracker: the entity is sent once after every restart instead of once per sync
+period. See [CRDs Without `status.sync`](#crds-without-statussync).
 
 The generated kinds are covered by `TestGeneratedEntitySyncHashesPerType` in
 `controller/konnect/ops/configversion_tracker_generated_hashes_test.go`. It pins the unkeyed and, for secret-bearing
