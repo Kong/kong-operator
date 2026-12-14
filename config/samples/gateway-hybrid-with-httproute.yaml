@@ -141,7 +141,8 @@ spec:
     spec:
       containers:
         - name: echo
-          image: registry.k8s.io/e2e-test-images/agnhost:2.40
+          # renovate: datasource=docker versioning=docker
+          image: registry.k8s.io/e2e-test-images/agnhost:2.68.0
           command:
             - /agnhost
             - netexec
@@ -188,7 +189,8 @@ spec:
     spec:
       containers:
         - name: echo
-          image: registry.k8s.io/e2e-test-images/agnhost:2.40
+          # renovate: datasource=docker versioning=docker
+          image: registry.k8s.io/e2e-test-images/agnhost:2.68.0
           command:
             - /agnhost
             - netexec
