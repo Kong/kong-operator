@@ -645,6 +645,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -2897,6 +2912,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -3121,6 +3151,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -3454,6 +3499,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -3904,6 +3964,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -4135,6 +4210,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -4480,6 +4570,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -5735,6 +5840,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -13229,6 +13349,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -27077,6 +27212,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -42775,6 +42925,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -43055,6 +43220,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -43487,6 +43667,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -45031,6 +45226,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -50191,6 +50401,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -51314,6 +51539,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -51623,6 +51863,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -52155,6 +52410,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -56690,6 +56960,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:

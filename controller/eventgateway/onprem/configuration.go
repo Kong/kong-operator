@@ -420,6 +420,12 @@ type excludedEntity struct {
 	// conflict tells the object, never sent, is only left out as it, or a
 	// parent of it, can't have a unique value (see leaveOutWithParent).
 	conflict bool
+	// notOfGateway tells the object doesn't belong to the gateway: no
+	// KongReferenceGrant lets it reference its parent, it was never sent and
+	// its name is taken, or it is under an object that doesn't belong to it
+	// (see leaveOutWithParent). What it references isn't needed by the
+	// gateway (see referencedHeldEntities).
+	notOfGateway bool
 }
 
 // buildConfiguration builds the configuration of the gateway from the
@@ -512,6 +518,7 @@ func buildConfigurationWith(
 		return configuration{}, err
 	}
 	cfg.entitiesInUse = entitiesInUse(cfg.included, cfg.built)
+	cfg.leaveOutDeletedUnreferenced()
 	if err := cfg.addCertificates(ctx, cl, gateway); err != nil {
 		return configuration{}, err
 	}
@@ -1066,6 +1073,80 @@ func convertObject[PT entityObject, E any](
 // is being deleted (see keepSentBeingDeleted). Only a static key returns it.
 type sentAsPushedWhenDeletedError struct{ error }
 
+// leaveOutDeletedUnreferenced stops an object being deleted that can't be
+// sent from stopping the configuration from being pushed, once no object of
+// the configuration references it. FinalizerInUse holds it (see isLive) for
+// the policies of the last configuration sent: with none left referencing it,
+// nothing needs it, and the configuration without it is the one that releases
+// it. Stopping the push, it would keep the configuration sent, and so its
+// finalizer, for good, e.g. a static key deleted along with the Secret it
+// reads and the policies using it, as when their namespace is deleted. While
+// an object still references it, it stops the push: what uses it is deleted or
+// changed first.
+func (c *configuration) leaveOutDeletedUnreferenced() {
+	var referenced map[reportedEntity]bool
+	for i, e := range c.excluded {
+		if !e.blocks || e.obj.GetDeletionTimestamp().IsZero() {
+			continue
+		}
+		if referenced == nil {
+			referenced = c.referencedHeldEntities()
+		}
+		if !referenced[reportedEntityOf(e.obj)] {
+			c.excluded[i].blocks = false
+		}
+	}
+}
+
+// referencedHeldEntities returns the entities FinalizerInUse can hold that
+// the objects of the configuration, included or not, reference by object: a
+// policy left out, e.g. as what it references can't be sent, still needs it. A
+// virtual cluster references its backend cluster. An object left out and
+// being deleted only needs what it references while an object that stays
+// references it, directly or not: e.g. a virtual cluster deleted along with
+// its backend cluster and the policies forwarding to it needs nothing, nor do
+// objects being deleted that only reference each other. An object that stays
+// counts even when it is left out along with its parent, e.g. a policy whose
+// virtual cluster is being deleted: it still names what it uses, and is
+// deleted or changed first. An object that isn't of the gateway, left out as
+// no KongReferenceGrant lets it reference its parent, as its name is taken, or
+// along with a parent that isn't of it, needs nothing of it either.
+func (c *configuration) referencedHeldEntities() map[reportedEntity]bool {
+	leaving, outsiders := map[reportedEntity]bool{}, map[reportedEntity]bool{}
+	for _, e := range c.excluded {
+		key := reportedEntityOf(e.obj)
+		if !e.obj.GetDeletionTimestamp().IsZero() {
+			leaving[key] = true
+		}
+		if e.notOfGateway {
+			outsiders[key] = true
+		}
+	}
+	objs := c.allObjects()
+	referenced := map[reportedEntity]bool{}
+	for grew := true; grew; {
+		grew = false
+		for _, obj := range objs {
+			key := reportedEntityOf(obj)
+			// An object leaving counts once one that counts references it.
+			if outsiders[key] || (leaving[key] && !referenced[key]) {
+				continue
+			}
+			refs := heldReferencesOf(obj)
+			if backendCluster, ok := backendClusterRefOf(obj); ok {
+				refs = append(refs, backendCluster)
+			}
+			for _, ref := range refs {
+				// An object needs nothing of itself.
+				if ref != key && !referenced[ref] {
+					referenced[ref], grew = true, true
+				}
+			}
+		}
+	}
+	return referenced
+}
+
 // keepBeingDeleted sets conv to the entity of an object being deleted, which
 // FinalizerInUse holds for the policies of the last configuration sent, as it
 // was in that configuration, and tells whether it did. Revoking a grant the
@@ -1135,7 +1216,7 @@ func (c *configuration) allObjects() []entityObject {
 // holdEntities), so that their status is patched from them.
 func (c *configuration) refreshResourceVersions(versions map[reportedEntity]string) {
 	refresh := func(obj entityObject) {
-		if version, ok := versions[reportedEntity{typ: reflect.TypeOf(obj), key: client.ObjectKeyFromObject(obj)}]; ok {
+		if version, ok := versions[reportedEntityOf(obj)]; ok {
 			obj.SetResourceVersion(version)
 		}
 	}
@@ -1194,6 +1275,7 @@ func (c *configuration) excludeConflict(status entityStatus, message string) {
 func (c *configuration) leaveOutConflict(status entityStatus, message string) {
 	c.leaveOut(status, message)
 	c.excluded[len(c.excluded)-1].conflict = true
+	c.excluded[len(c.excluded)-1].notOfGateway = true
 }
 
 // leaveOutWithParent leaves out, with the message, an object whose parent, of
@@ -1201,11 +1283,13 @@ func (c *configuration) leaveOutConflict(status entityStatus, message string) {
 // only left out as it, or its own parent, can't have a unique value, one that
 // was sent stops the configuration from being pushed instead, as
 // excludeConflict does: leaving it out would take it off the gateway. One never
-// sent goes along with it, as only left out for a unique value.
+// sent goes along with it, as only left out for a unique value. What is under
+// an object that doesn't belong to the gateway doesn't belong to it either.
 func (c *configuration) leaveOutWithParent(obj entityObject, parentType reflect.Type, parent client.ObjectKey, message string) {
 	switch {
 	case !c.leftOutConflict(parentType, parent):
 		c.leaveOut(entityStatus{obj: obj}, message)
+		c.excluded[len(c.excluded)-1].notOfGateway = c.leftOutNotOfGateway(parentType, parent)
 	case c.wasSent(obj):
 		c.exclude(entityStatus{obj: obj}, eventgatewayv1alpha1.OnPremEntityInvalidReason, message)
 	default:
@@ -1226,6 +1310,15 @@ func (c *configuration) leftOutConflict(t reflect.Type, key client.ObjectKey) bo
 // to the gateway.
 func (c *configuration) leaveOutNotPermitted(status entityStatus, message string) {
 	c.addExcluded(status, eventgatewayv1alpha1.OnPremEntityRefNotPermittedReason, message, false)
+	c.excluded[len(c.excluded)-1].notOfGateway = true
+}
+
+// leftOutNotOfGateway tells the object is left out of the configuration as it
+// doesn't belong to the gateway (see excludedEntity.notOfGateway).
+func (c *configuration) leftOutNotOfGateway(t reflect.Type, key client.ObjectKey) bool {
+	return slices.ContainsFunc(c.excluded, func(e excludedEntity) bool {
+		return e.notOfGateway && reflect.TypeOf(e.obj) == t && client.ObjectKeyFromObject(e.obj) == key
+	})
 }
 
 func (c *configuration) addExcluded(status entityStatus, reason kcfgconsts.ConditionReason, message string, blocks bool) {

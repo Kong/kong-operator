@@ -26,6 +26,9 @@ import (
 {{- if .NeedsCommonV1Alpha1Import}}
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 {{- end}}
+{{- if and .SkipUnchanged .SyncStatusImport}}
+	{{.SyncStatusImport.Alias}} "{{.SyncStatusImport.Path}}"
+{{- end}}
 )
 
 // {{.EntityName}} is the Schema for the {{.EntityName | lower}}s API.
@@ -318,6 +321,13 @@ type {{.EntityName}}Status struct {
 	// +kubebuilder:validation:Pattern=` + "`" + `^sha256:[0-9a-f]{64}$` + "`" + `
 	CreateInputsHash string ` + "`" + `json:"createInputsHash,omitempty"` + "`" + `
 {{- end}}
+{{- if .SkipUnchanged}}
+
+	// Sync contains the internal Konnect synchronization state of the entity.
+	//
+	// +optional
+	Sync *{{.SyncStatusType}} ` + "`" + `json:"sync,omitempty"` + "`" + `
+{{- end}}
 	// ObservedGeneration is the most recent generation observed
 	//
 	// +optional
@@ -409,6 +419,25 @@ func (obj *{{.EntityName}}) SetKonnectID(id string) {
 func (obj *{{.EntityName}}) GetKonnectID() string {
 	return obj.Status.ID
 }
+{{- if .SkipUnchanged}}
+
+// GetSyncStatus returns the internal Konnect synchronization state of the entity.
+func (obj *{{.EntityName}}) GetSyncStatus() *{{.SyncStatusType}} {
+	return obj.Status.Sync
+}
+
+// SetSyncStatus sets the internal Konnect synchronization state of the entity.
+func (obj *{{.EntityName}}) SetSyncStatus(s *{{.SyncStatusType}}) {
+	obj.Status.Sync = s
+}
+
+// IsKonnectSyncPayloadSecretBearing reports whether the payload sent to Konnect
+// for the entity can carry data read from a Kubernetes Secret. Its sync hashes
+// are keyed then, so status.sync cannot be used to guess secret values offline.
+func (obj *{{.EntityName}}) IsKonnectSyncPayloadSecretBearing() bool {
+	return {{.SyncPayloadSecretBearing}}
+}
+{{- end}}
 {{- if .NameAccessor}}
 
 // GetKonnectName returns the {{.EntityName}}'s identifying name (the Konnect

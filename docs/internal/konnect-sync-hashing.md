@@ -26,7 +26,7 @@ The sync state guard (`upsertUnlessInSync`) covers the 18 Kong Gateway configura
 - `KongCredentialHMAC`
 
 It also covers the Konnect AI Gateway and Event Gateway entity types whose generated update opts into
-`ops.skipUnchangedUpdates`. Their sync state is tracked in memory only.
+`ops.skipUnchangedUpdates`. Their sync state is persisted in `status.sync`, like Kong Gateway entities.
 See [AI Gateway Entities](#ai-gateway-entities) and [Event Gateway Entities](#event-gateway-entities).
 
 ## Two-Layer Design
@@ -141,6 +141,10 @@ Only then does a keyed digest protect anything: a hash cannot expose more than t
 
 - `KongPluginBinding`: plugin configuration can be sourced from Secrets through the `KongPlugin` `configFrom` and `configPatches` fields. Neither the binding nor the `KongPlugin` contains these values.
 - `KongCertificate`: the private key can be read from a Secret through `secretRef` and `secretRefAlt`. Inline certificates are keyed too, so the hash kind of an entity does not depend on its source type.
+- Generated entities whose `skipUnchangedUpdates` update can send values read from a Secret, such as
+  `AIGatewayAuthStrategy`, `AIGatewayModelProvider`, `AIGatewayDatastore`, `AIGatewayCertificate`, `AIGatewayVault`,
+  `EventGatewayBackendCluster`, `EventGatewaySchemaRegistry`, and `EventGatewayTLSTrustBundle`. Their generated
+  `IsKonnectSyncPayloadSecretBearing` method is derived from the `dataSources` entries in `crd-from-oas/config.yaml`.
 
 The other guarded types keep unkeyed SHA-256 digests:
 
@@ -253,10 +257,25 @@ An entity with `associations`, such as the consumer groups of `AIGatewayConsumer
 
 ### Persistence
 
-The sync state of AI Gateway and Event Gateway entities is not persisted in status. After a restart or a leader
-change, each entity is sent once more.
-Because the state never crosses operator versions, there are no golden hashes for these types and no `hashVersion`
-contract yet. Persisting the state would require both.
+The generator emits `status.sync` (`configurationv1alpha1.SyncStatus`) in the CRD of every entity that opts into
+`ops.skipUnchangedUpdates`, together with the `GetSyncStatus` and `SetSyncStatus` methods used by `ops.Update`.
+`ops.Update` reads the persisted record into the sync guard, and persists the record produced by a real PUT with the
+rest of the status. After a restart or a leader change, a persisted record is verified with a GET before it is
+trusted, exactly like a Kong Gateway entity.
+
+The generator also emits `IsKonnectSyncPayloadSecretBearing`, derived from the entity's `dataSources` entries in
+`crd-from-oas/config.yaml`. Entities whose payload reads any value from a Secret use keyed HMAC-SHA256 hashes;
+the others use unkeyed SHA-256 hashes. `isSecretBearingSyncEntity` in
+`controller/konnect/ops/configversion_hmac.go` consults the generated method.
+
+When a CRD installed in the cluster predates the generated `status.sync` field, the API server prunes it. The operator
+then falls back to the in-memory tracker, as documented for `SyncStatus`: the entity is sent once after every restart
+instead of once per sync period.
+
+The generated kinds are covered by `TestGeneratedEntitySyncHashesPerType` in
+`controller/konnect/ops/configversion_tracker_generated_hashes_test.go`. It pins the unkeyed and, for secret-bearing
+kinds, keyed hashes of every generated request and representation, and follows the same `hashVersion` migration
+contract as `TestEntitySyncHashesPerType`.
 
 ## Event Gateway Entities
 
@@ -275,8 +294,8 @@ Two kinds do not change it:
   on the periodic write path until a cheap existence check is added, together with `KonnectEventGateway`.
 - `KonnectEventGateway` itself: its periodic update is not guarded yet.
 
-The sync state is tracked in memory only, like AI Gateway entities. After a restart or a leader change, each entity
-is sent once more.
+The sync state is persisted in `status.sync`, like AI Gateway entities. After a restart or a leader change, an
+unchanged entity is verified with a GET and is not written, so it does not increment `version`.
 
 ## Event Gateway Policy Chains
 

@@ -163,6 +163,10 @@ type EventGatewayVirtualClusterStatus struct {
 	// +optional
 	EventGatewayBackendCluster *KonnectEntityRef `json:"eventGatewayBackendCluster,omitempty"`
 
+	// Sync contains the internal Konnect synchronization state of the entity.
+	//
+	// +optional
+	Sync *SyncStatus `json:"sync,omitempty"`
 	// ObservedGeneration is the most recent generation observed
 	//
 	// +optional

@@ -39,7 +39,7 @@ linux-amd64 = { asset_pattern = "setup-envtest-linux-amd64" }
 
 [tools."github:kubernetes-sigs/kustomize"]
 # renovate: datasource=github-releases depName=kubernetes-sigs/kustomize
-version = "v5.8.1"
+version = "v5.8.3"
 version_prefix = "kustomize/"
 
 [tools."kind"]

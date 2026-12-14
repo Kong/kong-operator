@@ -18,6 +18,7 @@ import (
 	k8stypes "k8s.io/apimachinery/pkg/types"
 	fakectrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	aiconfigurationv1alpha1 "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1"
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	konnectv1alpha2 "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
@@ -49,6 +50,48 @@ func newTestSyncHashKey(t *testing.T, fill byte) SyncHashKey {
 	k, err := NewSyncHashKey(testSyncHashKeyMaterial(fill))
 	require.NoError(t, err)
 	return k
+}
+
+func TestIsSecretBearingSyncEntity_Generated(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		e    any
+		want bool
+	}{
+		{
+			name: "AI Gateway entity reading a Secret",
+			e:    &aiconfigurationv1alpha1.AIGatewayAuthStrategy{},
+			want: true,
+		},
+		{
+			name: "AI Gateway entity without Secret data",
+			e:    &aiconfigurationv1alpha1.AIGatewayConsumer{},
+			want: false,
+		},
+		{
+			name: "Event Gateway entity reading a Secret",
+			e:    &configurationv1alpha1.EventGatewayBackendCluster{},
+			want: true,
+		},
+		{
+			name: "Event Gateway entity without Secret data",
+			e:    &configurationv1alpha1.EventGatewayListener{},
+			want: false,
+		},
+		{
+			name: "Kong Gateway entity without Secret data",
+			e:    &configurationv1alpha1.KongService{},
+			want: false,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tc.want, isSecretBearingSyncEntity(tc.e))
+		})
+	}
 }
 
 func TestNewSyncHashKey(t *testing.T) {
@@ -557,6 +600,112 @@ func TestUpdateSecretBearingEntityPersistsKeyedSyncStatus(t *testing.T) {
 	syncResult.Commit()
 	_, ok = rotated.record(cert.GetUID())
 	assert.True(t, ok)
+}
+
+// TestUpdateGeneratedSecretBearingEntityPersistsKeyedSyncStatus covers a
+// generated Event Gateway entity whose payload reads a Secret. It verifies
+// that the real ops.Update path persists a keyed status.sync, that a restart
+// with the same key only verifies the entity with a GET, and that without a
+// key the operator clears status.sync instead of persisting an unkeyed hash.
+func TestUpdateGeneratedSecretBearingEntityPersistsKeyedSyncStatus(t *testing.T) {
+	const (
+		gatewayID  = testEventGatewayID
+		registryID = "schema-registry-id"
+	)
+	key := newTestSyncHashKey(t, 1)
+	sdk := sdkmocks.NewMockSDKWrapperWithT(t)
+	version := newFakeEventGatewayVersion(t)
+	registries := mocks.NewMockEventGatewaySchemaRegistriesSDK(t)
+	sdk.EventGatewaysSDK = version.sdk
+	sdk.EventGatewaySchemaRegistriesSDK = registries
+
+	secret := &corev1.Secret{
+		Name: "registry-auth", Namespace: "default",
+		Data: map[string][]byte{"password": []byte("registry-password")},
+	}
+	cl := fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(secret).Build()
+
+	registry := testGeneratedEventGatewaySchemaRegistryForSDKOps()
+	registry.Spec.APISpec.SchemaRegistryConfluent.Config.Authentication = &configurationv1alpha1.SchemaRegistryConfluentConfigAuthentication{
+		Type: configurationv1alpha1.SchemaRegistryConfluentConfigAuthenticationTypeSchemaRegistryAuthenticationBasic,
+		SchemaRegistryAuthenticationBasic: &configurationv1alpha1.SchemaRegistryAuthenticationBasic{
+			Username: "registry-user",
+			Password: configurationv1alpha1.SensitiveDataSource{
+				Type: configurationv1alpha1.SensitiveDataSourceTypeSecretRef,
+				SecretRef: &configurationv1alpha1.SensitiveDataSecretRef{
+					Name: secret.Name,
+					Key:  "password",
+				},
+			},
+		},
+	}
+	registry.SetGatewayID(gatewayID)
+	registry.SetKonnectID(registryID)
+
+	var updates, gets int
+	registries.EXPECT().UpdateEventGatewaySchemaRegistry(mock.Anything, mock.Anything).RunAndReturn(
+		func(context.Context, sdkkonnectops.UpdateEventGatewaySchemaRegistryRequest, ...sdkkonnectops.Option) (*sdkkonnectops.UpdateEventGatewaySchemaRegistryResponse, error) {
+			updates++
+			return &sdkkonnectops.UpdateEventGatewaySchemaRegistryResponse{
+				SchemaRegistry: &sdkkonnectcomp.SchemaRegistry{
+					ID:        registryID,
+					Name:      "test-schema-registry",
+					UpdatedAt: time.Unix(1_700_000_000, 0),
+				},
+			}, nil
+		},
+	).Maybe()
+	registries.EXPECT().GetEventGatewaySchemaRegistry(mock.Anything, gatewayID, registryID).RunAndReturn(
+		func(context.Context, string, string, ...sdkkonnectops.Option) (*sdkkonnectops.GetEventGatewaySchemaRegistryResponse, error) {
+			gets++
+			return &sdkkonnectops.GetEventGatewaySchemaRegistryResponse{
+				SchemaRegistry: &sdkkonnectcomp.SchemaRegistry{
+					ID:        registryID,
+					Name:      "test-schema-registry",
+					UpdatedAt: time.Unix(1_700_000_000, 0),
+				},
+			}, nil
+		},
+	).Maybe()
+
+	// Make the periodic update due, like after a restart and the sync period.
+	markProgrammed := func() {
+		SetKonnectEntityProgrammedConditionTrue(registry)
+		registry.Status.Conditions[0].LastTransitionTime = metav1.NewTime(time.Now().Add(-2 * time.Minute))
+	}
+
+	syncPeriod := time.Minute
+	markProgrammed()
+	_, syncResult, err := Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, registry, newKeyedTracker(t, &key, nil))
+	require.NoError(t, err)
+	require.NotNil(t, syncResult)
+	require.Equal(t, 1, updates)
+	status := registry.GetSyncStatus()
+	require.NotNil(t, status)
+	assert.Regexp(t, `^hmac-sha256:[0-9a-f]{64}$`, status.PayloadHash)
+	assert.Regexp(t, `^hmac-sha256:[0-9a-f]{64}$`, status.RepresentationHash)
+	assert.Equal(t, key.ID(), status.KeyID)
+	syncResult.Commit()
+
+	// A restart with the same key verifies the persisted hashes with a GET and
+	// does not send a PUT or rewrite status.sync.
+	before := *registry.GetSyncStatus()
+	markProgrammed()
+	_, syncResult, err = Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, registry, newKeyedTracker(t, &key, nil))
+	require.NoError(t, err)
+	assert.Nil(t, syncResult, "a GET verification must not produce a status write")
+	assert.Equal(t, 1, gets)
+	assert.Equal(t, 1, updates, "no PUT must be sent when the representation matches")
+	assert.Equal(t, before, *registry.GetSyncStatus())
+
+	// Without a key, secret-bearing entities must not persist unkeyed hashes:
+	// the entity is sent once and status.sync is cleared.
+	markProgrammed()
+	_, syncResult, err = Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, registry, NewConfigVersionTracker(syncPeriod, 0))
+	require.NoError(t, err)
+	assert.NotNil(t, syncResult)
+	assert.Equal(t, 2, updates)
+	assert.Nil(t, registry.GetSyncStatus(), "status.sync must not hold an unkeyed hash of a Secret-bearing payload")
 }
 
 // TestUpdateCredentialPersistsUnkeyedSyncStatus checks that a credential, whose

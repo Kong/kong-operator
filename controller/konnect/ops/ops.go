@@ -706,11 +706,11 @@ func Update[
 		start      = time.Now()
 		g          *syncGuard
 	)
+	var persisted *configurationv1alpha1.SyncStatus
+	if stater, ok := any(e).(syncStatusStater); ok {
+		persisted = stater.GetSyncStatus()
+	}
 	if cpEnt, ok := any(e).(interface{ GetControlPlaneID() string }); ok && tracker != nil {
-		var persisted *configurationv1alpha1.SyncStatus
-		if stater, ok := any(e).(syncStatusStater); ok {
-			persisted = stater.GetSyncStatus()
-		}
 		g = tracker.guard(
 			sdk.GetDPNodesSDK(), e.GetUID(), cpEnt.GetControlPlaneID(), isProgrammedForCurrentGeneration(e), persisted,
 		)
@@ -719,16 +719,22 @@ func Update[
 		}
 	} else if gatewayID, ok := generatedAIGatewaySyncScope(e); ok && tracker != nil {
 		// AI Gateway entities whose generated update skips unchanged periodic
-		// updates. Their sync state is tracked in memory only.
+		// updates. Their sync state is persisted in status.sync.
 		g = tracker.aiGatewayGuard(
-			sdk.GetAIGatewayNodesSDK(), e.GetUID(), gatewayID, isProgrammedForCurrentGeneration(e),
+			sdk.GetAIGatewayNodesSDK(), e.GetUID(), gatewayID, isProgrammedForCurrentGeneration(e), persisted,
 		)
+		if isSecretBearingSyncEntity(e) {
+			g = g.withSecretBearingPayload()
+		}
 	} else if gatewayID, ok := generatedEventGatewaySyncScope(e); ok && tracker != nil {
 		// Event Gateway entities whose generated update skips unchanged
-		// periodic updates. Their sync state is tracked in memory only.
+		// periodic updates. Their sync state is persisted in status.sync.
 		g = tracker.eventGatewayGuard(
-			sdk.GetEventGatewaysSDK(), e.GetUID(), gatewayID, isProgrammedForCurrentGeneration(e),
+			sdk.GetEventGatewaysSDK(), e.GetUID(), gatewayID, isProgrammedForCurrentGeneration(e), persisted,
 		)
+		if isSecretBearingSyncEntity(e) {
+			g = g.withSecretBearingPayload()
+		}
 	}
 	switch ent := any(e).(type) {
 	case *konnectv1alpha2.KonnectGatewayControlPlane:
