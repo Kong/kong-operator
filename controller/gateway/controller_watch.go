@@ -410,7 +410,8 @@ func (r *Reconciler) appendSelectorGatewaysForNamespace(
 	}
 	for i := range sets.Items {
 		req, gw, ok := r.listenerSetParentRequest(ctx, &sets.Items[i])
-		if !ok || (gw != nil && !r.gatewaySelectsListenerSetNamespaces(gw)) {
+		// Gateways in the changed namespace are already returned by listManagedGatewaysInNamespace.
+		if !ok || (gw != nil && (gw.Namespace == ns || !r.gatewaySelectsListenerSetNamespaces(gw))) {
 			continue
 		}
 		recs = append(recs, req)
@@ -419,12 +420,10 @@ func (r *Reconciler) appendSelectorGatewaysForNamespace(
 }
 
 // gatewaySelectsListenerSetNamespaces reports whether the Gateway takes ListenerSets
-// from the namespaces a label selects and the operator watches the Gateway's namespace.
+// from the namespaces a label selects. WatchNamespaces is already enforced by the
+// parent read, so only the Selector policy matters here.
 func (r *Reconciler) gatewaySelectsListenerSetNamespaces(gw *gatewayv1.Gateway) bool {
-	if gatewayapipkg.ListenerSetNamespacesFrom(gw) != gatewayv1.NamespacesFromSelector {
-		return false
-	}
-	return len(r.WatchNamespaces) == 0 || slices.Contains(r.WatchNamespaces, gw.Namespace)
+	return gatewayapipkg.ListenerSetNamespacesFrom(gw) == gatewayv1.NamespacesFromSelector
 }
 
 // listenerSetParentRequest returns the Gateway to reconcile for a ListenerSet and
@@ -448,8 +447,8 @@ func (r *Reconciler) listenerSetParentRequest(ctx context.Context, ls *gatewayv1
 		if apierrors.IsNotFound(err) {
 			return reconcile.Request{}, nil, false
 		}
-		// The final delete is the only detach trigger (the deletionTimestamp update is
-		// filtered): keep the request, because a lost read would lose it.
+		// The terminating update and the final delete both wake the Gateway: keep the
+		// request on a read error, because a lost read would lose either trigger.
 		return req, nil, true
 	}
 	return req, &gw, r.gatewayHasMatchingGatewayClass(&gw)

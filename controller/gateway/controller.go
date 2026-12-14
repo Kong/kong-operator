@@ -198,9 +198,9 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 		return fmt.Errorf("failed to check if ListenerSet CRD exists: %w", err)
 	}
 	if r.listenerSetInstalled {
-		// The Gateway never reads a ListenerSet status: only spec changes wake it. A
-		// terminating set is skipped when the effective listeners are built, and the
-		// deletionTimestamp update is filtered here, so detach runs on the final delete.
+		// The Gateway never reads a ListenerSet status: status-only updates do not wake
+		// it. A terminating set is skipped when the effective listeners are built, and
+		// deletion bumps generation (apiserver), so that update already wakes the Gateway.
 		blder.Watches(
 			&gatewayv1.ListenerSet{},
 			handler.EnqueueRequestsFromMapFunc(r.listGatewaysForListenerSet),

@@ -1226,8 +1226,8 @@ func TestReconciler_listGatewaysForListenerSet(t *testing.T) {
 	})
 
 	t.Run("a set being deleted still resolves to its parent", func(t *testing.T) {
-		// The detach runs from the final delete event, whose object carries the parentRef
-		// even after the termination update: a terminating set must still map to its parent.
+		// A terminating set still resolves to its parent, so the terminating update and
+		// the final delete both wake the parent Gateway.
 		deleting := set.DeepCopy()
 		now := metav1.Now()
 		deleting.DeletionTimestamp = &now
