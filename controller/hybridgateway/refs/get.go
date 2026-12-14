@@ -11,6 +11,7 @@ import (
 	hybridgatewayerrors "github.com/kong/kong-operator/v2/controller/hybridgateway/errors"
 	"github.com/kong/kong-operator/v2/controller/pkg/log"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 )
 
 // GetGatewaysByRoute returns Gateways referenced by the given route.
@@ -21,7 +22,7 @@ func GetGatewaysByRoute[T gwtypes.SupportedRoute, TPtr gwtypes.SupportedRoutePtr
 	parentRefs := gwtypes.GetSpecParentRefs(*route)
 	for _, ref := range parentRefs {
 		var namespace string
-		if ref.Group == nil || *ref.Group != gwtypes.GroupName {
+		if gatewayapipkg.ParentRefGroup(ref) != gwtypes.GroupName {
 			continue
 		}
 		if ref.Kind == nil || *ref.Kind != "Gateway" {
@@ -99,7 +100,7 @@ func GetSupportedGatewayForParentRef(ctx context.Context, logger logr.Logger, cl
 	}
 
 	// Only support gateway.networking.k8s.io group (or empty group which defaults to this).
-	if pRef.Group != nil && *pRef.Group != gwtypes.GroupName {
+	if gatewayapipkg.ParentRefGroup(pRef) != gwtypes.GroupName {
 		log.Debug(logger, "Ignoring ParentRef, unsupported group", "pRef", pRef, "group", *pRef.Group)
 		return nil, false, hybridgatewayerrors.ErrUnsupportedGroup
 	}

@@ -81,6 +81,10 @@ func TestCacheStores(t *testing.T) {
 			objectToStore: &gwtypes.Gateway{},
 		},
 		{
+			name:          "ListenerSet",
+			objectToStore: &gwtypes.ListenerSet{},
+		},
+		{
 			name:          "GatewayClass",
 			objectToStore: &gwtypes.GatewayClass{},
 		},

@@ -58,6 +58,7 @@ func ResolveDependencies(cache store.CacheStores, obj client.Object) ([]client.O
 		*discoveryv1.EndpointSlice,
 		*gwtypes.ReferenceGrant,
 		*gwtypes.Gateway,
+		*gwtypes.ListenerSet,
 		*gwtypes.GatewayClass,
 		*gwtypes.BackendTLSPolicy,
 		*configurationv1beta1.KongUpstreamPolicy,

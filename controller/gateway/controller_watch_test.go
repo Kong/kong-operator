@@ -328,6 +328,17 @@ func TestReconciler_listGatewaysAttachedByHTTPRoute(t *testing.T) {
 			},
 		},
 		{
+			name: "matches gateway when group is empty",
+			parentRef: gatewayv1.ParentReference{
+				Name:  "test-gateway",
+				Group: new(gatewayv1.Group("")),
+				Kind:  new(gatewayv1.Kind("Gateway")),
+			},
+			expectedRequests: []reconcile.Request{
+				{Namespace: "default", Name: "test-gateway"},
+			},
+		},
+		{
 			name: "does not match non-gateway parent refs",
 			parentRef: gatewayv1.ParentReference{
 				Name:  "test-gateway",

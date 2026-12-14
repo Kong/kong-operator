@@ -41,6 +41,15 @@ func (r *Reconciler) listAttachedListenerSets(ctx context.Context, gw *gwtypes.G
 			continue
 		}
 		if !gatewayapipkg.ListenerSetTargetsGateway(ls, gw) {
+			// A set with an explicit empty group is refused, not dropped silently.
+			gatewayNN, names := gatewayapipkg.ListenerSetParentGatewayNN(ls)
+			if ref := ls.Spec.ParentRef; names && ref.Group != nil && *ref.Group == "" &&
+				gatewayNN.Namespace == gw.Namespace && gatewayNN.Name == gw.Name {
+				log.Error(log.GetLogger(ctx, "gateway", r.LoggingMode),
+					fmt.Errorf("ListenerSet %s/%s spec.parentRef.group %q is the core API group", ls.Namespace, ls.Name, *ref.Group),
+					fmt.Sprintf("the set is not attached to Gateway %s/%s: omit the group or set it to %s",
+						gw.Namespace, gw.Name, gatewayv1.GroupName))
+			}
 			continue
 		}
 		allowed, err := r.listenerSetAllowed(ctx, gw, ls.Namespace)

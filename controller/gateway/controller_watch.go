@@ -474,7 +474,7 @@ func listGatewaysAttachedByRoute[T gwtypes.SupportedRoute, TPtr gwtypes.Supporte
 	recs := make([]reconcile.Request, 0, len(gwtypes.GetSpecParentRefs(*route)))
 	seen := make(map[types.NamespacedName]struct{})
 	for _, parentRef := range gwtypes.GetSpecParentRefs(*route) {
-		if parentRef.Group != nil && string(*parentRef.Group) != gatewayv1.GroupName {
+		if gatewayapipkg.ParentRefGroup(parentRef) != gatewayv1.GroupName {
 			continue
 		}
 		if parentRef.Kind != nil && string(*parentRef.Kind) != "Gateway" {
