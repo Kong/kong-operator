@@ -1237,7 +1237,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 		controllers = append(controllers,
 			// The route worker count does not apply to the Gateway controller. 0 keeps the default.
 			newGatewayAPIHybridController[gwtypes.Gateway](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, 0),
-			newGatewayAPIHybridController[gwtypes.HTTPRoute](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, int(c.MaxConcurrentReconcilesHybridRoute)),
+			newGatewayAPIHybridController[gwtypes.HTTPRoute](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, c.MaxConcurrentReconcilesHybridRoute),
 		)
 		tlsRouteGVR := schema.GroupVersionResource{
 			Group:    gatewayv1.GroupVersion.Group,
@@ -1264,28 +1264,28 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 			return nil, fmt.Errorf("failed to check existence of CRD %s: %w", tlsRouteGVR.String(), err)
 		}
 		if hasTLSRoute {
-			controllers = append(controllers, newGatewayAPIHybridController[gwtypes.TLSRoute](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, int(c.MaxConcurrentReconcilesHybridRoute)))
+			controllers = append(controllers, newGatewayAPIHybridController[gwtypes.TLSRoute](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, c.MaxConcurrentReconcilesHybridRoute))
 		}
 		hasTCPRoute, err := crdExists(tcpRouteGVR)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check existence of CRD %s: %w", tcpRouteGVR.String(), err)
 		}
 		if hasTCPRoute {
-			controllers = append(controllers, newGatewayAPIHybridController[gwtypes.TCPRoute](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, int(c.MaxConcurrentReconcilesHybridRoute)))
+			controllers = append(controllers, newGatewayAPIHybridController[gwtypes.TCPRoute](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, c.MaxConcurrentReconcilesHybridRoute))
 		}
 		hasGRPCRoute, err := crdExists(grpcRouteGVR)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check existence of CRD %s: %w", grpcRouteGVR.String(), err)
 		}
 		if hasGRPCRoute {
-			controllers = append(controllers, newGatewayAPIHybridController[gwtypes.GRPCRoute](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, int(c.MaxConcurrentReconcilesHybridRoute)))
+			controllers = append(controllers, newGatewayAPIHybridController[gwtypes.GRPCRoute](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, c.MaxConcurrentReconcilesHybridRoute))
 		}
 		hasUDPRoute, err := crdExists(udpRouteGVR)
 		if err != nil {
 			return nil, fmt.Errorf("failed to check existence of CRD %s: %w", udpRouteGVR.String(), err)
 		}
 		if hasUDPRoute {
-			controllers = append(controllers, newGatewayAPIHybridController[gwtypes.UDPRoute](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, int(c.MaxConcurrentReconcilesHybridRoute)))
+			controllers = append(controllers, newGatewayAPIHybridController[gwtypes.UDPRoute](mgr, c.FQDNModeEnabled, c.ClusterDomain, ssaProvider, referenceGrantVersion, c.HybridEndpointSlicePriorityEnabled, c.MaxConcurrentReconcilesHybridRoute))
 		}
 	}
 
@@ -1341,7 +1341,7 @@ func newGatewayAPIHybridController[t converter.RootObject, tPtr converter.RootOb
 	ssaProvider *controllerpkgssa.TypeConverterProvider,
 	referenceGrantVersion schema.GroupVersion,
 	endpointSlicePriority bool,
-	maxConcurrentReconciles int,
+	maxConcurrentReconciles uint,
 ) ControllerDef {
 	return ControllerDef{
 		Enabled:    true,

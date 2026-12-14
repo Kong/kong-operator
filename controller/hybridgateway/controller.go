@@ -103,7 +103,7 @@ type HybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjectPt
 	// endpointSlicePriority gives a higher queue priority to routes enqueued by EndpointSlice events.
 	endpointSlicePriority bool
 	// maxConcurrentReconciles is the number of workers. 0 keeps the controller-runtime default.
-	maxConcurrentReconciles int
+	maxConcurrentReconciles uint
 }
 
 // NewHybridGatewayReconciler creates a new instance of GatewayAPIHybridReconciler for the specified
@@ -115,7 +115,7 @@ func NewHybridGatewayReconciler[t converter.RootObject, tPtr converter.RootObjec
 	typeConverter k8smanagedfields.TypeConverter,
 	referenceGrantVersion schema.GroupVersion,
 	endpointSlicePriority bool,
-	maxConcurrentReconciles int,
+	maxConcurrentReconciles uint,
 ) *HybridGatewayReconciler[t, tPtr] {
 	return &HybridGatewayReconciler[t, tPtr]{
 		Client:                  mgr.GetClient(),
@@ -145,7 +145,7 @@ func (r *HybridGatewayReconciler[t, tPtr]) SetupWithManager(ctx context.Context,
 
 	b := ctrl.NewControllerManagedBy(mgr).For(obj)
 	if r.maxConcurrentReconciles > 0 {
-		b = b.WithOptions(controller.Options{MaxConcurrentReconciles: r.maxConcurrentReconciles})
+		b = b.WithOptions(controller.Options{MaxConcurrentReconciles: int(r.maxConcurrentReconciles)})
 	}
 
 	// Add filtering predicates if applicable.
