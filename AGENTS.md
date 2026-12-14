@@ -306,7 +306,7 @@ make verify.manifests           # Report manifest drift
 
 ## Changelog
 
-Write a changelog fragment only when the PR has the `required/changelog` label. Write the note by hand in `changelog/unreleased/kong-operator/<PR>.yml`. Do not edit `CHANGELOG.md`. The release process assembles `CHANGELOG.md` from the fragments. See `changelog/README.md`.
+Write a changelog fragment only when the PR has the `required/changelog` label. Write the note by hand in `changelog/unreleased/kong-operator/<PR>.yml`. Do not edit `CHANGELOG.md`. The release process assembles `CHANGELOG.md` from the fragments. Older entries are in `CHANGELOG_old.md`. See `changelog/README.md`.
 
 ## Code exploration
 

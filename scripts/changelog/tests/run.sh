@@ -19,6 +19,14 @@ scripts/changelog/merge-changelog.sh "$tmp" "$here/merge/section.md" "v2.4.0"
 check "merge-changelog" "$tmp" "$here/merge/expected-changelog.md"
 rm -f "$tmp"
 
+# The post-fragments template has no version section yet: the first release
+# must still land under the Table of Contents.
+tmp="$(mktemp)"
+cp "$here/merge/input-empty-changelog.md" "$tmp"
+scripts/changelog/merge-changelog.sh "$tmp" "$here/merge/section.md" "v2.4.0"
+check "merge-changelog: empty template" "$tmp" "$here/merge/expected-empty-changelog.md"
+rm -f "$tmp"
+
 # --- normalize test ---
 out="$(mktemp)"
 scripts/changelog/normalize-section.sh "$here/normalize/raw.md" "v2.4.0" "2026-08-01" > "$out"
