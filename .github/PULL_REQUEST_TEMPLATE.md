@@ -8,8 +8,7 @@ Fixes #
 
 ## Changelog
 
-- [ ] This PR has a changelog fragment, or is exempt (non-releasable type, or `skip-changelog` label).
+- [ ] If this PR has the `required/changelog` label, it includes `changelog/unreleased/kong-operator/<PR>.yml`.
 
-The changelog bot adds `changelog/unreleased/kong-operator/<PR>.yml` automatically
-from your Conventional Commit title. Edit it if the one-line title is not enough.
+Write the note by hand. It is not generated from the PR title.
 Do **not** edit `CHANGELOG.md` directly. See `changelog/README.md`.
