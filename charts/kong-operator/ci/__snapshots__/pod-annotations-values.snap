@@ -77636,6 +77636,11 @@ spec:
                 required:
                 - name
                 type: object
+              pullPolicy:
+                default: Always
+                enum:
+                - Always
+                type: string
             required:
             - image
             type: object

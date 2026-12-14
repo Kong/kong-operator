@@ -21641,6 +21641,25 @@ Allowed values:
 | `ConfigMap` | KongPluginInstallationDeliveryConfigMap means Kong Operator pulls the<br />image, checks that it contains handler.lua and schema.lua, stores them in<br />a ConfigMap, and mounts that ConfigMap at /opt/kong/plugins/<name>.<br /> |
 | `ImageVolume` | KongPluginInstallationDeliveryImageVolume means the DataPlane mounts the<br />image directly as a read-only Kubernetes image volume at the same path.<br />The kubelet pulls the image with the DataPlane pod's credentials, so Kong<br />Operator never fetches or stores the plugin, and the image may contain any<br />files and exceed the 1 MiB ConfigMap limit.<br /> |
 
+#### KongPluginInstallationPullPolicy
+
+_Underlying type:_ `string`
+
+KongPluginInstallationPullPolicy determines when the plugin image is pulled.
+
+
+
+
+_Appears in:_
+
+- [KongPluginInstallationSpec](#gateway-operator-konghq-com-v1alpha1-types-kongplugininstallationspec)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `Always` | KongPluginInstallationPullPolicyAlways means the plugin image is pulled every time it is<br />needed: with Delivery set to ImageVolume, the kubelet pulls it every time a DataPlane pod<br />starts, so the latest version of the image is used. With Delivery set to ConfigMap, Kong<br />Operator pulls the image itself, so this value has no effect yet.<br /> |
+
 #### KongPluginInstallationSpec
 
 
@@ -21652,6 +21671,7 @@ KongPluginInstallationSpec provides the information necessary to retrieve and in
 | --- | --- |
 | `image` _string_ | The image is an OCI image URL for a packaged custom Kong plugin. |
 | `imagePullSecretRef` _*sigs.k8s.io/gateway-api/apis/v1.SecretObjectReference_ | ImagePullSecretRef is a reference to a Kubernetes Secret containing credentials necessary to pull the OCI image in Image. It must follow the format in https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry. It is optional. If the image is public, omit this field.<br /><br />With Delivery set to ConfigMap, Kong Operator reads the Secret itself. If namespace is not set, it defaults to the KongPluginInstallation's namespace; a Secret in another namespace requires a ReferenceGrant.<br /><br />It must not be set with Delivery set to ImageVolume. The kubelet then pulls the image with the credentials of the DataPlane's pod: its imagePullSecrets (set through the DataPlane's podTemplateSpec), its ServiceAccount, or the node's credentials. |
+| `pullPolicy` _[KongPluginInstallationPullPolicy](#gateway-operator-konghq-com-v1alpha1-types-kongplugininstallationpullpolicy)_ | PullPolicy determines when the plugin image is pulled.<br /><br />Only Always is supported for now: with Delivery set to ImageVolume, the kubelet pulls the image every time a DataPlane pod starts, so a new version of the image is picked up on the next pod restart. With Delivery set to ConfigMap, Kong Operator pulls the image itself, so the field has no effect yet. More values may be added later. |
 | `delivery` _[KongPluginInstallationDelivery](#gateway-operator-konghq-com-v1alpha1-types-kongplugininstallationdelivery)_ | Delivery specifies how the plugin image is delivered to the DataPlane.<br /><br />ConfigMap: Kong Operator pulls the image, validates that it contains only handler.lua and schema.lua, stores them in a ConfigMap, and mounts it. ImageVolume: the kubelet mounts the image as a read-only image volume at /opt/kong/plugins/<name>; any file layout and size are allowed. It needs image volume support in the cluster, on by default from Kubernetes 1.35, and in the container runtime.<br /><br />KongPluginInstallation objects require the operator to run the KongPluginInstallation controller (--enable-controller-kongplugininstallation, disabled by default): it is the only writer of the Accepted condition, which DataPlanes wait for before installing a plugin.<br /><br />Changing the delivery on an existing KongPluginInstallation is supported in both directions and rolls the DataPlane pods. When the operator runs with --enforce-config=false, delivery changes and image updates are picked up only on the next change to the DataPlane's spec. |
 
 _Appears in:_

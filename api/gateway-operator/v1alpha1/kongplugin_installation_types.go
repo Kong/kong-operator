@@ -57,6 +57,19 @@ type KongPluginInstallationList struct {
 // +kubebuilder:validation:Enum=ConfigMap;ImageVolume
 type KongPluginInstallationDelivery string
 
+// KongPluginInstallationPullPolicy determines when the plugin image is pulled.
+//
+// +kubebuilder:validation:Enum=Always
+type KongPluginInstallationPullPolicy string
+
+const (
+	// KongPluginInstallationPullPolicyAlways means the plugin image is pulled every time it is
+	// needed: with Delivery set to ImageVolume, the kubelet pulls it every time a DataPlane pod
+	// starts, so the latest version of the image is used. With Delivery set to ConfigMap, Kong
+	// Operator pulls the image itself, so this value has no effect yet.
+	KongPluginInstallationPullPolicyAlways KongPluginInstallationPullPolicy = "Always"
+)
+
 const (
 	// KongPluginInstallationDeliveryConfigMap means Kong Operator pulls the
 	// image, checks that it contains handler.lua and schema.lua, stores them in
@@ -93,6 +106,17 @@ type KongPluginInstallationSpec struct {
 	//
 	// +optional
 	ImagePullSecretRef *gatewayv1.SecretObjectReference `json:"imagePullSecretRef,omitempty"`
+
+	// PullPolicy determines when the plugin image is pulled.
+	//
+	// Only Always is supported for now: with Delivery set to ImageVolume, the kubelet pulls
+	// the image every time a DataPlane pod starts, so a new version of the image is picked
+	// up on the next pod restart. With Delivery set to ConfigMap, Kong Operator pulls the
+	// image itself, so the field has no effect yet. More values may be added later.
+	//
+	// +optional
+	// +kubebuilder:default=Always
+	PullPolicy KongPluginInstallationPullPolicy `json:"pullPolicy,omitempty"`
 
 	// Delivery specifies how the plugin image is delivered to the DataPlane.
 	//

@@ -137,6 +137,18 @@ spec:
                 required:
                 - name
                 type: object
+              pullPolicy:
+                default: Always
+                description: |-
+                  PullPolicy determines when the plugin image is pulled.
+
+                  Only Always is supported for now: with Delivery set to ImageVolume, the kubelet pulls
+                  the image every time a DataPlane pod starts, so a new version of the image is picked
+                  up on the next pod restart. With Delivery set to ConfigMap, Kong Operator pulls the
+                  image itself, so the field has no effect yet. More values may be added later.
+                enum:
+                - Always
+                type: string
             required:
             - image
             type: object

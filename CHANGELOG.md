@@ -126,7 +126,9 @@
   the feature gate on 1.33 and 1.34, and a container runtime that supports them. `ConfigMap`, the
   default, keeps the current behavior. Using a `KongPluginInstallation` requires the operator to
   run the KongPluginInstallation controller (`--enable-controller-kongplugininstallation`, disabled
-  by default): only that controller writes the Accepted condition DataPlanes wait for.
+  by default): only that controller writes the Accepted condition DataPlanes wait for. A new
+  `spec.pullPolicy` field controls when the plugin image is pulled; only `Always` is supported
+  for now, which is also the default.
   [#6903](https://github.com/Kong/kong-operator/pull/6903)
 - The Gateway controller now watches `ListenerSet`s: creating, re-parenting or
   deleting a set refreshes the DataPlane ports of the Gateways it attaches to,

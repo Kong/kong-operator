@@ -113,4 +113,46 @@ func TestKongPluginInstallationDelivery(t *testing.T) {
 			},
 		}.RunWithConfig(t, cfg, scheme)
 	})
+
+	t.Run("pullPolicy", func(t *testing.T) {
+		newKPIWithPullPolicy := func(
+			delivery operatorv1alpha1.KongPluginInstallationDelivery,
+			pullPolicy operatorv1alpha1.KongPluginInstallationPullPolicy,
+		) *operatorv1alpha1.KongPluginInstallation {
+			kpi := newKPI(delivery, nil)
+			kpi.Spec.PullPolicy = pullPolicy
+			return kpi
+		}
+
+		common.TestCasesGroup[*operatorv1alpha1.KongPluginInstallation]{
+			{
+				Name: "pullPolicy omitted defaults to Always",
+				TestObject: newKPIWithPullPolicy(
+					isConfigMap, "",
+				),
+				Assert: func(t *testing.T, kpi *operatorv1alpha1.KongPluginInstallation) {
+					require.Equal(t, operatorv1alpha1.KongPluginInstallationPullPolicyAlways, kpi.Spec.PullPolicy)
+				},
+			},
+			{
+				Name: "pullPolicy Always with delivery ConfigMap",
+				TestObject: newKPIWithPullPolicy(
+					isConfigMap, operatorv1alpha1.KongPluginInstallationPullPolicyAlways,
+				),
+			},
+			{
+				Name: "pullPolicy Always with delivery ImageVolume",
+				TestObject: newKPIWithPullPolicy(
+					isImageVolume, operatorv1alpha1.KongPluginInstallationPullPolicyAlways,
+				),
+			},
+			{
+				Name: "unknown pullPolicy",
+				TestObject: newKPIWithPullPolicy(
+					isImageVolume, "Unknown",
+				),
+				ExpectedErrorMessage: new(unsupportedValueMsg),
+			},
+		}.RunWithConfig(t, cfg, scheme)
+	})
 }
