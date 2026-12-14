@@ -119,6 +119,10 @@
 
 ### Added
 
+- The Gateway controller now watches `ListenerSet`s: creating, re-parenting or
+  deleting a set refreshes the DataPlane ports of the Gateways it attaches to,
+  including one that takes sets from a `Selector` and lives in another namespace.
+  [#6849](https://github.com/Kong/kong-operator/issues/6849)
 - The Kong Ingress Controller resolves Gateway API `ListenerSet` parents and
   listeners behind the `GWAPI_LISTENERSET` switch: routes attach to a set's
   listeners, their status is reported per parent kind, the set's TLS listeners
