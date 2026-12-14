@@ -55,18 +55,18 @@ type gatewayConfig struct {
 	Version gwadminapi.GatewayConfigVersion `json:"-"`
 }
 
-// configVersion returns the version of the configuration of the gateway, as
-// gw-admin takes it with the entities: its revision, which every change of
+// configVersion returns the version of a configuration, as gw-admin takes it
+// with the entities: its revision, which every change of
 // the configuration increments, and the version of the operator, as a
 // semver without its leading v, 0.0.0 when it isn't one, e.g. in a build
 // without a release. No feature flag changes the configuration.
-func configVersion(gateway *eventgatewayv1alpha1.OnPremEventGateway) gwadminapi.GatewayConfigVersion {
+func configVersion(revision int64) gwadminapi.GatewayConfigVersion {
 	release := metadata.Metadata().Release
 	if !semver.IsValid("v" + strings.TrimPrefix(release, "v")) {
 		release = "0.0.0"
 	}
 	return gwadminapi.GatewayConfigVersion{
-		DataVersion:     int(gateway.Status.ConfigRevision),
+		DataVersion:     int(revision),
 		OperatorVersion: strings.TrimPrefix(release, "v"),
 		FeatureBitmap:   0,
 	}
@@ -167,13 +167,22 @@ func (r *Reconciler) recordRevision(ctx context.Context, gateway *eventgatewayv1
 	if gateway.Status.ConfigHash == hash {
 		return nil
 	}
-	old := gateway.DeepCopy()
-	gateway.Status.ConfigRevision++
-	gateway.Status.ConfigHash = hash
-	if err := r.Status().Patch(ctx, gateway, client.MergeFromWithOptions(old, client.MergeFromWithOptimisticLock{})); err != nil {
-		revision := gateway.Status.ConfigRevision
-		gateway.Status = old.Status
+	revision := gateway.Status.ConfigRevision + 1
+	if err := r.setRevision(ctx, gateway, revision, hash); err != nil {
 		return fmt.Errorf("failed to record revision %d of the configuration: %w", revision, err)
+	}
+	return nil
+}
+
+// setRevision writes the revision of the configuration of the gateway, and
+// its hash, with an optimistic lock (see recordRevision). The gateway is left
+// as it was when it can't be written.
+func (r *Reconciler) setRevision(ctx context.Context, gateway *eventgatewayv1alpha1.OnPremEventGateway, revision int64, hash string) error {
+	old := gateway.DeepCopy()
+	gateway.Status.ConfigRevision, gateway.Status.ConfigHash = revision, hash
+	if err := r.Status().Patch(ctx, gateway, client.MergeFromWithOptions(old, client.MergeFromWithOptimisticLock{})); err != nil {
+		gateway.Status = old.Status
+		return err
 	}
 	return nil
 }

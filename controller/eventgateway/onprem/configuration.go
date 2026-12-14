@@ -85,17 +85,16 @@ type configuration struct {
 	// invalidChains prevent pushing a partial document or falling back to
 	// implicit ordering while an owning declaration cannot be fulfilled.
 	invalidChains []string
-	// previous holds the entities of the last configuration recorded for the
-	// gateway, by the UID of their object, and built those of this one: an
-	// entity reading a Secret that is gone is sent as it was last.
-	previous, built map[types.UID]any
+	// built holds the entities of the configuration, by the UID of their
+	// object.
+	built map[types.UID]any
 	// keyInputs holds, by the UID of their object, the fingerprints of the
 	// static keys of the configuration (see staticKeyRequest).
 	keyInputs map[types.UID]keyInputs
 	// pushedKeyHashes holds, by id, the fingerprints of the values of the
 	// static keys of the entities pushed (see withKeyInputs): those of this
 	// configuration, an entity kept included, or, when it is blocked, those of
-	// the last one that could be sent.
+	// the last one gw-admin accepted.
 	pushedKeyHashes map[uuid.UUID]string
 	// inputsHashes holds the fingerprints recorded that the cache may not
 	// show yet, by the UID of their static key, or is nil (see
@@ -115,14 +114,9 @@ type configuration struct {
 	// unique values (see reserve).
 	conflicts map[string]string
 	// sent holds, by id, the entities of the last configuration of the
-	// gateway that could be sent, the one it records (see lastGoodConfig), or
-	// nil when it isn't known.
+	// gateway gw-admin accepted (see acceptedConfig), or nil when it accepted
+	// none.
 	sent map[uuid.UUID]any
-	// sentUnknown tells the gateway records a configuration whose entities
-	// sent doesn't hold, e.g. after a restart of the operator, before it is
-	// read back from a gw-admin pod: whether an entity was sent isn't known
-	// (see wasSent).
-	sentUnknown bool
 	// parentsNotGranted holds, by "Kind namespace/name", why each object of
 	// another namespace than its parent can't reference it, or "" (see
 	// parentNotGranted).
@@ -149,7 +143,7 @@ type claimant struct {
 	kind string
 	obj  client.Object
 	// values are the unique values of its entity, and sent those of its
-	// entity in the last configuration that could be sent.
+	// entity in the last configuration gw-admin accepted.
 	values, sent []uniqueValue
 	// requires, when set, names its parent policy (see ownerOf): it is added
 	// only along with it.
@@ -292,18 +286,14 @@ func sharedWithParent(cand claimant, byKey map[string]claimant) (string, uniqueV
 }
 
 // wasSent tells whether the entity of the object was in the last
-// configuration of the gateway that could be sent, or whether that isn't
-// known (see sentUnknown).
+// configuration of the gateway gw-admin accepted.
 func (c *configuration) wasSent(obj client.Object) bool {
-	if c.sent == nil {
-		return c.sentUnknown
-	}
 	_, ok := c.sent[sentID(obj)]
 	return ok
 }
 
 // sentEntity returns the entity of the object in the last configuration of
-// the gateway that could be sent, or nil.
+// the gateway gw-admin accepted, or nil.
 func (c *configuration) sentEntity(obj client.Object) any {
 	return c.sent[sentID(obj)]
 }
@@ -388,10 +378,7 @@ type entityStatus struct {
 	// secretRefValid is the SecretRefValid condition of the object, which
 	// tells whether the Secrets it reads resolve, or nil when it reads none.
 	secretRefValid *metav1.Condition
-	// kept tells the entity is sent as it was last, a Secret it reads being
-	// unusable.
-	kept       bool
-	conditions []metav1.Condition
+	conditions     []metav1.Condition
 	// inputsHash and inputsApplied are, for a static key, the fingerprint to
 	// record in its status and its CreateInputsApplied condition, or nil (see
 	// keyInputsStatus).
@@ -431,49 +418,45 @@ type excludedEntity struct {
 // buildConfiguration builds the configuration of the gateway from the
 // entities attached to it. An entity that can't be sent as it is left out,
 // with a reason, and stops the configuration from being pushed unless it
-// doesn't belong to it (see exclude, leaveOut and blocked), unless only a
-// Secret it reads is gone or lacks the key read: it is then sent as it was in
-// previous, the entities of the last configuration recorded for the gateway.
-// The same entities, after the same configuration sent (see
+// doesn't belong to it (see exclude, leaveOut and blocked).
+// The same entities, after the same configuration accepted (see
 // buildConfigurationAfter), always produce the same configuration: each
 // entity has the UID and the creation time of its object. An error reading
 // the cluster, other than an object that doesn't exist, is returned: leaving
 // the entity out would delete it from gw-admin.
 func buildConfiguration(
-	ctx context.Context, cl client.Client, gateway *eventgatewayv1alpha1.OnPremEventGateway, secretHint string, previous map[types.UID]any,
+	ctx context.Context, cl client.Client, gateway *eventgatewayv1alpha1.OnPremEventGateway, secretHint string,
 ) (configuration, error) {
-	return buildConfigurationAfter(ctx, cl, gateway, secretHint, previous, nil)
+	return buildConfigurationAfter(ctx, cl, gateway, secretHint, nil)
 }
 
 // buildConfigurationAfter builds the configuration of the gateway, as
 // buildConfiguration, after sent, the entities of the last configuration of
-// the gateway that could be sent, the one it records, or nil when they aren't
-// known: an entity sent keeps its unique values, and one that can't stops the
-// push (see reserve and excludeConflict).
+// the gateway gw-admin accepted, or nil when it accepted none: an entity sent
+// keeps its unique values, and one that can't stops the push (see reserve and
+// excludeConflict).
 func buildConfigurationAfter(
-	ctx context.Context, cl client.Client, gateway *eventgatewayv1alpha1.OnPremEventGateway, secretHint string, previous map[types.UID]any,
+	ctx context.Context, cl client.Client, gateway *eventgatewayv1alpha1.OnPremEventGateway, secretHint string,
 	sent *gwadminapi.GatewayEntitySet,
 ) (configuration, error) {
-	return buildConfigurationWith(ctx, cl, gateway, secretHint, previous, sent, nil)
+	return buildConfigurationWith(ctx, cl, gateway, secretHint, sent, nil)
 }
 
 // buildConfigurationWith builds the configuration of the gateway, as
 // buildConfigurationAfter does, with the fingerprints of static keys recorded
 // that the cache may not show yet (see Reconciler.inputsHashes).
 func buildConfigurationWith(
-	ctx context.Context, cl client.Client, gateway *eventgatewayv1alpha1.OnPremEventGateway, secretHint string, previous map[types.UID]any,
+	ctx context.Context, cl client.Client, gateway *eventgatewayv1alpha1.OnPremEventGateway, secretHint string,
 	sent *gwadminapi.GatewayEntitySet, inputsHashes *sync.Map,
 ) (configuration, error) {
 	cfg := configuration{
-		namespace:   gateway.Namespace,
-		secretHint:  secretHint,
-		objects:     map[string]string{},
-		entities:    noEntities(),
-		previous:    previous,
-		sent:        sentEntities(sent),
-		sentUnknown: sent == nil && gateway.Status.ConfigRevision != 0,
-		built:       map[types.UID]any{},
-		keyInputs:   map[types.UID]keyInputs{},
+		namespace:  gateway.Namespace,
+		secretHint: secretHint,
+		objects:    map[string]string{},
+		entities:   noEntities(),
+		sent:       sentEntities(sent),
+		built:      map[types.UID]any{},
+		keyInputs:  map[types.UID]keyInputs{},
 
 		inputsHashes: inputsHashes,
 	}
@@ -517,7 +500,7 @@ func buildConfigurationWith(
 	if err := cfg.addListenerPolicyChains(ctx, cl, listeners); err != nil {
 		return configuration{}, err
 	}
-	cfg.entitiesInUse = entitiesInUse(cfg.included, cfg.built)
+	cfg.entitiesInUse = entitiesInUse(cfg.included)
 	cfg.leaveOutDeletedUnreferenced()
 	if err := cfg.addCertificates(ctx, cl, gateway); err != nil {
 		return configuration{}, err
@@ -961,13 +944,11 @@ type converted[E any] struct {
 // request, whose JSON payload adjust, when set, adjusts, e.g. to resolve its
 // references. It leaves the object out, with the reason, when its UID is not a
 // version 4 UUID, it references an object or reads a Secret of another
-// namespace no KongReferenceGrant allows, or it can't be converted, unless
-// only a Secret it reads is gone or lacks the key read: its entity is then the
-// one of the last configuration built for the gateway. One being deleted whose
-// value can't be sent (see sentAsPushedWhenDeletedError) is sent as it was in
-// the last configuration sent. It returns false for an object left out, and an
-// error when what it references can't be read, other than an object that
-// doesn't exist.
+// namespace no KongReferenceGrant allows, or it can't be converted, e.g. a
+// Secret it reads is gone, lacks the key read or holds an empty value: it is
+// never sent as it was before, as the configuration pushed is the one
+// declared, or none. It returns false for an object left out, and an error when what it
+// references can't be read, other than an object that doesn't exist.
 func convertObject[PT entityObject, E any](
 	ctx context.Context, c *configuration, cl client.Client, obj PT, kind string,
 	request func(context.Context, client.Client, PT) (any, error), adjust func(map[string]any) error,
@@ -1000,9 +981,6 @@ func convertObject[PT entityObject, E any](
 		return conv, false, err
 	}
 	if message != "" {
-		if keepBeingDeleted(c, obj, id, adjust, &conv) {
-			return conv, true, nil
-		}
 		c.exclude(conv.status, eventgatewayv1alpha1.OnPremEntityReferenceNotPermittedReason, message)
 		return conv, false, nil
 	}
@@ -1011,11 +989,6 @@ func convertObject[PT entityObject, E any](
 		return conv, false, err
 	}
 	if message != "" {
-		if keepBeingDeleted(c, obj, id, adjust, &conv) {
-			// As for an object left out: its Secrets aren't read.
-			setSecretRefValid("The Secrets it reads aren't read: " + message)
-			return conv, true, nil
-		}
 		c.exclude(conv.status, eventgatewayv1alpha1.OnPremEntityRefNotPermittedReason, message)
 		return conv, false, nil
 	}
@@ -1043,35 +1016,13 @@ func convertObject[PT entityObject, E any](
 		if reader.readAll(obj, refs) {
 			setSecretRefValid("")
 		}
-		if _, ok := errors.AsType[sentAsPushedWhenDeletedError](err); ok && keepSentBeingDeleted(c, obj, id, adjust, &conv) {
-			return conv, true, nil
-		}
 		c.exclude(conv.status, eventgatewayv1alpha1.OnPremEntityInvalidReason, err.Error())
 		return conv, false, nil
 	}
 	setSecretRefValid(secretErr)
-	last, ok := c.previous[obj.GetUID()].(E)
-	if !ok {
-		c.exclude(conv.status, eventgatewayv1alpha1.OnPremEntityInvalidReason, secretErr)
-		return conv, false, nil
-	}
-	// What the entity references may have changed since: it is adjusted
-	// again, e.g. to check its references are still in the configuration.
-	// Left out, it is still the last entity of the object, to be kept once
-	// its references are back.
-	if err := convertEntity(last, obj, id, &conv.entity, adjust); err != nil {
-		c.built[obj.GetUID()] = last
-		c.exclude(conv.status, eventgatewayv1alpha1.OnPremEntityInvalidReason, err.Error())
-		return conv, false, nil
-	}
-	conv.status.kept = true
-	return conv, true, nil
+	c.exclude(conv.status, eventgatewayv1alpha1.OnPremEntityInvalidReason, secretErr)
+	return conv, false, nil
 }
-
-// sentAsPushedWhenDeletedError is the error of an object that can't be sent as it
-// reads now, which is sent as it was in the last configuration sent while it
-// is being deleted (see keepSentBeingDeleted). Only a static key returns it.
-type sentAsPushedWhenDeletedError struct{ error }
 
 // leaveOutDeletedUnreferenced stops an object being deleted that can't be
 // sent from stopping the configuration from being pushed, once no object of
@@ -1145,58 +1096,6 @@ func (c *configuration) referencedHeldEntities() map[reportedEntity]bool {
 		}
 	}
 	return referenced
-}
-
-// keepBeingDeleted sets conv to the entity of an object being deleted, which
-// FinalizerInUse holds for the policies of the last configuration sent, as it
-// was in that configuration, and tells whether it did. Revoking a grant the
-// object needs, e.g. deleting a namespace with its KongReferenceGrants, must
-// not hold back its deletion, as against Konnect: excluded, it would stop the
-// push that drops the policies using it, which alone releases it. The entity
-// sent is the one gw-admin already has, so nothing the grant protects is read.
-func keepBeingDeleted[E any](c *configuration, obj entityObject, id uuid.UUID, adjust func(map[string]any) error, conv *converted[E]) bool {
-	if obj.GetDeletionTimestamp().IsZero() {
-		return false
-	}
-	last, ok := c.previous[obj.GetUID()].(E)
-	return ok && keepAs(last, obj, id, adjust, conv)
-}
-
-// keepSentBeingDeleted does as keepBeingDeleted for an object whose value
-// can't be sent (see sentAsPushedWhenDeletedError). When no configuration of
-// the gateway was built since the operator started, e.g. after a restart, it
-// keeps the entity of the last configuration sent instead, as gw-admin returns
-// it (see recoverLastConfig): left out, the object would stop the push that
-// releases it. A static key gw-admin returns without a value keg takes isn't
-// kept.
-func keepSentBeingDeleted[E any](c *configuration, obj entityObject, id uuid.UUID, adjust func(map[string]any) error, conv *converted[E]) bool {
-	if keepBeingDeleted(c, obj, id, adjust, conv) {
-		return true
-	}
-	if obj.GetDeletionTimestamp().IsZero() {
-		return false
-	}
-	if _, built := c.previous[obj.GetUID()]; built {
-		return false
-	}
-	last, ok := c.sentEntity(obj).(E)
-	if !ok {
-		return false
-	}
-	if key, isKey := any(last).(gwadminapi.EventGatewayStaticKeyOnPrem); isKey && !isStaticKeyValue(key.Value) {
-		return false
-	}
-	return keepAs(last, obj, id, adjust, conv)
-}
-
-// keepAs sets conv to last, the entity the object was sent as, adjusted
-// again, and tells whether it did.
-func keepAs[E any](last E, obj entityObject, id uuid.UUID, adjust func(map[string]any) error, conv *converted[E]) bool {
-	if err := convertEntity(last, obj, id, &conv.entity, adjust); err != nil {
-		return false
-	}
-	conv.status.kept = true
-	return true
 }
 
 // allObjects returns the objects of the configuration, included or not.
@@ -1360,12 +1259,16 @@ func (c *configuration) blocked() error {
 	return invalidEntitiesError{entities: blocking}
 }
 
+// notAcceptedBefore tells what the gw-admin pods do of a gateway whose
+// configuration can't be pushed, when gw-admin accepted none before.
+const notAcceptedBefore = "no configuration accepted before is pushed, the gw-admin pods keep what they hold, and one holding nothing doesn't serve the gateway"
+
 // invalidEntitiesError tells the configuration of a gateway isn't pushed:
-// some of its entities can't be sent. gw-admin keeps the configuration it
-// has.
+// some of its entities can't be sent. The gateway keeps the last
+// configuration gw-admin accepted, if any.
 type invalidEntitiesError struct {
 	entities []excludedEntity
-	// serving is the revision of the last configuration that could be sent,
+	// serving is the revision of the last configuration gw-admin accepted,
 	// pushed instead, or 0 when there is none.
 	serving int64
 }
@@ -1377,9 +1280,9 @@ func (e invalidEntitiesError) Error() string {
 			reflect.TypeOf(entity.obj).Elem().Name(), client.ObjectKeyFromObject(entity.obj), entity.message))
 	}
 	slices.Sort(problems)
-	keeps := "gw-admin keeps the one it has"
+	keeps := notAcceptedBefore
 	if e.serving != 0 {
-		keeps = fmt.Sprintf("gw-admin pods are pushed revision %d, the last that could be sent", e.serving)
+		keeps = fmt.Sprintf("gw-admin pods are pushed revision %d, the last gw-admin accepted", e.serving)
 	}
 	return "The configuration isn't pushed, " + keeps + ": these entities can't be sent: " + strings.Join(problems, "; ")
 }
@@ -1387,7 +1290,7 @@ func (e invalidEntitiesError) Error() string {
 // blockedPush returns why the configuration can't be pushed: entities that
 // can't be sent (see blocked), or policy chains that can't be applied, or nil.
 // Either way, the pods are pushed the gateway, its data plane certificates and
-// the last configuration that could be sent, if any, rather than nothing: a
+// the last configuration gw-admin accepted, if any, rather than nothing: a
 // gw-admin pod that lost them, e.g. restarted, gets them again.
 func (c *configuration) blockedPush() error {
 	// Both are told, the chains first: they give the reason of the
@@ -1402,8 +1305,8 @@ func (c *configuration) blockedPush() error {
 	return errors.Join(errs...)
 }
 
-// servingOf returns the revision of the last configuration that could be
-// sent, pushed in place of a configuration blocked, and whether the push is
+// servingOf returns the revision of the last configuration gw-admin
+// accepted, pushed in place of a configuration blocked, and whether the push is
 // blocked at all (see blockedPush).
 func servingOf(blocked error) (int64, bool) {
 	if e, ok := errors.AsType[invalidEntitiesError](blocked); ok {
@@ -1445,12 +1348,6 @@ func byCreation[PT client.Object](a, b PT) int {
 		cmp.Compare(a.GetName(), b.GetName()),
 		cmp.Compare(a.GetNamespace(), b.GetNamespace()),
 	)
-}
-
-// asEntities returns the entities held in lastEntities for a gateway, or nil.
-func asEntities(v any) map[types.UID]any {
-	entities, _ := v.(map[types.UID]any)
-	return entities
 }
 
 // entityID returns the id of the entity in gw-admin (see entityIDOf), or why
@@ -1643,11 +1540,20 @@ func (r *referenceReader) readAll(obj client.Object, refs []configurationv1alpha
 // "EventGatewayBackendCluster ns/name (backend_clusters.0.name)", or returns
 // the field as it is when it comes from none.
 func (c configuration) describeField(field string) string {
+	if object, ok := c.objectOfField(field); ok {
+		return fmt.Sprintf("%s (%s)", object, field)
+	}
+	return field
+}
+
+// objectOfField returns the object (see ownerOf) a field gw-admin reports
+// comes from, if any.
+func (c configuration) objectOfField(field string) (string, bool) {
 	// The entities are sent under entities, along with the version of the
 	// configuration.
 	for path := strings.TrimPrefix(field, "entities."); path != ""; {
 		if object, ok := c.objects[path]; ok {
-			return fmt.Sprintf("%s (%s)", object, field)
+			return object, true
 		}
 		i := strings.LastIndex(path, ".")
 		if i < 0 {
@@ -1655,7 +1561,7 @@ func (c configuration) describeField(field string) string {
 		}
 		path = path[:i]
 	}
-	return field
+	return "", false
 }
 
 // convertEntity converts a Konnect SDK request into the gw-admin type of an

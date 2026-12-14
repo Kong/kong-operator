@@ -192,6 +192,16 @@
 - `AIGatewayAuthStrategy` supports specifying `principals.actors` in OIDC
   authentication configuration in `spec.apiSpec.openid-connect.config.principals.actors`.
   [#7066](https://github.com/Kong/kong-operator/pull/7066)
+- `OnPremEventGateway`: the last configuration gw-admin accepted of a gateway
+  is stored in a `Secret` of the operator namespace. A gateway whose
+  configuration can't be pushed stays on it across a restart of the operator
+  and of the gw-admin pods. The `Secret` is deleted with its gateway. The
+  gateway reports whether a gw-admin pod can be given it whole in its
+  `Servable` condition, which a restart of the operator keeps. Two events
+  tell of it: `StoreAcceptedConfigurationFailed` when the configuration
+  can't be stored, and `ConfigRevisionRaised` when the revision is set above
+  one a gw-admin pod holds.
+  [#7078](https://github.com/Kong/kong-operator/pull/7078)
 
 ### Changed
 
@@ -275,6 +285,16 @@
   Konnect accepts a target without it regardless of the gateway's
   `minRuntimeVersion`.
   [#6920](https://github.com/Kong/kong-operator/pull/6920)
+- `OnPremEventGateway`: an invalid object stops the push of its gateway, which
+  stays on the last configuration gw-admin accepted. An object whose `Secret`
+  is missing is no longer sent with the value it had, nor is one being
+  deleted that lost a `KongReferenceGrant` it needs: it stops the push until
+  what uses it is deleted or changed. A configuration gw-admin refuses is
+  handled like an invalid object: the objects gw-admin names report
+  `Programmed=False`. The entities the last configuration
+  accepted uses, and those a gw-admin pod still serves, stay protected from
+  deletion along with those the current objects use.
+  [#7078](https://github.com/Kong/kong-operator/pull/7078)
 
 ### Fixes
 
@@ -446,6 +466,9 @@
   finalizer from DataPlane-owned resources when the object was modified
   concurrently, instead of failing the reconcile with a conflict error.
   [#6790](https://github.com/Kong/kong-operator/pull/6790)
+- `OnPremEventGateway`: a gateway whose gw-admin pod holds a newer revision
+  than its status records is pushed again at a higher revision.
+  [#7078](https://github.com/Kong/kong-operator/pull/7078)
 
 ## [v2.4.0]
 

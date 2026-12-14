@@ -207,7 +207,7 @@ spec:
 		registry, staticKey, keySecret, encrypt, vcOtherNamespace,
 		otherRegistry, duplicateRegistry, withOtherRegistry, withDuplicateRegistry,
 	)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 
 	excluded := excludedMessages(cfg)
@@ -312,7 +312,7 @@ spec:
       name: same
       config: {type: portMapping, portMapping: {advertisedHost: localhost, destination: {name: vc}}}
 `)
-	cfg, err := buildConfiguration(t.Context(), f.objects(secondVC, produce, consume, f.listener(), listenerPolicy), f.gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), f.objects(secondVC, produce, consume, f.listener(), listenerPolicy), f.gateway, "")
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{
 		"EventGatewayVirtualCluster vc2": `its spec.apiSpec.dnsLabel "vc" is already the one of EventGatewayVirtualCluster default/vc`,
@@ -360,7 +360,7 @@ spec:
 			child("orphan", "elsewhere", "vc", "nope", 4),
 			child("loop-a", "elsewhere", "vc", "loop-b", 5),
 			child("loop-b", "elsewhere", "vc", "loop-a", 6),
-		), f.gateway, "", nil)
+		), f.gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked())
 		assert.Len(t, cfg.excluded, 3)
@@ -378,7 +378,7 @@ spec:
 				To:   []configurationv1alpha1.ReferenceGrantTo{{Group: "configuration.konghq.com", Kind: "EventGatewayVirtualCluster"}},
 			},
 		}
-		cfg, err := buildConfiguration(t.Context(), f.objects(grant, child("orphan", "elsewhere", "vc", "nope", 4)), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(grant, child("orphan", "elsewhere", "vc", "nope", 4)), f.gateway, "")
 		require.NoError(t, err)
 		require.Error(t, cfg.blocked())
 		require.Len(t, cfg.excluded, 1)
@@ -401,7 +401,7 @@ spec:
 		orphan.Spec.APISpec.ParentPolicyRef.Namespace = "third"
 		thirdParent := child("parent", "third", "vc", "none", 3)
 		thirdParent.Spec.APISpec.ParentPolicyRef = configurationv1alpha1.EventGatewayVirtualClusterProducePolicyRef{}
-		cfg, err := buildConfiguration(t.Context(), f.objects(grant, thirdParent, orphan), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(grant, thirdParent, orphan), f.gateway, "")
 		require.NoError(t, err)
 		require.Error(t, cfg.blocked())
 		assert.Equal(t, map[string]string{
@@ -422,7 +422,7 @@ spec:
 
 	t.Run("a parent of another virtual cluster blocks", func(t *testing.T) {
 		cfg, err := buildConfiguration(t.Context(), f.objects(secondVC, f.registry("orders", "gateway", 1), parent,
-			child("child", ns, "vc2", "parent", 4)), f.gateway, "", nil)
+			child("child", ns, "vc2", "parent", 4)), f.gateway, "")
 		require.NoError(t, err)
 		require.Error(t, cfg.blocked())
 		assert.Equal(t, map[string]string{

@@ -412,7 +412,12 @@ spec:
 			// endpoint, which data planes would use: the gateway has no
 			// GWAdmin, so there is none.
 			assert.NotNil(ct, apimeta.FindStatusCondition(gateway.Status.Conditions, "SetBySomeoneElse"))
-			assert.Len(ct, gateway.Status.Conditions, 4, "GWAdminResolved, ConfigurationPushed, Programmed and the one of someone else")
+			if notServed := apimeta.FindStatusCondition(gateway.Status.Conditions, string(eventgatewayv1alpha1.OnPremEventGatewayServableType)); assert.NotNil(ct, notServed) {
+				assert.Equal(ct, metav1.ConditionFalse, notServed.Status)
+				assert.Equal(ct, string(eventgatewayv1alpha1.OnPremEventGatewayNotServedReason), notServed.Reason)
+			}
+			assert.Len(ct, gateway.Status.Conditions, 5,
+				"GWAdminResolved, ConfigurationPushed, Programmed, Servable and the one of someone else")
 			assert.Empty(ct, gateway.Status.ServerURL)
 			// The revision is recorded even while the GWAdmin can't be pushed
 			// to, one for each change of the entities of the gateway, and the
