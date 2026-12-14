@@ -146,9 +146,10 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: ./scripts/check-docs-only-changes.sh "$BASE_SHA" "$HEAD_SHA"
 
-  # Gates the expensive jobs below on a PR having either a changelog fragment
-  # (changelog/unreleased/kong-operator/<PR>.yml) or a documented exemption
-  # (skip-changelog label, or a non-releasable Conventional Commit type).
+  # Gates the expensive jobs below when a PR carries the required/changelog
+  # label: such a PR must contain a changelog fragment
+  # (changelog/unreleased/kong-operator/<PR>.yml) before these jobs run.
+  # Without the label a changelog note is optional.
   #
   # No `needs:` on purpose: it runs in parallel with check-docs-only and adds
   # nothing to the critical path.
@@ -186,9 +187,9 @@ jobs:
       # Resolve PR data live via the API rather than reading
       # github.event.pull_request from the (possibly stale) stored payload:
       # re-running a workflow replays the payload from the original push, so
-      # a payload-based gate would keep failing after the author fixes the
-      # title or a maintainer adds the skip-changelog label. Fetching live
-      # means a plain "Re-run all jobs" is enough to pick up either fix.
+      # a payload-based gate would keep failing after a maintainer adds the
+      # required/changelog label. Fetching live means a plain "Re-run all
+      # jobs" is enough to pick up the new label.
       # Retried (3 attempts, linear backoff) so a transient `gh api` blip
       # doesn't fail the gate outright -- that would skip all 10 heavy jobs
       # and redden `passed` for a problem that has nothing to do with the
@@ -220,9 +221,9 @@ jobs:
           done
           echo "::warning::gh api call failed after ${max_attempts} attempts; leaving no PR data so pr-fragment-status.sh reports status=error."
 
-      # Never interpolate the PR title/body into a `run:` block -- that is a
-      # script-injection vector. Pass the JSON file through instead; the
-      # script itself never touches git/gh/the filesystem beyond that file.
+      # Pass the JSON file through instead of interpolating PR data into a
+      # `run:` block -- that is a script-injection vector. The script itself
+      # never touches git/gh/the filesystem beyond that file.
       - name: Compute fragment status
         if: ${{ github.event_name == 'pull_request' }}
         id: frag
@@ -242,19 +243,15 @@ jobs:
             error)
               # Distinct from the generic "unexpected status" branch below:
               # this is the gh-api-couldn't-be-reached case (see the
-              # "Resolve PR data" step), not a title/label problem. Fail
-              # closed (this gate must never let expensive jobs start
-              # without having actually checked), but say so plainly so a
-              # maintainer doesn't waste time editing the PR title.
+              # "Resolve PR data" step), not a label problem. Fail closed
+              # (this gate must never let expensive jobs start without
+              # having actually checked), but say so plainly so a maintainer
+              # does not waste time editing the PR labels.
               echo "::error::${REASON} This is an infrastructure failure (the gh api call to fetch PR data did not succeed after retries), not a problem with the PR itself -- re-run this job."
               exit 1
               ;;
             exempt)
-              echo "Exempt: ${REASON}"
-              ;;
-            invalid_title)
-              echo "::error::${REASON} Fix the PR title (e.g. 'fix(dataplane): ...' or 'feat(gateway)!: ...'), or add the 'skip-changelog' label if this change needs no changelog entry. After either fix, this gate reads live PR state, so a maintainer clicking \"Re-run all jobs\" on the tests workflow is enough -- no new commit is required."
-              exit 1
+              echo "No changelog note required: ${REASON}"
               ;;
             required)
               if [ -z "${FRAGMENT_PATH}" ]; then
@@ -262,15 +259,15 @@ jobs:
                 exit 1
               fi
               if [ -f "${FRAGMENT_PATH}" ]; then
-                echo "Fragment present: ${FRAGMENT_PATH} (${REASON})"
+                echo "Changelog fragment present: ${FRAGMENT_PATH} (${REASON})"
               else
                 yaml_sibling="${FRAGMENT_PATH%.yml}.yaml"
                 if [ -f "${yaml_sibling}" ]; then
-                  echo "::error::Found ${yaml_sibling}, but the fragment generator only recognises the '.yml' extension. Rename it to ${FRAGMENT_PATH}."
+                  echo "::error::Found ${yaml_sibling}, but the release generator only reads the '.yml' extension. Rename it to ${FRAGMENT_PATH}."
                 else
-                  echo "::error::Missing changelog fragment ${FRAGMENT_PATH} (${REASON}). On same-repo PRs the scaffolding bot should push it automatically after the title is valid; on forks, add it by hand. If this change needs no changelog entry, add the 'skip-changelog' label instead."
+                  echo "::error::Missing changelog fragment ${FRAGMENT_PATH} (${REASON}). Write the note in that file before this PR can merge."
                 fi
-                echo "::notice::After adding the fragment or the 'skip-changelog' label, this gate reads live PR state -- someone with write access must click \"Re-run all jobs\" on the tests workflow once; no new commit is needed."
+                echo "::notice::Push the fragment in a new commit. If a label changed after the last run, a user with write access must click \"Re-run all jobs\" on the tests workflow."
                 exit 1
               fi
               ;;

@@ -279,11 +279,11 @@ If you change CRDs in `config/crd/kong-operator/`, run `make verify.crd-breaking
    make verify.crd-breaking-changes
    ```
 
-6. **Add a changelog fragment** - Do NOT edit `CHANGELOG.md` directly. PRs carry a
-   per-PR fragment at `changelog/unreleased/kong-operator/<PR>.yml`. The changelog
-   bot scaffolds it from your Conventional Commit title. Edit it for richer prose.
-   Exempt with the `skip-changelog` label or a non-releasable type. `CHANGELOG.md`
-   is generated at release time via `make changelog`. See `changelog/README.md`.
+6. **Add a changelog fragment when the PR has the `required/changelog` label.**
+   Write the note by hand in `changelog/unreleased/kong-operator/<PR>.yml`.
+   Do NOT edit `CHANGELOG.md` directly: the release process assembles it from
+   the fragments via `make changelog`. Without the label a note is optional.
+   See `changelog/README.md`.
 
 ### Verify Before Commit
 
@@ -306,13 +306,7 @@ make verify.manifests           # Report manifest drift
 
 ## Changelog
 
-Add an entry to `CHANGELOG.md` for every change that a user of the operator can see. Put it under the `## [Unreleased]` section at the top of the release list, in one of these subsections: Breaking changes, Added, Changed, or Fixes.
-If the section is missing, create it above the newest release and add `- [Unreleased](#unreleased)` to the Table of Contents.
-
-- Do not add entries for tests, linters, generator output, refactors, or CI work.
-- Keep the entry brief: one or two sentences that say what changed. Most entries in `CHANGELOG.md` show the style.
-- End the entry with a link to the pull request or issue, for example `[#1234](https://github.com/Kong/kong-operator/pull/1234)`.
-- If an existing deployment must change to keep working, use the Breaking changes subsection and state the migration step.
+Write a changelog fragment only when the PR has the `required/changelog` label. Write the note by hand in `changelog/unreleased/kong-operator/<PR>.yml`. Do not edit `CHANGELOG.md`. The release process assembles `CHANGELOG.md` from the fragments. See `changelog/README.md`.
 
 ## Code exploration
 

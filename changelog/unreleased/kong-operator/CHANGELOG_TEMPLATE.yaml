@@ -1,6 +1,5 @@
 # Copy this file to <your-PR-number>.yml and fill it in.
-# In practice the changelog bot pre-fills it from your PR title; edit only if
-# the one-line title does not capture the change well.
+# You write this note by hand. It is not generated from the PR title.
 
 # Required. Human-readable description. May span multiple lines for rich prose.
 message: |
