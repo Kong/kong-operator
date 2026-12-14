@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -14,15 +16,19 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/controllers"
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/gatewayapi"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util/builder"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/pkg/clientset/scheme"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 )
 
 func init() {
@@ -46,6 +52,8 @@ func TestIsGatewayProgrammedSettledForRoute(t *testing.T) {
 	testCases := []struct {
 		name                  string
 		gateway               *gwtypes.Gateway
+		listenerSet           *gwtypes.ListenerSet
+		attachment            gatewayapi.ParentAttachment
 		listener              string
 		attachedListenerNames []gwtypes.SectionName
 		wantReady             bool
@@ -267,17 +275,96 @@ func TestIsGatewayProgrammedSettledForRoute(t *testing.T) {
 			attachedListenerNames: []gwtypes.SectionName{"udp"},
 			wantReady:             true,
 		},
+		{
+			name:    "set listener not programmed with reason Pending at the set's generation is transient",
+			gateway: programmedGatewayForRouteReadinessTest(nil, nil),
+			listenerSet: listenerSetForRouteReadinessTest(metav1.Condition{
+				Type:               string(gwtypes.ListenerConditionProgrammed),
+				Status:             metav1.ConditionFalse,
+				ObservedGeneration: 2,
+				Reason:             string(gwtypes.ListenerReasonPending),
+			}),
+			listener:              "ls-udp",
+			attachedListenerNames: []gwtypes.SectionName{"ls-udp"},
+			wantReady:             false,
+		},
+		{
+			name:    "set listener not programmed with reason Invalid at the set's generation is settled",
+			gateway: programmedGatewayForRouteReadinessTest(nil, nil),
+			listenerSet: listenerSetForRouteReadinessTest(metav1.Condition{
+				Type:               string(gwtypes.ListenerConditionProgrammed),
+				Status:             metav1.ConditionFalse,
+				ObservedGeneration: 2,
+				Reason:             string(gwtypes.ListenerReasonInvalid),
+			}),
+			listener:              "ls-udp",
+			attachedListenerNames: []gwtypes.SectionName{"ls-udp"},
+			wantReady:             true,
+		},
+		{
+			name:    "set listener with ResolvedRefs False at the set's generation is settled",
+			gateway: programmedGatewayForRouteReadinessTest(nil, nil),
+			listenerSet: listenerSetForRouteReadinessTest(
+				metav1.Condition{
+					Type:               string(gwtypes.ListenerConditionResolvedRefs),
+					Status:             metav1.ConditionFalse,
+					ObservedGeneration: 2,
+					Reason:             string(gwtypes.ListenerReasonInvalidCertificateRef),
+				},
+				metav1.Condition{
+					Type:               string(gwtypes.ListenerConditionProgrammed),
+					Status:             metav1.ConditionFalse,
+					ObservedGeneration: 2,
+					Reason:             string(gwtypes.ListenerReasonPending),
+				},
+			),
+			listener:              "ls-udp",
+			attachedListenerNames: []gwtypes.SectionName{"ls-udp"},
+			wantReady:             true,
+		},
+		{
+			name:        "pending set is settled even when its Gateway is not programmed",
+			gateway:     &gwtypes.Gateway{Generation: 1},
+			listenerSet: listenerSetForRouteReadinessTest(),
+			attachment:  gatewayapi.ParentAttachmentPending,
+			wantReady:   true,
+		},
 	}
 
 	for _, tt := range testCases {
 		t.Run(tt.name, func(t *testing.T) {
 			gateway := supportedGatewayWithCondition{
 				gateway:               tt.gateway,
+				listeners:             tt.gateway.Spec.Listeners,
+				listenerStatuses:      tt.gateway.Status.Listeners,
+				attachment:            tt.attachment,
 				listenerName:          tt.listener,
 				attachedListenerNames: tt.attachedListenerNames,
 			}
+			if tt.listenerSet != nil {
+				gateway.listenerSet = tt.listenerSet
+				gateway.listeners = gatewayapipkg.ListenerSetListeners(tt.listenerSet)
+				gateway.listenerStatuses = gatewayapipkg.ListenerSetListenerStatuses(tt.listenerSet)
+			}
 			assert.Equal(t, tt.wantReady, isGatewayProgrammedSettledForRoute(gateway))
 		})
+	}
+}
+
+// listenerSetForRouteReadinessTest returns a ListenerSet at generation 2, so
+// that its generation differs from the one of programmedGatewayForRouteReadinessTest,
+// with a UDP listener "ls-udp" whose status has the given conditions.
+func listenerSetForRouteReadinessTest(listenerConditions ...metav1.Condition) *gwtypes.ListenerSet {
+	return &gwtypes.ListenerSet{
+		Name:       "ls",
+		Namespace:  "team-a",
+		Generation: 2,
+		Spec: gwtypes.ListenerSetSpec{
+			Listeners: []gwtypes.ListenerEntry{{Name: "ls-udp", Protocol: gwtypes.UDPProtocolType, Port: 9999}},
+		},
+		Status: gwtypes.ListenerSetStatus{
+			Listeners: []gwtypes.ListenerEntryStatus{{Name: "ls-udp", Conditions: listenerConditions}},
+		},
 	}
 }
 
@@ -357,6 +444,7 @@ func TestFilterHostnames(t *testing.T) {
 			gateways: []supportedGatewayWithCondition{
 				{
 					gateway:      commonGateway,
+					listeners:    commonGateway.Spec.Listeners,
 					listenerName: "listener-1",
 				},
 			},
@@ -382,6 +470,7 @@ func TestFilterHostnames(t *testing.T) {
 			gateways: []supportedGatewayWithCondition{
 				{
 					gateway:      commonGateway,
+					listeners:    commonGateway.Spec.Listeners,
 					listenerName: "listener-1",
 				},
 			},
@@ -406,6 +495,7 @@ func TestFilterHostnames(t *testing.T) {
 			gateways: []supportedGatewayWithCondition{
 				{
 					gateway:      commonGateway,
+					listeners:    commonGateway.Spec.Listeners,
 					listenerName: "listener-2",
 				},
 			},
@@ -435,6 +525,7 @@ func TestFilterHostnames(t *testing.T) {
 			gateways: []supportedGatewayWithCondition{
 				{
 					gateway:      commonGateway,
+					listeners:    commonGateway.Spec.Listeners,
 					listenerName: "listener-3",
 				},
 			},
@@ -457,7 +548,8 @@ func TestFilterHostnames(t *testing.T) {
 			name: "no listner specified - no hostname",
 			gateways: []supportedGatewayWithCondition{
 				{
-					gateway: commonGateway,
+					gateway:   commonGateway,
+					listeners: commonGateway.Spec.Listeners,
 				},
 			},
 			httpRoute: &gwtypes.HTTPRoute{
@@ -476,6 +568,7 @@ func TestFilterHostnames(t *testing.T) {
 			gateways: []supportedGatewayWithCondition{
 				{
 					gateway:      commonGateway,
+					listeners:    commonGateway.Spec.Listeners,
 					listenerName: "listner-1",
 				},
 			},
@@ -545,7 +638,7 @@ func TestFilterHostnames_TLSRoute(t *testing.T) {
 		{
 			name: "exact listener × wildcard route — listener hostname returned",
 			gateways: []supportedGatewayWithCondition{
-				{gateway: commonGateway, listenerName: "listener-exact-hostname"},
+				{gateway: commonGateway, listeners: commonGateway.Spec.Listeners, listenerName: "listener-exact-hostname"},
 			},
 			tlsRoute: &gwtypes.TLSRoute{
 				Spec: gwtypes.TLSRouteSpec{
@@ -561,7 +654,7 @@ func TestFilterHostnames_TLSRoute(t *testing.T) {
 		{
 			name: "more-specific wildcard listener × exact route — exact route returned",
 			gateways: []supportedGatewayWithCondition{
-				{gateway: commonGateway, listenerName: "listener-more-specific-wc-hostname"},
+				{gateway: commonGateway, listeners: commonGateway.Spec.Listeners, listenerName: "listener-more-specific-wc-hostname"},
 			},
 			tlsRoute: &gwtypes.TLSRoute{
 				Spec: gwtypes.TLSRouteSpec{
@@ -577,7 +670,7 @@ func TestFilterHostnames_TLSRoute(t *testing.T) {
 		{
 			name: "more-specific wildcard listener × less-specific wildcard route — listener returned",
 			gateways: []supportedGatewayWithCondition{
-				{gateway: commonGateway, listenerName: "listener-more-specific-wc-hostname"},
+				{gateway: commonGateway, listeners: commonGateway.Spec.Listeners, listenerName: "listener-more-specific-wc-hostname"},
 			},
 			tlsRoute: &gwtypes.TLSRoute{
 				Spec: gwtypes.TLSRouteSpec{
@@ -593,7 +686,7 @@ func TestFilterHostnames_TLSRoute(t *testing.T) {
 		{
 			name: "less-specific wildcard listener × more-specific wildcard route — route returned",
 			gateways: []supportedGatewayWithCondition{
-				{gateway: commonGateway, listenerName: "listener-less-specific-wc-hostname"},
+				{gateway: commonGateway, listeners: commonGateway.Spec.Listeners, listenerName: "listener-less-specific-wc-hostname"},
 			},
 			tlsRoute: &gwtypes.TLSRoute{
 				Spec: gwtypes.TLSRouteSpec{
@@ -609,7 +702,7 @@ func TestFilterHostnames_TLSRoute(t *testing.T) {
 		{
 			name: "empty listener × wildcard route — route returned verbatim",
 			gateways: []supportedGatewayWithCondition{
-				{gateway: commonGateway, listenerName: "listener-empty-hostname"},
+				{gateway: commonGateway, listeners: commonGateway.Spec.Listeners, listenerName: "listener-empty-hostname"},
 			},
 			tlsRoute: &gwtypes.TLSRoute{
 				Spec: gwtypes.TLSRouteSpec{
@@ -625,7 +718,7 @@ func TestFilterHostnames_TLSRoute(t *testing.T) {
 		{
 			name: "no intersection — returns ErrNoMatchingListenerHostname",
 			gateways: []supportedGatewayWithCondition{
-				{gateway: commonGateway, listenerName: "listener-exact-hostname"},
+				{gateway: commonGateway, listeners: commonGateway.Spec.Listeners, listenerName: "listener-exact-hostname"},
 			},
 			tlsRoute: &gwtypes.TLSRoute{
 				Spec: gwtypes.TLSRouteSpec{
@@ -1128,7 +1221,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 					WithObjects(tt.objects...).
 					Build()
 
-				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.NewOptionalNamespacedName(mo.None[k8stypes.NamespacedName]()))
+				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.NewOptionalNamespacedName(mo.None[k8stypes.NamespacedName]()), false, nil)
 				require.NoError(t, err)
 				require.Len(t, got, len(tt.expected))
 
@@ -1399,7 +1492,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 					WithObjects(tt.objects...).
 					Build()
 
-				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{})
+				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{}, false, nil)
 				require.NoError(t, err)
 				require.Len(t, got, 1)
 				match := got[0]
@@ -1629,7 +1722,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 					WithObjects(tt.objects...).
 					Build()
 
-				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{})
+				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{}, false, nil)
 				require.NoError(t, err)
 				require.Len(t, got, 1)
 				match := got[0]
@@ -1846,7 +1939,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 					WithObjects(tt.objects...).
 					Build()
 
-				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{})
+				got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, tt.route, controllers.OptionalNamespacedName{}, false, nil)
 				require.NoError(t, err)
 				require.Len(t, got, len(tt.expected))
 
@@ -1879,7 +1972,7 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 		// A route whose only parent is of a kind this controller cannot resolve belongs to some
 		// other controller. It must resolve to "no supported gateway", which callers handle by
 		// dropping the route, rather than to a hard error that retries forever.
-		_, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, bustedParentHTTPRoute, controllers.OptionalNamespacedName{})
+		_, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), fakeClient, bustedParentHTTPRoute, controllers.OptionalNamespacedName{}, false, nil)
 		require.ErrorIs(t, err, ErrNoSupportedGateway)
 	})
 
@@ -1992,6 +2085,8 @@ func TestGetSupportedGatewayForRoute(t *testing.T) {
 							},
 						),
 					),
+					false,
+					nil,
 				)
 				if tt.expectedErr != nil {
 					require.Equal(t, tt.expectedErr, err)
@@ -2594,6 +2689,186 @@ func TestEnsureParentsProgrammedCondition(t *testing.T) {
 			})
 		}
 	})
+
+	t.Run("ListenerSet parent", func(t *testing.T) {
+		ctx := t.Context()
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+		route.Generation = 42
+		fakeClient := fakeclient.
+			NewClientBuilder().
+			WithScheme(scheme.Scheme).
+			WithObjects(route).
+			WithStatusSubresource(route).
+			Build()
+		setParent := supportedGatewayWithCondition{
+			gateway:      &gwtypes.Gateway{Name: "shared", Namespace: "infra"},
+			listenerSet:  &gwtypes.ListenerSet{Name: "ls", Namespace: "team-a"},
+			listenerName: "ls-http",
+		}
+
+		updated, err := ensureParentsProgrammedCondition(ctx, fakeClient.Status(), route, route.Status.Parents,
+			[]supportedGatewayWithCondition{setParent},
+			metav1.Condition{
+				Status: metav1.ConditionTrue,
+				Reason: string(ConditionReasonConfiguredInGateway),
+			},
+		)
+		require.NoError(t, err)
+		require.True(t, updated)
+		require.NoError(t, fakeClient.Get(ctx, client.ObjectKeyFromObject(route), route))
+		require.Len(t, route.Status.Parents, 1)
+		parentStatus := route.Status.Parents[0]
+		assert.Equal(t, gwtypes.ParentReference{
+			Group:       new(gwtypes.V1Group),
+			Kind:        new(gwtypes.KindListenerSet),
+			Namespace:   new(gwtypes.Namespace("team-a")),
+			Name:        "ls",
+			SectionName: new(gwtypes.SectionName("ls-http")),
+		}, parentStatus.ParentRef)
+		assert.Equal(t, GetControllerName(), parentStatus.ControllerName)
+		require.Len(t, parentStatus.Conditions, 1)
+		assert.Equal(t, ConditionTypeProgrammed, parentStatus.Conditions[0].Type)
+		assert.Equal(t, metav1.ConditionTrue, parentStatus.Conditions[0].Status)
+		assert.Equal(t, int64(42), parentStatus.Conditions[0].ObservedGeneration)
+	})
+}
+
+func TestEnsureGatewayReferenceStatusRemoved_ListenerSet(t *testing.T) {
+	sharedGatewayNN := controllers.NewOptionalNamespacedName(mo.Some(k8stypes.NamespacedName{
+		Namespace: "infra",
+		Name:      "shared",
+	}))
+	ownSetStatus := func() gwtypes.RouteParentStatus {
+		return gwtypes.RouteParentStatus{
+			ParentRef:      parentRefWithDefaultGroupKind(teamASetParentRef("ls-http")),
+			ControllerName: GetControllerName(),
+		}
+	}
+	routeWithStatus := func(parents ...gwtypes.RouteParentStatus) *gwtypes.HTTPRoute {
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+		route.Status.Parents = parents
+		return route
+	}
+	newClient := func(t *testing.T, f listenerSetRouteParentFixture, route *gwtypes.HTTPRoute, withSet bool, funcs interceptor.Funcs) client.Client {
+		t.Helper()
+		objects := []client.Object{f.gatewayClass, f.gateway, route}
+		if withSet {
+			objects = append(objects, f.listenerSet)
+		}
+		return fakeclient.NewClientBuilder().
+			WithScheme(scheme.Scheme).
+			WithObjects(objects...).
+			WithStatusSubresource(route).
+			WithInterceptorFuncs(funcs).
+			Build()
+	}
+	storedParents := func(t *testing.T, cl client.Client, route *gwtypes.HTTPRoute) []gwtypes.RouteParentStatus {
+		t.Helper()
+		stored := &gwtypes.HTTPRoute{}
+		require.NoError(t, cl.Get(t.Context(), client.ObjectKeyFromObject(route), stored))
+		return stored.Status.Parents
+	}
+
+	t.Run("our entry for a set that targets the specified Gateway is removed", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, nil)
+		require.NoError(t, err)
+		assert.True(t, updated)
+		assert.Empty(t, storedParents(t, cl, route))
+	})
+
+	t.Run("our entry for a missing set is removed", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, false, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, nil)
+		require.NoError(t, err)
+		assert.True(t, updated)
+		assert.Empty(t, storedParents(t, cl, route))
+	})
+
+	t.Run("our entry for a set in an unwatched namespace is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, sets.New("infra"))
+		require.NoError(t, err)
+		assert.False(t, updated)
+		assert.Equal(t, []gwtypes.RouteParentStatus{ownSetStatus()}, storedParents(t, cl, route))
+	})
+
+	t.Run("without a specified Gateway our entry for a set in an unwatched namespace is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		f.listenerSet.Spec.ParentRef.Name = "other"
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, controllers.OptionalNamespacedName{}, sets.New("infra"))
+		require.NoError(t, err)
+		assert.False(t, updated)
+		assert.Equal(t, []gwtypes.RouteParentStatus{ownSetStatus()}, storedParents(t, cl, route))
+	})
+
+	t.Run("our entry for a set that targets another Gateway is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		f.listenerSet.Spec.ParentRef.Name = "other"
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, nil)
+		require.NoError(t, err)
+		assert.False(t, updated)
+		assert.Equal(t, []gwtypes.RouteParentStatus{ownSetStatus()}, storedParents(t, cl, route))
+	})
+
+	t.Run("a set lookup error is returned and the entry is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := routeWithStatus(ownSetStatus())
+		lookupErr := errors.New("lookup failed")
+		cl := newClient(t, f, route, true, interceptor.Funcs{
+			Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				if _, ok := obj.(*gwtypes.ListenerSet); ok {
+					return lookupErr
+				}
+				return cl.Get(ctx, key, obj, opts...)
+			},
+		})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, nil)
+		require.ErrorIs(t, err, lookupErr)
+		assert.False(t, updated)
+		assert.Equal(t, []gwtypes.RouteParentStatus{ownSetStatus()}, storedParents(t, cl, route))
+	})
+
+	t.Run("without a specified Gateway our set entry is removed without a lookup", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		f.listenerSet.Spec.ParentRef.Name = "other"
+		route := routeWithStatus(ownSetStatus())
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, controllers.OptionalNamespacedName{}, nil)
+		require.NoError(t, err)
+		assert.True(t, updated)
+		assert.Empty(t, storedParents(t, cl, route))
+	})
+
+	t.Run("a foreign entry for a set that targets the specified Gateway is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		foreign := ownSetStatus()
+		foreign.ControllerName = "example.com/other-controller"
+		route := routeWithStatus(foreign)
+		cl := newClient(t, f, route, true, interceptor.Funcs{})
+
+		updated, err := ensureGatewayReferenceStatusRemoved(t.Context(), cl, logr.Discard(), route, sharedGatewayNN, nil)
+		require.NoError(t, err)
+		assert.False(t, updated)
+		assert.Equal(t, []gwtypes.RouteParentStatus{foreign}, storedParents(t, cl, route))
+	})
 }
 
 func TestIsRouteAcceptedByListener(t *testing.T) {
@@ -3074,9 +3349,10 @@ func TestParentRefsForRoute(t *testing.T) {
 	}
 
 	testCases := []struct {
-		name     string
-		route    *gwtypes.HTTPRoute
-		expected []gwtypes.ParentReference
+		name               string
+		route              *gwtypes.HTTPRoute
+		listenerSetEnabled bool
+		expected           []gwtypes.ParentReference
 	}{
 		{
 			name:     "a Gateway parentRef is kept",
@@ -3089,9 +3365,21 @@ func TestParentRefsForRoute(t *testing.T) {
 			expected: []gwtypes.ParentReference{{Name: "gw"}},
 		},
 		{
-			name:     "a ListenerSet parentRef is dropped",
+			name:               "a ListenerSet parentRef is kept when ListenerSet support is enabled",
+			route:              routeWithParents(gwtypes.ParentReference{Group: &gatewayGroup, Kind: &listenerSetKind, Name: "ls"}),
+			listenerSetEnabled: true,
+			expected:           []gwtypes.ParentReference{{Group: &gatewayGroup, Kind: &listenerSetKind, Name: "ls"}},
+		},
+		{
+			name:     "a ListenerSet parentRef is dropped when ListenerSet support is disabled",
 			route:    routeWithParents(gwtypes.ParentReference{Group: &gatewayGroup, Kind: &listenerSetKind, Name: "ls"}),
 			expected: []gwtypes.ParentReference{},
+		},
+		{
+			name:               "a ListenerSet parentRef from an unrelated group is dropped",
+			route:              routeWithParents(gwtypes.ParentReference{Group: &otherGroup, Kind: &listenerSetKind, Name: "ls"}),
+			listenerSetEnabled: true,
+			expected:           []gwtypes.ParentReference{},
 		},
 		{
 			name:     "a parentRef from an unrelated group is dropped",
@@ -3110,9 +3398,467 @@ func TestParentRefsForRoute(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			refs, err := parentRefsForRoute(tc.route)
+			refs, err := parentRefsForRoute(tc.route, tc.listenerSetEnabled)
 			require.NoError(t, err)
 			require.Equal(t, tc.expected, refs)
+		})
+	}
+}
+
+// listenerSetRouteParentFixture holds the objects that the ListenerSet route
+// parent tests share: a programmed Gateway infra/shared with listener gw-http
+// that allows ListenerSets from all namespaces, and an accepted ListenerSet
+// team-a/ls attached to it with listener ls-http.
+type listenerSetRouteParentFixture struct {
+	gatewayClass *gwtypes.GatewayClass
+	gateway      *gwtypes.Gateway
+	listenerSet  *gwtypes.ListenerSet
+	namespaces   []*corev1.Namespace
+}
+
+func newListenerSetRouteParentFixture() listenerSetRouteParentFixture {
+	httpRouteKinds := []gwtypes.RouteGroupKind{{Group: new(gwtypes.V1Group), Kind: "HTTPRoute"}}
+	programmed := func(generation int64) []metav1.Condition {
+		return []metav1.Condition{{
+			Type:               string(gwtypes.ListenerConditionProgrammed),
+			Status:             metav1.ConditionTrue,
+			ObservedGeneration: generation,
+			Reason:             string(gwtypes.ListenerReasonProgrammed),
+		}}
+	}
+	return listenerSetRouteParentFixture{
+		gatewayClass: &gwtypes.GatewayClass{
+			Name: "test-gatewayclass",
+			Spec: gwtypes.GatewayClassSpec{
+				ControllerName: GetControllerName(),
+			},
+		},
+		gateway: &gwtypes.Gateway{
+			TypeMeta:   gwtypes.V1GatewayTypeMeta,
+			Name:       "shared",
+			Namespace:  "infra",
+			Generation: 1,
+			Spec: gwtypes.GatewaySpec{
+				GatewayClassName: "test-gatewayclass",
+				Listeners: []gwtypes.Listener{{
+					Name:     "gw-http",
+					Protocol: gwtypes.HTTPProtocolType,
+					Port:     80,
+					Hostname: new(gwtypes.Hostname("gw.com")),
+					AllowedRoutes: &gwtypes.AllowedRoutes{
+						Namespaces: &gwtypes.RouteNamespaces{From: new(gwtypes.NamespacesFromAll)},
+					},
+				}},
+				AllowedListeners: &gwtypes.AllowedListeners{
+					Namespaces: &gwtypes.ListenerNamespaces{From: new(gwtypes.NamespacesFromAll)},
+				},
+			},
+			Status: gwtypes.GatewayStatus{
+				Conditions: []metav1.Condition{{
+					Type:               string(gwtypes.GatewayConditionProgrammed),
+					Status:             metav1.ConditionTrue,
+					ObservedGeneration: 1,
+					Reason:             string(gwtypes.GatewayReasonProgrammed),
+				}},
+				Listeners: []gwtypes.ListenerStatus{{
+					Name:           "gw-http",
+					SupportedKinds: httpRouteKinds,
+					Conditions:     programmed(1),
+				}},
+			},
+		},
+		listenerSet: &gwtypes.ListenerSet{
+			Name:       "ls",
+			Namespace:  "team-a",
+			Generation: 1,
+			Spec: gwtypes.ListenerSetSpec{
+				ParentRef: gwtypes.ParentGatewayReference{
+					Name:      "shared",
+					Namespace: new(gwtypes.Namespace("infra")),
+				},
+				Listeners: []gwtypes.ListenerEntry{{
+					Name:     "ls-http",
+					Protocol: gwtypes.HTTPProtocolType,
+					Port:     80,
+					Hostname: new(gwtypes.Hostname("ls.com")),
+				}},
+			},
+			Status: gwtypes.ListenerSetStatus{
+				Conditions: []metav1.Condition{{
+					Type:               string(gwtypes.ListenerSetConditionAccepted),
+					Status:             metav1.ConditionTrue,
+					ObservedGeneration: 1,
+					Reason:             string(gatewayv1.ListenerSetReasonAccepted),
+				}},
+				Listeners: []gwtypes.ListenerEntryStatus{{
+					Name:           "ls-http",
+					SupportedKinds: httpRouteKinds,
+					Conditions:     programmed(1),
+				}},
+			},
+		},
+		namespaces: []*corev1.Namespace{
+			{Name: "team-a"},
+			{Name: "infra"},
+		},
+	}
+}
+
+func (f listenerSetRouteParentFixture) client() client.Client {
+	return f.clientWithInterceptor(interceptor.Funcs{})
+}
+
+func (f listenerSetRouteParentFixture) clientWithInterceptor(funcs interceptor.Funcs) client.Client {
+	objects := []client.Object{f.gatewayClass, f.gateway, f.listenerSet}
+	for _, ns := range f.namespaces {
+		objects = append(objects, ns)
+	}
+	return fakeclient.NewClientBuilder().
+		WithScheme(scheme.Scheme).
+		WithObjects(objects...).
+		WithInterceptorFuncs(funcs).
+		Build()
+}
+
+// teamASetParentRef returns a route parentRef to the ListenerSet team-a/ls of
+// listenerSetRouteParentFixture, from a route in team-a.
+func teamASetParentRef(sectionName gwtypes.SectionName) gwtypes.ParentReference {
+	ref := gwtypes.ParentReference{
+		Group: new(gwtypes.V1Group),
+		Kind:  new(gwtypes.KindListenerSet),
+		Name:  "ls",
+	}
+	if sectionName != "" {
+		ref.SectionName = new(sectionName)
+	}
+	return ref
+}
+
+func sharedGatewayParentRef() gwtypes.ParentReference {
+	return gwtypes.ParentReference{
+		Name:      "shared",
+		Namespace: new(gwtypes.Namespace("infra")),
+	}
+}
+
+func teamAHTTPRoute(parentRefs ...gwtypes.ParentReference) *gwtypes.HTTPRoute {
+	return &gwtypes.HTTPRoute{
+		Name:       "route",
+		Namespace:  "team-a",
+		Generation: 1,
+		Spec: gwtypes.HTTPRouteSpec{
+			CommonRouteSpec: gwtypes.CommonRouteSpec{ParentRefs: parentRefs},
+		},
+	}
+}
+
+func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
+	noSpecifiedGateway := controllers.OptionalNamespacedName{}
+
+	t.Run("route on a set attaches to the set listener named by sectionName", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, "ListenerSet", got[0].GetKind())
+		assert.Equal(t, "ls", got[0].GetName())
+		assert.Equal(t, "team-a", got[0].GetNamespace())
+		assert.Equal(t, metav1.ConditionTrue, got[0].condition.Status)
+		assert.Equal(t, "ls-http", got[0].listenerName)
+		assert.Equal(t, []gwtypes.SectionName{"ls-http"}, got[0].attachedListenerNames)
+		require.NotNil(t, got[0].gateway)
+		assert.Equal(t, "shared", got[0].gateway.Name)
+	})
+
+	t.Run("route on a set does not reach the Gateway listeners", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := teamAHTTPRoute(teamASetParentRef("gw-http"))
+
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, metav1.ConditionFalse, got[0].condition.Status)
+		assert.Equal(t, string(gwtypes.RouteReasonNoMatchingParent), got[0].condition.Reason)
+	})
+
+	t.Run("route on the Gateway does not reach the set listeners", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := teamAHTTPRoute(sharedGatewayParentRef())
+
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, "Gateway", got[0].GetKind())
+		assert.Equal(t, metav1.ConditionTrue, got[0].condition.Status)
+		assert.Equal(t, []gwtypes.SectionName{"gw-http"}, got[0].attachedListenerNames)
+	})
+
+	t.Run("set that its Gateway does not allow is rejected", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		f.gateway.Spec.AllowedListeners = nil
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, "ListenerSet", got[0].GetKind())
+		assert.Equal(t, metav1.ConditionFalse, got[0].condition.Status)
+		assert.Equal(t, string(gwtypes.RouteReasonNotAllowedByListeners), got[0].condition.Reason)
+		assert.Equal(t, "ListenerSet team-a/ls is not attached to Gateway infra/shared", got[0].condition.Message)
+		assert.Empty(t, got[0].listeners)
+	})
+
+	t.Run("set with Accepted Unknown is pending and settled", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		f.listenerSet.Status.Conditions[0].Status = metav1.ConditionUnknown
+		f.listenerSet.Status.Conditions[0].Reason = string(gwtypes.ListenerReasonPending)
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, "ListenerSet", got[0].GetKind())
+		assert.Equal(t, metav1.ConditionFalse, got[0].condition.Status)
+		assert.Equal(t, string(gwtypes.RouteReasonPending), got[0].condition.Reason)
+		assert.Empty(t, got[0].listeners)
+		assert.True(t, isGatewayProgrammedSettledForRoute(got[0]))
+	})
+
+	t.Run("set whose Gateway is not the specified Gateway is skipped", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+		specifiedGW := controllers.NewOptionalNamespacedName(mo.Some(k8stypes.NamespacedName{Namespace: "other", Name: "gw"}))
+
+		_, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, specifiedGW, true, nil)
+		require.ErrorIs(t, err, ErrNoSupportedGateway)
+	})
+
+	t.Run("set whose Gateway is the specified Gateway is kept", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+		specifiedGW := controllers.NewOptionalNamespacedName(mo.Some(k8stypes.NamespacedName{Namespace: "infra", Name: "shared"}))
+
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, specifiedGW, true, nil)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, "ListenerSet", got[0].GetKind())
+	})
+
+	t.Run("set parentRef is ignored when ListenerSet support is disabled", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+
+		_, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, false, nil)
+		require.ErrorIs(t, err, ErrNoSupportedGateway)
+	})
+
+	t.Run("set with Accepted False at its current generation is rejected", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		f.listenerSet.Status.Conditions[0].Status = metav1.ConditionFalse
+		f.listenerSet.Status.Conditions[0].Reason = string(gatewayv1.ListenerSetReasonNotAllowed)
+		route := teamAHTTPRoute(teamASetParentRef("ls-http"))
+
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), route, noSpecifiedGateway, true, nil)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, "ListenerSet", got[0].GetKind())
+		assert.Equal(t, metav1.ConditionFalse, got[0].condition.Status)
+		assert.Equal(t, string(gwtypes.RouteReasonNotAllowedByListeners), got[0].condition.Reason)
+		assert.Equal(t, "ListenerSet team-a/ls is not attached to Gateway infra/shared", got[0].condition.Message)
+		assert.Empty(t, got[0].listeners)
+	})
+
+	t.Run("set listener allowing routes from the Same namespace uses the set's namespace", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		f.listenerSet.Spec.Listeners[0].AllowedRoutes = &gwtypes.AllowedRoutes{
+			Namespaces: &gwtypes.RouteNamespaces{From: new(gwtypes.NamespacesFromSame)},
+		}
+
+		routeInSetNamespace := teamAHTTPRoute(teamASetParentRef("ls-http"))
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), routeInSetNamespace, noSpecifiedGateway, true, nil)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, metav1.ConditionTrue, got[0].condition.Status)
+
+		parentRef := teamASetParentRef("ls-http")
+		parentRef.Namespace = new(gwtypes.Namespace("team-a"))
+		routeInGatewayNamespace := teamAHTTPRoute(parentRef)
+		routeInGatewayNamespace.Namespace = "infra"
+		got, err = getSupportedGatewayForRoute(t.Context(), logr.Discard(), f.client(), routeInGatewayNamespace, noSpecifiedGateway, true, nil)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, metav1.ConditionFalse, got[0].condition.Status)
+		assert.Equal(t, string(gwtypes.RouteReasonNotAllowedByListeners), got[0].condition.Reason)
+	})
+
+	t.Run("Gateway parentRef to a Gateway other than the specified one is skipped before any lookup", func(t *testing.T) {
+		f := newListenerSetRouteParentFixture()
+		// A namespace-scoped cache fails to get objects from a namespace it does not watch.
+		cl := f.clientWithInterceptor(interceptor.Funcs{
+			Get: func(ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+				if key.Namespace == "unwatched" {
+					return errors.New("unable to get: unwatched/foreign because of unknown namespace for the cache")
+				}
+				return c.Get(ctx, key, obj, opts...)
+			},
+		})
+		route := teamAHTTPRoute(
+			sharedGatewayParentRef(),
+			gwtypes.ParentReference{Name: "foreign", Namespace: new(gwtypes.Namespace("unwatched"))},
+		)
+		specifiedGW := controllers.NewOptionalNamespacedName(mo.Some(k8stypes.NamespacedName{Namespace: "infra", Name: "shared"}))
+
+		got, err := getSupportedGatewayForRoute(t.Context(), logr.Discard(), cl, route, specifiedGW, true, nil)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		assert.Equal(t, "Gateway", got[0].GetKind())
+		assert.Equal(t, "shared", got[0].GetName())
+		assert.Equal(t, metav1.ConditionTrue, got[0].condition.Status)
+	})
+}
+
+func TestFilterHostnames_ListenerSet(t *testing.T) {
+	testCases := []struct {
+		name              string
+		parentRefs        []gwtypes.ParentReference
+		listenerSetStatus metav1.ConditionStatus
+		expected          []gwtypes.Hostname
+	}{
+		{
+			name:              "Gateway and set parents",
+			parentRefs:        []gwtypes.ParentReference{sharedGatewayParentRef(), teamASetParentRef("")},
+			listenerSetStatus: metav1.ConditionTrue,
+			expected:          []gwtypes.Hostname{"gw.com", "ls.com"},
+		},
+		{
+			name:              "Gateway parent only",
+			parentRefs:        []gwtypes.ParentReference{sharedGatewayParentRef()},
+			listenerSetStatus: metav1.ConditionTrue,
+			expected:          []gwtypes.Hostname{"gw.com"},
+		},
+		{
+			name:              "set parent only",
+			parentRefs:        []gwtypes.ParentReference{teamASetParentRef("")},
+			listenerSetStatus: metav1.ConditionTrue,
+			expected:          []gwtypes.Hostname{"ls.com"},
+		},
+		{
+			name:              "pending set and Gateway parents",
+			parentRefs:        []gwtypes.ParentReference{sharedGatewayParentRef(), teamASetParentRef("")},
+			listenerSetStatus: metav1.ConditionUnknown,
+			expected:          []gwtypes.Hostname{"gw.com"},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newListenerSetRouteParentFixture()
+			f.listenerSet.Status.Conditions[0].Status = tc.listenerSetStatus
+			route := teamAHTTPRoute(tc.parentRefs...)
+
+			parents, err := getSupportedGatewayForRoute(
+				t.Context(), logr.Discard(), f.client(), route, controllers.OptionalNamespacedName{}, true,
+				nil,
+			)
+			require.NoError(t, err)
+			require.Len(t, parents, len(tc.parentRefs))
+
+			filtered, err := filterHostnames(parents, route.DeepCopy())
+			require.NoError(t, err)
+			assert.Equal(t, tc.expected, filtered.Spec.Hostnames)
+		})
+	}
+}
+func TestListenerSetNotAttachableCondition(t *testing.T) {
+	const routeGeneration int64 = 7
+	parent := gatewayapi.RouteParent{
+		Kind:        gwtypes.KindListenerSet,
+		Gateway:     &gwtypes.Gateway{Namespace: "infra", Name: "gw"},
+		ListenerSet: &gwtypes.ListenerSet{Namespace: "tenant", Name: "ls"},
+	}
+
+	testCases := []struct {
+		name        string
+		attachment  gatewayapi.ParentAttachment
+		wantOK      bool
+		wantReason  gwtypes.RouteConditionReason
+		wantMessage string
+	}{
+		{
+			name:       "accepted set has no condition",
+			attachment: gatewayapi.ParentAttachmentAccepted,
+			wantOK:     false,
+		},
+		{
+			name:        "pending set reports Pending",
+			attachment:  gatewayapi.ParentAttachmentPending,
+			wantOK:      true,
+			wantReason:  gwtypes.RouteReasonPending,
+			wantMessage: "ListenerSet tenant/ls is not accepted yet",
+		},
+		{
+			name:        "rejected set reports NotAllowedByListeners",
+			attachment:  gatewayapi.ParentAttachmentRejected,
+			wantOK:      true,
+			wantReason:  gwtypes.RouteReasonNotAllowedByListeners,
+			wantMessage: "ListenerSet tenant/ls is not attached to Gateway infra/gw",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			parent.Attachment = tc.attachment
+
+			condition, ok := listenerSetNotAttachableCondition(parent, routeGeneration)
+
+			require.Equal(t, tc.wantOK, ok)
+			if !tc.wantOK {
+				return
+			}
+			assert.Equal(t, string(gwtypes.RouteConditionAccepted), condition.Type)
+			assert.Equal(t, metav1.ConditionFalse, condition.Status)
+			assert.Equal(t, routeGeneration, condition.ObservedGeneration)
+			assert.Equal(t, tc.wantReason, gwtypes.RouteConditionReason(condition.Reason))
+			assert.Equal(t, tc.wantMessage, condition.Message)
+		})
+	}
+}
+
+func TestIsSupportedParentRefKind(t *testing.T) {
+	tests := []struct {
+		name          string
+		ref           gwtypes.ParentReference
+		listenerSetOn bool
+		wantSupported bool
+	}{
+		{
+			name:          "missing group and kind default to the Gateway",
+			ref:           gwtypes.ParentReference{Name: "gw"},
+			wantSupported: true,
+		},
+		{
+			name:          "empty group is treated as the Gateway API group",
+			ref:           gwtypes.ParentReference{Name: "gw", Group: new(gwtypes.Group("")), Kind: new(gwtypes.KindGateway)},
+			wantSupported: true,
+		},
+		{
+			name:          "ListenerSet needs the switch",
+			ref:           gwtypes.ParentReference{Name: "ls", Kind: new(gwtypes.KindListenerSet)},
+			wantSupported: false,
+		},
+		{
+			name:          "ListenerSet with the switch on",
+			ref:           gwtypes.ParentReference{Name: "ls", Kind: new(gwtypes.KindListenerSet)},
+			listenerSetOn: true,
+			wantSupported: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.wantSupported, isSupportedParentRefKind(tc.ref, tc.listenerSetOn))
 		})
 	}
 }

@@ -168,6 +168,66 @@ func TestStore_Getters(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, upstreamPolicy, storedObj)
 	})
+
+	t.Run("GetListenerSet and ListListenerSets", func(t *testing.T) {
+		cacheStores := NewCacheStores()
+		s := New(cacheStores, annotations.DefaultIngressClass, logr.Discard())
+
+		_, err := s.GetListenerSet("team-a", "a")
+		require.ErrorAs(t, err, &NotFoundError{})
+		listed, err := s.ListListenerSets()
+		require.NoError(t, err)
+		require.Empty(t, listed)
+
+		listenerSet := &gwtypes.ListenerSet{
+			Name:      "a",
+			Namespace: "team-a",
+			Spec: gwtypes.ListenerSetSpec{
+				ParentRef: gwtypes.ParentGatewayReference{Name: "gw"},
+			},
+		}
+		require.NoError(t, cacheStores.Add(listenerSet))
+
+		storedObj, err := s.GetListenerSet("team-a", "a")
+		require.NoError(t, err)
+		require.Equal(t, listenerSet, storedObj)
+
+		listed, err = s.ListListenerSets()
+		require.NoError(t, err)
+		require.Equal(t, []*gwtypes.ListenerSet{listenerSet}, listed)
+
+		typedStore, err := GetTypedStore[*gwtypes.ListenerSet](cacheStores)
+		require.NoError(t, err)
+		require.Same(t, cacheStores.ListenerSet, typedStore)
+	})
+}
+
+func TestCacheStoresFromObjYAML_ListenerSet(t *testing.T) {
+	listenerSetYAML := []byte(`---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: a
+  namespace: team-a
+spec:
+  parentRef:
+    name: gw
+  listeners:
+  - name: http
+    port: 8080
+    protocol: HTTP
+`)
+
+	cs, err := NewCacheStoresFromObjYAML(listenerSetYAML)
+	require.NoError(t, err)
+	require.Len(t, cs.ListenerSet.List(), 1)
+
+	got, exists, err := cs.Get(&gwtypes.ListenerSet{Namespace: "team-a", Name: "a"})
+	require.NoError(t, err)
+	require.True(t, exists)
+	listenerSet, ok := got.(*gwtypes.ListenerSet)
+	require.True(t, ok)
+	require.Equal(t, gwtypes.ObjectName("gw"), listenerSet.Spec.ParentRef.Name)
 }
 
 func benchmarkListHTTPRoutes(b *testing.B, count int) {

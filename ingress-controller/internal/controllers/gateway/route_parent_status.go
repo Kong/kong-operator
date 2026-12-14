@@ -8,7 +8,8 @@ import (
 	"github.com/samber/mo"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/kong/kong-operator/v2/ingress-controller/internal/util"
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/controllers"
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/gatewayapi"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 )
 
@@ -30,11 +31,18 @@ func getParentStatuses[routeT gwtypes.RouteT](
 }
 
 type namespacedNamer interface {
+	GetKind() string
 	GetNamespace() string
 	GetName() string
 	GetSectionName() mo.Option[string]
 }
 
+// routeParentStatusKey returns the key of the route's status entry for the
+// parent: "<kind>/<namespace>/<name>/<section>" for HTTPRoutes, GRPCRoutes and
+// TLSRoutes, "<kind>/<namespace>/<name>" for the other routes. A TLSRoute can
+// reach a Terminate and a Passthrough listener of the same parent, and the
+// translator picks the mode per listener, so the section must tell them apart.
+// The kind tells a Gateway from a ListenerSet with the same namespace and name.
 func routeParentStatusKey[routeT gwtypes.RouteT](
 	route routeT, parentRef namespacedNamer,
 ) string {
@@ -45,20 +53,27 @@ func routeParentStatusKey[routeT gwtypes.RouteT](
 
 	switch any(route).(type) {
 	case *gwtypes.HTTPRoute,
-		*gwtypes.GRPCRoute:
-		return fmt.Sprintf("%s/%s/%s",
+		*gwtypes.GRPCRoute,
+		*gwtypes.TLSRoute:
+		return fmt.Sprintf("%s/%s/%s/%s",
+			parentRef.GetKind(),
 			namespace,
 			parentRef.GetName(),
 			parentRef.GetSectionName().OrEmpty())
 	default:
-		return fmt.Sprintf("%s/%s", namespace, parentRef.GetName())
+		return fmt.Sprintf("%s/%s/%s", parentRef.GetKind(), namespace, parentRef.GetName())
 	}
 }
 
 type parentRef struct {
+	Kind        string
 	Namespace   *string
 	Name        string
 	SectionName *string
+}
+
+func (p parentRef) GetKind() string {
+	return p.Kind
 }
 
 func (p parentRef) GetName() string {
@@ -79,14 +94,18 @@ func (p parentRef) GetSectionName() mo.Option[string] {
 	return mo.None[string]()
 }
 
-// getParentRef serves as glue code to generically get parentRef from either
-// gwtypes.RouteParentStatus or gwtypes.RouteParentStatus.
+// getParentRef returns the parentRef of the route parent status entry. A
+// missing or empty kind defaults to Gateway.
 func getParentRef(parentStatus gwtypes.RouteParentStatus) parentRef {
 	var (
 		sectionName *string
 		namespace   *string
 		ref         = parentStatus.ParentRef
+		kind        = string(gwtypes.KindGateway)
 	)
+	if ref.Kind != nil && *ref.Kind != "" {
+		kind = string(*ref.Kind)
+	}
 	if ref.SectionName != nil {
 		sectionName = new(string(*ref.SectionName))
 	}
@@ -94,6 +113,7 @@ func getParentRef(parentStatus gwtypes.RouteParentStatus) parentRef {
 		namespace = new(string(*ref.Namespace))
 	}
 	return parentRef{
+		Kind:        kind,
 		Namespace:   namespace,
 		Name:        string(ref.Name),
 		SectionName: sectionName,
@@ -134,18 +154,52 @@ func setRouteStatusParents[T gwtypes.RouteT](route T, parents []gwtypes.RoutePar
 
 // parentStatusesForRoute returns route parent statuses for the given route
 // and its supported gateways.
+// Our ListenerSet entries for a set that is not among the gateways are removed.
+// When gatewayNN is set, such an entry is removed only if it belongs to the
+// specified Gateway: the set is gone or attached to it. Other instances that
+// share the controller name own the entries for sets of other Gateways.
 // It returns a map of parent statuses and a boolean indicating whether any
 // changes were made.
 func parentStatusesForRoute[routeT gwtypes.RouteT](
 	route routeT,
 	routeParentStatuses []gwtypes.RouteParentStatus,
+	lookup gatewayapi.ParentLookup,
+	gatewayNN controllers.OptionalNamespacedName,
 	gateways ...supportedGatewayWithCondition,
-) (map[string]*gwtypes.RouteParentStatus, bool) {
+) (map[string]*gwtypes.RouteParentStatus, bool, error) {
 	// map the existing parentStatues to avoid duplications
 	parentStatuses := getParentStatuses(route, routeParentStatuses)
 
-	// overlay the parent ref statuses for all new gateway references
 	statusChangesWereMade := false
+	resolvedParentKeys := make(map[string]struct{}, len(gateways))
+	for _, gateway := range gateways {
+		resolvedParentKeys[routeParentStatusKey(route, gateway)] = struct{}{}
+	}
+	for key, ps := range parentStatuses {
+		if ps.ControllerName != GetControllerName() || getParentRef(*ps).GetKind() != string(gwtypes.KindListenerSet) {
+			continue
+		}
+		if _, ok := resolvedParentKeys[key]; ok {
+			continue
+		}
+		if gNN, ok := gatewayNN.Get(); ok {
+			belongs, err := listenerSetStatusBelongsToGateway(lookup, ps.ParentRef, route.GetNamespace(), gNN)
+			if err != nil {
+				return nil, false, err
+			}
+			if !belongs {
+				continue
+			}
+		} else if !lookup.WatchesNamespace(parentRefNamespace(ps.ParentRef, route.GetNamespace())) {
+			// A set in a namespace the cache does not watch is not ours to
+			// prune: another instance may own its status entry.
+			continue
+		}
+		delete(parentStatuses, key)
+		statusChangesWereMade = true
+	}
+
+	// overlay the parent ref statuses for all new gateway references
 	for _, gateway := range gateways {
 		// build a new status for the parent Gateway
 		gatewayParentStatus := gatewayParentStatusForRoute(route, gateway, withSectionName(gateway.listenerName))
@@ -169,7 +223,7 @@ func parentStatusesForRoute[routeT gwtypes.RouteT](
 		parentStatuses[parentRefKey] = gatewayParentStatus
 		statusChangesWereMade = true
 	}
-	return parentStatuses, statusChangesWereMade
+	return parentStatuses, statusChangesWereMade, nil
 }
 
 func withSectionName(sectionName string) func(*gwtypes.RouteParentStatus) {
@@ -180,26 +234,19 @@ func withSectionName(sectionName string) func(*gwtypes.RouteParentStatus) {
 	}
 }
 
+// gatewayParentStatusForRoute returns the route's status entry for its direct
+// parent: the Gateway, or the ListenerSet.
 func gatewayParentStatusForRoute[routeT gwtypes.RouteT](
 	route routeT,
 	parentGateway supportedGatewayWithCondition,
 	opts ...func(*gwtypes.RouteParentStatus),
 ) *gwtypes.RouteParentStatus {
-	parentGVK := parentGateway.gateway.GroupVersionKind()
-	if parentGVK.Kind == "" {
-		parentGVK.Kind = gwtypes.V1GatewayTypeMeta.Kind
-	}
-	if parentGVK.Group == "" {
-		parentGVK.Group = gwtypes.V1GatewayTypeMeta.GroupVersionKind().Group
-		parentGateway.gateway.SetGroupVersionKind(parentGVK)
-	}
-
 	var (
 		parentRef = gwtypes.ParentReference{
-			Group:     util.StringToTypedPtr[*gwtypes.Group](parentGateway.gateway.GroupVersionKind().Group),
-			Kind:      util.StringToTypedPtr[*gwtypes.Kind](parentGateway.gateway.Kind),
-			Namespace: (*gwtypes.Namespace)(&parentGateway.gateway.Namespace),
-			Name:      gwtypes.ObjectName(parentGateway.gateway.Name),
+			Group:     new(gwtypes.V1Group),
+			Kind:      new(gwtypes.Kind(parentGateway.GetKind())),
+			Namespace: new(gwtypes.Namespace(parentGateway.GetNamespace())),
+			Name:      gwtypes.ObjectName(parentGateway.GetName()),
 		}
 		routeParentStatus = &gwtypes.RouteParentStatus{
 			ParentRef:      parentRef,

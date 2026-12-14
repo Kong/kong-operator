@@ -66,6 +66,10 @@ var supportedTypes = []cacheStoreSupportedType{
 		Package: "gwtypes",
 	},
 	{
+		Type:    "ListenerSet",
+		Package: "gwtypes",
+	},
+	{
 		Type:    "GatewayClass",
 		Package: "gwtypes",
 		KeyFunc: clusterWideKeyFunc,

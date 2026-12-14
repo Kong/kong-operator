@@ -78,6 +78,24 @@ func setupControllers(
 		return nil, fmt.Errorf("failed to check whether the HTTPRoute CRD is installed: %w", err)
 	}
 
+	// ListenerSet presence is resolved once here: the route controllers watch
+	// ListenerSets only when the CRD is installed, and cannot pick it up later
+	// at runtime.
+	listenerSetExists, err := k8sutils.CRDExists(mgr.GetRESTMapper(), listenerSetGVR())
+	if err != nil {
+		return nil, fmt.Errorf("failed to check whether the ListenerSet CRD is installed: %w", err)
+	}
+	listenerSetEnabled := c.GatewayAPIListenerSetController && listenerSetExists
+
+	// The ListenerSet watches query the route and ListenerSet indexes. A route
+	// index exists only for the CRDs installed now: a route controller started
+	// later, when its CRD appears, falls back to a full list.
+	if err := gateway.SetupListenerSetRouteIndices(mgr, listenerSetEnabled, func(gvr schema.GroupVersionResource) (bool, error) {
+		return k8sutils.CRDExists(mgr.GetRESTMapper(), gvr)
+	}); err != nil {
+		return nil, fmt.Errorf("failed to set up the ListenerSet route indexes: %w", err)
+	}
+
 	controllers := []ControllerDef{
 		// ---------------------------------------------------------------------------
 		// Kong Gateway Admin API Service discovery
@@ -249,6 +267,7 @@ func setupControllers(
 		{
 			Enabled: c.KongUpstreamPolicyEnabled,
 			Controller: &configuration.KongUpstreamPolicyReconciler{
+				WatchedNamespaces:          c.WatchedNamespaces(),
 				Client:                     mgr.GetClient(),
 				Log:                        ctrl.LoggerFrom(ctx).WithName("controllers").WithName("KongUpstreamPolicy"),
 				Scheme:                     mgr.GetScheme(),
@@ -328,6 +347,25 @@ func setupControllers(
 			},
 		},
 		{
+			Enabled: listenerSetEnabled && c.GatewayAPIGatewayController,
+			Controller: &crds.DynamicCRDController{
+				Manager:          mgr,
+				Log:              ctrl.LoggerFrom(ctx).WithName("controllers").WithName("Dynamic/ListenerSet"),
+				CacheSyncTimeout: c.CacheSyncTimeout,
+				RequiredCRDs:     append(baseGatewayCRDs(), listenerSetGVR()),
+				Controller: &gateway.ListenerSetReconciler{
+					Client:            mgr.GetClient(),
+					Log:               ctrl.LoggerFrom(ctx).WithName("controllers").WithName("ListenerSet"),
+					WatchedNamespaces: c.WatchedNamespaces(),
+					Scheme:            mgr.GetScheme(),
+					DataplaneClient:   dataplaneClient,
+					CacheSyncTimeout:  c.CacheSyncTimeout,
+					ReferenceIndexers: referenceIndexers,
+					GatewayNN:         controllers.NewOptionalNamespacedName(c.GatewayToReconcile),
+				},
+			},
+		},
+		{
 			Enabled: c.GatewayAPIHTTPRouteController,
 			Controller: &crds.DynamicCRDController{
 				Manager:          mgr,
@@ -344,12 +382,14 @@ func setupControllers(
 				Controller: &gateway.HTTPRouteReconciler{
 					Client:                mgr.GetClient(),
 					Log:                   ctrl.LoggerFrom(ctx).WithName("controllers").WithName("HTTPRoute"),
+					WatchedNamespaces:     c.WatchedNamespaces(),
 					Scheme:                mgr.GetScheme(),
 					DataplaneClient:       dataplaneClient,
 					CacheSyncTimeout:      c.CacheSyncTimeout,
 					StatusQueue:           kubernetesStatusQueue,
 					GatewayNN:             controllers.NewOptionalNamespacedName(c.GatewayToReconcile),
 					ReferenceGrantVersion: c.ReferenceGrantVersion,
+					ListenerSetEnabled:    listenerSetEnabled,
 				},
 			},
 		},
@@ -387,12 +427,14 @@ func setupControllers(
 				Controller: &gateway.TLSRouteReconciler{
 					Client:                mgr.GetClient(),
 					Log:                   ctrl.LoggerFrom(ctx).WithName("controllers").WithName("TLSRoute"),
+					WatchedNamespaces:     c.WatchedNamespaces(),
 					Scheme:                mgr.GetScheme(),
 					DataplaneClient:       dataplaneClient,
 					CacheSyncTimeout:      c.CacheSyncTimeout,
 					StatusQueue:           kubernetesStatusQueue,
 					GatewayNN:             controllers.NewOptionalNamespacedName(c.GatewayToReconcile),
 					ReferenceGrantVersion: c.ReferenceGrantVersion,
+					ListenerSetEnabled:    listenerSetEnabled,
 				},
 			},
 		},
@@ -408,13 +450,15 @@ func setupControllers(
 					Resource: "grpcroutes",
 				}),
 				Controller: &gateway.GRPCRouteReconciler{
-					Client:           mgr.GetClient(),
-					Log:              ctrl.LoggerFrom(ctx).WithName("controllers").WithName("GRPCRoute"),
-					Scheme:           mgr.GetScheme(),
-					DataplaneClient:  dataplaneClient,
-					CacheSyncTimeout: c.CacheSyncTimeout,
-					StatusQueue:      kubernetesStatusQueue,
-					GatewayNN:        controllers.NewOptionalNamespacedName(c.GatewayToReconcile),
+					Client:             mgr.GetClient(),
+					Log:                ctrl.LoggerFrom(ctx).WithName("controllers").WithName("GRPCRoute"),
+					WatchedNamespaces:  c.WatchedNamespaces(),
+					Scheme:             mgr.GetScheme(),
+					DataplaneClient:    dataplaneClient,
+					CacheSyncTimeout:   c.CacheSyncTimeout,
+					StatusQueue:        kubernetesStatusQueue,
+					GatewayNN:          controllers.NewOptionalNamespacedName(c.GatewayToReconcile),
+					ListenerSetEnabled: listenerSetEnabled,
 				},
 			},
 		},
@@ -435,12 +479,14 @@ func setupControllers(
 				Controller: &gateway.UDPRouteReconciler{
 					Client:                mgr.GetClient(),
 					Log:                   ctrl.LoggerFrom(ctx).WithName("controllers").WithName("UDPRoute"),
+					WatchedNamespaces:     c.WatchedNamespaces(),
 					Scheme:                mgr.GetScheme(),
 					DataplaneClient:       dataplaneClient,
 					CacheSyncTimeout:      c.CacheSyncTimeout,
 					StatusQueue:           kubernetesStatusQueue,
 					GatewayNN:             controllers.NewOptionalNamespacedName(c.GatewayToReconcile),
 					ReferenceGrantVersion: c.ReferenceGrantVersion,
+					ListenerSetEnabled:    listenerSetEnabled,
 				},
 			},
 		},
@@ -461,12 +507,14 @@ func setupControllers(
 				Controller: &gateway.TCPRouteReconciler{
 					Client:                mgr.GetClient(),
 					Log:                   ctrl.LoggerFrom(ctx).WithName("controllers").WithName("TCPRoute"),
+					WatchedNamespaces:     c.WatchedNamespaces(),
 					Scheme:                mgr.GetScheme(),
 					DataplaneClient:       dataplaneClient,
 					CacheSyncTimeout:      c.CacheSyncTimeout,
 					StatusQueue:           kubernetesStatusQueue,
 					GatewayNN:             controllers.NewOptionalNamespacedName(c.GatewayToReconcile),
 					ReferenceGrantVersion: c.ReferenceGrantVersion,
+					ListenerSetEnabled:    listenerSetEnabled,
 				},
 			},
 		},
@@ -520,6 +568,15 @@ func referenceGrantGVR(c managercfg.Config) schema.GroupVersionResource {
 		gv = schema.GroupVersion(gatewayv1.GroupVersion)
 	}
 	return gv.WithResource("referencegrants")
+}
+
+// listenerSetGVR returns the Gateway API ListenerSet resource.
+func listenerSetGVR() schema.GroupVersionResource {
+	return schema.GroupVersionResource{
+		Group:    gatewayv1.GroupVersion.Group,
+		Version:  gatewayv1.GroupVersion.Version,
+		Resource: "listenersets",
+	}
 }
 
 // baseGatewayCRDs returns a slice of base CRDs required for running all the Gateway API controllers.

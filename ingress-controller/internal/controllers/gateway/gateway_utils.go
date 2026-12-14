@@ -24,6 +24,7 @@ import (
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util/builder"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 )
 
 // -----------------------------------------------------------------------------
@@ -115,9 +116,17 @@ func reconcileGatewaysIfClassMatches(gatewayClass client.Object, gateways []gwty
 
 // list namespaced names of secrets referred by the gateway.
 func listSecretNamesReferredByGateway(gateway *gwtypes.Gateway) map[k8stypes.NamespacedName]struct{} {
+	return listSecretNamesReferredByListeners(gateway.Namespace, gateway.Spec.Listeners)
+}
+
+// listSecretNamesReferredByListeners returns the namespaced names of the
+// Secrets that the listeners' TLS certificateRefs point to. namespace is the
+// namespace of the object that declares the listeners, the default for a
+// certificateRef without a namespace.
+func listSecretNamesReferredByListeners(namespace string, listeners []gwtypes.Listener) map[k8stypes.NamespacedName]struct{} {
 	nsNames := make(map[k8stypes.NamespacedName]struct{})
 
-	for _, listener := range gateway.Spec.Listeners {
+	for _, listener := range listeners {
 		if listener.TLS == nil {
 			continue
 		}
@@ -131,7 +140,7 @@ func listSecretNamesReferredByGateway(gateway *gwtypes.Gateway) map[k8stypes.Nam
 				continue
 			}
 
-			refNamespace := gateway.Namespace
+			refNamespace := namespace
 			if certRef.Namespace != nil {
 				refNamespace = string(*certRef.Namespace)
 			}
@@ -143,17 +152,6 @@ func listSecretNamesReferredByGateway(gateway *gwtypes.Gateway) map[k8stypes.Nam
 		}
 	}
 	return nsNames
-}
-
-// extractListenerSpecFromGateway returns the spec of the listener with the given name.
-// returns nil if the listener with given name is not found.
-func extractListenerSpecFromGateway(gateway *gwtypes.Gateway, listenerName gwtypes.SectionName) *gwtypes.Listener {
-	for i, l := range gateway.Spec.Listeners {
-		if l.Name == listenerName {
-			return &gateway.Spec.Listeners[i]
-		}
-	}
-	return nil
 }
 
 type (
@@ -670,8 +668,7 @@ func routeAcceptedByGateways(route *gwtypes.HTTPRoute,
 	for _, routeParentStatus := range getRouteStatusParents(route) {
 		gatewayNamespace := route.GetNamespace()
 		parentRef := routeParentStatus.ParentRef
-		if (parentRef.Group != nil && *parentRef.Group != gwtypes.V1Group) ||
-			(parentRef.Kind != nil && *parentRef.Kind != "Gateway") {
+		if kind, ok := gatewayapipkg.ParentRefKind(parentRef); !ok || kind != gwtypes.KindGateway {
 			continue
 		}
 		if parentRef.Namespace != nil {
@@ -720,6 +717,11 @@ func getAttachedRoutesForListener(ctx context.Context, mgrc client.Client, gatew
 		}
 
 		for _, parentRef := range route.Spec.ParentRefs {
+			// Only a parentRef that names this Gateway attaches the route to its
+			// listener: a ListenerSet parentRef names a different resource.
+			if !gatewayapipkg.ParentRefSelects(route.Namespace, parentRef, gwtypes.KindGateway, gateway.Namespace, gateway.Name) {
+				continue
+			}
 			accepted, err := isRouteAcceptedByListener(
 				ctx,
 				mgrc,

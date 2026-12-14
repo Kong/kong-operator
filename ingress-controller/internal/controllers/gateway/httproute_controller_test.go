@@ -175,6 +175,74 @@ func TestEnsureNoStaleParentStatus(t *testing.T) {
 			},
 			expectedAnyStatusRemoved: false,
 		},
+		{
+			name: "stale ListenerSet status with the name of a Gateway in spec",
+			httproute: &gwtypes.HTTPRoute{
+				Spec: gwtypes.HTTPRouteSpec{
+					CommonRouteSpec: gwtypes.CommonRouteSpec{
+						ParentRefs: []gwtypes.ParentReference{
+							{Name: "defined-in-spec"},
+						},
+					},
+				},
+				Status: gwtypes.HTTPRouteStatus{
+					RouteStatus: gwtypes.RouteStatus{
+						Parents: []gwtypes.RouteParentStatus{
+							{
+								ControllerName: GetControllerName(),
+								ParentRef: gwtypes.ParentReference{
+									Group: new(gwtypes.V1Group),
+									Kind:  new(gwtypes.KindListenerSet),
+									Name:  "defined-in-spec",
+								},
+							},
+							{
+								ControllerName: GetControllerName(),
+								ParentRef: gwtypes.ParentReference{
+									Group: new(gwtypes.V1Group),
+									Kind:  new(gwtypes.KindGateway),
+									Name:  "defined-in-spec",
+								},
+							},
+						},
+					},
+				},
+			},
+			expectedStatusesForRefs: []gwtypes.ParentReference{
+				{Name: "defined-in-spec"},
+			},
+			expectedAnyStatusRemoved: true,
+		},
+		{
+			name: "ListenerSet status for a ListenerSet in spec",
+			httproute: &gwtypes.HTTPRoute{
+				Spec: gwtypes.HTTPRouteSpec{
+					CommonRouteSpec: gwtypes.CommonRouteSpec{
+						ParentRefs: []gwtypes.ParentReference{
+							{Kind: new(gwtypes.KindListenerSet), Name: "ls"},
+						},
+					},
+				},
+				Status: gwtypes.HTTPRouteStatus{
+					RouteStatus: gwtypes.RouteStatus{
+						Parents: []gwtypes.RouteParentStatus{
+							{
+								ControllerName: GetControllerName(),
+								ParentRef: gwtypes.ParentReference{
+									Group: new(gwtypes.V1Group),
+									Kind:  new(gwtypes.KindListenerSet),
+									Name:  "ls",
+								},
+							},
+						},
+					},
+				},
+			},
+			expectedStatusesForRefs: []gwtypes.ParentReference{
+				{Kind: new(gwtypes.KindListenerSet), Name: "ls"},
+			},
+			expectedAnyStatusRemoved: false,
+		},
 	}
 
 	for _, tc := range testCases {
@@ -205,7 +273,7 @@ func TestParentReferenceKey(t *testing.T) {
 			ref: gwtypes.ParentReference{
 				Name: "foo",
 			},
-			expected: "route-ns/foo//",
+			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo//",
 		},
 		{
 			name: "name with namespace",
@@ -213,7 +281,7 @@ func TestParentReferenceKey(t *testing.T) {
 				Name:      "foo",
 				Namespace: new(gwtypes.Namespace("bar")),
 			},
-			expected: "bar/foo//",
+			expected: "gateway.networking.k8s.io/Gateway/bar/foo//",
 		},
 		{
 			name: "name with port number",
@@ -221,7 +289,7 @@ func TestParentReferenceKey(t *testing.T) {
 				Name: "foo",
 				Port: new(gwtypes.PortNumber(1234)),
 			},
-			expected: "route-ns/foo//1234",
+			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo//1234",
 		},
 		{
 			name: "name with section name",
@@ -229,7 +297,7 @@ func TestParentReferenceKey(t *testing.T) {
 				Name:        "foo",
 				SectionName: new(gwtypes.SectionName("section")),
 			},
-			expected: "route-ns/foo/section/",
+			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo/section/",
 		},
 		{
 			name: "all fields",
@@ -239,16 +307,43 @@ func TestParentReferenceKey(t *testing.T) {
 				Port:        new(gwtypes.PortNumber(1234)),
 				SectionName: new(gwtypes.SectionName("section")),
 			},
-			expected: "bar/foo/section/1234",
+			expected: "gateway.networking.k8s.io/Gateway/bar/foo/section/1234",
 		},
 		{
-			name: "group and kind are ignored",
+			name: "group and kind",
 			ref: gwtypes.ParentReference{
 				Name:  "foo",
 				Group: new(gwtypes.Group("group")),
 				Kind:  new(gwtypes.Kind("kind")),
 			},
-			expected: "route-ns/foo//",
+			expected: "group/kind/route-ns/foo//",
+		},
+		{
+			name: "empty kind defaults to Gateway",
+			ref: gwtypes.ParentReference{
+				Name: "foo",
+				Kind: new(gwtypes.Kind("")),
+			},
+			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo//",
+		},
+		{
+			// An empty group is read as the Gateway API group, as ParentRefKind does.
+			name: "empty group defaults to the Gateway API group",
+			ref: gwtypes.ParentReference{
+				Name:  "foo",
+				Group: new(gwtypes.Group("")),
+				Kind:  new(gwtypes.Kind("")),
+			},
+			expected: "gateway.networking.k8s.io/Gateway/route-ns/foo//",
+		},
+		{
+			name: "ListenerSet",
+			ref: gwtypes.ParentReference{
+				Name:  "foo",
+				Group: new(gwtypes.V1Group),
+				Kind:  new(gwtypes.KindListenerSet),
+			},
+			expected: "gateway.networking.k8s.io/ListenerSet/route-ns/foo//",
 		},
 	}
 
@@ -258,6 +353,12 @@ func TestParentReferenceKey(t *testing.T) {
 			assert.Equal(t, tc.expected, actual)
 		})
 	}
+
+	t.Run("a ListenerSet and a Gateway with the same name have different keys", func(t *testing.T) {
+		setRef := gwtypes.ParentReference{Name: "foo", Kind: new(gwtypes.KindListenerSet)}
+		gatewayRef := gwtypes.ParentReference{Name: "foo"}
+		assert.NotEqual(t, parentReferenceKey(routeNamespace, gatewayRef), parentReferenceKey(routeNamespace, setRef))
+	})
 }
 
 func TestHTTPRouteRuleReasonPluginReferences(t *testing.T) {

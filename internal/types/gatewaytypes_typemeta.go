@@ -24,6 +24,12 @@ var V1HTTPRouteTypeMeta = metav1.TypeMeta{
 	Kind:       "HTTPRoute",
 }
 
+// ListenerSetTypeMeta is the TypeMeta of the Gateway API v1 ListenerSet.
+var ListenerSetTypeMeta = metav1.TypeMeta{
+	APIVersion: gatewayv1.GroupVersion.String(),
+	Kind:       "ListenerSet",
+}
+
 // ReferenceGrantTypeMeta is the TypeMeta of the Gateway API v1beta1 ReferenceGrant.
 var ReferenceGrantTypeMeta = metav1.TypeMeta{
 	APIVersion: gatewayv1beta1.GroupVersion.String(),

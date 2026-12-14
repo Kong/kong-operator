@@ -79,12 +79,11 @@ func ValidateHTTPRoute(
 // Validation - HTTPRoute - Private Functions
 // -----------------------------------------------------------------------------
 
-// parentRefIsGateway returns true if the group/kind of ParentReference is empty or gateway.networking.k8s.io/Gateway.
+// parentRefIsGateway reports whether the parentRef points at a Gateway, with
+// the same group and kind defaults the controllers use.
 func parentRefIsGateway(parentRef gwtypes.ParentReference) bool {
-	const KindGateway = gwtypes.Kind("Gateway")
-
-	return (parentRef.Group == nil || (*parentRef.Group == "" || *parentRef.Group == gwtypes.V1Group)) &&
-		(parentRef.Kind == nil || (*parentRef.Kind == "" || *parentRef.Kind == KindGateway))
+	kind, ok := gatewayapipkg.ParentRefKind(parentRef)
+	return ok && kind == gwtypes.KindGateway
 }
 
 // ensureHTTPRouteIsManagedByController checks whether the provided HTTPRoute is managed by this controller implementation.
