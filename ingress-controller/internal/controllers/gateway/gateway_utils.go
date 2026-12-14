@@ -700,10 +700,7 @@ func getAttachedRoutesForListener(ctx context.Context, mgrc client.Client, gatew
 	for _, route := range httpRouteList.Items {
 		acceptedByGateway := lo.ContainsBy(route.Status.Parents, func(parentStatus gwtypes.RouteParentStatus) bool {
 			parentRef := parentStatus.ParentRef
-			if parentRef.Group != nil && *parentRef.Group != gwtypes.V1Group {
-				return false
-			}
-			if parentRef.Kind != nil && *parentRef.Kind != "Gateway" {
+			if kind, ok := gatewayapipkg.ParentRefKind(parentRef); !ok || kind != gwtypes.KindGateway {
 				return false
 			}
 			gatewayNamespace := route.Namespace

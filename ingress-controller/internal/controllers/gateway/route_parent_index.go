@@ -82,8 +82,8 @@ func SetupListenerSetRouteIndices(
 }
 
 // indexRouteOnListenerSetParent returns the keys of the ListenerSets the route
-// selects as parents. A parentRef without a kind, with the core group, or with
-// any other kind selects no ListenerSet.
+// selects as parents. A parentRef whose kind is missing or is not ListenerSet
+// selects no ListenerSet.
 func indexRouteOnListenerSetParent[routeT gwtypes.RouteT](obj client.Object) []string {
 	route, ok := obj.(routeT)
 	if !ok {

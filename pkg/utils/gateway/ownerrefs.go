@@ -12,6 +12,7 @@ import (
 	konnectv1alpha2 "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/pkg/consts"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 )
 
@@ -161,11 +162,12 @@ func ListKonnectExtensionsForGateway(
 // It compares the Group, Kind, Name, and optionally SectionName and Port of the ParentReference
 // with the corresponding fields of the Gateway and its Listeners.
 func parentRefMatchGateway(routeNamespace string, parentRef gwtypes.ParentReference, gateway *gwtypes.Gateway) bool {
-	gwGVK := gateway.GroupVersionKind()
-	if parentRef.Group != nil && string(*parentRef.Group) != gwGVK.Group {
+	// A Gateway always lives in the Gateway API group, regardless of whether the
+	// object carries type metadata.
+	if gatewayapipkg.ParentRefGroup(parentRef) != gwtypes.V1Group {
 		return false
 	}
-	if parentRef.Kind != nil && string(*parentRef.Kind) != gwGVK.Kind {
+	if parentRef.Kind != nil && *parentRef.Kind != gwtypes.KindGateway {
 		return false
 	}
 	parentRefNamespace := routeNamespace

@@ -14,6 +14,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/hybridgateway/metadata"
 	"github.com/kong/kong-operator/v2/controller/pkg/log"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 	pkgmetadata "github.com/kong/kong-operator/v2/pkg/metadata"
 	"github.com/kong/kong-operator/v2/pkg/vars"
 )
@@ -350,7 +351,7 @@ func inheritedTagsForParentRef(
 ) inheritedTagPair {
 	// Only Gateways in the Gateway API group can contribute tags, mirroring the parentRef
 	// validation in the refs package.
-	if pRef.Group != nil && *pRef.Group != gwtypes.GroupName {
+	if gatewayapipkg.ParentRefGroup(pRef) != gwtypes.GroupName {
 		return inheritedTagPair{}
 	}
 	if pRef.Kind != nil && *pRef.Kind != "Gateway" {

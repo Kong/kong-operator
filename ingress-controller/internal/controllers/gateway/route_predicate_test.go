@@ -219,7 +219,7 @@ func TestIsRouteAttachedToReconciledGateway(t *testing.T) {
 			expectedResult: true,
 		},
 		{
-			name: "parent ref with an empty group is treated as the Gateway API group",
+			name: "parent ref with an empty group belongs to the specified Gateway",
 			objects: []client.Object{
 				anotherGW,
 				anotherGWClass,

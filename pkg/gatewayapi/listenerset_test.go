@@ -117,6 +117,14 @@ func TestListenerSetTargetsGateway(t *testing.T) {
 		assert.False(t, ListenerSetTargetsGateway(set, gw("infra", "gw")))
 	})
 
+	t.Run("explicit empty group is the core API group", func(t *testing.T) {
+		set := ls("infra", gatewayv1.ParentGatewayReference{
+			Group: new(gatewayv1.Group("")),
+			Name:  "gw",
+		})
+		assert.False(t, ListenerSetTargetsGateway(set, gw("infra", "gw")))
+	})
+
 	t.Run("group other than gateway.networking.k8s.io", func(t *testing.T) {
 		set := ls("infra", gatewayv1.ParentGatewayReference{
 			Group: new(gatewayv1.Group("example.com")),
@@ -372,8 +380,9 @@ func TestListenerSetParentNN(t *testing.T) {
 			expectedOK: false,
 		},
 		{
-			name:       "core group",
+			name:       "explicit empty group is the core API group",
 			parentRef:  gwtypes.ParentGatewayReference{Name: "shared", Group: new(gwtypes.Group(""))},
+			expectedNN: k8stypes.NamespacedName{},
 			expectedOK: false,
 		},
 	}
@@ -387,6 +396,45 @@ func TestListenerSetParentNN(t *testing.T) {
 			nn, ok := ListenerSetParentNN(ls)
 			require.Equal(t, tc.expectedOK, ok)
 			require.Equal(t, tc.expectedNN, nn)
+		})
+	}
+}
+
+func TestListenerSetParentGatewayNN(t *testing.T) {
+	testCases := []struct {
+		name      string
+		parentRef gwtypes.ParentGatewayReference
+		expected  k8stypes.NamespacedName
+		names     bool
+	}{
+		{
+			name:      "missing group and kind",
+			parentRef: gwtypes.ParentGatewayReference{Name: "shared"},
+			expected:  k8stypes.NamespacedName{Namespace: "team-a", Name: "shared"},
+			names:     true,
+		},
+		{
+			name:      "explicit empty group still names the Gateway",
+			parentRef: gwtypes.ParentGatewayReference{Name: "shared", Group: new(gwtypes.Group(""))},
+			expected:  k8stypes.NamespacedName{Namespace: "team-a", Name: "shared"},
+			names:     true,
+		},
+		{
+			name:      "kind Service names nothing",
+			parentRef: gwtypes.ParentGatewayReference{Name: "shared", Kind: new(gwtypes.Kind("Service"))},
+			names:     false,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			ls := &gwtypes.ListenerSet{
+				Namespace: "team-a", Name: "set",
+				Spec: gwtypes.ListenerSetSpec{ParentRef: tc.parentRef},
+			}
+			nn, names := ListenerSetParentGatewayNN(ls)
+			require.Equal(t, tc.names, names)
+			require.Equal(t, tc.expected, nn)
 		})
 	}
 }
@@ -519,7 +567,7 @@ func TestParentRefKind(t *testing.T) {
 			expectedOK:   false,
 		},
 		{
-			name:         "empty group is treated as the gateway API group",
+			name:         "empty group defaults to the Gateway API group",
 			ref:          gwtypes.ParentReference{Name: "shared", Group: new(gwtypes.Group("")), Kind: new(gwtypes.KindGateway)},
 			expectedKind: gwtypes.KindGateway,
 			expectedOK:   true,
@@ -531,6 +579,36 @@ func TestParentRefKind(t *testing.T) {
 			kind, ok := ParentRefKind(tc.ref)
 			require.Equal(t, tc.expectedOK, ok)
 			require.Equal(t, tc.expectedKind, kind)
+		})
+	}
+}
+
+func TestParentRefGroup(t *testing.T) {
+	testCases := []struct {
+		name     string
+		ref      gwtypes.ParentReference
+		expected gwtypes.Group
+	}{
+		{
+			name:     "missing group defaults to the Gateway API group",
+			ref:      gwtypes.ParentReference{Name: "shared"},
+			expected: gwtypes.V1Group,
+		},
+		{
+			name:     "empty group defaults to the Gateway API group",
+			ref:      gwtypes.ParentReference{Name: "shared", Group: new(gwtypes.Group(""))},
+			expected: gwtypes.V1Group,
+		},
+		{
+			name:     "explicit group is kept",
+			ref:      gwtypes.ParentReference{Name: "shared", Group: new(gwtypes.Group("example.com"))},
+			expected: "example.com",
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.expected, ParentRefGroup(tc.ref))
 		})
 	}
 }
