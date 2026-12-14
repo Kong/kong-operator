@@ -1,4 +1,4 @@
-package envtest
+package gatewayapi
 
 import (
 	"testing"
@@ -16,6 +16,7 @@ import (
 	"github.com/kong/kong-operator/v2/pkg/ipfamily"
 	testutils "github.com/kong/kong-operator/v2/pkg/utils/test"
 	"github.com/kong/kong-operator/v2/pkg/vars"
+	"github.com/kong/kong-operator/v2/test/envtest"
 )
 
 func TestGatewayUDPRouteAttachedRoutes(t *testing.T) {
@@ -29,8 +30,8 @@ func TestGatewayUDPRouteAttachedRoutes(t *testing.T) {
 	ctx := t.Context()
 	scheme := managerscheme.Get()
 
-	cfg, ns := Setup(t, ctx, scheme, WithInstallGatewayCRDs(true))
-	mgr, logs := NewManager(t, ctx, cfg, scheme)
+	cfg, ns := envtest.Setup(t, ctx, scheme, envtest.WithInstallGatewayCRDs(true))
+	mgr, logs := envtest.NewManager(t, ctx, cfg, scheme)
 
 	r := &kogateway.Reconciler{
 		DataPlaneIPFamily:     ipfamily.IPv4,
@@ -38,9 +39,9 @@ func TestGatewayUDPRouteAttachedRoutes(t *testing.T) {
 		Scheme:                scheme,
 		Namespace:             ns.Name,
 		DefaultDataPlaneImage: "kong:latest",
-		ReferenceGrantVersion: ReferenceGrantVersion,
+		ReferenceGrantVersion: envtest.ReferenceGrantVersion,
 	}
-	StartReconcilers(ctx, t, mgr, logs, r)
+	envtest.StartReconcilers(ctx, t, mgr, logs, r)
 
 	c := mgr.GetClient()
 
