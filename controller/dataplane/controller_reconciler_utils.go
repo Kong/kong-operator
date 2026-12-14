@@ -274,8 +274,7 @@ func verifyKPIReadinessForDataPlane(
 	ctx context.Context, logger logr.Logger, c client.Client, dataplane *operatorv1beta1.DataPlane, kpiNN types.NamespacedName,
 ) (kpi operatorv1alpha1.KongPluginInstallation, ready bool, err error) {
 	// Report to user when KPI does not exist or it hasn't been fully reconciled yet.
-	// It can be fixed by the user or it's transient, provided the KongPluginInstallation
-	// controller runs: it is the only writer of the Accepted condition.
+	// It can be fixed by the user or it's transient.
 	if err := c.Get(ctx, kpiNN, &kpi); err != nil {
 		if apierrors.IsNotFound(err) {
 			msg := fmt.Sprintf("referenced KongPluginInstallation %s not found", kpiNN)
