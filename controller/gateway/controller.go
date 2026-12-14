@@ -199,8 +199,8 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 	}
 	if r.listenerSetInstalled {
 		// The Gateway never reads a ListenerSet status: only spec changes wake it. A
-		// terminating set is skipped when the effective listeners are built, so the update
-		// that marks the set for deletion detaches it, and the final delete follows.
+		// terminating set is skipped when the effective listeners are built, and the
+		// deletionTimestamp update is filtered here, so detach runs on the final delete.
 		blder.Watches(
 			&gatewayv1.ListenerSet{},
 			handler.EnqueueRequestsFromMapFunc(r.listGatewaysForListenerSet),

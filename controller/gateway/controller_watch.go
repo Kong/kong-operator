@@ -339,8 +339,10 @@ func (r *Reconciler) listGatewaysForKonnectAPIAuthReferenceGrant(ctx context.Con
 	return recs
 }
 
-// listManagedGatewaysInNamespace is a watch predicate which finds all Gateways
-// in provided namespace.
+// listManagedGatewaysInNamespace is a watch predicate which returns the Gateways
+// to reconcile for an event on the given namespace: the managed ones in it, and
+// the parents outside it of its ListenerSets that allow sets from a selector,
+// plus any parent whose read failed.
 func (r *Reconciler) listManagedGatewaysInNamespace(ctx context.Context, obj client.Object) []reconcile.Request {
 	logger := ctrllog.FromContext(ctx)
 
@@ -446,8 +448,8 @@ func (r *Reconciler) listenerSetParentRequest(ctx context.Context, ls *gatewayv1
 		if apierrors.IsNotFound(err) {
 			return reconcile.Request{}, nil, false
 		}
-		// The update that marks the set for deletion already detaches it, and so does
-		// the final delete: keep the request, because a lost read would lose that trigger.
+		// The final delete is the only detach trigger (the deletionTimestamp update is
+		// filtered): keep the request, because a lost read would lose it.
 		return req, nil, true
 	}
 	return req, &gw, r.gatewayHasMatchingGatewayClass(&gw)
