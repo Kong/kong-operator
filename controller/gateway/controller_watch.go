@@ -406,23 +406,11 @@ func (r *Reconciler) appendSelectorGatewaysForNamespace(
 		logger.Error(err, "Failed to list ListenerSets in watch", "namespace", ns)
 		return recs
 	}
-	seen := make(map[reconcile.Request]struct{}, len(recs))
-	for _, req := range recs {
-		seen[req] = struct{}{}
-	}
 	for i := range sets.Items {
-		req, ok := r.listenerSetParentRequest(ctx, &sets.Items[i])
-		if !ok {
+		req, gw, ok := r.listenerSetParentRequest(ctx, &sets.Items[i])
+		if !ok || (gw != nil && !r.gatewaySelectsListenerSetNamespaces(gw)) {
 			continue
 		}
-		var gw gatewayv1.Gateway
-		if err := r.Get(ctx, req.NamespacedName, &gw); err != nil || !r.gatewaySelectsListenerSetNamespaces(&gw) {
-			continue
-		}
-		if _, ok := seen[req]; ok {
-			continue
-		}
-		seen[req] = struct{}{}
 		recs = append(recs, req)
 	}
 	return recs
@@ -437,17 +425,18 @@ func (r *Reconciler) gatewaySelectsListenerSetNamespaces(gw *gatewayv1.Gateway) 
 	return len(r.WatchNamespaces) == 0 || slices.Contains(r.WatchNamespaces, gw.Namespace)
 }
 
-// listenerSetParentRequest returns the Gateway to reconcile for a ListenerSet.
+// listenerSetParentRequest returns the Gateway to reconcile for a ListenerSet and
+// that Gateway, or a nil Gateway when the read fails with another error than NotFound.
 // The group and kind of the parentRef are not read on purpose: the Gateway decides
 // whether the set attaches (listAttachedListenerSets) and the empty-group rule is
 // being reworked elsewhere, so a set that is not attached costs one empty reconcile.
-func (r *Reconciler) listenerSetParentRequest(ctx context.Context, ls *gatewayv1.ListenerSet) (reconcile.Request, bool) {
+func (r *Reconciler) listenerSetParentRequest(ctx context.Context, ls *gatewayv1.ListenerSet) (reconcile.Request, *gatewayv1.Gateway, bool) {
 	namespace := ls.Namespace
 	if ls.Spec.ParentRef.Namespace != nil {
 		namespace = string(*ls.Spec.ParentRef.Namespace)
 	}
 	if len(r.WatchNamespaces) > 0 && !slices.Contains(r.WatchNamespaces, namespace) {
-		return reconcile.Request{}, false
+		return reconcile.Request{}, nil, false
 	}
 	req := reconcile.Request{
 		Namespace: namespace,
@@ -455,12 +444,13 @@ func (r *Reconciler) listenerSetParentRequest(ctx context.Context, ls *gatewayv1
 	var gw gatewayv1.Gateway
 	if err := r.Get(ctx, req.NamespacedName, &gw); err != nil {
 		if apierrors.IsNotFound(err) {
-			return reconcile.Request{}, false
+			return reconcile.Request{}, nil, false
 		}
-		// The final delete is the only trigger of a detach: never drop the event.
-		return req, true
+		// The update that marks the set for deletion already detaches it, and so does
+		// the final delete: keep the request, because a lost read would lose that trigger.
+		return req, nil, true
 	}
-	return req, r.gatewayHasMatchingGatewayClass(&gw)
+	return req, &gw, r.gatewayHasMatchingGatewayClass(&gw)
 }
 
 // listGatewaysForListenerSet returns the Gateway a ListenerSet is attached to. An
@@ -471,7 +461,7 @@ func (r *Reconciler) listGatewaysForListenerSet(ctx context.Context, obj client.
 	if !ok {
 		return nil
 	}
-	req, ok := r.listenerSetParentRequest(ctx, ls)
+	req, _, ok := r.listenerSetParentRequest(ctx, ls)
 	if !ok {
 		return nil
 	}

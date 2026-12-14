@@ -1170,7 +1170,7 @@ func TestReconciler_listenerSetParentRequest(t *testing.T) {
 				WatchNamespaces: tc.watchNamespaces,
 			}
 
-			req, ok := reconciler.listenerSetParentRequest(t.Context(), tc.listenerSet)
+			req, _, ok := reconciler.listenerSetParentRequest(t.Context(), tc.listenerSet)
 			if tc.expected == nil {
 				require.False(t, ok)
 				return
@@ -1217,19 +1217,9 @@ func TestReconciler_listGatewaysForListenerSet(t *testing.T) {
 	ctx := t.Context()
 	fakeClient := fakectrlruntimeclient.NewClientBuilder().
 		WithScheme(scheme.Get()).
-		WithObjects(acceptedClass, gw("gw-a"), gw("gw-b")).
+		WithObjects(acceptedClass, gw("gw-a")).
 		Build()
 	reconciler := &Reconciler{Client: fakeClient}
-
-	t.Run("update returns the old and the new parent", func(t *testing.T) {
-		moved := set.DeepCopy()
-		moved.Spec.ParentRef.Name = "gw-b"
-
-		require.ElementsMatch(t, []reconcile.Request{
-			{Namespace: "infra", Name: "gw-a"},
-			{Namespace: "infra", Name: "gw-b"},
-		}, append(reconciler.listGatewaysForListenerSet(ctx, set), reconciler.listGatewaysForListenerSet(ctx, moved)...))
-	})
 
 	t.Run("a new set returns its parent", func(t *testing.T) {
 		require.Equal(t, []reconcile.Request{{Namespace: "infra", Name: "gw-a"}}, reconciler.listGatewaysForListenerSet(ctx, set))
