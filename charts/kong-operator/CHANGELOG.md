@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The `ValidatingAdmissionPolicy` warning about a `PodDisruptionBudget` set
+  while the replica floor is lower than 2 also covers a `GWAdmin`. It follows
+  the chart value `global.validatingPolicies.podDisruptionBudgetReplicas`.
+  [#7025](https://github.com/Kong/kong-operator/pull/7025)
+
 ## 1.5.0
 
 ### Added
