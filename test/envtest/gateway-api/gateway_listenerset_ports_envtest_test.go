@@ -1,4 +1,4 @@
-package envtest
+package gatewayapi
 
 import (
 	"testing"
@@ -25,6 +25,7 @@ import (
 	k8sresources "github.com/kong/kong-operator/v2/pkg/utils/kubernetes/resources"
 	testutils "github.com/kong/kong-operator/v2/pkg/utils/test"
 	"github.com/kong/kong-operator/v2/pkg/vars"
+	"github.com/kong/kong-operator/v2/test/envtest"
 )
 
 // TestGatewayListenerSetPorts attaches ListenerSets to a Gateway and deletes them, and
@@ -50,8 +51,8 @@ func TestGatewayListenerSetPorts(t *testing.T) {
 	ctx := t.Context()
 	scheme := managerscheme.Get()
 
-	cfg, ns := Setup(t, ctx, scheme, WithInstallGatewayCRDs(true))
-	mgr, logs := NewManager(t, ctx, cfg, scheme)
+	cfg, ns := envtest.Setup(t, ctx, scheme, envtest.WithInstallGatewayCRDs(true))
+	mgr, logs := envtest.NewManager(t, ctx, cfg, scheme)
 
 	r := &kogateway.Reconciler{
 		DataPlaneIPFamily:     ipfamily.IPv4,
@@ -59,9 +60,9 @@ func TestGatewayListenerSetPorts(t *testing.T) {
 		Scheme:                scheme,
 		Namespace:             ns.Name,
 		DefaultDataPlaneImage: "kong:latest",
-		ReferenceGrantVersion: ReferenceGrantVersion,
+		ReferenceGrantVersion: envtest.ReferenceGrantVersion,
 	}
-	StartReconcilers(ctx, t, mgr, logs, r)
+	envtest.StartReconcilers(ctx, t, mgr, logs, r)
 
 	c := mgr.GetClient()
 
@@ -153,7 +154,7 @@ func TestGatewayListenerSetPorts(t *testing.T) {
 
 	// The ListenerSets live in another namespace than the Gateway: allowedListeners
 	// from All admits them.
-	setsNS := CreateNamespace(ctx, t, c)
+	setsNS := envtest.CreateNamespace(ctx, t, c)
 	parentRef := gatewayv1.ParentGatewayReference{
 		Name:      gatewayv1.ObjectName(gw.Name),
 		Namespace: new(gatewayv1.Namespace(gw.Namespace)),

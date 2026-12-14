@@ -1,4 +1,4 @@
-package envtest
+package eventgateway
 
 import (
 	"context"
@@ -44,6 +44,7 @@ import (
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/pkg/consts"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
+	"github.com/kong/kong-operator/v2/test/envtest"
 	"github.com/kong/kong-operator/v2/test/helpers/asserts"
 )
 
@@ -89,14 +90,14 @@ func startGWAdminReconciler(
 ) (client.Client, client.Reader, string, string) {
 	t.Helper()
 
-	cfg, ns := Setup(t, ctx, scheme.Get(), WithInstallGatewayCRDs(true))
+	cfg, ns := envtest.Setup(t, ctx, scheme.Get(), envtest.WithInstallGatewayCRDs(true))
 	setupClient, err := client.New(cfg, client.Options{Scheme: scheme.Get()})
 	require.NoError(t, err)
-	operatorNS := CreateNamespace(ctx, t, setupClient)
+	operatorNS := envtest.CreateNamespace(ctx, t, setupClient)
 	require.NoError(t, setupClient.Create(ctx, gwAdminLicenseSecret(ns.Name, "license", gwAdminTestLicenseToken())))
 	secretCache, err := kgomanager.SecretCacheByObject(gwAdminSecretLabel)
 	require.NoError(t, err)
-	mgr, logs := NewManager(t, ctx, cfg, scheme.Get(), WithManagerOptions(func(o *manager.Options) {
+	mgr, logs := envtest.NewManager(t, ctx, cfg, scheme.Get(), envtest.WithManagerOptions(func(o *manager.Options) {
 		o.Cache.ByObject = secretCache
 		for _, opt := range mgrOpts {
 			opt(o)
@@ -107,7 +108,7 @@ func startGWAdminReconciler(
 	ssaProvider, err := controllerpkgssa.NewTypeConverterProvider(ctx, mgr.GetLogger(), mgr, map[string]struct{}{})
 	require.NoError(t, err)
 
-	StartReconcilers(ctx, t, mgr, logs, &gwadmin.Reconciler{
+	envtest.StartReconcilers(ctx, t, mgr, logs, &gwadmin.Reconciler{
 		Client:              mgr.GetClient(),
 		ClusterDomain:       "cluster.local",
 		SecretLabelSelector: gwAdminSecretLabel,
@@ -1060,7 +1061,7 @@ func TestGWAdminReconciler(t *testing.T) {
 
 		// A data plane, in another namespace the GWAdmin owner grants, runs a
 		// certificate from A.
-		dpNamespace := CreateNamespace(ctx, t, cl).Name
+		dpNamespace := envtest.CreateNamespace(ctx, t, cl).Name
 		grantDataPlanes(ctx, t, cl, namespace, dpNamespace)
 		putDataPlane(ctx, t, cl, gw, dpNamespace, serverBundleChecksumOf(t, ctx, cl, gw), clientCAOf(t, ctx, cl, operatorNamespace, gw))
 
@@ -1137,7 +1138,7 @@ func TestGWAdminReconciler(t *testing.T) {
 
 		// A data plane, in another namespace the GWAdmin owner grants, runs
 		// the current server bundle.
-		dpNamespace := CreateNamespace(ctx, t, cl).Name
+		dpNamespace := envtest.CreateNamespace(ctx, t, cl).Name
 		grantDataPlanes(ctx, t, cl, namespace, dpNamespace)
 		putDataPlane(ctx, t, cl, gw, dpNamespace, serverBundleChecksumOf(t, ctx, cl, gw), "")
 
@@ -1241,7 +1242,7 @@ func TestGWAdminReconciler(t *testing.T) {
 
 		// A labelled Deployment in a namespace nobody granted, which never runs
 		// the current server bundle, holds nothing back.
-		dpNamespace := CreateNamespace(ctx, t, cl).Name
+		dpNamespace := envtest.CreateNamespace(ctx, t, cl).Name
 		putDataPlane(ctx, t, cl, gw, dpNamespace, "stale", "")
 		first := rotate("1")
 		require.Eventually(t, func() bool { return cpLeafOn(first) }, waitTime, tickTime,

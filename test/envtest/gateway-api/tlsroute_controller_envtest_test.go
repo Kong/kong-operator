@@ -1,4 +1,4 @@
-package envtest
+package gatewayapi
 
 import (
 	"context"
@@ -20,6 +20,7 @@ import (
 	"github.com/kong/kong-operator/v2/ingress-controller/test/helpers"
 	"github.com/kong/kong-operator/v2/ingress-controller/test/mocks"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	"github.com/kong/kong-operator/v2/test/envtest"
 )
 
 const (
@@ -33,11 +34,11 @@ func TestTLSRouteReconcilerTranslatesAndUpdatesProgrammedCondition(t *testing.T)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	scheme := Scheme(t, WithGatewayAPI, WithKong)
-	cfg, _ := Setup(t, ctx, scheme, WithInstallGatewayCRDs(true))
-	client := NewControllerClient(t, scheme, cfg)
+	scheme := envtest.Scheme(t, envtest.WithGatewayAPI, envtest.WithKong)
+	cfg, _ := envtest.Setup(t, ctx, scheme, envtest.WithInstallGatewayCRDs(true))
+	client := envtest.NewControllerClient(t, scheme, cfg)
 
-	ns := CreateNamespace(ctx, t, client)
+	ns := envtest.CreateNamespace(ctx, t, client)
 
 	svc := corev1.Service{
 		Namespace: ns.Name,
@@ -61,9 +62,9 @@ func TestTLSRouteReconcilerTranslatesAndUpdatesProgrammedCondition(t *testing.T)
 	reconciler := &gateway.TLSRouteReconciler{
 		Client:                client,
 		DataplaneClient:       dataplane,
-		ReferenceGrantVersion: ReferenceGrantVersion,
+		ReferenceGrantVersion: envtest.ReferenceGrantVersion,
 	}
-	StartReconciler(ctx, t, client.Scheme(), cfg, reconciler)
+	envtest.StartReconciler(ctx, t, client.Scheme(), cfg, reconciler)
 
 	gwc := gwtypes.GatewayClass{
 		Spec: gwtypes.GatewayClassSpec{
