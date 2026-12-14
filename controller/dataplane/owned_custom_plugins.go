@@ -24,6 +24,8 @@ type customPlugin struct {
 	Delivery operatorv1alpha1.KongPluginInstallationDelivery
 	// Reference is the ImageVolume reference of the plugin. It only has meaning when Delivery is ImageVolume.
 	Reference string
+	// PullPolicy is when the plugin image is pulled. It only has meaning when Delivery is ImageVolume.
+	PullPolicy operatorv1alpha1.KongPluginInstallationPullPolicy
 	// ConfigMapNN is the namespace/name of the ConfigMap that contains the plugin. It only has meaning when Delivery is ConfigMap.
 	ConfigMapNN types.NamespacedName
 	// Generation is the generation of the KongPluginInstallation that contains the plugin.
@@ -96,11 +98,17 @@ func volumeForPlugin(plugin customPlugin) (corev1.Volume, bool) {
 			},
 		}, true
 	case operatorv1alpha1.KongPluginInstallationDeliveryImageVolume:
+		// The API server defaults PullPolicy to Always, so it is only empty when the CRD in the
+		// cluster predates the field. Always was the behavior before the field existed.
+		pullPolicy := corev1.PullPolicy(plugin.PullPolicy)
+		if pullPolicy == "" {
+			pullPolicy = corev1.PullAlways
+		}
 		return corev1.Volume{
 			Name: plugin.Name,
 			Image: &corev1.ImageVolumeSource{
 				Reference:  plugin.Reference,
-				PullPolicy: corev1.PullAlways,
+				PullPolicy: pullPolicy,
 			},
 		}, true
 	}

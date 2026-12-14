@@ -131,6 +131,7 @@ func TestOptWithCustomPlugin(t *testing.T) {
 					Name:       "plugin1",
 					Delivery:   operatorv1alpha1.KongPluginInstallationDeliveryImageVolume,
 					Reference:  "image",
+					PullPolicy: operatorv1alpha1.KongPluginInstallationPullPolicyAlways,
 					Generation: 1,
 				},
 			},

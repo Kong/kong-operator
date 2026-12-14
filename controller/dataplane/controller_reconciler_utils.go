@@ -127,6 +127,7 @@ func ensureCustomPluginsForDataPlane(
 				Name:       kpi.Name,
 				Delivery:   kpi.Spec.Delivery,
 				Reference:  kpi.Spec.Image,
+				PullPolicy: kpi.Spec.PullPolicy,
 				Generation: kpi.Generation,
 			})
 
