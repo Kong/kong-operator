@@ -139,10 +139,7 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 		Watches(
 			k8sutils.NewReferenceGrant(r.ReferenceGrantVersion),
 			handler.EnqueueRequestsFromMapFunc(r.listReferenceGrantsForGateway),
-			builder.WithPredicates(predicate.Or(
-				ref.ReferenceGrantForSecretFrom(gatewayv1.GroupName, gatewayv1beta1.Kind("Gateway")),
-				ref.ReferenceGrantForSecretFrom(gatewayv1.GroupName, gatewayv1beta1.Kind("ListenerSet")),
-			))).
+			builder.WithPredicates(ref.ReferenceGrantForSecretFrom(gatewayv1.GroupName, gatewayv1beta1.Kind("Gateway")))).
 		// watch for KongReferenceGrants to keep managed Konnect API auth grants in sync.
 		Watches(
 			&configurationv1alpha1.KongReferenceGrant{},
@@ -206,7 +203,7 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 		// detach reaches the Gateway with the final delete event.
 		blder.Watches(
 			&gatewayv1.ListenerSet{},
-			r.listenerSetEventHandler(),
+			handler.EnqueueRequestsFromMapFunc(r.listGatewaysForListenerSet),
 			builder.WithPredicates(predicate.Or[client.Object](predicate.GenerationChangedPredicate{})),
 		)
 	} else {

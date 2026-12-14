@@ -7,14 +7,12 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/go-logr/logr"
 	"github.com/samber/lo"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/client-go/util/workqueue"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/event"
-	"sigs.k8s.io/controller-runtime/pkg/handler"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
@@ -248,35 +246,6 @@ func (r *Reconciler) listReferenceGrantsForGateway(ctx context.Context, obj clie
 			})
 		}
 	}
-	// A ListenerSet's certificateRef is permitted by a grant whose from is the set's
-	// namespace, so wake the parent Gateways of the sets the grant names.
-	if r.listenerSetInstalled {
-		seen := make(map[types.NamespacedName]struct{}, len(recs))
-		for _, req := range recs {
-			seen[req.NamespacedName] = struct{}{}
-		}
-		for _, from := range grant.Spec.From {
-			if string(from.Group) != gatewayv1.GroupName || string(from.Kind) != "ListenerSet" {
-				continue
-			}
-			sets := &gatewayv1.ListenerSetList{}
-			if err := r.List(ctx, sets, client.InNamespace(string(from.Namespace))); err != nil {
-				logger.Error(err, "Failed to list ListenerSets in watch", "referencegrant", grant.Name)
-				continue
-			}
-			for i := range sets.Items {
-				req, ok := r.listenerSetParentRequest(ctx, &sets.Items[i])
-				if !ok {
-					continue
-				}
-				if _, ok := seen[req.NamespacedName]; ok {
-					continue
-				}
-				seen[req.NamespacedName] = struct{}{}
-				recs = append(recs, req)
-			}
-		}
-	}
 	return recs
 }
 
@@ -389,22 +358,13 @@ func (r *Reconciler) listManagedGatewaysInNamespace(ctx context.Context, obj cli
 		return nil
 	}
 
-	// A Selector Gateway may sit in another namespace than the labelled one: with the
-	// ListenerSet CRD served every Gateway is listed so the label change can reach it.
-	var listOpts []client.ListOption
-	if !r.listenerSetInstalled {
-		listOpts = []client.ListOption{&client.ListOptions{Namespace: ns.Name}}
-	}
 	gateways := &gatewayv1.GatewayList{}
-	if err := r.List(ctx, gateways, listOpts...); err != nil {
+	if err := r.List(ctx, gateways, &client.ListOptions{Namespace: ns.Name}); err != nil {
 		logger.Error(err, "Failed to list gateways in watch", "namespace", ns.Name)
 		return nil
 	}
 	recs := make([]reconcile.Request, 0, len(gateways.Items))
 	for _, gateway := range gateways.Items {
-		if gateway.Namespace != ns.Name && !r.gatewaySelectsListenerSetNamespaces(&gateway) {
-			continue
-		}
 		objKey := client.ObjectKey{Name: string(gateway.Spec.GatewayClassName)}
 
 		if _, err := gatewayclass.Get(ctx, r.Client, string(gateway.Spec.GatewayClassName)); err != nil {
@@ -429,13 +389,49 @@ func (r *Reconciler) listManagedGatewaysInNamespace(ctx context.Context, obj cli
 			Name:      gateway.Name,
 		})
 	}
+	return r.appendSelectorGatewaysForNamespace(ctx, logger, ns.Name, recs)
+}
+
+// appendSelectorGatewaysForNamespace adds the Gateways outside ns that take
+// ListenerSets from it through a label selector: what they accept depends on the
+// labels of ns.
+func (r *Reconciler) appendSelectorGatewaysForNamespace(
+	ctx context.Context, logger logr.Logger, ns string, recs []reconcile.Request,
+) []reconcile.Request {
+	if !r.listenerSetInstalled {
+		return recs
+	}
+	sets := &gatewayv1.ListenerSetList{}
+	if err := r.List(ctx, sets, client.InNamespace(ns)); err != nil {
+		logger.Error(err, "Failed to list ListenerSets in watch", "namespace", ns)
+		return recs
+	}
+	seen := make(map[reconcile.Request]struct{}, len(recs))
+	for _, req := range recs {
+		seen[req] = struct{}{}
+	}
+	for i := range sets.Items {
+		req, ok := r.listenerSetParentRequest(ctx, &sets.Items[i])
+		if !ok {
+			continue
+		}
+		var gw gatewayv1.Gateway
+		if err := r.Get(ctx, req.NamespacedName, &gw); err != nil || !r.gatewaySelectsListenerSetNamespaces(&gw) {
+			continue
+		}
+		if _, ok := seen[req]; ok {
+			continue
+		}
+		seen[req] = struct{}{}
+		recs = append(recs, req)
+	}
 	return recs
 }
 
-// gatewaySelectsListenerSetNamespaces reports whether the Gateway takes ListenerSets from
-// the namespaces a label selects and the operator watches the Gateway's namespace.
+// gatewaySelectsListenerSetNamespaces reports whether the Gateway takes ListenerSets
+// from the namespaces a label selects and the operator watches the Gateway's namespace.
 func (r *Reconciler) gatewaySelectsListenerSetNamespaces(gw *gatewayv1.Gateway) bool {
-	if !r.listenerSetInstalled || gatewayapipkg.ListenerSetNamespacesFrom(gw) != gatewayv1.NamespacesFromSelector {
+	if gatewayapipkg.ListenerSetNamespacesFrom(gw) != gatewayv1.NamespacesFromSelector {
 		return false
 	}
 	return len(r.WatchNamespaces) == 0 || slices.Contains(r.WatchNamespaces, gw.Namespace)
@@ -467,34 +463,19 @@ func (r *Reconciler) listenerSetParentRequest(ctx context.Context, ls *gatewayv1
 	return req, r.gatewayHasMatchingGatewayClass(&gw)
 }
 
-// listenerSetEventHandler reconciles the Gateways a ListenerSet changes concern.
-// An update reconciles both parents, so a parentRef move also reaches the Gateway
+// listGatewaysForListenerSet returns the Gateway a ListenerSet is attached to. An
+// update maps the old and the new object, so a parentRef move also reaches the Gateway
 // the set left.
-func (r *Reconciler) listenerSetEventHandler() handler.EventHandler {
-	enqueue := func(ctx context.Context, obj client.Object, q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
-		ls, ok := obj.(*gatewayv1.ListenerSet)
-		if !ok {
-			return
-		}
-		if req, ok := r.listenerSetParentRequest(ctx, ls); ok {
-			q.Add(req)
-		}
+func (r *Reconciler) listGatewaysForListenerSet(ctx context.Context, obj client.Object) []reconcile.Request {
+	ls, ok := obj.(*gatewayv1.ListenerSet)
+	if !ok {
+		return nil
 	}
-	return handler.Funcs{
-		CreateFunc: func(ctx context.Context, e event.CreateEvent, q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
-			enqueue(ctx, e.Object, q)
-		},
-		UpdateFunc: func(ctx context.Context, e event.UpdateEvent, q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
-			enqueue(ctx, e.ObjectOld, q)
-			enqueue(ctx, e.ObjectNew, q)
-		},
-		DeleteFunc: func(ctx context.Context, e event.DeleteEvent, q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
-			enqueue(ctx, e.Object, q)
-		},
-		GenericFunc: func(ctx context.Context, e event.GenericEvent, q workqueue.TypedRateLimitingInterface[reconcile.Request]) {
-			enqueue(ctx, e.Object, q)
-		},
+	req, ok := r.listenerSetParentRequest(ctx, ls)
+	if !ok {
+		return nil
 	}
+	return []reconcile.Request{req}
 }
 
 // listGatewaysAttachedByRoute is the generic method to list gateways attached to the given route with supported type.

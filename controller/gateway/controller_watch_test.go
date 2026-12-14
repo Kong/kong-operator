@@ -8,10 +8,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/client-go/util/workqueue"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakectrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
-	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
@@ -612,12 +610,40 @@ func TestReconciler_listManagedGatewaysInNamespace(t *testing.T) {
 		},
 	}
 
+	selectorGatewayIn := func(ns string) *gwtypes.Gateway {
+		return &gwtypes.Gateway{
+			Name:      "gw-" + ns,
+			Namespace: ns,
+			UID:       types.UID(uuid.NewString()),
+			Spec: gatewayv1.GatewaySpec{
+				GatewayClassName: gatewayv1.ObjectName(commonGatewayClass.Name),
+				AllowedListeners: &gatewayv1.AllowedListeners{
+					Namespaces: &gatewayv1.ListenerNamespaces{From: new(gatewayv1.NamespacesFromSelector)},
+				},
+			},
+		}
+	}
+	// setFor returns a ListenerSet of the labelled namespace "default".
+	setFor := func(gatewayName, gatewayNamespace string) *gatewayv1.ListenerSet {
+		return &gatewayv1.ListenerSet{
+			Namespace: "default",
+			Name:      "set-of-" + gatewayName,
+			Spec: gatewayv1.ListenerSetSpec{
+				ParentRef: gatewayv1.ParentGatewayReference{
+					Name:      gatewayv1.ObjectName(gatewayName),
+					Namespace: new(gatewayv1.Namespace(gatewayNamespace)),
+				},
+			},
+		}
+	}
+
 	testCases := []struct {
 		name                 string
 		obj                  client.Object
 		watchNamespaces      []string
 		listenerSetInstalled bool
 		gatewayClass         *gatewayv1.GatewayClass
+		listenerSets         []*gatewayv1.ListenerSet
 		gateways             []*gwtypes.Gateway
 		expectedRequests     []reconcile.Request
 	}{
@@ -866,31 +892,13 @@ func TestReconciler_listManagedGatewaysInNamespace(t *testing.T) {
 			},
 		},
 		{
-			name:                 "selector gateway in another watched namespace returns request",
+			name:                 "selector gateway in another watched namespace is returned for a set of the labelled namespace",
 			obj:                  &corev1.Namespace{Name: "default"},
 			watchNamespaces:      []string{"default", "other"},
 			listenerSetInstalled: true,
 			gatewayClass:         commonGatewayClass,
-			gateways: []*gwtypes.Gateway{
-				{
-					Name:      "gw-other",
-					Namespace: "other",
-					UID:       types.UID(uuid.NewString()),
-					Spec: gatewayv1.GatewaySpec{
-						GatewayClassName: gatewayv1.ObjectName(commonGatewayClass.Name),
-						AllowedListeners: &gatewayv1.AllowedListeners{
-							Namespaces: &gatewayv1.ListenerNamespaces{From: new(gatewayv1.NamespacesFromSelector)},
-						},
-						Listeners: []gatewayv1.Listener{
-							{
-								Name:     "http",
-								Port:     80,
-								Protocol: gatewayv1.HTTPProtocolType,
-							},
-						},
-					},
-				},
-			},
+			gateways:             []*gwtypes.Gateway{selectorGatewayIn("other")},
+			listenerSets:         []*gatewayv1.ListenerSet{setFor("gw-other", "other")},
 			expectedRequests: []reconcile.Request{
 				{Namespace: "other", Name: "gw-other"},
 			},
@@ -921,7 +929,17 @@ func TestReconciler_listManagedGatewaysInNamespace(t *testing.T) {
 					},
 				},
 			},
+			listenerSets:     []*gatewayv1.ListenerSet{setFor("gw-other", "other")},
 			expectedRequests: nil,
+		},
+		{
+			name:                 "selector gateway in another namespace without a set of the labelled namespace is not returned",
+			obj:                  &corev1.Namespace{Name: "default"},
+			watchNamespaces:      []string{"default", "other"},
+			listenerSetInstalled: true,
+			gatewayClass:         commonGatewayClass,
+			gateways:             []*gwtypes.Gateway{selectorGatewayIn("other")},
+			expectedRequests:     nil,
 		},
 		{
 			name:                 "selector gateway in an unwatched namespace is not returned",
@@ -949,10 +967,11 @@ func TestReconciler_listManagedGatewaysInNamespace(t *testing.T) {
 					},
 				},
 			},
+			listenerSets:     []*gatewayv1.ListenerSet{setFor("gw-unwatched", "unwatched-ns")},
 			expectedRequests: nil,
 		},
 		{
-			name:                 "gateway in another namespace without selector is not returned",
+			name:                 "gateway in another namespace without selector is not returned for a set of the labelled namespace",
 			obj:                  &corev1.Namespace{Name: "default"},
 			watchNamespaces:      []string{"default", "other"},
 			listenerSetInstalled: true,
@@ -977,6 +996,7 @@ func TestReconciler_listManagedGatewaysInNamespace(t *testing.T) {
 					},
 				},
 			},
+			listenerSets:     []*gatewayv1.ListenerSet{setFor("gw-other", "other")},
 			expectedRequests: nil,
 		},
 		{
@@ -1010,6 +1030,7 @@ func TestReconciler_listManagedGatewaysInNamespace(t *testing.T) {
 					},
 				},
 			},
+			listenerSets:     []*gatewayv1.ListenerSet{setFor("gw-other", "other")},
 			expectedRequests: nil,
 		},
 	}
@@ -1027,6 +1048,9 @@ func TestReconciler_listManagedGatewaysInNamespace(t *testing.T) {
 
 			for _, gw := range tc.gateways {
 				clientBuilder.WithObjects(gw)
+			}
+			for _, ls := range tc.listenerSets {
+				clientBuilder.WithObjects(ls)
 			}
 
 			fakeClient := clientBuilder.Build()
@@ -1157,7 +1181,7 @@ func TestReconciler_listenerSetParentRequest(t *testing.T) {
 	}
 }
 
-func TestReconciler_listenerSetEventHandler(t *testing.T) {
+func TestReconciler_listGatewaysForListenerSet(t *testing.T) {
 	acceptedClass := &gatewayv1.GatewayClass{
 		Name: "test-gatewayclass",
 		Spec: gatewayv1.GatewayClassSpec{
@@ -1196,142 +1220,29 @@ func TestReconciler_listenerSetEventHandler(t *testing.T) {
 		WithObjects(acceptedClass, gw("gw-a"), gw("gw-b")).
 		Build()
 	reconciler := &Reconciler{Client: fakeClient}
-	h := reconciler.listenerSetEventHandler()
 
-	newQueue := func(t *testing.T) workqueue.TypedRateLimitingInterface[reconcile.Request] {
-		t.Helper()
-		q := workqueue.NewTypedRateLimitingQueue(workqueue.DefaultTypedControllerRateLimiter[reconcile.Request]())
-		t.Cleanup(q.ShutDown)
-		return q
-	}
-	drain := func(t *testing.T, q workqueue.TypedRateLimitingInterface[reconcile.Request]) []reconcile.Request {
-		t.Helper()
-		var got []reconcile.Request
-		for q.Len() > 0 {
-			req, _ := q.Get()
-			got = append(got, req)
-			q.Done(req)
-		}
-		return got
-	}
-
-	t.Run("update enqueues the old and the new parent", func(t *testing.T) {
+	t.Run("update returns the old and the new parent", func(t *testing.T) {
 		moved := set.DeepCopy()
 		moved.Spec.ParentRef.Name = "gw-b"
-		q := newQueue(t)
-
-		h.Update(ctx, event.UpdateEvent{ObjectOld: set, ObjectNew: moved}, q)
 
 		require.ElementsMatch(t, []reconcile.Request{
 			{Namespace: "infra", Name: "gw-a"},
 			{Namespace: "infra", Name: "gw-b"},
-		}, drain(t, q))
+		}, append(reconciler.listGatewaysForListenerSet(ctx, set), reconciler.listGatewaysForListenerSet(ctx, moved)...))
 	})
 
-	t.Run("create enqueues the parent", func(t *testing.T) {
-		q := newQueue(t)
-
-		h.Create(ctx, event.CreateEvent{Object: set}, q)
-
-		require.ElementsMatch(t, []reconcile.Request{
-			{Namespace: "infra", Name: "gw-a"},
-		}, drain(t, q))
+	t.Run("a new set returns its parent", func(t *testing.T) {
+		require.Equal(t, []reconcile.Request{{Namespace: "infra", Name: "gw-a"}}, reconciler.listGatewaysForListenerSet(ctx, set))
 	})
 
-	t.Run("delete enqueues the parent", func(t *testing.T) {
-		q := newQueue(t)
+	t.Run("a set with a parent that is not a Gateway returns nothing", func(t *testing.T) {
+		orphan := set.DeepCopy()
+		orphan.Spec.ParentRef.Name = "missing"
 
-		h.Delete(ctx, event.DeleteEvent{Object: set}, q)
-
-		require.ElementsMatch(t, []reconcile.Request{
-			{Namespace: "infra", Name: "gw-a"},
-		}, drain(t, q))
+		require.Empty(t, reconciler.listGatewaysForListenerSet(ctx, orphan))
 	})
-}
 
-func TestReconciler_listReferenceGrantsForGatewayGrantsListenerSets(t *testing.T) {
-	acceptedClass := &gatewayv1.GatewayClass{
-		Name: "test-gatewayclass",
-		Spec: gatewayv1.GatewayClassSpec{
-			ControllerName: gatewayv1.GatewayController(vars.ControllerName()),
-		},
-		Status: gatewayv1.GatewayClassStatus{
-			Conditions: []metav1.Condition{{
-				Type:               string(gatewayv1.GatewayClassConditionStatusAccepted),
-				Status:             metav1.ConditionTrue,
-				Reason:             string(gatewayv1.GatewayClassReasonAccepted),
-				LastTransitionTime: metav1.Now(),
-			}},
-		},
-	}
-	gwt := &gatewayv1.Gateway{
-		Namespace: "infra",
-		Name:      "gw",
-		UID:       types.UID(uuid.NewString()),
-		Spec:      gatewayv1.GatewaySpec{GatewayClassName: "test-gatewayclass"},
-	}
-	set := func(name string) *gatewayv1.ListenerSet {
-		return &gatewayv1.ListenerSet{
-			Namespace: "app", Name: name,
-			Spec: gatewayv1.ListenerSetSpec{
-				ParentRef: gatewayv1.ParentGatewayReference{
-					Name:      "gw",
-					Namespace: new(gatewayv1.Namespace("infra")),
-				},
-			},
-		}
-	}
-	grant := &gatewayv1.ReferenceGrant{
-		Namespace: "certs", Name: "grant",
-		Spec: gatewayv1.ReferenceGrantSpec{
-			From: []gatewayv1.ReferenceGrantFrom{{
-				Group:     gatewayv1.Group(gatewayv1.GroupName),
-				Kind:      "ListenerSet",
-				Namespace: gatewayv1.Namespace("app"),
-			}},
-			To: []gatewayv1.ReferenceGrantTo{{
-				Group: "",
-				Kind:  "Secret",
-				Name:  new(gatewayv1.ObjectName("cert")),
-			}},
-		},
-	}
-
-	testCases := []struct {
-		name                 string
-		listenerSetInstalled bool
-		objects              []client.Object
-		expected             []reconcile.Request
-	}{
-		{
-			name:                 "grant from a ListenerSet wakes the parent gateway once",
-			listenerSetInstalled: true,
-			objects:              []client.Object{acceptedClass, gwt, set("set-a"), set("set-b")},
-			expected: []reconcile.Request{
-				{Namespace: "infra", Name: "gw"},
-			},
-		},
-		{
-			name:                 "grant from a ListenerSet is ignored without the ListenerSet CRD",
-			listenerSetInstalled: false,
-			objects:              []client.Object{acceptedClass, gwt, set("set-a")},
-			expected:             nil,
-		},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			clientBuilder := fakectrlruntimeclient.NewClientBuilder().
-				WithScheme(scheme.Get()).
-				WithObjects(tc.objects...)
-			reconciler := &Reconciler{
-				Client:               clientBuilder.Build(),
-				listenerSetInstalled: tc.listenerSetInstalled,
-			}
-
-			requests := reconciler.listReferenceGrantsForGateway(t.Context(), grant)
-
-			require.ElementsMatch(t, tc.expected, requests)
-		})
-	}
+	t.Run("an object that is not a ListenerSet returns nothing", func(t *testing.T) {
+		require.Empty(t, reconciler.listGatewaysForListenerSet(ctx, gw("gw-a")))
+	})
 }
