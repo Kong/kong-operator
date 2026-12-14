@@ -95,6 +95,7 @@
   periodic Konnect sync. They now ignore updates of generated Kong entities
   in which only the `lastTransitionTime` of a condition changed.
   [#6885](https://github.com/Kong/kong-operator/pull/6885)
+  [#7071](https://github.com/Kong/kong-operator/pull/7071)
 - Konnect entities: a 4xx error that the Konnect SDK does not declare, no longer
   puts the per-request trace ID in the `Programmed` condition.
   [#6797](https://github.com/Kong/kong-operator/pull/6797)
