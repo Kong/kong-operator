@@ -221,3 +221,67 @@ func TestListGatewaysForSecret_IgnoresListenerSetReferrers(t *testing.T) {
 	require.Len(t, recs, 1)
 	assert.Equal(t, k8stypes.NamespacedName{Namespace: "default", Name: "gw"}, recs[0].NamespacedName)
 }
+
+func TestListenerSetReconciler_listListenerSetsForGatewayClass(t *testing.T) {
+	gatewayClass := &gwtypes.GatewayClass{
+		Name: "kong",
+		Spec: gwtypes.GatewayClassSpec{ControllerName: GetControllerName()},
+	}
+	gateway := func(name, class string) *gwtypes.Gateway {
+		return &gwtypes.Gateway{
+			Name:      name,
+			Namespace: "infra",
+			Spec:      gwtypes.GatewaySpec{GatewayClassName: gwtypes.ObjectName(class)},
+		}
+	}
+	set := func(name, parent string) *gwtypes.ListenerSet {
+		return &gwtypes.ListenerSet{
+			Name:      name,
+			Namespace: "app",
+			Spec: gwtypes.ListenerSetSpec{
+				ParentRef: gwtypes.ParentGatewayReference{
+					Namespace: new(gwtypes.Namespace("infra")),
+					Name:      gwtypes.ObjectName(parent),
+				},
+			},
+		}
+	}
+
+	testCases := []struct {
+		name      string
+		gatewayNN *k8stypes.NamespacedName
+		expected  []k8stypes.NamespacedName
+	}{{
+		name:     "all Gateways using the class",
+		expected: []k8stypes.NamespacedName{{Namespace: "app", Name: "set-of-shared"}, {Namespace: "app", Name: "set-of-other"}},
+	}, {
+		name:      "only the Gateway named by GatewayNN",
+		gatewayNN: &k8stypes.NamespacedName{Namespace: "infra", Name: "other"},
+		expected:  []k8stypes.NamespacedName{{Namespace: "app", Name: "set-of-other"}},
+	}}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			gatewayNN := controllers.NewOptionalNamespacedName(mo.None[k8stypes.NamespacedName]())
+			if tc.gatewayNN != nil {
+				gatewayNN = controllers.NewOptionalNamespacedName(mo.Some(*tc.gatewayNN))
+			}
+			cl := fakeclient.NewClientBuilder().
+				WithScheme(scheme.Get()).
+				WithObjects(
+					gateway("shared", "kong"), gateway("other", "kong"), gateway("elsewhere", "other"),
+					set("set-of-shared", "shared"), set("set-of-other", "other"), set("set-of-elsewhere", "elsewhere"),
+				).
+				Build()
+			r := &ListenerSetReconciler{Client: cl, Log: logr.Discard(), GatewayNN: gatewayNN}
+
+			recs := r.listListenerSetsForGatewayClass(t.Context(), gatewayClass)
+
+			var got []k8stypes.NamespacedName
+			for _, rec := range recs {
+				got = append(got, rec.NamespacedName)
+			}
+			assert.ElementsMatch(t, tc.expected, got)
+		})
+	}
+}

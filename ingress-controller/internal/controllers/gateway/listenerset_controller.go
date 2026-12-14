@@ -81,6 +81,10 @@ func (r *ListenerSetReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&gwtypes.Gateway{},
 			handler.EnqueueRequestsFromMapFunc(r.listListenerSetsForGateway),
 		).
+		Watches(&gwtypes.GatewayClass{},
+			handler.EnqueueRequestsFromMapFunc(r.listListenerSetsForGatewayClass),
+			builder.WithPredicates(predicate.NewPredicateFuncs(r.gatewayClassMatchesController)),
+		).
 		Complete(r)
 }
 
@@ -120,6 +124,46 @@ func (r *ListenerSetReconciler) listListenerSetsForGateway(ctx context.Context, 
 		recs = append(recs, reconcile.Request{NamespacedName: set})
 	}
 	return recs
+}
+
+// listListenerSetsForGatewayClass enqueues the ListenerSets of the Gateways using
+// the GatewayClass: a class created or deleted changes whether they are stored.
+func (r *ListenerSetReconciler) listListenerSetsForGatewayClass(ctx context.Context, obj client.Object) []reconcile.Request {
+	gatewayClass, ok := obj.(*gwtypes.GatewayClass)
+	if !ok {
+		r.Log.Error(errInvalidType, "Found invalid type in event handlers", "expected", "GatewayClass", "found", reflect.TypeOf(obj))
+		return nil
+	}
+	gateways := &gwtypes.GatewayList{}
+	if gatewayNN, ok := r.GatewayNN.Get(); ok {
+		gateway := &gwtypes.Gateway{}
+		if err := r.Get(ctx, gatewayNN, gateway); err != nil {
+			r.Log.Error(err, "Failed to get the Gateway in watch", "gatewayclass", gatewayClass.Name)
+			return nil
+		}
+		gateways.Items = []gwtypes.Gateway{*gateway}
+	} else if err := r.List(ctx, gateways); err != nil {
+		r.Log.Error(err, "Failed to list gateways in watch", "gatewayclass", gatewayClass.Name)
+		return nil
+	}
+	var recs []reconcile.Request
+	for i := range gateways.Items {
+		if gateway := &gateways.Items[i]; string(gateway.Spec.GatewayClassName) == gatewayClass.Name {
+			recs = append(recs, r.listListenerSetsForGateway(ctx, gateway)...)
+		}
+	}
+	return recs
+}
+
+// gatewayClassMatchesController reports whether the GatewayClass is controlled
+// by this controller.
+func (r *ListenerSetReconciler) gatewayClassMatchesController(obj client.Object) bool {
+	gatewayClass, ok := obj.(*gwtypes.GatewayClass)
+	if !ok {
+		r.Log.Error(errInvalidType, "Found invalid type in GatewayClass predicate", "expected", "GatewayClass", "found", reflect.TypeOf(obj))
+		return false
+	}
+	return isGatewayClassControlled(gatewayClass)
 }
 
 // SetLogger sets the logger.
