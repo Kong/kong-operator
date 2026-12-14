@@ -113,6 +113,7 @@
   Gateways that are still starting, or have no running data plane, are only
   used when no ready Gateway can validate.
   [#6893](https://github.com/Kong/kong-operator/pull/6893)
+  [#7072](https://github.com/Kong/kong-operator/pull/7072)
 
 ## [v2.3.4]
 
