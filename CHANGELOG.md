@@ -91,6 +91,10 @@
   the same and its data planes no longer resync periodically.
   [#6945](https://github.com/Kong/kong-operator/pull/6945)
   [#7047](https://github.com/Kong/kong-operator/pull/7047)
+- Hybrid Gateway route controllers no longer reconcile all routes after each
+  periodic Konnect sync. They now ignore updates of generated Kong entities
+  in which only the `lastTransitionTime` of a condition changed.
+  [#6885](https://github.com/Kong/kong-operator/pull/6885)
 - Konnect entities: a 4xx error that the Konnect SDK does not declare, no longer
   puts the per-request trace ID in the `Programmed` condition.
   [#6797](https://github.com/Kong/kong-operator/pull/6797)
