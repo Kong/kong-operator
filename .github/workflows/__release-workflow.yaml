@@ -715,6 +715,9 @@ jobs:
     needs:
       - semver
       - build-push-images
+      # The bundle step reads its index digest. A job can read only the
+      # outputs of the jobs that it lists directly in needs.
+      - build-push-ubi
       # An unsigned or unattested index must not open a release PR. Safe only because these jobs
       # are never skipped while `push: true` below stays hardcoded: `needs:` propagates a skip.
       - sign-image
@@ -786,12 +789,18 @@ jobs:
       - name: Update version in chart and its tests
         run: make test.charts.golden.update
 
-      # The generated bundle is part of the release PR.
+      # Generates and checks the bundle with the published operator image. The
+      # bundle itself is not committed: the release PR gets only its inputs in config/.
       # This is done locally in this job, to avoid including unintended changes.
       # If anything needs to be fixed before the release, it should be done on the base branch
       # before the release workflow is triggered.
       - name: Generate bundle
         if: ${{ inputs.regenerate-bundle }}
+        env:
+          # The bundle must reference the published UBI (-redhat) operator image
+          # by digest. Red Hat cannot certify the default distroless image.
+          BUNDLE_VERSION: ${{ needs.semver.outputs.fullversion }}
+          OPERATOR_IMAGE: ${{ inputs.registry }}/${{ inputs.image-name }}@${{ needs.build-push-ubi.outputs.index_digest }}
         run: make bundle
 
       - name: GPG sign the commits
