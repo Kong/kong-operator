@@ -2641,6 +2641,7 @@ type AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActors struct {
 	//
 	// +optional
 	// +kubebuilder:validation:MaxItems=5
+	// +kubebuilder:validation:XValidation:rule="self.all(s, s.type == 'claim' ? (has(s.claim) && size(s.claim) > 0) : !has(s.claim))",message="claim is required when type is claim, and not allowed for the other types"
 	Sources []AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActorsSources `json:"sources,omitempty"`
 }
 

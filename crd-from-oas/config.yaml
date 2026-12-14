@@ -83,6 +83,15 @@ apiGroupVersions:
                     # absent, which conflicts with principals.enabled. An explicit
                     # empty list must reach the request to clear that default.
                     _omitZero: true
+              openid-connect:
+                config:
+                  principals:
+                    actors:
+                      # The OAS only describes this in prose: claim is required
+                      # for the claim type and not allowed for the other types.
+                      sources:
+                        _validations:
+                          - '+kubebuilder:validation:XValidation:rule="self.all(s, s.type == ''claim'' ? (has(s.claim) && size(s.claim) > 0) : !has(s.claim))",message="claim is required when type is claim, and not allowed for the other types"'
         ops:
           # Skip periodic updates of unchanged entities, see
           # docs/internal/konnect-sync-hashing.md.
