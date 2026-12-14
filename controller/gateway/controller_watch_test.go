@@ -1225,6 +1225,16 @@ func TestReconciler_listGatewaysForListenerSet(t *testing.T) {
 		require.Equal(t, []reconcile.Request{{Namespace: "infra", Name: "gw-a"}}, reconciler.listGatewaysForListenerSet(ctx, set))
 	})
 
+	t.Run("a set being deleted still resolves to its parent", func(t *testing.T) {
+		// The detach runs from the final delete event, whose object carries the parentRef
+		// even after the termination update: a terminating set must still map to its parent.
+		deleting := set.DeepCopy()
+		now := metav1.Now()
+		deleting.DeletionTimestamp = &now
+
+		require.Equal(t, []reconcile.Request{{Namespace: "infra", Name: "gw-a"}}, reconciler.listGatewaysForListenerSet(ctx, deleting))
+	})
+
 	t.Run("a set with a parent that is not a Gateway returns nothing", func(t *testing.T) {
 		orphan := set.DeepCopy()
 		orphan.Spec.ParentRef.Name = "missing"
