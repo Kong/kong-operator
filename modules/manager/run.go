@@ -170,6 +170,7 @@ type Config struct {
 	MaxConcurrentReconcilesDataPlane         uint
 	MaxConcurrentReconcilesControlPlane      uint
 	MaxConcurrentReconcilesGateway           uint
+	MaxConcurrentReconcilesHybridRoute       uint
 	GatewayAPIExperimentalEnabled            bool
 	ControlPlaneExtensionsControllerEnabled  bool
 
