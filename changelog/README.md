@@ -1,6 +1,6 @@
 # Changelog fragments
 
-We generate `CHANGELOG.md` at release time from per-PR fragment files. Do not edit `CHANGELOG.md` directly in feature PRs.
+We generate `CHANGELOG.md` at release time from per-PR fragment files. Do not edit `CHANGELOG.md` directly in feature PRs. The entries written before the fragment workflow are in [CHANGELOG_old.md](../CHANGELOG_old.md).
 
 ## When a fragment is required
 
