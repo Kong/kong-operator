@@ -853,6 +853,9 @@ func (r *KonnectEntityReconciler[T, TEnt]) Reconcile(ctx context.Context, ent TE
 			return ctrl.Result{}, fmt.Errorf("failed to update status after creating object: %w", err)
 		}
 
+		if res, ok := r.notSent(err); ok {
+			return res, nil
+		}
 		if err != nil {
 			var (
 				errURL, okURL                = errors.AsType[*url.Error](err)
@@ -1216,4 +1219,15 @@ func isHybridGatewayManaged(obj client.Object) bool {
 	annotations := obj.GetAnnotations()
 	_, ok := annotations[consts.GatewayOperatorHybridGatewaysAnnotation]
 	return ok
+}
+
+// notSent returns the result for a listener or a listener policy that can't
+// be created, when err tells so: it is checked again on a change of its own
+// spec, or of the other listeners of its gateway or policies of its listener,
+// which are watched, and at each sync. Programmed tells why.
+func (r *KonnectEntityReconciler[T, TEnt]) notSent(err error) (ctrl.Result, bool) {
+	if !ops.IsNotSent(err) {
+		return ctrl.Result{}, false
+	}
+	return ctrl.Result{RequeueAfter: r.SyncPeriod}, true
 }

@@ -1,0 +1,8 @@
+# The policy named policy_name is created in Konnect.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayListenerPolicy
+metadata:
+  name: ($policy_name)
+status:
+  (conditions[?type == 'Programmed']):
+    - status: 'True'

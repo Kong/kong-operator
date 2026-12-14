@@ -17,6 +17,10 @@ spec:
       second CR, is never taken over;
     - deleting a CR that lost its status.id leaves no orphan entity.
 
+    The policy created outside the operator, its CR and the duplicate CR
+    forward by SNI, so the conflict is on the name only: the operator doesn't
+    send a second policy forwarding by port mapping on a listener.
+
     No data plane is needed.
   bindings:
     - name: test_name
@@ -92,6 +96,44 @@ spec:
                 destination:
                   name: ownership-virtual-cluster
             labels: {team: chainsaw-updated, k8s-uid: not-the-real-uid, managed-by: someone-else}
+    - name: duplicate_cr_spec
+      value:
+        eventGatewayListenerRef:
+          type: namespacedRef
+          namespacedRef:
+            name: ownership-listener
+        apiSpec:
+          type: forwardToVirtualCluster
+          forwardToVirtualCluster:
+            name: ($entity_name)
+            enabled: Enabled
+            config:
+              type: sni
+              sni:
+                advertisedPort: 19092
+                sniSuffix: .placeholder.invalid
+                brokerHostFormat:
+                  type: shared_suffix
+            labels: {team: chainsaw-updated, k8s-uid: not-the-real-uid, managed-by: someone-else}
+    - name: duplicate_cr_spec_bumped
+      value:
+        eventGatewayListenerRef:
+          type: namespacedRef
+          namespacedRef:
+            name: ownership-listener
+        apiSpec:
+          type: forwardToVirtualCluster
+          forwardToVirtualCluster:
+            name: ($entity_name)
+            enabled: Enabled
+            config:
+              type: sni
+              sni:
+                advertisedPort: 19092
+                sniSuffix: .placeholder.invalid
+                brokerHostFormat:
+                  type: shared_suffix
+            labels: {team: chainsaw, k8s-uid: not-the-real-uid, managed-by: someone-else}
     - name: foreign_cr_spec
       value:
         eventGatewayListenerRef:
@@ -104,12 +146,12 @@ spec:
             name: ($foreign_entity_name)
             enabled: Enabled
             config:
-              type: portMapping
-              portMapping:
-                bootstrapPort: at_start
-                advertisedHost: placeholder.invalid
-                destination:
-                  name: ownership-virtual-cluster
+              type: sni
+              sni:
+                advertisedPort: 19092
+                sniSuffix: .placeholder.invalid
+                brokerHostFormat:
+                  type: shared_suffix
             labels: {reconcile: first}
     - name: foreign_cr_spec_bumped
       value:
@@ -123,16 +165,16 @@ spec:
             name: ($foreign_entity_name)
             enabled: Enabled
             config:
-              type: portMapping
-              portMapping:
-                bootstrapPort: at_start
-                advertisedHost: placeholder.invalid
-                destination:
-                  name: ownership-virtual-cluster
+              type: sni
+              sni:
+                advertisedPort: 19092
+                sniSuffix: .placeholder.invalid
+                brokerHostFormat:
+                  type: shared_suffix
             labels: {reconcile: second}
     - name: foreign_body
       value: >-
-        (join('', ['{type: "forward_to_virtual_cluster", name: "', $foreign_entity_name, '", config: {type: "port_mapping", bootstrap_port: "at_start", advertised_host: "placeholder.invalid", destination: {name: "ownership-virtual-cluster"}}}']))
+        (join('', ['{type: "forward_to_virtual_cluster", name: "', $foreign_entity_name, '", config: {type: "sni", advertised_port: 19092, sni_suffix: ".placeholder.invalid", broker_host_format: {type: "shared_suffix"}}}']))
   steps:
     - name: Create-auth-secret
       use:
@@ -199,9 +241,7 @@ spec:
     - name: Reject-duplicate-CR
       bindings:
         - name: cr_spec
-          value: ($cr_spec_updated)
-        - name: duplicate_cr_spec_bumped
-          value: ($cr_spec)
+          value: ($duplicate_cr_spec)
       use:
         template: ../../common/_step_templates/konnect-ownership-reject-duplicate-cr.yaml
     - name: Delete-leaves-no-orphan-after-lost-Konnect-ID
