@@ -3,7 +3,13 @@ kind: Test
 metadata:
   name: aigateway-auth-strategy-openid-connect-actors
 spec:
+  # Disabled: Konnect control planes support AI Gateway 2.3, and the Konnect API
+  # rejects config.principals.actors ("requires AI Gateway 2.4 or later") until
+  # they support 2.4. Remove `skip` once Konnect supports AI Gateway 2.4.
+  skip: true
   description: |
+    DISABLED until Konnect supports AI Gateway 2.4, see `skip` above.
+
     openid-connect AIGatewayAuthStrategy with principals.actors, against the real Konnect API.
     The operator converts the CR's camelCase fields, Enabled/Disabled enums and union-looking
     sources to the Konnect wire format. This test checks that Konnect accepts and returns
