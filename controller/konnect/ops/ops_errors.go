@@ -382,11 +382,12 @@ func traceIDOf(resp *http.Response) string {
 }
 
 // errorWithTraceID adds the trace ID of the response to the text of the error.
-// A user can give it to support. It returns the error as it is without a trace ID.
+// A user can give it to support. It returns the error as it is without a trace ID,
+// or when its text already has it. It does not change err.
 // Use it for the logs only. The trace ID differs on each response.
 func errorWithTraceID(err error) error {
 	traceID, _ := clearInstance(err)
-	if traceID == "" {
+	if traceID == "" || strings.Contains(err.Error(), traceID) {
 		return err
 	}
 

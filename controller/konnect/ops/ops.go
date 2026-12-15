@@ -1240,33 +1240,31 @@ func getMatchingEntryFromListResponseData[
 // with each request and makes the reconciliation loop requeue the resource
 // instead of performing the backoff.
 func ClearInstanceFromError(err error) error {
-	_, cleared := clearInstance(err)
-
-	return cleared
-}
-
-// clearInstance does the work of ClearInstanceFromError. It also returns the trace ID of
-// the request, from the x-trace-id header of the raw HTTP response of the typed error
-// that it found, or an empty string.
-func clearInstance(err error) (string, error) {
 	// Some delete operations wrap the typed SDK error in a richer error that
 	// carries extra context for the reconciler (a DeletionBlockedError such as
 	// KonnectConfigStoreNotEmptyError, AIGatewayCustomPolicyInUseError,
 	// AIGatewayDatastoreInUseError, EventGatewayTLSTrustBundleInUseError or
 	// EventGatewayStaticKeyInUseError describes what blocks the deletion). Keep such wrappers intact so
 	// reconcilers can act on them; the instance field of the underlying typed
-	// error is still cleared in place. This check must stay ahead of the
-	// typed-error branches below, which unwrap and would otherwise silently
-	// drop the wrapper.
+	// error is still cleared in place. This check must stay ahead of clearInstance,
+	// which unwraps and would otherwise silently drop the wrapper.
 	if _, ok := errors.AsType[DeletionBlockedError](err); ok {
-		var traceID string
 		if errBadRequest, ok := errors.AsType[*sdkkonnecterrs.BadRequestError](err); ok {
 			errBadRequest.Instance = ""
-			traceID = traceIDOf(errBadRequest.RawResponse)
 		}
-		return traceID, err
+		return err
 	}
 
+	_, cleared := clearInstance(err)
+
+	return cleared
+}
+
+// clearInstance does the work of ClearInstanceFromError, for an error that is not a
+// DeletionBlockedError. It does not change err: it clears a copy. It also returns the trace
+// ID of the request, from the x-trace-id header of the raw HTTP response of the typed
+// error that it found, or an empty string.
+func clearInstance(err error) (string, error) {
 	// A 429 has no stable text. Its trace ID, detail and body differ on each response.
 	// A message that changes on each attempt makes the status update start a new
 	// reconcile at once, so the operator retries without waiting for Retry-After.
@@ -1291,18 +1289,21 @@ func clearInstance(err error) (string, error) {
 	}
 
 	if errBadRequest, ok := errors.AsType[*sdkkonnecterrs.BadRequestError](err); ok {
-		errBadRequest.Instance = ""
-		return traceIDOf(errBadRequest.RawResponse), errBadRequest
+		c := *errBadRequest
+		c.Instance = ""
+		return traceIDOf(c.RawResponse), &c
 	}
 
 	if errConflict, ok := errors.AsType[*sdkkonnecterrs.ConflictError](err); ok {
-		errConflict.Instance = ""
-		return traceIDOf(errConflict.RawResponse), errConflict
+		c := *errConflict
+		c.Instance = ""
+		return traceIDOf(c.RawResponse), &c
 	}
 
 	if errNotFound, ok := errors.AsType[*sdkkonnecterrs.NotFoundError](err); ok {
-		errNotFound.Instance = ""
-		return traceIDOf(errNotFound.RawResponse), errNotFound
+		c := *errNotFound
+		c.Instance = ""
+		return traceIDOf(c.RawResponse), &c
 	}
 
 	// Clear a copy of the other typed errors that carry a trace ID, so the logs

@@ -1000,3 +1000,61 @@ func TestErrorWithTraceID(t *testing.T) {
 		require.Same(t, sdkErr, errSDK)
 	})
 }
+
+// The trace ID is added for the logs only. The error that the function gets keeps its text
+// and its instance, because the operator returns it and writes it to the condition after
+// it cleared a copy.
+func TestErrorWithTraceIDDoesNotChangeTheError(t *testing.T) {
+	newHeader := func() http.Header {
+		return http.Header{"X-Trace-Id": []string{"0123abcd"}}
+	}
+	badRequest := &sdkkonnecterrs.BadRequestError{Title: "Bad Request", Instance: "kong:trace:1", RawResponse: &http.Response{Header: newHeader()}}
+
+	tests := []struct {
+		name         string
+		err          error
+		wantInstance string
+	}{
+		{
+			name:         "BadRequestError",
+			err:          &sdkkonnecterrs.BadRequestError{Title: "Bad Request", Instance: "kong:trace:1", RawResponse: &http.Response{Header: newHeader()}},
+			wantInstance: "kong:trace:1",
+		},
+		{
+			name:         "ConflictError",
+			err:          &sdkkonnecterrs.ConflictError{Title: "Conflict", Instance: "kong:trace:2", RawResponse: &http.Response{Header: newHeader()}},
+			wantInstance: "kong:trace:2",
+		},
+		{
+			name:         "NotFoundError",
+			err:          &sdkkonnecterrs.NotFoundError{Title: "Not Found", Instance: "kong:trace:3", RawResponse: &http.Response{Header: newHeader()}},
+			wantInstance: "kong:trace:3",
+		},
+		{
+			name:         "BadRequestError in a deletion blocked error",
+			err:          KonnectConfigStoreNotEmptyError{ConfigStoreID: "store-id", Err: badRequest},
+			wantInstance: "kong:trace:1",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			before := tt.err.Error()
+
+			got := errorWithTraceID(tt.err)
+
+			require.Equal(t, before, tt.err.Error(), "the error must not change")
+			require.Contains(t, tt.err.Error(), tt.wantInstance, "the error must keep its instance")
+			require.Contains(t, got.Error(), "(trace ID: 0123abcd)")
+		})
+	}
+}
+
+func TestErrorWithTraceIDDoesNotAddATraceIDTwice(t *testing.T) {
+	err := &sdkkonnecterrs.SDKError{
+		Message: "API error occurred", StatusCode: http.StatusBadRequest,
+		Body:        `{"instance":"0123abcd"}`,
+		RawResponse: &http.Response{Header: http.Header{"X-Trace-Id": []string{"0123abcd"}}},
+	}
+
+	require.Equal(t, err.Error(), errorWithTraceID(err).Error())
+}
