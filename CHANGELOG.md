@@ -78,6 +78,11 @@
 
 ### Fixes
 
+- The operator now retries removing the `gateway-operator.konghq.com/wait-for-owner`
+  finalizer from DataPlane-owned resources when the object was modified
+  concurrently, instead of failing the reconcile with a conflict error.
+  [#6790](https://github.com/Kong/kong-operator/pull/6790)
+  [#7175](https://github.com/Kong/kong-operator/pull/7175)
 - Konnect entities that resolve API authentication through a parent chain,
   including Event Gateway policies and AI Gateway consumer credentials, no longer
   get stuck terminating when an ancestor has already been deleted. Their cleanup
