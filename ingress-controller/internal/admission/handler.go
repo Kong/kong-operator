@@ -3,6 +3,7 @@ package admission
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sync"
@@ -54,82 +55,150 @@ func (h *RequestHandler) pickReferenceIndexers() (ctrlref.CacheIndexers, bool) {
 	return ctrlref.CacheIndexers{}, false
 }
 
-// dispatchValidationNoMatcher returns the first validator if exists, without any matching.
+// matchingValidators returns all validators for which matches returns true, ready validators first:
+// a Kong Gateway that has not received its first configuration has no license yet and fails
+// validation calls.
+func (h *RequestHandler) matchingValidators(matches func(KongValidator) bool) []KongValidator {
+	h.validatorsMut.RLock()
+	defer h.validatorsMut.RUnlock()
+	var ready, notReady []KongValidator
+	for _, v := range h.validators {
+		if !matches(v) {
+			continue
+		}
+		if v.IsReady() {
+			ready = append(ready, v)
+		} else {
+			notReady = append(notReady, v)
+		}
+	}
+	return append(ready, notReady...)
+}
+
+// pickValidator returns a validator for which matches returns true. It prefers a ready validator,
+// see matchingValidators. If no matching validator is ready, it returns any matching one.
+// The second return value is false when no validator matches.
+func (h *RequestHandler) pickValidator(matches func(KongValidator) bool) (KongValidator, bool) {
+	validators := h.matchingValidators(matches)
+	if len(validators) == 0 {
+		return nil, false
+	}
+	return validators[0], true
+}
+
+// pluginValidators returns the validators to validate KongPlugins and KongClusterPlugins with, see
+// validateWithAny. A validator that cannot reach a Kong Admin API accepts every plugin without checking
+// it, so it is left out. Of the rest, only the ready validators are returned when there are any: a Kong
+// Gateway that has not received its first configuration has no license yet and can fail or wrongly
+// reject validation calls. The not ready ones are returned only when no ready validator can validate.
+func (h *RequestHandler) pluginValidators() []KongValidator {
+	var ready, notReady []KongValidator
+	for _, v := range h.matchingValidators(KongValidator.CanValidate) {
+		if v.IsReady() {
+			ready = append(ready, v)
+		} else {
+			notReady = append(notReady, v)
+		}
+	}
+	if len(ready) > 0 {
+		return ready
+	}
+	if len(notReady) > 0 {
+		return notReady
+	}
+	// No validator can reach an Admin API. Such a validator cannot check the plugin
+	// against a Gateway, but it still resolves the plugin's config and configFrom
+	// references, so return the validators to reject an unresolvable configuration.
+	return h.matchingValidators(func(KongValidator) bool { return true })
+}
+
+// validateWithAny runs validate with each validator in order and accepts the object as soon as one
+// validator accepts it. It is used for entities that are not bound to a single Kong Gateway, such
+// as KongPlugin: each on-prem Gateway can run a different Kong version or plugin bundle, so a plugin
+// that one Gateway rejects can be valid for another one that actually uses it.
+//
+// With no validators, the object is accepted. If no validator accepts it, the message of the first
+// rejection is returned. If every validator failed with an error, the errors are returned.
+func validateWithAny(
+	validators []KongValidator,
+	validate func(KongValidator) (bool, string, error),
+) (bool, string, error) {
+	var (
+		rejected  bool
+		rejectMsg string
+		errs      []error
+	)
+	for _, v := range validators {
+		ok, msg, err := validate(v)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if ok {
+			return true, "", nil
+		}
+		if !rejected {
+			rejected, rejectMsg = true, msg
+		}
+	}
+	if rejected {
+		return false, rejectMsg, nil
+	}
+	if len(errs) > 0 {
+		return false, "", errors.Join(errs...)
+	}
+	return true, "", nil
+}
+
+// dispatchValidationNoMatcher returns a validator if exists, without any matching, see pickValidator.
 // Existing of a reference indexers is not guaranteed, so the second return boolean value
 // indicates it.
 // There is no specific matching further so it's safe to do it this way, see related entities:
-// - h.handleKongPlugin -> ValidatePlugin
-// - h.handleKongClusterPlugin -> ValidateClusterPlugin
 // - h.handleSecret -> ValidateCredential
 // - h.handleGateway -> ValidateGateway
 // - h.handleHTTPRoute -> ValidateHTTPRoute.
+// KongPlugin and KongClusterPlugin are validated with all validators instead, see validateWithAny.
 func (h *RequestHandler) dispatchValidationNoMatcher() (KongValidator, bool) {
-	h.validatorsMut.RLock()
-	defer h.validatorsMut.RUnlock()
-	if len(h.validators) > 0 {
-		return lo.Values(h.validators)[0], true
-	}
-	return nil, false
+	return h.pickValidator(func(KongValidator) bool { return true })
 }
 
-// dispatchValidationIngressClassMatcher based on IngressClass returns the first validator if exists.
+// dispatchValidationIngressClassMatcher based on IngressClass returns a validator if exists, see pickValidator.
 // Existing of a reference indexers is not guaranteed, so the second return boolean value indicates it.
+// Objects not managed by any existing and running controller are ignored.
 // On that matching below entities rely:
 // - h.handleKongConsumer -> ValidateConsumer
 // - h.handleKongConsumerGroup -> ValidateConsumerGroup
 // - h.handleKongVault -> ValidateVault.
 func (h *RequestHandler) dispatchValidationIngressClassMatcher(obj metav1.ObjectMeta) (KongValidator, bool) {
-	h.validatorsMut.RLock()
-	defer h.validatorsMut.RUnlock()
-	for _, v := range h.validators {
-		if v.IngressClassMatcher(&obj) {
-			return v, true
-		}
-	}
-	// Ignore object that are being not managed by any existing and running controller.
-	return nil, false
+	return h.pickValidator(func(v KongValidator) bool { return v.IngressClassMatcher(&obj) })
 }
 
-// dispatchValidationForIngress has a specific matching function for Ingress resources. It returns the
-// first validator if exists. Existing of a reference indexers is not guaranteed, so the second return
-// boolean value indicates it.
+// dispatchValidationForIngress has a specific matching function for Ingress resources. It returns a
+// validator if exists, see pickValidator. Existing of a reference indexers is not guaranteed, so the
+// second return boolean value indicates it.
+// Ingresses not managed by any existing and running controller are ignored.
 // On that matching below entities rely:
 // - h.handleIngress-> ValidateIngress.
 func (h *RequestHandler) dispatchValidationForIngress(ing netv1.Ingress) (KongValidator, bool) {
-	h.validatorsMut.RLock()
-	defer h.validatorsMut.RUnlock()
-	for _, v := range h.validators {
-		if v.IngressClassMatcher(&ing.ObjectMeta) ||
-			v.IngressV1ClassMatcher(&ing) {
-			return v, true
-		}
-	}
-	// Ignore Ingresses that are being managed by any existing and running controller.
-	return nil, false
+	return h.pickValidator(func(v KongValidator) bool {
+		return v.IngressClassMatcher(&ing.ObjectMeta) || v.IngressV1ClassMatcher(&ing)
+	})
 }
 
 // dispatchValidationForCustomEntity has a specific matching function for KongCustomEntity resources.
-// It returns the first validator if exists. Existing of a reference indexers is not guaranteed,
-// so the second return boolean value indicates it.
+// It returns a validator if exists, see pickValidator. Existing of a reference indexers is not
+// guaranteed, so the second return boolean value indicates it.
+// If neither the ingress class annotation nor spec.controllerName match the ingress class name,
+// the entity is ignored as it is not managed by any existing and running controller.
 // On that matching below entities rely:
 // - h.handleKongCustomEntity -> ValidateCustomEntity.
 func (h *RequestHandler) dispatchValidationForCustomEntity(entity configurationv1alpha1.KongCustomEntity) (KongValidator, bool) {
-	h.validatorsMut.RLock()
-	defer h.validatorsMut.RUnlock()
-	for _, v := range h.validators {
-		if v.IngressClassMatcher(&entity.ObjectMeta) ||
-			v.IngressClassMatcher(&metav1.ObjectMeta{
-				Annotations: map[string]string{
-					annotations.IngressClassKey: entity.Spec.ControllerName,
-				},
-			}) {
-			return v, true
-		}
+	controllerName := metav1.ObjectMeta{
+		Annotations: map[string]string{annotations.IngressClassKey: entity.Spec.ControllerName},
 	}
-	// If the spec.controllerName does not match the ingress class name,
-	// and the ingress class annotation does not match the ingress class name either,
-	// ignore it as it is not managed by any existing and running controller.
-	return nil, false
+	return h.pickValidator(func(v KongValidator) bool {
+		return v.IngressClassMatcher(&entity.ObjectMeta) || v.IngressClassMatcher(&controllerName)
+	})
 }
 
 // mgrID is an interface that represents a manager ID.
@@ -380,12 +449,10 @@ func (h *RequestHandler) handleKongPlugin(
 	if err != nil {
 		return nil, err
 	}
-	v, ok := h.dispatchValidationNoMatcher()
-	if !ok {
-		return responseBuilder.Allowed(true).Build(), nil
-	}
 
-	ok, message, err := v.ValidatePlugin(ctx, plugin, nil)
+	ok, message, err := validateWithAny(h.pluginValidators(), func(v KongValidator) (bool, string, error) {
+		return v.ValidatePlugin(ctx, plugin, nil)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -403,12 +470,10 @@ func (h *RequestHandler) handleKongClusterPlugin(
 	if err != nil {
 		return nil, err
 	}
-	v, ok := h.dispatchValidationNoMatcher()
-	if !ok {
-		return responseBuilder.Allowed(true).Build(), nil
-	}
 
-	ok, message, err := v.ValidateClusterPlugin(ctx, plugin, nil)
+	ok, message, err := validateWithAny(h.pluginValidators(), func(v KongValidator) (bool, string, error) {
+		return v.ValidateClusterPlugin(ctx, plugin, nil)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -483,44 +548,45 @@ func (h *RequestHandler) checkReferrersOfSecret(ctx context.Context, secret *cor
 		return false, 0, "", fmt.Errorf("failed to list referrers of secret: %w", err)
 	}
 
-	v, validatorAvailable := h.dispatchValidationNoMatcher()
+	validators := h.pluginValidators()
+	overrideSecrets := []*corev1.Secret{secret}
 	count := 0
 	for _, obj := range referrers {
 		gvk := obj.GetObjectKind().GroupVersionKind()
 		if gvk.Group == configurationv1.GroupVersion.Group && gvk.Version == configurationv1.GroupVersion.Version && gvk.Kind == KindKongPlugin {
 			count++
 			plugin := obj.(*configurationv1.KongPlugin)
-			if validatorAvailable {
-				ok, message, err := v.ValidatePlugin(ctx, *plugin, []*corev1.Secret{secret})
-				if err != nil {
-					return false, count, "", fmt.Errorf("failed to run validation on KongPlugin %s/%s: %w",
-						plugin.Namespace, plugin.Name, err,
-					)
-				}
-				if !ok {
-					return false, count,
-						fmt.Sprintf("Change on secret will generate invalid configuration for KongPlugin %s/%s: %s",
-							plugin.Namespace, plugin.Name, message,
-						), nil
-				}
+			ok, message, err := validateWithAny(validators, func(v KongValidator) (bool, string, error) {
+				return v.ValidatePlugin(ctx, *plugin, overrideSecrets)
+			})
+			if err != nil {
+				return false, count, "", fmt.Errorf("failed to run validation on KongPlugin %s/%s: %w",
+					plugin.Namespace, plugin.Name, err,
+				)
+			}
+			if !ok {
+				return false, count,
+					fmt.Sprintf("Change on secret will generate invalid configuration for KongPlugin %s/%s: %s",
+						plugin.Namespace, plugin.Name, message,
+					), nil
 			}
 		}
 		if gvk.Group == configurationv1.GroupVersion.Group && gvk.Version == configurationv1.GroupVersion.Version && gvk.Kind == KindKongClusterPlugin {
 			count++
 			plugin := obj.(*configurationv1.KongClusterPlugin)
-			if validatorAvailable {
-				ok, message, err := v.ValidateClusterPlugin(ctx, *plugin, []*corev1.Secret{secret})
-				if err != nil {
-					return false, count, "", fmt.Errorf("failed to run validation on KongClusterPlugin %s: %w",
-						plugin.Name, err,
-					)
-				}
-				if !ok {
-					return false, count,
-						fmt.Sprintf("Change on secret will generate invalid configuration for KongClusterPlugin %s: %s",
-							plugin.Name, message,
-						), nil
-				}
+			ok, message, err := validateWithAny(validators, func(v KongValidator) (bool, string, error) {
+				return v.ValidateClusterPlugin(ctx, *plugin, overrideSecrets)
+			})
+			if err != nil {
+				return false, count, "", fmt.Errorf("failed to run validation on KongClusterPlugin %s: %w",
+					plugin.Name, err,
+				)
+			}
+			if !ok {
+				return false, count,
+					fmt.Sprintf("Change on secret will generate invalid configuration for KongClusterPlugin %s: %s",
+						plugin.Name, message,
+					), nil
 			}
 		}
 	}
