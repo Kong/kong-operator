@@ -1,6 +1,6 @@
 # Changelog fragments
 
-We generate `CHANGELOG.md` at release time from per-PR fragment files. Do not edit `CHANGELOG.md` directly in feature PRs. The entries written before the fragment workflow are in [CHANGELOG_old.md](../CHANGELOG_old.md).
+We generate `CHANGELOG.md` at release time from per-PR fragment files. Do not edit `CHANGELOG.md` directly in feature PRs. The entries written before the fragment workflow are archived in [CHANGELOG_old.md](../CHANGELOG_old.md) and are included at the end of `CHANGELOG.md` so older anchor links keep working.
 
 ## When a fragment is required
 
@@ -24,4 +24,4 @@ Commit and push the fragment. That push runs `changelog-gate` again. If a label 
 
 ## Generating (release time only)
 
-`make changelog VERSION=vX.Y.Z` assembles the version section into `CHANGELOG.md` and moves consumed fragments to `changelog/<version>/`. The release workflow runs this automatically.
+`make changelog VERSION=vX.Y.Z` assembles the version section into `CHANGELOG.md`, merges the archived entries from `CHANGELOG_old.md` at the end, and moves consumed fragments to `changelog/<version>/`. The release workflow runs this automatically.
