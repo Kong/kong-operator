@@ -40,8 +40,16 @@ awk -v last_version="$LAST_VERSION" '
   # Skip reference-style link definitions at the bottom (e.g. [v1.0.0]: https://...)
   /^\[v[0-9]/ { next }
 
+  # Legacy archive markers are not part of the published document.
+  /^<!-- (BEGIN|END) LEGACY (TOC|CHANGELOG) -->$/ { next }
+
+  # Pending entries are not part of a published release.
+  /^## Unreleased$/ { in_unreleased=1; next }
+  in_unreleased && /^## / { in_unreleased=0 }
+  in_unreleased { next }
+
   # Skip everything before the first versioned release heading
-  # (covers # Changelog title, Table of Contents, Unreleased section)
+  # (covers # Changelog title and Table of Contents)
   !found_release && /^## \[v[0-9]/ { found_release=1 }
   !found_release { next }
 

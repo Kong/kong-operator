@@ -61,6 +61,10 @@ jobs:
       with:
         install: false
 
+    - name: Install changelog tool
+      if: ${{ matrix.name == 'changelog' }}
+      run: make changelog-tool
+
     - run: |
         {
           echo "GO_MOD_CACHE=$(go env GOMODCACHE)"
@@ -124,6 +128,7 @@ jobs:
       id: verify
       env:
         MAKE_TARGET: ${{ matrix.make-target }}
+        GITHUB_TOKEN: ${{ matrix.name == 'changelog' && github.token || '' }}
         CRD_BREAKING_CHANGES_REPORT: ${{ runner.temp }}/crd-breaking-changes.md
         # The base comes from the event payload, not from github.base_ref: for a pull request in
         # a stack, GITHUB_BASE_REF holds the default branch while the pull request targets the

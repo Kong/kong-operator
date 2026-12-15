@@ -25,3 +25,5 @@ Commit and push the fragment. That push runs `changelog-gate` again. If a label 
 ## Generating (release time only)
 
 `make changelog VERSION=vX.Y.Z` assembles the version section into `CHANGELOG.md`, merges the archived entries from `CHANGELOG_old.md` at the end, and moves consumed fragments to `changelog/<version>/`. The release workflow runs this automatically.
+
+Entries under `## Unreleased` in `CHANGELOG.md` predate the fragment workflow. The generator does not consume them. Move them to fragments before the first fragment-based release.

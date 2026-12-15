@@ -7,6 +7,12 @@
 set -euo pipefail
 
 version="${1:?usage: generate.sh <version>}"
+# Release workflow passes the version without a leading "v"; CHANGELOG.md
+# headings and anchors always use "vX.Y.Z".
+case "$version" in
+  v*) ;;
+  *) version="v${version}" ;;
+esac
 here="$(cd "$(dirname "$0")" && pwd)"
 frag_dir="changelog/unreleased/kong-operator"
 archive_dir="changelog/${version}"
@@ -16,22 +22,16 @@ repo="${REPO:-Kong/kong-operator}"
 release_date="${RELEASE_DATE:-$(date -u +%Y-%m-%d)}"
 
 shopt -s nullglob
-frags=("$frag_dir"/*.yaml "$frag_dir"/*.yml)
-# Exclude the template from the fragment set.
-# Note: array expansions are guarded by a length check because bash 3.2
-# (macOS's default /bin/bash) treats "${arr[@]}" on an empty array as an
-# unbound-variable error under `set -u`.
-tmp_frags=()
-if [ "${#frags[@]}" -gt 0 ]; then
-  for f in "${frags[@]}"; do
-    case "$(basename "$f")" in CHANGELOG_TEMPLATE.yaml) ;; *) tmp_frags+=("$f") ;; esac
-  done
-fi
-frags=()
-if [ "${#tmp_frags[@]}" -gt 0 ]; then
-  frags=("${tmp_frags[@]}")
-fi
+# The generator reads only *.yml. Reject *.yaml fragments instead of archiving
+# them without an entry in the release section.
+for f in "$frag_dir"/*.yaml; do
+  [ -e "$f" ] || continue
+  case "$(basename "$f")" in CHANGELOG_TEMPLATE.yaml) continue ;; esac
+  echo "ERROR: $f: use the .yml extension; the changelog generator skips .yaml files" >&2
+  exit 1
+done
 
+frags=("$frag_dir"/*.yml)
 if [ "${#frags[@]}" -eq 0 ]; then
   echo "No changelog fragments in ${frag_dir}; nothing to generate."
   exit 0
