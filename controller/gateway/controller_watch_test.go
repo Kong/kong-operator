@@ -1011,6 +1011,77 @@ func TestReconciler_listManagedGatewaysInNamespace(t *testing.T) {
 			expectedRequests: nil,
 		},
 		{
+			name:            "gateway with a listener selecting route namespaces by selector is returned for a namespace outside its own",
+			obj:             &corev1.Namespace{Name: "default"},
+			watchNamespaces: []string{"default", "other"},
+			gatewayClass:    commonGatewayClass,
+			gateways: []*gwtypes.Gateway{
+				{
+					Name:      "gw-other",
+					Namespace: "other",
+					UID:       types.UID(uuid.NewString()),
+					Spec: gatewayv1.GatewaySpec{
+						GatewayClassName: gatewayv1.ObjectName(commonGatewayClass.Name),
+						Listeners: []gatewayv1.Listener{
+							{
+								Name:     "http",
+								Port:     80,
+								Protocol: gatewayv1.HTTPProtocolType,
+								AllowedRoutes: &gatewayv1.AllowedRoutes{
+									Namespaces: &gatewayv1.RouteNamespaces{From: new(gatewayv1.NamespacesFromSelector)},
+								},
+							},
+						},
+					},
+				},
+			},
+			expectedRequests: []reconcile.Request{
+				{Namespace: "other", Name: "gw-other"},
+			},
+		},
+		{
+			name:                 "parent gateway of a set with a listener selecting route namespaces by selector is returned",
+			obj:                  &corev1.Namespace{Name: "default"},
+			watchNamespaces:      []string{"default", "other"},
+			listenerSetInstalled: true,
+			gatewayClass:         commonGatewayClass,
+			gateways: []*gwtypes.Gateway{
+				{
+					Name:      "gw-other",
+					Namespace: "other",
+					UID:       types.UID(uuid.NewString()),
+					Spec: gatewayv1.GatewaySpec{
+						GatewayClassName: gatewayv1.ObjectName(commonGatewayClass.Name),
+						Listeners: []gatewayv1.Listener{
+							{
+								Name:     "http",
+								Port:     80,
+								Protocol: gatewayv1.HTTPProtocolType,
+							},
+						},
+					},
+				},
+			},
+			listenerSets: []*gatewayv1.ListenerSet{
+				func() *gatewayv1.ListenerSet {
+					set := setFor("gw-other", "other")
+					set.Namespace = "other"
+					set.Spec.Listeners = []gatewayv1.ListenerEntry{{
+						Name:     "https",
+						Port:     443,
+						Protocol: gatewayv1.HTTPSProtocolType,
+						AllowedRoutes: &gatewayv1.AllowedRoutes{
+							Namespaces: &gatewayv1.RouteNamespaces{From: new(gatewayv1.NamespacesFromSelector)},
+						},
+					}}
+					return set
+				}(),
+			},
+			expectedRequests: []reconcile.Request{
+				{Namespace: "other", Name: "gw-other"},
+			},
+		},
+		{
 			name:                 "selector gateway in another namespace with a foreign class is filtered out",
 			obj:                  &corev1.Namespace{Name: "default"},
 			watchNamespaces:      []string{"default", "other"},

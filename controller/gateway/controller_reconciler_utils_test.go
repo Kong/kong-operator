@@ -2021,15 +2021,17 @@ func runGetSupportedKindsWithResolvedRefsConditionCases(
 			Build()
 
 		t.Run(tc.name, func(t *testing.T) {
+			gateway := &gwtypes.Gateway{
+				APIVersion: gatewayv1.GroupVersion.String(),
+				Kind:       "Gateway",
+				Namespace:  tc.gatewayNamespace,
+			}
 			supportedKinds, resolvedRefsCondition, err := getSupportedKindsWithResolvedRefsCondition(
 				ctx,
 				client,
 				gv,
-				gatewayv1.Gateway{
-					APIVersion: gatewayv1.GroupVersion.String(),
-					Kind:       "Gateway",
-					Namespace:  tc.gatewayNamespace,
-				},
+				gateway,
+				gateway,
 				generation,
 				tc.listener,
 				nil,
@@ -5620,6 +5622,53 @@ func TestInitListenersStatusPreservesExistingStatuses(t *testing.T) {
 	https := gw.Status.Listeners[1]
 	assert.Equal(t, gatewayv1.SectionName("https"), https.Name)
 	assert.Empty(t, https.Conditions, "new listener must start with no conditions")
+
+	// A status list whose order differs from the spec keeps each entry's own
+	// conditions and ends up in spec order.
+	reordered := &gwtypes.Gateway{
+		APIVersion: gatewayv1.GroupVersion.String(),
+		Kind:       "Gateway",
+		Name:       "test-gw",
+		Namespace:  "test-namespace",
+		Generation: 1,
+		Spec: gwtypes.GatewaySpec{
+			Listeners: []gwtypes.Listener{
+				{Name: "a", Protocol: gatewayv1.HTTPProtocolType, Port: 80},
+				{Name: "b", Protocol: gatewayv1.HTTPProtocolType, Port: 8080},
+			},
+		},
+		Status: gatewayv1.GatewayStatus{
+			Listeners: []gatewayv1.ListenerStatus{
+				{
+					Name: "b",
+					Conditions: []metav1.Condition{{
+						Type:               string(gatewayv1.ListenerConditionAccepted),
+						Status:             metav1.ConditionTrue,
+						Reason:             string(gatewayv1.ListenerReasonAccepted),
+						LastTransitionTime: storedLTT,
+					}},
+				},
+				{
+					Name: "a",
+					Conditions: []metav1.Condition{{
+						Type:               string(gatewayv1.ListenerConditionAccepted),
+						Status:             metav1.ConditionTrue,
+						Reason:             string(gatewayv1.ListenerReasonAccepted),
+						LastTransitionTime: storedLTT,
+					}},
+				},
+			},
+		},
+	}
+	reorderedAware := gatewayConditionsAndListenersAware(reordered)
+	reorderedAware.initListenersStatus()
+	require.Len(t, reordered.Status.Listeners, 2)
+	assert.Equal(t, gatewayv1.SectionName("a"), reordered.Status.Listeners[0].Name)
+	assert.Equal(t, gatewayv1.SectionName("b"), reordered.Status.Listeners[1].Name)
+	require.Len(t, reordered.Status.Listeners[0].Conditions, 1)
+	require.Len(t, reordered.Status.Listeners[1].Conditions, 1)
+	assert.Equal(t, storedLTT, reordered.Status.Listeners[0].Conditions[0].LastTransitionTime)
+	assert.Equal(t, storedLTT, reordered.Status.Listeners[1].Conditions[0].LastTransitionTime)
 }
 
 func TestSetListenersStatus_PortUnavailable(t *testing.T) {
@@ -6284,5 +6333,132 @@ func TestEnforceKonnectExtensionSpec(t *testing.T) {
 		require.NoError(t, fakeClient.Get(ctx, client.ObjectKeyFromObject(konnectExt), &got))
 		require.NotNil(t, got.Spec.Konnect.DataPlane)
 		assert.Equal(t, map[string]konnectv1alpha2.DataPlaneLabelValue{"team": "platform"}, got.Spec.Konnect.DataPlane.Labels)
+	})
+}
+
+func TestFindListenerStatus(t *testing.T) {
+	statuses := []gatewayv1.ListenerStatus{
+		{Name: "https"},
+		{Name: "http"},
+	}
+
+	found := findListenerStatus(statuses, "http")
+	require.NotNil(t, found)
+	assert.Equal(t, gatewayv1.SectionName("http"), found.Name)
+	assert.Nil(t, findListenerStatus(statuses, "missing"))
+}
+
+// Listener status setters must address entries by name, not by position: the
+// status list may be in a different order than the spec and a set has fewer
+// listeners than the merged list.
+func TestListenerStatusSetters_FindByName(t *testing.T) {
+	newGateway := func() (*gwtypes.Gateway, gatewayConditionsAndListenersAwareT) {
+		gw := &gwtypes.Gateway{
+			Name: "gw", Namespace: "ns", Generation: 1,
+			Spec: gwtypes.GatewaySpec{
+				Listeners: []gwtypes.Listener{
+					{
+						Name:     "http",
+						Protocol: gatewayv1.HTTPProtocolType,
+						Port:     80,
+						AllowedRoutes: &gwtypes.AllowedRoutes{
+							Namespaces: &gwtypes.RouteNamespaces{From: new(gatewayv1.NamespacesFromNone)},
+						},
+					},
+					{
+						Name:     "tcp",
+						Protocol: gatewayv1.TCPProtocolType,
+						Port:     9000,
+						AllowedRoutes: &gwtypes.AllowedRoutes{
+							Namespaces: &gwtypes.RouteNamespaces{From: new(gatewayv1.NamespacesFromNone)},
+						},
+					},
+				},
+			},
+			Status: gatewayv1.GatewayStatus{
+				Listeners: []gatewayv1.ListenerStatus{
+					{Name: "tcp", Conditions: []metav1.Condition{}, SupportedKinds: []gatewayv1.RouteGroupKind{}},
+					{Name: "http", Conditions: []metav1.Condition{}, SupportedKinds: []gatewayv1.RouteGroupKind{}},
+				},
+			},
+		}
+		return gw, gatewayConditionsAndListenersAware(gw)
+	}
+
+	t.Run("setConflicted", func(t *testing.T) {
+		gw, aware := newGateway()
+		aware.setConflicted()
+		for _, name := range []gatewayv1.SectionName{"http", "tcp"} {
+			entry := findListenerStatus(gw.Status.Listeners, name)
+			require.NotNil(t, entry)
+			cond, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionConflicted), listenerConditionsAware(entry))
+			require.True(t, ok, "listener %s", name)
+			assert.Equal(t, metav1.ConditionFalse, cond.Status)
+		}
+	})
+
+	t.Run("initProgrammedAndListenersStatus", func(t *testing.T) {
+		gw, aware := newGateway()
+		aware.initProgrammedAndListenersStatus()
+		for _, name := range []gatewayv1.SectionName{"http", "tcp"} {
+			entry := findListenerStatus(gw.Status.Listeners, name)
+			require.NotNil(t, entry)
+			cond, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionProgrammed), listenerConditionsAware(entry))
+			require.True(t, ok, "listener %s", name)
+			assert.Equal(t, metav1.ConditionFalse, cond.Status)
+			assert.Equal(t, string(gatewayv1.ListenerReasonPending), cond.Reason)
+		}
+	})
+
+	t.Run("setAcceptedAndAttachedRoutes", func(t *testing.T) {
+		gw, aware := newGateway()
+		cl := fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get()).Build()
+		require.NoError(t, aware.setAcceptedAndAttachedRoutes(t.Context(), cl, nil, nil))
+		for _, name := range []gatewayv1.SectionName{"http", "tcp"} {
+			entry := findListenerStatus(gw.Status.Listeners, name)
+			require.NotNil(t, entry)
+			cond, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionAccepted), listenerConditionsAware(entry))
+			require.True(t, ok, "listener %s", name)
+			assert.Equal(t, metav1.ConditionTrue, cond.Status)
+			assert.Equal(t, int32(0), entry.AttachedRoutes)
+		}
+	})
+
+	t.Run("setResolvedRefsAndSupportedKinds", func(t *testing.T) {
+		gw, aware := newGateway()
+		// SupportedKinds is only reported for accepted listeners.
+		for _, name := range []gatewayv1.SectionName{"http", "tcp"} {
+			entry := findListenerStatus(gw.Status.Listeners, name)
+			require.NotNil(t, entry)
+			k8sutils.SetCondition(metav1.Condition{
+				Type:   string(gatewayv1.ListenerConditionAccepted),
+				Status: metav1.ConditionTrue,
+				Reason: string(gatewayv1.ListenerReasonAccepted),
+			}, listenerConditionsAware(entry))
+		}
+		cl := fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get()).Build()
+		require.NoError(t, aware.setResolvedRefsAndSupportedKinds(t.Context(), cl, schema.GroupVersion{}, nil))
+
+		group := gatewayv1.Group(gatewayv1.GroupVersion.Group)
+		httpEntry := findListenerStatus(gw.Status.Listeners, "http")
+		require.NotNil(t, httpEntry)
+		assert.Equal(t, []gatewayv1.RouteGroupKind{
+			{Group: &group, Kind: "GRPCRoute"},
+			{Group: &group, Kind: "HTTPRoute"},
+		}, httpEntry.SupportedKinds)
+		tcpEntry := findListenerStatus(gw.Status.Listeners, "tcp")
+		require.NotNil(t, tcpEntry)
+		assert.Equal(t, []gatewayv1.RouteGroupKind{
+			{Group: &group, Kind: "TCPRoute"},
+		}, tcpEntry.SupportedKinds)
+	})
+
+	t.Run("missing status entry is appended", func(t *testing.T) {
+		gw, aware := newGateway()
+		gw.Status.Listeners = gw.Status.Listeners[:0]
+		aware.setConflicted()
+		require.Len(t, gw.Status.Listeners, 2)
+		assert.Equal(t, gatewayv1.SectionName("http"), gw.Status.Listeners[0].Name)
+		assert.Equal(t, gatewayv1.SectionName("tcp"), gw.Status.Listeners[1].Name)
 	})
 }

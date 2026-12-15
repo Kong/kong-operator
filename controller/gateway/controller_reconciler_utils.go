@@ -21,7 +21,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
@@ -45,6 +44,7 @@ import (
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	gwconfigutils "github.com/kong/kong-operator/v2/internal/utils/gatewayconfig"
 	"github.com/kong/kong-operator/v2/pkg/consts"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 	"github.com/kong/kong-operator/v2/pkg/ipfamily"
 	gatewayutils "github.com/kong/kong-operator/v2/pkg/utils/gateway"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
@@ -912,6 +912,129 @@ func (l listenerConditionAwareT) SetConditions(conditions []metav1.Condition) {
 	l.Conditions = conditions
 }
 
+// GetSupportedKinds returns the supported route kinds.
+func (l listenerConditionAwareT) GetSupportedKinds() []gatewayv1.RouteGroupKind {
+	return l.SupportedKinds
+}
+
+// SetSupportedKinds sets the supported route kinds.
+func (l listenerConditionAwareT) SetSupportedKinds(kinds []gatewayv1.RouteGroupKind) {
+	l.SupportedKinds = kinds
+}
+
+type listenerEntryStatusAwareT struct {
+	*gatewayv1.ListenerEntryStatus
+}
+
+func listenerEntryStatusAware(entry *gatewayv1.ListenerEntryStatus) listenerEntryStatusAwareT {
+	return listenerEntryStatusAwareT{
+		ListenerEntryStatus: entry,
+	}
+}
+
+// GetConditions returns the listener conditions.
+func (l listenerEntryStatusAwareT) GetConditions() []metav1.Condition {
+	return l.Conditions
+}
+
+// SetConditions sets the listener conditions.
+func (l listenerEntryStatusAwareT) SetConditions(conditions []metav1.Condition) {
+	l.Conditions = conditions
+}
+
+// GetSupportedKinds returns the listener supported kinds.
+func (l listenerEntryStatusAwareT) GetSupportedKinds() []gatewayv1.RouteGroupKind {
+	return l.SupportedKinds
+}
+
+// SetSupportedKinds sets the listener supported kinds.
+func (l listenerEntryStatusAwareT) SetSupportedKinds(kinds []gatewayv1.RouteGroupKind) {
+	l.SupportedKinds = kinds
+}
+
+// listenerStatusAccessor gives applyResolvedRefsAndSupportedKinds access to the
+// conditions and supportedKinds of a Gateway ListenerStatus or a ListenerSet
+// ListenerEntryStatus.
+type listenerStatusAccessor interface {
+	GetConditions() []metav1.Condition
+	SetConditions([]metav1.Condition)
+	GetSupportedKinds() []gatewayv1.RouteGroupKind
+	SetSupportedKinds([]gatewayv1.RouteGroupKind)
+}
+
+// findListenerStatus returns the status entry for name, or nil when absent.
+func findListenerStatus(statuses []gatewayv1.ListenerStatus, name gatewayv1.SectionName) *gatewayv1.ListenerStatus {
+	for i := range statuses {
+		if statuses[i].Name == name {
+			return &statuses[i]
+		}
+	}
+	return nil
+}
+
+// ensureListenerStatus returns the status entry for name, appending an empty
+// entry when the status list has none.
+func (g gatewayConditionsAndListenersAwareT) ensureListenerStatus(name gatewayv1.SectionName) *gatewayv1.ListenerStatus {
+	if s := findListenerStatus(g.Status.Listeners, name); s != nil {
+		return s
+	}
+	g.Status.Listeners = append(g.Status.Listeners, gatewayv1.ListenerStatus{
+		Name:           name,
+		Conditions:     []metav1.Condition{},
+		SupportedKinds: []gatewayv1.RouteGroupKind{},
+	})
+	return &g.Status.Listeners[len(g.Status.Listeners)-1]
+}
+
+// applyResolvedRefsAndSupportedKinds stores the SupportedKinds (only for accepted
+// listeners), the ResolvedRefs condition, and demotes Programmed when references
+// are not resolved.
+func applyResolvedRefsAndSupportedKinds(
+	lStatus listenerStatusAccessor,
+	generation int64,
+	supportedKinds []gatewayv1.RouteGroupKind,
+	resolvedRefsCondition metav1.Condition,
+) {
+	// Only report SupportedKinds for listeners whose Accepted condition is True.
+	//
+	// NOTE: the Gateway API conformance helper `gatewayListenersMatch`
+	// (sigs.k8s.io/gateway-api conformance/utils/kubernetes), used by tests like
+	// TLSRouteListenerMixedTerminationNotSupported, asserts an exact-empty
+	// SupportedKinds for listeners the test expects to be rejected, so any
+	// non-empty value here fails the test. The Gateway API spec does not define
+	// the expected value for an unaccepted listener, so we follow the conformance
+	// helper's convention.
+	// setAcceptedAndAttachedRoutes() always runs before this function, so the
+	// Accepted condition is guaranteed to be present.
+	accepted, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionAccepted), lStatus)
+	if ok && accepted.Status == metav1.ConditionTrue {
+		lStatus.SetSupportedKinds(supportedKinds)
+	} else {
+		// Carried-over listener statuses may hold SupportedKinds from when
+		// the listener was accepted; clear them to match a fresh status.
+		// Keep the slice non-nil: Gateway API CRDs before v1.5 (OpenShift
+		// 4.19 to 4.22) require supportedKinds. A nil slice is omitted from
+		// JSON, so the field goes missing and the API server rejects the
+		// whole status. An empty list satisfies the old CRDs.
+		lStatus.SetSupportedKinds([]gatewayv1.RouteGroupKind{})
+	}
+
+	k8sutils.SetCondition(resolvedRefsCondition, lStatus)
+	if resolvedRefsCondition.Status == metav1.ConditionFalse {
+		// Unresolved references keep the listener from serving: a
+		// carried-over Programmed=True must not outlive them. This mirrors
+		// the guard in setListenersStatus.
+		k8sutils.SetCondition(metav1.Condition{
+			Type:               string(gatewayv1.ListenerConditionProgrammed),
+			Status:             metav1.ConditionFalse,
+			Reason:             string(gatewayv1.ListenerReasonPending),
+			Message:            "Listener references are not resolved yet.",
+			ObservedGeneration: generation,
+			LastTransitionTime: metav1.Now(),
+		}, lStatus)
+	}
+}
+
 // routeKindSet holds the route kinds whose CRDs the cluster serves.
 // A nil set means that all kinds are installed, which is the behaviour when CRD detection did not run.
 type routeKindSet map[gatewayv1.Kind]struct{}
@@ -979,8 +1102,8 @@ func (g *gatewayConditionsAndListenersAwareT) initProgrammedAndListenersStatus()
 			g,
 		)
 	}
-	for i := range g.Spec.Listeners {
-		lStatus := listenerConditionsAware(&g.Status.Listeners[i])
+	for _, listener := range g.Spec.Listeners {
+		lStatus := listenerConditionsAware(g.ensureListenerStatus(listener.Name))
 		cond, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionProgrammed), lStatus)
 		if !ok || cond.ObservedGeneration != g.Generation {
 			k8sutils.SetCondition(metav1.Condition{
@@ -997,53 +1120,15 @@ func (g *gatewayConditionsAndListenersAwareT) initProgrammedAndListenersStatus()
 func (g *gatewayConditionsAndListenersAwareT) setResolvedRefsAndSupportedKinds(
 	ctx context.Context, c client.Client, referenceGrantVersion schema.GroupVersion, installedRouteKinds routeKindSet,
 ) error {
-	for i, listener := range g.Spec.Listeners {
+	for _, listener := range g.Spec.Listeners {
 		supportedKinds, resolvedRefsCondition, err := getSupportedKindsWithResolvedRefsCondition(
-			ctx, c, referenceGrantVersion, *g.Gateway, g.Generation, listener, installedRouteKinds,
+			ctx, c, referenceGrantVersion, g.Gateway, g.Gateway, g.Generation, listener, installedRouteKinds,
 		)
 		if err != nil {
 			return err
 		}
-		lStatus := listenerConditionsAware(&g.Status.Listeners[i])
-
-		// Only report SupportedKinds for listeners whose Accepted condition is True.
-		//
-		// NOTE: the Gateway API conformance helper `gatewayListenersMatch`
-		// (sigs.k8s.io/gateway-api conformance/utils/kubernetes), used by tests like
-		// TLSRouteListenerMixedTerminationNotSupported, asserts an exact-empty
-		// SupportedKinds for listeners the test expects to be rejected, so any
-		// non-empty value here fails the test. The Gateway API spec does not define
-		// the expected value for an unaccepted listener, so we follow the conformance
-		// helper's convention.
-		// setAcceptedAndAttachedRoutes() always runs before this function, so the
-		// Accepted condition is guaranteed to be present.
-		accepted, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionAccepted), lStatus)
-		if ok && accepted.Status == metav1.ConditionTrue {
-			lStatus.SupportedKinds = supportedKinds
-		} else {
-			// Carried-over listener statuses may hold SupportedKinds from when
-			// the listener was accepted; clear them to match a fresh status.
-			// Keep the slice non-nil: Gateway API CRDs before v1.5 (OpenShift
-			// 4.19 to 4.22) require supportedKinds. A nil slice is omitted from
-			// JSON, so the field goes missing and the API server rejects the
-			// whole status. An empty list satisfies the old CRDs.
-			lStatus.SupportedKinds = []gatewayv1.RouteGroupKind{}
-		}
-
-		k8sutils.SetCondition(resolvedRefsCondition, lStatus)
-		if resolvedRefsCondition.Status == metav1.ConditionFalse {
-			// Unresolved references keep the listener from serving: a
-			// carried-over Programmed=True must not outlive them. This mirrors
-			// the guard in setListenersStatus.
-			k8sutils.SetCondition(metav1.Condition{
-				Type:               string(gatewayv1.ListenerConditionProgrammed),
-				Status:             metav1.ConditionFalse,
-				Reason:             string(gatewayv1.ListenerReasonPending),
-				Message:            "Listener references are not resolved yet.",
-				ObservedGeneration: g.Generation,
-				LastTransitionTime: metav1.Now(),
-			}, lStatus)
-		}
+		lStatus := listenerConditionsAware(g.ensureListenerStatus(listener.Name))
+		applyResolvedRefsAndSupportedKinds(lStatus, g.Generation, supportedKinds, resolvedRefsCondition)
 	}
 	return nil
 }
@@ -1082,7 +1167,7 @@ func (g *gatewayConditionsAndListenersAwareT) initListenersStatus() {
 func (g *gatewayConditionsAndListenersAwareT) setAcceptedAndAttachedRoutes(
 	ctx context.Context, c client.Client, installedRouteKinds routeKindSet, portUnavailable map[gatewayv1.SectionName]string,
 ) error {
-	for i, listener := range g.Spec.Listeners {
+	for _, listener := range g.Spec.Listeners {
 		acceptedCondition := metav1.Condition{
 			Type:               string(gatewayv1.ListenerConditionAccepted),
 			Status:             metav1.ConditionTrue,
@@ -1095,13 +1180,13 @@ func (g *gatewayConditionsAndListenersAwareT) setAcceptedAndAttachedRoutes(
 			acceptedCondition.Status = metav1.ConditionFalse
 			acceptedCondition.Reason = string(gatewayv1.ListenerReasonUnsupportedProtocol)
 		}
-		listenerConditionsAware := listenerConditionsAware(&g.Status.Listeners[i])
+		lStatus := listenerConditionsAware(g.ensureListenerStatus(listener.Name))
 		// Per Gateway API spec, conflicting listeners must not be accepted:
 		// "The implementation MUST NOT pick one conflicting Listener as the winner.
 		// ALL indistinct Listeners must not be accepted for processing."
 		// setConflicted() has already run, so the Conflicted condition is available here.
 		if conflicted, ok := k8sutils.GetCondition(
-			kcfgconsts.ConditionType(gatewayv1.ListenerConditionConflicted), listenerConditionsAware,
+			kcfgconsts.ConditionType(gatewayv1.ListenerConditionConflicted), lStatus,
 		); ok && conflicted.Status == metav1.ConditionTrue {
 			acceptedCondition.Status = metav1.ConditionFalse
 			acceptedCondition.Reason = conflicted.Reason
@@ -1116,19 +1201,226 @@ func (g *gatewayConditionsAndListenersAwareT) setAcceptedAndAttachedRoutes(
 		}
 		// SetCondition keeps the stored condition (including LastTransitionTime)
 		// when nothing changed, instead of re-timestamping on every reconcile.
-		k8sutils.SetCondition(acceptedCondition, listenerConditionsAware)
+		k8sutils.SetCondition(acceptedCondition, lStatus)
 
 		// AttachedRoutes
-		count, err := countAttachedRoutesForGatewayListener(ctx, g.Gateway, g.Spec.Listeners[i], c, installedRouteKinds)
+		count, err := countAttachedRoutesForGatewayListener(ctx, g.Gateway, listener, c, installedRouteKinds)
 		if err != nil {
 			return fmt.Errorf("failed to count attached routes for Gateway %s: %w", client.ObjectKeyFromObject(g), err)
 		}
 
-		g.Status.Listeners[i].AttachedRoutes = count
+		lStatus.AttachedRoutes = count
 	}
 
 	k8sutils.SetAcceptedConditionOnGateway(g)
 	return nil
+}
+
+type routeParentMatcher func(
+	kind gatewayv1.Kind,
+	routeNamespace string,
+	ref gatewayv1.ParentReference,
+	listener gatewayv1.Listener,
+	hostnames []gatewayv1.Hostname,
+) bool
+
+type attachedRoutesTarget struct {
+	ownerKey           client.ObjectKey
+	ownerKind          string
+	namespace          string
+	requiresNamespaces bool
+	match              routeParentMatcher
+}
+
+// countAttachedRoutesForListener counts the routes selecting the listener, honoring
+// allowedRoutes and the installed route kinds. The owner-specific matching is in target.
+func countAttachedRoutesForListener(
+	ctx context.Context,
+	cl client.Client,
+	listener gwtypes.Listener,
+	installedRouteKinds routeKindSet,
+	target attachedRoutesTarget,
+) (int32, error) {
+	allowedRoutes := listener.AllowedRoutes
+	if allowedRoutes == nil {
+		return 0, fmt.Errorf("AllowedRoutes is nil for listener %s in %s %s",
+			listener.Name, target.ownerKind, target.ownerKey)
+	}
+	namespaces := allowedRoutes.Namespaces
+	if target.requiresNamespaces && (namespaces == nil || namespaces.From == nil) {
+		return 0, fmt.Errorf("AllowedRoutes.Namespaces is nil for listener %s in %s %s",
+			listener.Name, target.ownerKind, target.ownerKey)
+	}
+
+	var (
+		opts     []client.ListOption
+		nsFilter map[string]struct{}
+	)
+	from := gatewayv1.NamespacesFromSame
+	if namespaces != nil && namespaces.From != nil {
+		from = *namespaces.From
+	}
+	switch from {
+	case gatewayv1.NamespacesFromNone:
+		return 0, nil
+	case gatewayv1.NamespacesFromAll:
+	case gatewayv1.NamespacesFromSame:
+		opts = append(opts, client.InNamespace(target.namespace))
+	case gatewayv1.NamespacesFromSelector:
+		selector, err := metav1.LabelSelectorAsSelector(namespaces.Selector)
+		if err != nil {
+			return 0, fmt.Errorf("failed to create requirement for namespace selector (for %s %s): %w",
+				target.ownerKind, target.ownerKey, err)
+		}
+		var nsList corev1.NamespaceList
+		if err := cl.List(ctx, &nsList, client.MatchingLabelsSelector{Selector: selector}); err != nil {
+			if apierrors.IsNotFound(err) {
+				return 0, nil
+			}
+			return 0, fmt.Errorf("failed to list namespaces for %s %s: %w", target.ownerKind, target.ownerKey, err)
+		}
+		if len(nsList.Items) == 0 {
+			return 0, nil
+		}
+		nsFilter = make(map[string]struct{}, len(nsList.Items))
+		for _, ns := range nsList.Items {
+			nsFilter[ns.Name] = struct{}{}
+		}
+	}
+
+	kindsForProtocol, protocolSupported := supportedRoutesByProtocol()[listener.Protocol]
+	if !protocolSupported {
+		return 0, nil
+	}
+	var count int32
+	for k := range kindsForProtocol {
+		if len(allowedRoutes.Kinds) > 0 && lo.NoneBy(allowedRoutes.Kinds, func(gvk gatewayv1.RouteGroupKind) bool {
+			return gvk.Kind == k && (gvk.Group == nil || *gvk.Group == gatewayv1.Group(gatewayv1.GroupVersion.Group))
+		}) {
+			continue
+		}
+		if !installedRouteKinds.has(k) {
+			continue
+		}
+		n, err := countAttachedRoutesOfKind(ctx, cl, k, opts, nsFilter, listener, target)
+		if err != nil {
+			if apimeta.IsNoMatchError(err) {
+				continue
+			}
+			return 0, fmt.Errorf("failed to list %s for %s %s when counting AttachedRoutes: %w",
+				k, target.ownerKind, target.ownerKey, err)
+		}
+		count += n
+	}
+	return count, nil
+}
+
+func countAttachedRoutesOfKind(
+	ctx context.Context,
+	cl client.Client,
+	kind gatewayv1.Kind,
+	opts []client.ListOption,
+	nsFilter map[string]struct{},
+	listener gwtypes.Listener,
+	target attachedRoutesTarget,
+) (int32, error) {
+	switch kind {
+	case "HTTPRoute":
+		var list gwtypes.HTTPRouteList
+		if err := cl.List(ctx, &list, opts...); err != nil {
+			return 0, err
+		}
+		return countRoutesMatchingTarget(target, kind, listener, list.Items, nsFilter,
+			func(r gwtypes.HTTPRoute) []gatewayv1.ParentReference { return r.Spec.ParentRefs },
+			func(r gwtypes.HTTPRoute) []gatewayv1.Hostname { return r.Spec.Hostnames },
+			func(r gwtypes.HTTPRoute) string { return r.Namespace }), nil
+	case "TLSRoute":
+		var list gwtypes.TLSRouteList
+		if err := cl.List(ctx, &list, opts...); err != nil {
+			return 0, err
+		}
+		return countRoutesMatchingTarget(target, kind, listener, list.Items, nsFilter,
+			func(r gwtypes.TLSRoute) []gatewayv1.ParentReference { return r.Spec.ParentRefs },
+			func(r gwtypes.TLSRoute) []gatewayv1.Hostname { return r.Spec.Hostnames },
+			func(r gwtypes.TLSRoute) string { return r.Namespace }), nil
+	case "GRPCRoute":
+		var list gwtypes.GRPCRouteList
+		if err := cl.List(ctx, &list, opts...); err != nil {
+			return 0, err
+		}
+		return countRoutesMatchingTarget(target, kind, listener, list.Items, nsFilter,
+			func(r gwtypes.GRPCRoute) []gatewayv1.ParentReference { return r.Spec.ParentRefs },
+			func(r gwtypes.GRPCRoute) []gatewayv1.Hostname { return r.Spec.Hostnames },
+			func(r gwtypes.GRPCRoute) string { return r.Namespace }), nil
+	case "UDPRoute":
+		var list gwtypes.UDPRouteList
+		if err := cl.List(ctx, &list, opts...); err != nil {
+			return 0, err
+		}
+		return countRoutesMatchingTarget(target, kind, listener, list.Items, nsFilter,
+			func(r gwtypes.UDPRoute) []gatewayv1.ParentReference { return r.Spec.ParentRefs },
+			nil,
+			func(r gwtypes.UDPRoute) string { return r.Namespace }), nil
+	case "TCPRoute":
+		var list gwtypes.TCPRouteList
+		if err := cl.List(ctx, &list, opts...); err != nil {
+			return 0, err
+		}
+		return countRoutesMatchingTarget(target, kind, listener, list.Items, nsFilter,
+			func(r gwtypes.TCPRoute) []gatewayv1.ParentReference { return r.Spec.ParentRefs },
+			nil,
+			func(r gwtypes.TCPRoute) string { return r.Namespace }), nil
+	default:
+		return 0, fmt.Errorf("unsupported route kind: %s", kind)
+	}
+}
+
+func countRoutesMatchingTarget[T any](
+	target attachedRoutesTarget,
+	kind gatewayv1.Kind,
+	listener gwtypes.Listener,
+	routes []T,
+	nsFilter map[string]struct{},
+	parentRefs func(T) []gatewayv1.ParentReference,
+	hostnames func(T) []gatewayv1.Hostname,
+	namespace func(T) string,
+) int32 {
+	filtered := filterRoutesByNamespace(routes, nsFilter, namespace)
+	var count int32
+	for _, route := range filtered {
+		var routeHostnames []gatewayv1.Hostname
+		if hostnames != nil {
+			routeHostnames = hostnames(route)
+		}
+		if lo.ContainsBy(parentRefs(route), func(ref gatewayv1.ParentReference) bool {
+			return target.match(kind, namespace(route), ref, listener, routeHostnames)
+		}) {
+			count++
+		}
+	}
+	return count
+}
+
+func gatewayListenerRouteMatch(g *gwtypes.Gateway) routeParentMatcher {
+	return func(kind gatewayv1.Kind, routeNamespace string, ref gatewayv1.ParentReference, listener gatewayv1.Listener, hostnames []gatewayv1.Hostname) bool {
+		if !gatewayapipkg.ParentRefSelects(routeNamespace, ref, gwtypes.KindGateway, g.Namespace, g.Name) {
+			return false
+		}
+		if ref.SectionName != nil && *ref.SectionName != listener.Name {
+			return false
+		}
+		// A SectionName/Port pair whose port does not match the named listener is
+		// rejected, even for L7 kinds that do not check the port.
+		if ref.SectionName != nil && ref.Port != nil && *ref.Port != listener.Port {
+			return false
+		}
+		switch kind {
+		case "UDPRoute", "TCPRoute":
+			return ref.Port == nil || *ref.Port == listener.Port
+		default:
+			return listenerHostnameIntersectsRouteHostnames(listener.Hostname, hostnames)
+		}
+	}
 }
 
 // countAttachedRoutesForGatewayListener counts the number of attached routes for a given listener.
@@ -1137,182 +1429,49 @@ func (g *gatewayConditionsAndListenersAwareT) setAcceptedAndAttachedRoutes(
 func countAttachedRoutesForGatewayListener(
 	ctx context.Context, g *gwtypes.Gateway, listener gwtypes.Listener, cl client.Client, installedRouteKinds routeKindSet,
 ) (int32, error) {
-	allowedRoutes := listener.AllowedRoutes
-	// Gateway API defines a default value for AllowedRoutes, so if this is nil there's something wrong.
-	if allowedRoutes == nil {
-		return 0, fmt.Errorf("AllowedRoutes is nil for listener %s in gateway %s",
-			listener.Name, client.ObjectKeyFromObject(g),
-		)
+	return countAttachedRoutesForListener(ctx, cl, listener, installedRouteKinds, attachedRoutesTarget{
+		ownerKey:           client.ObjectKeyFromObject(g),
+		ownerKind:          "gateway",
+		namespace:          g.Namespace,
+		requiresNamespaces: true,
+		match:              gatewayListenerRouteMatch(g),
+	})
+}
+
+func listenerSetRoutesEnabled(gatewayConfig *GatewayConfiguration) bool {
+	if gatewayConfig == nil || gatewayConfig.Spec.ControlPlaneOptions == nil {
+		return false
 	}
+	return lo.ContainsBy(gatewayConfig.Spec.ControlPlaneOptions.Controllers, func(c operatorv2beta1.ControlPlaneController) bool {
+		return c.Name == "GWAPI_LISTENERSET" && c.State == operatorv2beta1.ControllerStateEnabled
+	})
+}
 
-	var (
-		count int32
-		opts  []client.ListOption
-		// nsFilter holds the namespaces selected by a Selector based AllowedRoutes.
-		// It stays nil for every other AllowedRoutes mode, which means "no filter".
-		nsFilter map[string]struct{}
-	)
-
-	namespaces := allowedRoutes.Namespaces
-	// Gateway API defines a default value for AllowedRoutes.Namespaces, so
-	// if this is nil there's something wrong.
-	if namespaces == nil || namespaces.From == nil {
-		return 0, fmt.Errorf("AllowedRoutes.Namespaces is nil for listener %s in gateway %s",
-			listener.Name, client.ObjectKeyFromObject(g),
-		)
-	}
-
-	switch *namespaces.From {
-	case gatewayv1.NamespacesFromNone:
-		// No namespaces are allowed, so no routes can be attached.
-		return 0, nil
-	case gatewayv1.NamespacesFromAll:
-	case gatewayv1.NamespacesFromSame:
-		opts = append(opts, client.InNamespace(g.Namespace))
-	case gatewayv1.NamespacesFromSelector:
-		var nsList corev1.NamespaceList
-
-		s, err := metav1.LabelSelectorAsSelector(listener.AllowedRoutes.Namespaces.Selector)
-		if err != nil {
-			return 0, fmt.Errorf("failed to create requirement for namespace selector (for Gateway %s): %w",
-				client.ObjectKeyFromObject(g), err,
-			)
-		}
-		reqs, selectable := s.Requirements()
-		if !selectable {
-			return 0, fmt.Errorf("namespace selector is not selectable (for Gateway %s)", client.ObjectKeyFromObject(g))
-		}
-		labelSelector := labels.NewSelector()
-		for _, req := range reqs {
-			labelSelector = labelSelector.Add(req)
-		}
-		if err := cl.List(ctx, &nsList, &client.ListOptions{
-			LabelSelector: labelSelector,
-		}); err != nil {
-			if apierrors.IsNotFound(err) {
-				return 0, nil
-			}
-			return 0, fmt.Errorf("failed to list namespaces for gateway %s: %w", g.Name, err)
-		}
-
-		switch len(nsList.Items) {
-		case 0:
-			// If no namespaces matching the selector are found, set the AttachedRoutes to 0 as
-			// there are no routes to attach.
-			return 0, nil
-
-		default:
-			// client.InNamespace can hold a single namespace only, so list all
-			// routes and filter by namespace below instead.
-			nsFilter = make(map[string]struct{}, len(nsList.Items))
-			for _, ns := range nsList.Items {
-				nsFilter[ns.Name] = struct{}{}
-			}
-		}
-	}
-
-	kindsForProtocol, protocolSupported := supportedRoutesByProtocol()[listener.Protocol]
-	// Return early if the listener's protocol is not supported, as no routes can be attached.
-	if !protocolSupported {
+// countAttachedRoutesForListenerSetListener counts the routes whose parentRef
+// targets the ListenerSet and selects the listener, honoring the listener's
+// allowedRoutes. It returns 0 when the ListenerSet CRD is absent or the
+// ListenerSet routes controller is disabled.
+func (r *Reconciler) countAttachedRoutesForListenerSetListener(
+	ctx context.Context,
+	set *gatewayv1.ListenerSet,
+	listener gatewayv1.Listener,
+	installedRouteKinds routeKindSet,
+	routesEnabled bool,
+) (int32, error) {
+	if !r.listenerSetInstalled || !routesEnabled {
 		return 0, nil
 	}
-	for k := range kindsForProtocol {
-		if len(allowedRoutes.Kinds) > 0 && lo.NoneBy(allowedRoutes.Kinds, func(gvk gatewayv1.RouteGroupKind) bool {
-			return gvk.Kind == k && (gvk.Group == nil || *gvk.Group == gatewayv1.Group(gatewayv1.GroupVersion.Group))
-		}) {
-			// If the listener's protocol supports a route kind but it's not included in the AllowedRoutes.Kinds,
-			// then the routes with the given kind is not supported so we skip it.
-			continue
-		}
-		// No route of a kind can attach when the cluster does not serve its CRD
-		// (for example GRPCRoute or TLSRoute on OpenShift).
-		if !installedRouteKinds.has(k) {
-			continue
-		}
-		// Otherwise, the kind of routes are supported and we need to count the attached routes of that kind for the listener.
-		switch k {
-		case "HTTPRoute":
-			httpRoutes, err := gatewayutils.ListHTTPRoutesForGateway(ctx, cl, g, opts...)
-			if apimeta.IsNoMatchError(err) {
-				continue
-			}
-			if err != nil {
-				return 0, fmt.Errorf(
-					"failed to list HTTPRoutes for Gateway %s when counting AttachedRoutes: %w",
-					client.ObjectKeyFromObject(g), err,
-				)
-			}
-			httpRoutes = filterRoutesByNamespace(httpRoutes, nsFilter, func(r gwtypes.HTTPRoute) string {
-				return r.Namespace
-			})
-			count += countAttachedHTTPRoutes(g, listener, httpRoutes)
-		case "TLSRoute":
-			tlsRoutes, err := gatewayutils.ListTLSRoutesForGateway(ctx, cl, g, opts...)
-			if apimeta.IsNoMatchError(err) {
-				continue
-			}
-			if err != nil {
-				return 0, fmt.Errorf(
-					"failed to list TLSRoutes for Gateway %s when counting AttachedRoutes: %w",
-					client.ObjectKeyFromObject(g), err,
-				)
-			}
-			tlsRoutes = filterRoutesByNamespace(tlsRoutes, nsFilter, func(r gwtypes.TLSRoute) string {
-				return r.Namespace
-			})
-			count += countAttachedTLSRoutes(g, listener, tlsRoutes)
-		case "GRPCRoute":
-			grpcRoutes, err := gatewayutils.ListGRPCRoutesForGateway(ctx, cl, g, opts...)
-			if apimeta.IsNoMatchError(err) {
-				continue
-			}
-			if err != nil {
-				return 0, fmt.Errorf(
-					"failed to list GRPCRoutes for Gateway %s when counting AttachedRoutes: %w",
-					client.ObjectKeyFromObject(g), err,
-				)
-			}
-			grpcRoutes = filterRoutesByNamespace(grpcRoutes, nsFilter, func(r gwtypes.GRPCRoute) string {
-				return r.Namespace
-			})
-			count += countAttachedGRPCRoutes(g, listener, grpcRoutes)
-		case "UDPRoute":
-			udpRoutes, err := gatewayutils.ListUDPRoutesForGateway(ctx, cl, g, opts...)
-			if apimeta.IsNoMatchError(err) {
-				continue
-			}
-			if err != nil {
-				return 0, fmt.Errorf(
-					"failed to list UDPRoutes for Gateway %s when counting AttachedRoutes: %w",
-					client.ObjectKeyFromObject(g), err,
-				)
-			}
-			udpRoutes = filterRoutesByNamespace(udpRoutes, nsFilter, func(r gwtypes.UDPRoute) string {
-				return r.Namespace
-			})
-			count += countAttachedUDPRoutes(g, listener, udpRoutes)
-		case "TCPRoute":
-			tcpRoutes, err := gatewayutils.ListTCPRoutesForGateway(ctx, cl, g, opts...)
-			if apimeta.IsNoMatchError(err) {
-				continue
-			}
-			if err != nil {
-				return 0, fmt.Errorf(
-					"failed to list TCPRoutes for Gateway %s when counting AttachedRoutes: %w",
-					client.ObjectKeyFromObject(g), err,
-				)
-			}
-			tcpRoutes = filterRoutesByNamespace(tcpRoutes, nsFilter, func(r gwtypes.TCPRoute) string {
-				return r.Namespace
-			})
-			count += countAttachedTCPRoutes(listener, tcpRoutes)
-		// Unsupported route kinds. Should be unreachable.
-		default:
-			return 0, fmt.Errorf("unsupported route kind: %s", k)
-		}
-	}
-
-	return count, nil
+	return countAttachedRoutesForListener(ctx, r.Client, listener, installedRouteKinds, attachedRoutesTarget{
+		ownerKey:  client.ObjectKeyFromObject(set),
+		ownerKind: "ListenerSet",
+		namespace: set.Namespace,
+		match: func(_ gatewayv1.Kind, routeNamespace string, ref gatewayv1.ParentReference, listener gatewayv1.Listener, hostnames []gatewayv1.Hostname) bool {
+			return gatewayapipkg.ParentRefSelects(routeNamespace, ref, gwtypes.KindListenerSet, set.Namespace, set.Name) &&
+				(ref.SectionName == nil || *ref.SectionName == listener.Name) &&
+				(ref.Port == nil || *ref.Port == listener.Port) &&
+				(hostnames == nil || listenerHostnameIntersectsRouteHostnames(listener.Hostname, hostnames))
+		},
+	})
 }
 
 // filterRoutesByNamespace keeps only the routes whose namespace is in allowed.
@@ -1325,80 +1484,6 @@ func filterRoutesByNamespace[T any](routes []T, allowed map[string]struct{}, nam
 		_, ok := allowed[namespaceOf(r)]
 		return ok
 	})
-}
-
-// countAttachedHTTPRoutes counts the number of attached HTTPRoutes for a given listener,
-// taking into account the ParentRefs' sectionName and hostname intersections between the listener and the route.
-func countAttachedHTTPRoutes(gateway *gwtypes.Gateway, listener gwtypes.Listener, httpRoutes []gatewayv1.HTTPRoute) int32 {
-	var count int32
-
-	for _, httpRoute := range httpRoutes {
-		if lo.ContainsBy(httpRoute.Spec.ParentRefs, func(parentRef gatewayv1.ParentReference) bool {
-			return string(parentRef.Name) == gateway.Name &&
-				(parentRef.SectionName == nil || *parentRef.SectionName == listener.Name) &&
-				listenerHostnameIntersectsRouteHostnames(listener.Hostname, httpRoute.Spec.Hostnames)
-		}) {
-			count++
-		}
-	}
-
-	return count
-}
-
-func countAttachedTLSRoutes(gateway *gwtypes.Gateway, listener gwtypes.Listener, tlsRoutes []gatewayv1.TLSRoute) int32 {
-	count := lo.CountBy(tlsRoutes, func(r gatewayv1.TLSRoute) bool {
-		return lo.ContainsBy(r.Spec.ParentRefs, func(parentRef gatewayv1.ParentReference) bool {
-			return string(parentRef.Name) == gateway.Name &&
-				(parentRef.SectionName == nil || *parentRef.SectionName == listener.Name) &&
-				listenerHostnameIntersectsRouteHostnames(listener.Hostname, r.Spec.Hostnames)
-		})
-	})
-	return int32(count)
-}
-
-// countAttachedGRPCRoutes counts the number of attached GRPCRoutes for a given listener,
-// taking into account the ParentRef's sectionName and hostname intersections between the listener and the route.
-func countAttachedGRPCRoutes(gateway *gwtypes.Gateway, listener gwtypes.Listener, grpcRoutes []gatewayv1.GRPCRoute) int32 {
-	count := lo.CountBy(grpcRoutes, func(r gatewayv1.GRPCRoute) bool {
-		return lo.ContainsBy(r.Spec.ParentRefs, func(parentRef gatewayv1.ParentReference) bool {
-			return string(parentRef.Name) == gateway.Name &&
-				(parentRef.SectionName == nil || *parentRef.SectionName == listener.Name) &&
-				listenerHostnameIntersectsRouteHostnames(listener.Hostname, r.Spec.Hostnames)
-		})
-	})
-	return int32(count)
-}
-
-// countAttachedUDPRoutes counts the number of attached UDPRoutes for a given listener.
-// UDPRoute is an L4 protocol with no hostnames, so only ParentRef name, SectionName and Port are evaluated.
-//
-// Per the Gateway API spec, Listener.Status.AttachedRoutes counts every Route
-// whose ParentRef targets the listener — including UDPRoutes that lose GEP-2645
-// arbitration in the ingress-controller's translator. Losers still get
-// Accepted=True at the route status layer; only their dataplane config is
-// suppressed. Do not filter them out here.
-func countAttachedUDPRoutes(gateway *gwtypes.Gateway, listener gwtypes.Listener, udpRoutes []gwtypes.UDPRoute) int32 {
-	count := lo.CountBy(udpRoutes, func(r gwtypes.UDPRoute) bool {
-		return lo.ContainsBy(r.Spec.ParentRefs, func(parentRef gatewayv1.ParentReference) bool {
-			return string(parentRef.Name) == gateway.Name &&
-				(parentRef.SectionName == nil || *parentRef.SectionName == listener.Name) &&
-				(parentRef.Port == nil || *parentRef.Port == listener.Port)
-		})
-	})
-	return int32(count)
-}
-
-// countAttachedTCPRoutes counts the number of attached TCPRoutes for a given listener,
-// taking into account the ParentRefs' sectionName between the listener and the route.
-// TCPRoute has no hostnames, so only sectionName matching applies.
-func countAttachedTCPRoutes(listener gwtypes.Listener, tcpRoutes []gatewayv1.TCPRoute) int32 {
-	count := lo.CountBy(tcpRoutes, func(r gatewayv1.TCPRoute) bool {
-		return lo.ContainsBy(r.Spec.ParentRefs, func(parentRef gatewayv1.ParentReference) bool {
-			return (parentRef.SectionName == nil || *parentRef.SectionName == listener.Name) &&
-				(parentRef.Port == nil || *parentRef.Port == listener.Port)
-		})
-	})
-	return int32(count)
 }
 
 func listenerHostnameIntersectsRouteHostnames(
@@ -1449,8 +1534,8 @@ func (g *gatewayConditionsAndListenersAwareT) setConflicted() {
 				break
 			}
 		}
-		listenerConditionsAware := listenerConditionsAware(&g.Status.Listeners[i])
-		k8sutils.SetCondition(conflictedCondition, listenerConditionsAware)
+		listenerConditions := listenerConditionsAware(g.ensureListenerStatus(l.Name))
+		k8sutils.SetCondition(conflictedCondition, listenerConditions)
 	}
 }
 
@@ -1844,7 +1929,8 @@ func getSupportedKindsWithResolvedRefsCondition(
 	ctx context.Context,
 	c client.Client,
 	referenceGrantVersion schema.GroupVersion,
-	gateway gatewayv1.Gateway,
+	fromObj client.Object,
+	gateway *gwtypes.Gateway,
 	generation int64,
 	listener gatewayv1.Listener,
 	installedRouteKinds routeKindSet,
@@ -1878,7 +1964,7 @@ func getSupportedKindsWithResolvedRefsCondition(
 			message = conditionMessage(message, "Only one certificate per listener is supported")
 		} else if len(listener.TLS.CertificateRefs) == 1 {
 			if certificateRef := listener.TLS.CertificateRefs[0]; hybridgatewayrefs.IsKongCertificateRef(certificateRef) {
-				if _, err := hybridgatewayrefs.ResolveListenerKongCertificate(ctx, c, referenceGrantVersion, &gateway, certificateRef); err != nil {
+				if _, err := hybridgatewayrefs.ResolveListenerKongCertificate(ctx, c, referenceGrantVersion, fromObj, gateway, certificateRef); err != nil {
 					if invalid, ok := errors.AsType[*hybridgatewayrefs.ListenerCertificateRefError](err); ok {
 						resolvedRefsCondition.Reason = string(invalid.Reason)
 						message = conditionMessage(message, invalid.Message)
@@ -1889,7 +1975,7 @@ func getSupportedKindsWithResolvedRefsCondition(
 			} else {
 				isValidGroupKind := true
 				certificateRef := listener.TLS.CertificateRefs[0]
-				gatewayNamespace := gatewayv1.Namespace(gateway.Namespace)
+				gatewayNamespace := gatewayv1.Namespace(fromObj.GetNamespace())
 				ref.EnsureNamespaceInSecretRef(&certificateRef, gatewayNamespace)
 
 				if err := ref.DoesFieldReferenceCoreV1Secret(certificateRef, "CertificateRef"); err != nil {
@@ -1898,7 +1984,7 @@ func getSupportedKindsWithResolvedRefsCondition(
 					isValidGroupKind = false
 				}
 
-				msg, isReferenceGranted, err := ref.CheckReferenceGrantForSecret(ctx, c, referenceGrantVersion, &gateway, certificateRef)
+				msg, isReferenceGranted, err := ref.CheckReferenceGrantForSecret(ctx, c, referenceGrantVersion, fromObj, certificateRef)
 				if err != nil {
 					return nil, metav1.Condition{}, fmt.Errorf("failed to resolve reference: %w", err)
 				}
@@ -2166,6 +2252,10 @@ func gatewayStatusNeedsUpdate(oldGateway, newGateway gatewayConditionsAndListene
 	}
 
 	if len(newGateway.Status.Listeners) != len(oldGateway.Status.Listeners) {
+		return true
+	}
+
+	if !cmp.Equal(oldGateway.Status.AttachedListenerSets, newGateway.Status.AttachedListenerSets) {
 		return true
 	}
 

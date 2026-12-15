@@ -119,6 +119,12 @@
 
 ### Added
 
+- `ListenerSet` resources attached to a Gateway now report their status:
+  `Accepted` (`NotAllowed`, `ParentNotAccepted`, `ListenersNotValid`),
+  `Programmed`, and per-listener conditions including conflicts with a
+  non-identifying message. `Gateway.status.attachedListenerSets` counts the
+  accepted sets. `Gateway.status.listeners` is unchanged.
+  [#6848](https://github.com/Kong/kong-operator/issues/6848)
 - `KongPluginInstallation` has a new `spec.delivery` field. With `ImageVolume`, DataPlanes mount
   the plugin image directly as a Kubernetes image volume, so a plugin can contain any files and
   exceed 1 MiB. Pull credentials come from the DataPlane pod: `imagePullSecrets` set through the

@@ -88558,6 +88558,7 @@ rules:
   - gateway.networking.k8s.io
   resources:
   - backendtlspolicies/status
+  - listenersets/status
   verbs:
   - patch
   - update

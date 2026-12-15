@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/samber/lo"
 	networkingv1 "k8s.io/api/networking/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -12,7 +11,6 @@ import (
 	konnectv1alpha2 "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/pkg/consts"
-	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 )
 
@@ -156,190 +154,6 @@ func ListKonnectExtensionsForGateway(
 	}
 
 	return konnectExtensions, nil
-}
-
-// parentRefMatchGateway is a helper function that checks if a ParentReference matches a given Gateway.
-// It compares the Group, Kind, Name, and optionally SectionName and Port of the ParentReference
-// with the corresponding fields of the Gateway and its Listeners.
-func parentRefMatchGateway(routeNamespace string, parentRef gwtypes.ParentReference, gateway *gwtypes.Gateway) bool {
-	// A Gateway always lives in the Gateway API group, regardless of whether the
-	// object carries type metadata.
-	if gatewayapipkg.ParentRefGroup(parentRef) != gwtypes.V1Group {
-		return false
-	}
-	if parentRef.Kind != nil && *parentRef.Kind != gwtypes.KindGateway {
-		return false
-	}
-	parentRefNamespace := routeNamespace
-	if parentRef.Namespace != nil {
-		parentRefNamespace = string(*parentRef.Namespace)
-	}
-	if parentRefNamespace != gateway.Namespace {
-		return false
-	}
-	if string(parentRef.Name) != gateway.Name {
-		return false
-	}
-
-	if parentRef.SectionName != nil {
-		if !lo.ContainsBy(gateway.Spec.Listeners, func(listener gwtypes.Listener) bool {
-			if string(parentRef.Name) != gateway.Name || listener.Name != *parentRef.SectionName {
-				return false
-			}
-			if parentRef.Port != nil && listener.Port != *parentRef.Port {
-				return false
-			}
-			return true
-		}) {
-			return false
-		}
-	}
-
-	return true
-}
-
-// ListHTTPRoutesForGateway is a helper function which returns a list of HTTPRoutes
-// that have the provided Gateway set as parent in their status.
-func ListHTTPRoutesForGateway(
-	ctx context.Context,
-	c client.Client,
-	gateway *gwtypes.Gateway,
-	opts ...client.ListOption,
-) ([]gwtypes.HTTPRoute, error) {
-	if gateway.Namespace == "" {
-		return nil, fmt.Errorf("can't list HTTPRoutes for gateway: Gateway %s was missing namespace", gateway.Name)
-	}
-
-	var httpRoutesList gwtypes.HTTPRouteList
-	err := c.List(
-		ctx,
-		&httpRoutesList,
-		opts...,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("can't list HTTPRoutes for gateway: %w", err)
-	}
-
-	return lo.Filter(httpRoutesList.Items, func(r gwtypes.HTTPRoute, _ int) bool {
-		return lo.ContainsBy(r.Spec.ParentRefs, func(parentRef gwtypes.ParentReference) bool {
-			return parentRefMatchGateway(r.Namespace, parentRef, gateway)
-		})
-	}), nil
-}
-
-// ListTLSRoutesForGateway is a helper function which returns a list of TLSRoutes
-// that have the provided Gateway set as parent in their status.
-func ListTLSRoutesForGateway(
-	ctx context.Context,
-	c client.Client,
-	gateway *gwtypes.Gateway,
-	opts ...client.ListOption,
-) ([]gwtypes.TLSRoute, error) {
-	if gateway.Namespace == "" {
-		return nil, fmt.Errorf("can't list TLSRoutes for gateway: Gateway %s was missing namespace", gateway.Name)
-	}
-
-	var tlsRouteList gwtypes.TLSRouteList
-	err := c.List(
-		ctx,
-		&tlsRouteList,
-		opts...,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("can't list TLSRoutes for gateway: %w", err)
-	}
-	return lo.Filter(tlsRouteList.Items, func(r gwtypes.TLSRoute, _ int) bool {
-		return lo.ContainsBy(r.Spec.ParentRefs, func(parentRef gwtypes.ParentReference) bool {
-			return parentRefMatchGateway(r.Namespace, parentRef, gateway)
-		})
-	}), nil
-}
-
-// ListUDPRoutesForGateway is a helper function which returns a list of UDPRoutes
-// that have the provided Gateway set as parent in their spec.
-func ListUDPRoutesForGateway(
-	ctx context.Context,
-	c client.Client,
-	gateway *gwtypes.Gateway,
-	opts ...client.ListOption,
-) ([]gwtypes.UDPRoute, error) {
-	if gateway.Namespace == "" {
-		return nil, fmt.Errorf("can't list UDPRoutes for gateway: Gateway %s was missing namespace", gateway.Name)
-	}
-
-	var udpRouteList gwtypes.UDPRouteList
-	err := c.List(
-		ctx,
-		&udpRouteList,
-		opts...,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("can't list UDPRoutes for gateway: %w", err)
-	}
-	return lo.Filter(udpRouteList.Items, func(r gwtypes.UDPRoute, _ int) bool {
-		return lo.ContainsBy(r.Spec.ParentRefs, func(parentRef gwtypes.ParentReference) bool {
-			return parentRefMatchGateway(r.Namespace, parentRef, gateway)
-		})
-	}), nil
-}
-
-// ListGRPCRoutesForGateway is a helper function which returns a list of GRPCRoutes
-// that have the provided Gateway set as parent in their spec.parentRefs.
-func ListGRPCRoutesForGateway(
-	ctx context.Context,
-	c client.Client,
-	gateway *gwtypes.Gateway,
-	opts ...client.ListOption,
-) ([]gwtypes.GRPCRoute, error) {
-	if gateway.Namespace == "" {
-		return nil, fmt.Errorf("can't list GRPCRoutes for gateway: Gateway %s was missing namespace", gateway.Name)
-	}
-
-	var grpcRouteList gwtypes.GRPCRouteList
-	err := c.List(
-		ctx,
-		&grpcRouteList,
-		opts...,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("can't list GRPCRoutes for gateway: %w", err)
-	}
-	return lo.Filter(grpcRouteList.Items, func(r gwtypes.GRPCRoute, _ int) bool {
-		return lo.ContainsBy(r.Spec.ParentRefs, func(parentRef gwtypes.ParentReference) bool {
-			return parentRefMatchGateway(r.Namespace, parentRef, gateway)
-		})
-	}), nil
-}
-
-// ListTCPRoutesForGateway is a helper function which returns a list of TCPRoutes
-// that have the provided Gateway set as parent in their status.
-func ListTCPRoutesForGateway(
-	ctx context.Context,
-	c client.Client,
-	gateway *gwtypes.Gateway,
-	opts ...client.ListOption,
-) ([]gwtypes.TCPRoute, error) {
-	if gateway.Namespace == "" {
-		return nil, fmt.Errorf("can't list TCPRoutes for gateway: Gateway %s was missing namespace", gateway.Name)
-	}
-
-	var tcpRoutesList gwtypes.TCPRouteList
-	if err := c.List(ctx, &tcpRoutesList, opts...); err != nil {
-		return nil, fmt.Errorf("can't list TCPRoutes for gateway: %w", err)
-	}
-
-	var tcpRoutes []gwtypes.TCPRoute
-	for _, tcpRoute := range tcpRoutesList.Items {
-		if !lo.ContainsBy(tcpRoute.Spec.ParentRefs, func(parentRef gwtypes.ParentReference) bool {
-			return parentRefMatchGateway(tcpRoute.Namespace, parentRef, gateway)
-		}) {
-			continue
-		}
-
-		tcpRoutes = append(tcpRoutes, tcpRoute)
-	}
-
-	return tcpRoutes, nil
 }
 
 // GetDataPlaneServiceName is a helper function that retrieves the name of the service owned by provided dataplane.
