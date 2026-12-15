@@ -2739,20 +2739,28 @@ func TestCountAttachedRoutesForGatewayListener(t *testing.T) {
 			},
 			Objects: []client.Object{
 				&corev1.Namespace{
-					Name:   "ns-a",
-					Labels: map[string]string{"team": "blue"},
+					ObjectMeta: metav1.ObjectMeta{
+						Name:   "ns-a",
+						Labels: map[string]string{"team": "blue"},
+					},
 				},
 				&corev1.Namespace{
-					Name:   "ns-b",
-					Labels: map[string]string{"team": "blue"},
+					ObjectMeta: metav1.ObjectMeta{
+						Name:   "ns-b",
+						Labels: map[string]string{"team": "blue"},
+					},
 				},
 				&corev1.Namespace{
-					Name:   "ns-c",
-					Labels: map[string]string{"team": "red"},
+					ObjectMeta: metav1.ObjectMeta{
+						Name:   "ns-c",
+						Labels: map[string]string{"team": "red"},
+					},
 				},
 				&gwtypes.HTTPRoute{
-					Name:      "route-a",
-					Namespace: "ns-a",
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "route-a",
+						Namespace: "ns-a",
+					},
 					Spec: gwtypes.HTTPRouteSpec{
 						CommonRouteSpec: gwtypes.CommonRouteSpec{
 							ParentRefs: []gwtypes.ParentReference{
@@ -2767,8 +2775,10 @@ func TestCountAttachedRoutesForGatewayListener(t *testing.T) {
 					},
 				},
 				&gwtypes.HTTPRoute{
-					Name:      "route-b",
-					Namespace: "ns-b",
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "route-b",
+						Namespace: "ns-b",
+					},
 					Spec: gwtypes.HTTPRouteSpec{
 						CommonRouteSpec: gwtypes.CommonRouteSpec{
 							ParentRefs: []gwtypes.ParentReference{
@@ -2783,8 +2793,10 @@ func TestCountAttachedRoutesForGatewayListener(t *testing.T) {
 					},
 				},
 				&gwtypes.HTTPRoute{
-					Name:      "route-c",
-					Namespace: "ns-c",
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "route-c",
+						Namespace: "ns-c",
+					},
 					Spec: gwtypes.HTTPRouteSpec{
 						CommonRouteSpec: gwtypes.CommonRouteSpec{
 							ParentRefs: []gwtypes.ParentReference{
