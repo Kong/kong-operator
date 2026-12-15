@@ -8828,6 +8828,9 @@ var defaultSDKUnionDiscriminatorKeys = []string{"type", "op", "kind", "mode"}
 //
 // The sibling's path is recorded like a free-form leaf: the walks never rewrite
 // the map holding such a leaf, and never descend into the leaf.
+//
+// TODO: Fix the guessing of unions on value of a field equal to a sibling property name.
+// https://github.com/Kong/kong-operator/issues/7087
 func (g *Generator) collectSDKOpsUnionLookalikeFields(prop *parser.Property, path []string, fields *[]sdkOpsFreeformKeyField) {
 	if prop == nil || len(prop.Properties) < 2 || len(prop.OneOf) > 0 || len(prop.AnyOf) > 0 {
 		return
