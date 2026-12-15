@@ -32,7 +32,7 @@ routes:
     protocols:
       - http
       - https
-    strip_path: false
+    strip_path: true
   - id: 2384fe9d-eacc-5ac2-ae4c-4752cc597f81
     name: openai-chat-2
     service:
@@ -45,7 +45,7 @@ routes:
     protocols:
       - http
       - https
-    strip_path: false
+    strip_path: true
   - id: 10bf6bcb-e990-5997-afc1-265030165eed
     name: openai-chat-3
     service:
@@ -58,7 +58,7 @@ routes:
     protocols:
       - http
       - https
-    strip_path: false
+    strip_path: true
   - id: 77e290f3-691b-5947-9fde-2c43467d8624
     name: mock-mcp-server-route
     service:
