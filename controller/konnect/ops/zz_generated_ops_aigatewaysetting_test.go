@@ -145,6 +145,9 @@ func TestDeleteAIGatewaySetting_UsesGeneratedSDKOps(t *testing.T) {
 	obj := testGeneratedAIGatewaySettingForSDKOps()
 	parentID := "parentID-1"
 	obj.SetGatewayID(parentID)
+	SetKonnectEntityProgrammedConditionTrue(obj)
+	obj.Generation++
+	expectAIGatewaySettingOwnershipGET(sdk, obj)
 	expectedRequest := &sdkkonnectcomp.UpdateAIGatewaySettingsRequest{}
 
 	sdk.EXPECT().
@@ -167,6 +170,7 @@ func TestDeleteAIGatewaySetting_PropagatesSDKError(t *testing.T) {
 	obj := testGeneratedAIGatewaySettingForSDKOps()
 	parentID := "parentID-1"
 	obj.SetGatewayID(parentID)
+	expectAIGatewaySettingOwnershipGET(sdk, obj)
 	expectedRequest := &sdkkonnectcomp.UpdateAIGatewaySettingsRequest{}
 	sdkErr := errors.New("sdk error")
 
@@ -181,4 +185,15 @@ func TestDeleteAIGatewaySetting_PropagatesSDKError(t *testing.T) {
 
 	err := deleteAIGatewaySetting(ctx, sdk, obj)
 	require.ErrorContains(t, err, sdkErr.Error())
+}
+
+func expectAIGatewaySettingOwnershipGET(sdk *mocks.MockAIGatewaySettingsSDK, obj *aiconfigurationv1alpha1.AIGatewaySetting) {
+	sdk.EXPECT().
+		GetAiGatewaySettings(mock.Anything, obj.GetGatewayID(), mock.Anything).
+		Return(&sdkkonnectops.GetAiGatewaySettingsResponse{
+			AIGatewaySettings: &sdkkonnectcomp.AIGatewaySettings{
+				Labels: map[string]string{KubernetesUIDLabelKey: string(obj.GetUID())},
+			},
+		}, nil).
+		Once()
 }

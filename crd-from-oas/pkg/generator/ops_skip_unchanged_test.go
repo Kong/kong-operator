@@ -247,6 +247,23 @@ func TestGenerateOpsUpdate_SkipUnchangedSingleton(t *testing.T) {
 	assert.NotContains(t, file.Content, "_, err = sdk.UpdateAiGatewaySettings(", "the unguarded call must not be emitted")
 }
 
+func TestGenerateOpsDelete_RequireMatchingUID(t *testing.T) {
+	g := skipUnchangedSingletonTestGenerator()
+	schema := skipUnchangedSingletonTestSchema()
+	opsConfig := skipUnchangedSingletonTestOpsConfig()
+	opsConfig.Ops["delete"] = &config.OpConfig{AsPUT: true, RequireMatchingUID: true}
+
+	file, _, err := g.generateOpsDelete("AIGatewaySetting", schema, opsConfig)
+	require.NoError(t, err)
+	require.NotNil(t, file)
+	assert.Contains(t, file.Content, "sdk.GetAiGatewaySettings(ctx, parentID, nil)")
+	assert.Contains(t, file.Content, "resp.AIGatewaySettings.Labels[KubernetesUIDLabelKey] != uid")
+
+	schema.ListOperationID = ""
+	_, err = g.generateOpsDeleteFuncBody("AIGatewaySetting", schema, opsConfig)
+	require.ErrorContains(t, err, "ops.delete.requireMatchingUID requires a GET operation")
+}
+
 func TestGenerateOpsUpdate_SkipUnchangedSingletonValidation(t *testing.T) {
 	testCases := []struct {
 		name          string

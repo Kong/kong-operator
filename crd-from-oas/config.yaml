@@ -1790,10 +1790,11 @@ apiGroupVersions:
             path: github.com/Kong/sdk-konnect-go/models/components.UpdateAIGatewaySettingsRequest
           update:
             path: github.com/Kong/sdk-konnect-go/models/components.UpdateAIGatewaySettingsRequest
-          # PUT replaces the stored settings, so an empty PUT resets them to
-          # their defaults.
+          # An empty PUT resets the stored settings to their defaults, but
+          # only reset settings owned by this Kubernetes object.
           delete:
             asPUT: true
+            requireMatchingUID: true
         reconciler:
           parentEntityGVK:
             kind: KonnectAIGateway

@@ -220,8 +220,7 @@ func resolveSkipUnchangedSingleton(
 	case len(data.ResponseStatusFields) > 0:
 		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates does not support ops.responseStatusFields", entityName)
 	}
-	getMethod := pascalFromKebab(schema.ListOperationID)
-	nilArgs, err := sdkInterfaceMethodOptionalParams(callShape.SDKInterface, getMethod, 1)
+	getMethod, nilArgs, err := singletonGetSDKCall(schema, callShape.SDKInterface)
 	if err != nil {
 		return fmt.Errorf("entity %q: ops.skipUnchangedUpdates: inspect GET SDK method: %w", entityName, err)
 	}
@@ -234,6 +233,14 @@ func resolveSkipUnchangedSingleton(
 	data.RespType = schema.UpdateSuccessResponseRef
 	data.SkipUnchangedParent = scopeEntityKind
 	return nil
+}
+
+// singletonGetSDKCall resolves the SDK method for a GET on the singleton's
+// own path and the number of optional arguments following the parent ID.
+func singletonGetSDKCall(schema *parser.Schema, sdkInterface string) (string, int, error) {
+	method := pascalFromKebab(schema.ListOperationID)
+	n, err := sdkInterfaceMethodOptionalParams(sdkInterface, method, 1)
+	return method, n, err
 }
 
 func isSkipUnchangedParent(entityName string) bool {

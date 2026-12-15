@@ -88,6 +88,18 @@ func deleteAIGatewaySetting(
 	if parentID == "" {
 		return CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "KonnectAIGateway", Op: DeleteOp}
 	}
+	// The parent-scoped singleton can exist before this object ever writes to it.
+	resp, readErr := sdk.GetAiGatewaySettings(ctx, parentID, nil)
+	if errWrap := wrapErrIfKonnectOpFailed(readErr, DeleteOp, obj); errWrap != nil {
+		return handleDeleteError(ctx, errWrap, obj)
+	}
+	if resp == nil || resp.AIGatewaySettings == nil {
+		return fmt.Errorf("failed reading %s ownership before reset: %w", obj.GetTypeName(), ErrNilResponse)
+	}
+	uid := string(obj.GetUID())
+	if uid == "" || resp.AIGatewaySettings.Labels[KubernetesUIDLabelKey] != uid {
+		return nil
+	}
 	req := &sdkkonnectcomp.UpdateAIGatewaySettingsRequest{}
 
 	_, err := sdk.UpdateAiGatewaySettings(ctx, parentID, *req)
