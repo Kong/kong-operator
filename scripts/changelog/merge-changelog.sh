@@ -28,6 +28,13 @@ awk -v toc="$toc_line" -v secfile="$section" '
     print ""
     sec_done=1
   }
+  # The legacy block can start with an Unreleased section, before the first
+  # version heading. Insert new releases above it, not inside it.
+  /^<!-- BEGIN LEGACY CHANGELOG -->$/ && !sec_done {
+    while ((getline line < secfile) > 0) print line
+    print ""
+    sec_done=1
+  }
   { print }
   # The first release after the switch to fragments starts from a template
   # with no version sections yet. Append the section then.

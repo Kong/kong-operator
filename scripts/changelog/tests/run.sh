@@ -35,13 +35,28 @@ rm -f "$out"
 
 # --- generate test (uses stub tool + isolated work dir) ---
 work="$(mktemp -d)"
+repo_root="$PWD"
 mkdir -p "$work/changelog/unreleased/kong-operator"
 cat > "$work/CHANGELOG.md" <<'EOF'
 # Changelog
 
 ## Table of Contents
+EOF
+cat > "$work/CHANGELOG_old.md" <<'EOF'
+# Changelog
 
+## Table of Contents
+
+<!-- BEGIN LEGACY TOC -->
 - [v2.3.0](#v230)
+<!-- END LEGACY TOC -->
+
+<!-- BEGIN LEGACY CHANGELOG -->
+## Unreleased
+
+### Fixes
+
+- Old unreleased fix.
 
 ## [v2.3.0]
 
@@ -51,12 +66,15 @@ cat > "$work/CHANGELOG.md" <<'EOF'
 
 - Old fix.
   [#1](https://github.com/Kong/kong-operator/pull/1)
+
+[v2.3.0]: https://github.com/Kong/kong-operator/compare/v2.2.0..v2.3.0
+<!-- END LEGACY CHANGELOG -->
 EOF
+"$repo_root/scripts/changelog/merge-old-changelog.sh" "$work/CHANGELOG.md" "$work/CHANGELOG_old.md"
 cat > "$work/changelog/unreleased/kong-operator/99.yaml" <<'EOF'
 message: Stub feature entry.
 type: feature
 EOF
-repo_root="$PWD"
 (
   cd "$work"
   CHANGELOG_BIN="$repo_root/scripts/changelog/tests/stub-changelog" \
@@ -70,6 +88,26 @@ repo_root="$PWD"
 grep -q '^- \[v2.4.0\](#v240)$' "$work/CHANGELOG.md" && echo "ok   - generate: toc entry" || { echo "FAIL - generate: no toc entry"; fail=1; }
 grep -q '^## \[v2.4.0\]$' "$work/CHANGELOG.md" && echo "ok   - generate: section heading" || { echo "FAIL - generate: no section heading"; fail=1; }
 grep -q '^> Release date: 2026-08-01$' "$work/CHANGELOG.md" && echo "ok   - generate: release date" || { echo "FAIL - generate: no release date"; fail=1; }
+# legacy entries and anchors carried into the generated changelog
+grep -q '^## \[v2.3.0\]$' "$work/CHANGELOG.md" && echo "ok   - generate: legacy section heading" || { echo "FAIL - generate: legacy heading missing"; fail=1; }
+grep -q '^\[v2.3.0\]: ' "$work/CHANGELOG.md" && echo "ok   - generate: legacy link reference" || { echo "FAIL - generate: legacy link reference missing"; fail=1; }
+awk '/^## \[v2\.4\.0\]$/{n=NR} /^<!-- BEGIN LEGACY CHANGELOG -->$/{l=NR} /^## \[v2\.3\.0\]$/{o=NR} END{exit !(n && l && o && n < l && l < o)}' "$work/CHANGELOG.md" && echo "ok   - generate: new section above legacy block" || { echo "FAIL - generate: section order wrong"; fail=1; }
+awk '/^- \[v2\.4\.0\]\(#v240\)$/{n=NR} /^- \[v2\.3\.0\]\(#v230\)$/{o=NR} END{exit !(n && o && n < o)}' "$work/CHANGELOG.md" && echo "ok   - generate: new toc above legacy toc" || { echo "FAIL - generate: toc order wrong"; fail=1; }
+# a later release stays above earlier releases and legacy entries
+cat > "$work/changelog/unreleased/kong-operator/100.yaml" <<'EOF'
+message: Stub fix entry.
+type: fix
+EOF
+(
+  cd "$work"
+  CHANGELOG_BIN="$repo_root/scripts/changelog/tests/stub-changelog" \
+  RELEASE_DATE="2026-09-01" \
+  "$repo_root/scripts/changelog/generate.sh" "v2.5.0"
+)
+[ "$(grep -c '^<!-- BEGIN LEGACY CHANGELOG -->$' "$work/CHANGELOG.md")" -eq 1 ] && echo "ok   - generate: legacy block not duplicated" || { echo "FAIL - generate: legacy block duplicated"; fail=1; }
+[ "$(grep -c '^- \[v2\.3\.0\](#v230)$' "$work/CHANGELOG.md")" -eq 1 ] && echo "ok   - generate: legacy toc entry not duplicated" || { echo "FAIL - generate: legacy toc entry duplicated"; fail=1; }
+[ "$(grep -c '^## \[v2\.3\.0\]$' "$work/CHANGELOG.md")" -eq 1 ] && echo "ok   - generate: legacy section not duplicated" || { echo "FAIL - generate: legacy section duplicated"; fail=1; }
+awk '/^## \[v2\.5\.0\]$/{a=NR} /^## \[v2\.4\.0\]$/{b=NR} /^<!-- BEGIN LEGACY CHANGELOG -->$/{l=NR} /^## \[v2\.3\.0\]$/{o=NR} END{exit !(a && b && l && o && a < b && b < l && l < o)}' "$work/CHANGELOG.md" && echo "ok   - generate: subsequent release order" || { echo "FAIL - generate: subsequent release order wrong"; fail=1; }
 rm -rf "$work"
 
 # --- generate: empty-section guard test (uses a stub that emits no entries,

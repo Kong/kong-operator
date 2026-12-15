@@ -60,6 +60,7 @@ if ! grep -qE '^- ' "$section"; then
 fi
 
 "$here/merge-changelog.sh" "$changelog" "$section" "$version"
+"$here/merge-old-changelog.sh" "$changelog" "CHANGELOG_old.md"
 rm -f "$raw" "$section"
 
 mkdir -p "$archive_dir"

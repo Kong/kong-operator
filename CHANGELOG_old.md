@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+<!-- BEGIN LEGACY TOC -->
 - [v2.5.0-rapid.1.0](#v250-rapid10)
 - [v2.4.0](#v240)
 - [v2.4.0-rapid.3.1](#v240-rapid31)
@@ -71,7 +72,9 @@
 - [v0.2.0](#v020)
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
+<!-- END LEGACY TOC -->
 
+<!-- BEGIN LEGACY CHANGELOG -->
 ## [v2.5.0-rapid.1.0]
 
 > Release date: 2026-12-18
@@ -5627,3 +5630,4 @@ re-installing the operator through the bundle.
 [v0.2.0]: https://github.com/kong/kong-operator/compare/v0.1.0..v0.2.0
 [v0.1.1]: https://github.com/kong/kong-operator/compare/v0.0.1..v0.1.1
 [v0.1.0]: https://github.com/kong/kong-operator/compare/v0.0.0..v0.1.0
+<!-- END LEGACY CHANGELOG -->
