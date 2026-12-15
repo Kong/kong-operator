@@ -7,7 +7,7 @@ operator-sdk: "1.42.3"
 # renovate: datasource=github-releases depName=operator-framework/operator-registry
 opm: "1.74.0"
 # renovate: datasource=github-releases depName=golangci/golangci-lint
-golangci-lint: "2.15.0"
+golangci-lint: "2.16.0"
 # renovate: datasource=github-releases depName=GoogleContainerTools/skaffold
 skaffold: "2.25.0"
 # renovate: datasource=github-releases depName=go-delve/delve
