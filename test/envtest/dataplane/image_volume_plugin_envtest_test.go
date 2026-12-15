@@ -12,10 +12,15 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/version"
+	"k8s.io/client-go/discovery"
+	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
+	kcfgdataplane "github.com/kong/kong-operator/v2/api/gateway-operator/dataplane"
 	operatorv1alpha1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1alpha1"
 	operatorv1beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1beta1"
 	"github.com/kong/kong-operator/v2/controller/dataplane"
@@ -36,6 +41,7 @@ func TestDataPlaneImageVolumePlugin(t *testing.T) {
 
 	ctx := t.Context()
 	cl, ns := setupDataPlaneTest(t, ctx, "cluster-ca-image-volume")
+	skipWithoutImageVolumes(t, cl, ns.Name)
 
 	kpi := &operatorv1alpha1.KongPluginInstallation{
 		Name:      "image-volume-plugin",
@@ -135,6 +141,7 @@ func TestDataPlaneImageVolumePluginImageChange(t *testing.T) {
 func testImageVolumePluginImageChange(t *testing.T, controllerFor func(*dataplane.Reconciler) envtest.Reconciler) {
 	ctx := t.Context()
 	cfg, ns := envtest.Setup(t, ctx, scheme.Get(), envtest.WithInstallGatewayCRDs(true))
+	skipWithoutImageVolumes(t, envtest.NewControllerClient(t, scheme.Get(), cfg), ns.Name)
 	mgr, logs := envtest.NewManager(t, ctx, cfg, scheme.Get(),
 		// No resync while the test runs, so only the watch can trigger the DataPlane.
 		envtest.WithManagerOptions(func(o *manager.Options) {
@@ -282,6 +289,7 @@ func setupImageVolumePluginSwitchTest(t *testing.T, ctx context.Context, caSecre
 	t.Helper()
 
 	cfg, ns := envtest.Setup(t, ctx, scheme.Get(), envtest.WithInstallGatewayCRDs(true))
+	skipWithoutImageVolumes(t, envtest.NewControllerClient(t, scheme.Get(), cfg), ns.Name)
 	mgr, logs := envtest.NewManager(t, ctx, cfg, scheme.Get(),
 		// No resync while the test runs, so only watches and requeues can trigger the DataPlane.
 		envtest.WithManagerOptions(func(o *manager.Options) {
@@ -473,6 +481,139 @@ func liveDeployment(
 		return appsv1.Deployment{}, false
 	}
 	return deployments[0], true
+}
+
+// TestKongPluginInstallationImageVolumeSupport checks an ImageVolume installation against the answer of a
+// real API server to the image volume check. Image volumes are on by default from Kubernetes 1.35, and
+// envtest doesn't change feature gates, so the server version says what to expect. CI runs the latest
+// version: run it with CLUSTER_VERSION=1.34.1 to cover an API server that drops image volumes.
+func TestKongPluginInstallationImageVolumeSupport(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	cfg, ns := envtest.Setup(t, ctx, scheme.Get(), envtest.WithInstallGatewayCRDs(true))
+	supported := imageVolumesOnByDefault(t, cfg)
+	t.Logf("image volumes on by default: %t", supported)
+
+	mgr, logs := envtest.NewManager(t, ctx, cfg, scheme.Get())
+	clusterCA := create.ClusterCASecret(t, ctx, envtest.NewControllerClient(t, scheme.Get(), cfg), ns.Name, "cluster-ca-image-volume-support")
+	envtest.StartReconcilers(ctx, t, mgr, logs,
+		&dataplane.Reconciler{
+			DataPlaneIPFamily:             ipfamily.IPv4,
+			Client:                        mgr.GetClient(),
+			ClusterCASecretName:           clusterCA.Name,
+			ClusterCASecretNamespace:      clusterCA.Namespace,
+			DefaultImage:                  consts.DefaultDataPlaneImage,
+			CertTTL:                       consts.DefaultCertTTL,
+			ValidateDataPlaneImage:        true,
+			EnforceConfig:                 true,
+			KongPluginInstallationEnabled: true,
+		},
+		&kongplugininstallation.Reconciler{
+			Client:                mgr.GetClient(),
+			Scheme:                mgr.GetScheme(),
+			ReferenceGrantVersion: envtest.ReferenceGrantVersion,
+		},
+		&secretcert.Reconciler{
+			Client:               mgr.GetClient(),
+			CertExpirationMargin: consts.DefaultCertExpirationMargin,
+		},
+	)
+	cl := mgr.GetClient()
+
+	// The check works through the manager's client, which the controller uses too: an error there would
+	// make the controller report the installation as Failed.
+	checked, err := k8sutils.ImageVolumesSupported(ctx, cl, ns.Name, consts.DefaultDataPlaneImage)
+	require.NoError(t, err)
+	require.Equal(t, supported, checked)
+
+	kpi := &operatorv1alpha1.KongPluginInstallation{
+		Name:      "image-volume-plugin",
+		Namespace: ns.Name,
+		Spec: operatorv1alpha1.KongPluginInstallationSpec{
+			Image:    "registry.example.com/plugin:1",
+			Delivery: operatorv1alpha1.KongPluginInstallationDeliveryImageVolume,
+		},
+	}
+	require.NoError(t, cl.Create(ctx, kpi))
+	dp := dataPlaneWithPlugin(ns.Name, "dp-image-volume-support", kpi.Name)
+	require.NoError(t, cl.Create(ctx, dp))
+
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		var current operatorv1alpha1.KongPluginInstallation
+		if !assert.NoError(c, cl.Get(ctx, client.ObjectKeyFromObject(kpi), &current)) {
+			return
+		}
+		accepted := meta.FindStatusCondition(current.Status.Conditions, string(operatorv1alpha1.KongPluginInstallationConditionStatusAccepted))
+		if !assert.NotNil(c, accepted) {
+			return
+		}
+		if supported {
+			assert.Equal(c, metav1.ConditionTrue, accepted.Status)
+			return
+		}
+		assert.Equal(c, metav1.ConditionFalse, accepted.Status)
+		assert.Equal(c, string(operatorv1alpha1.KongPluginInstallationReasonFailed), accepted.Reason)
+		assert.Contains(c, accepted.Message, "image volumes")
+	}, waitTime, tickTime)
+
+	if supported {
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			deployments, err := k8sutils.ListDeploymentsForOwner(ctx, cl, ns.Name, dp.UID)
+			if !assert.NoError(c, err) || !assert.Len(c, deployments, 1) {
+				return
+			}
+			volume, found := lo.Find(deployments[0].Spec.Template.Spec.Volumes, func(v corev1.Volume) bool {
+				return v.Name == kpi.Name
+			})
+			assert.True(c, found, "the Deployment should have the plugin volume")
+			assert.NotNil(c, volume.Image)
+		}, waitTime, tickTime)
+		return
+	}
+
+	// The DataPlane names the installation it waits for, and doesn't create a Deployment without the plugin.
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		var current operatorv1beta1.DataPlane
+		if !assert.NoError(c, cl.Get(ctx, client.ObjectKeyFromObject(dp), &current)) {
+			return
+		}
+		ready, found := k8sutils.GetCondition(kcfgdataplane.ReadyType, &current)
+		if !assert.True(c, found) {
+			return
+		}
+		assert.Equal(c, metav1.ConditionFalse, ready.Status)
+		assert.Contains(c, ready.Message, "something wrong with referenced KongPluginInstallation "+client.ObjectKeyFromObject(kpi).String())
+	}, waitTime, tickTime)
+	deployments, err := k8sutils.ListDeploymentsForOwner(ctx, cl, ns.Name, dp.UID)
+	require.NoError(t, err)
+	require.Empty(t, deployments)
+}
+
+// skipWithoutImageVolumes skips a test that needs image volumes when the API server drops them. They are
+// on by default from Kubernetes 1.35. TestKongPluginInstallationImageVolumeSupport covers older versions.
+func skipWithoutImageVolumes(t *testing.T, cl client.Client, namespace string) {
+	t.Helper()
+
+	supported, err := k8sutils.ImageVolumesSupported(t.Context(), cl, namespace, consts.DefaultDataPlaneImage)
+	require.NoError(t, err)
+	if !supported {
+		t.Skip("the API server drops image volumes")
+	}
+}
+
+// imageVolumesOnByDefault reports whether the API server has image volumes on by default, which is the
+// case from Kubernetes 1.35.
+func imageVolumesOnByDefault(t *testing.T, cfg *rest.Config) bool {
+	t.Helper()
+
+	discoveryClient, err := discovery.NewDiscoveryClientForConfig(cfg)
+	require.NoError(t, err)
+	info, err := discoveryClient.ServerVersion()
+	require.NoError(t, err)
+	serverVersion, err := version.ParseGeneric(info.GitVersion)
+	require.NoError(t, err)
+	return serverVersion.AtLeast(version.MajorMinor(1, 35))
 }
 
 // dataPlaneWithPlugin returns a DataPlane that installs the given KongPluginInstallation.

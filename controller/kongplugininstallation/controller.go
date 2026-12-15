@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"time"
 
+	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -30,11 +32,23 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/secrets/ref"
 	mgrconfig "github.com/kong/kong-operator/v2/modules/manager/config"
 	"github.com/kong/kong-operator/v2/modules/manager/logging"
+	"github.com/kong/kong-operator/v2/pkg/consts"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 	k8sresources "github.com/kong/kong-operator/v2/pkg/utils/kubernetes/resources"
 )
 
-const kindKongPluginInstallation = gatewayv1.Kind("KongPluginInstallation")
+const (
+	kindKongPluginInstallation = gatewayv1.Kind("KongPluginInstallation")
+
+	// imageVolumesUnsupportedMessage is the message of the Accepted condition of an ImageVolume
+	// installation, when the API server drops image volumes.
+	imageVolumesUnsupportedMessage = "the API server drops image volumes from Deployments: " +
+		"they need Kubernetes 1.35 or later, or the ImageVolume feature gate"
+
+	// imageVolumesRecheckInterval is how often an ImageVolume installation checks again whether the
+	// API server keeps image volumes, after it found that it drops them.
+	imageVolumesRecheckInterval = time.Minute
+)
 
 // Reconciler reconciles a KongPluginInstallation object.
 type Reconciler struct {
@@ -111,6 +125,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPl
 			if err := r.Status().Update(ctx, kpi); err != nil {
 				return ctrl.Result{}, err
 			}
+		}
+		if !r.imageVolumesSupported(ctx, logger, kpi) {
+			// DataPlanes leave their Deployments alone while the installation isn't accepted. Check again
+			// later: the cluster may get image volumes.
+			if err := setStatusConditionFailedForKongPluginInstallation(ctx, r.Client, kpi, imageVolumesUnsupportedMessage); err != nil {
+				return ctrl.Result{}, err
+			}
+			return ctrl.Result{RequeueAfter: imageVolumesRecheckInterval}, nil
 		}
 		return ctrl.Result{}, setStatusConditionForKongPluginInstallation(
 			ctx, r.Client, kpi, metav1.ConditionTrue, operatorv1alpha1.KongPluginInstallationReasonReady,
@@ -314,4 +336,16 @@ func (r *Reconciler) deletePluginConfigMaps(ctx context.Context, kpi *operatorv1
 		}
 	}
 	return nil
+}
+
+// imageVolumesSupported reports whether the API server keeps image volumes, which ImageVolume delivery
+// needs. When the check itself fails, e.g. because a webhook rejects the dry run, it reports false:
+// accepting the installation could leave a DataPlane with a plugin volume the API server drops.
+func (r *Reconciler) imageVolumesSupported(ctx context.Context, logger logr.Logger, kpi *operatorv1alpha1.KongPluginInstallation) bool {
+	supported, err := k8sutils.ImageVolumesSupported(ctx, r.Client, kpi.Namespace, consts.DefaultDataPlaneImage)
+	if err != nil {
+		log.Info(logger, "Could not check whether the API server keeps image volumes", "error", err.Error())
+		return false
+	}
+	return supported
 }

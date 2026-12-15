@@ -123,12 +123,13 @@
   the plugin image directly as a Kubernetes image volume, so a plugin can contain any files and
   exceed 1 MiB. Pull credentials come from the DataPlane pod: `imagePullSecrets` set through the
   pod template, its ServiceAccount, or the node. Image volumes need Kubernetes 1.35 or later, or
-  the feature gate on 1.33 and 1.34, and a container runtime that supports them. `ConfigMap`, the
-  default, keeps the current behavior. Using a `KongPluginInstallation` requires the operator to
-  run the KongPluginInstallation controller (`--enable-controller-kongplugininstallation`, disabled
-  by default): only that controller writes the Accepted condition DataPlanes wait for. A new
-  `spec.pullPolicy` field controls when the plugin image is pulled; only `Always` is supported
-  for now, which is also the default.
+  the feature gate on 1.33 and 1.34, and a container runtime that supports them. When the API
+  server drops image volumes, the `KongPluginInstallation` isn't accepted, and its DataPlanes keep
+  their current Deployment. `ConfigMap`, the default, keeps the current behavior. Using a
+  `KongPluginInstallation` requires the operator to run the KongPluginInstallation controller
+  (`--enable-controller-kongplugininstallation`, disabled by default): only that controller writes
+  the Accepted condition DataPlanes wait for. A new `spec.pullPolicy` field controls when the
+  plugin image is pulled; only `Always` is supported for now, which is also the default.
   [#6903](https://github.com/Kong/kong-operator/pull/6903)
 - The Gateway controller now watches `ListenerSet`s: creating, re-parenting or
   deleting a set refreshes the DataPlane ports of the Gateways it attaches to,
