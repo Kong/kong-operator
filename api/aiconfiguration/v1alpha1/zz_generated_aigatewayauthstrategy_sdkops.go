@@ -825,17 +825,6 @@ var AIGatewayAuthStrategySDKOpsFreeformKeyFields = []sdkOpsFreeformKeyField{
 	{
 		Path: []string{
 			"openid-connect",
-			"config",
-			"principals",
-			"actors",
-			"sources",
-			"[]",
-			"claim",
-		},
-	},
-	{
-		Path: []string{
-			"openid-connect",
 			"labels",
 		},
 	},
