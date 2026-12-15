@@ -8664,6 +8664,10 @@ func (g *Generator) allUnionVariantsFlattened(prop *parser.Property) bool {
 // aren't themselves renameable structs) whose keys are user data — e.g. an
 // HTTP header name — and must survive renameKeysToSDK's camelCase→snake_case
 // pass verbatim. See renameKeysToSDKExcept.
+//
+// The list also protects union look-alike fields (see
+// collectSDKOpsUnionLookalikeFields): the payload walks leave the object that
+// holds such a field alone.
 type sdkOpsFreeformKeyField struct {
 	Path []string
 	// Sensitive marks a free-form leaf that is itself a dataSource
@@ -8775,6 +8779,8 @@ func (g *Generator) collectSDKOpsFreeformKeyFieldsFromProperty(prop *parser.Prop
 		return
 	}
 
+	g.collectSDKOpsUnionLookalikeFields(prop, path, fields)
+
 	if prop.Items != nil {
 		g.collectSDKOpsFreeformKeyFieldsFromProperty(prop.Items, append(path, "[]"), fields)
 	}
@@ -8801,6 +8807,59 @@ func (g *Generator) collectSDKOpsFreeformKeyFieldsFromProperty(prop *parser.Prop
 	for _, variant := range prop.OneOf {
 		for _, nestedProp := range variant.Properties {
 			g.collectSDKOpsFreeformKeyFieldsFromProperty(nestedProp, append(path, nestedProp.Name), fields)
+		}
+	}
+}
+
+// defaultSDKUnionDiscriminatorKeys are the keys the generated union flattening
+// reads as discriminators when the API group doesn't list its own (see
+// nestedSDKUnionMember).
+var defaultSDKUnionDiscriminatorKeys = []string{"type", "op", "kind", "mode"}
+
+// collectSDKOpsUnionLookalikeFields records the properties of a plain (non-union)
+// object that the generated union flattening would mistake for a union member.
+//
+// flattenSDKUnionsWalk rewrites every object {"<disc>": "X", "X": <member>} as a
+// discriminated-union wrapper, and when <member> isn't an object and the object
+// has exactly two keys, it replaces the whole object with <member>. A plain
+// object whose discriminator-like property (e.g. type) has an enum value equal to
+// the name of one of its own sibling properties looks exactly like that, e.g.
+// {"type": "claim", "claim": ["a", "b"]}, and would be collapsed to ["a", "b"].
+//
+// The sibling's path is recorded like a free-form leaf: the walks never rewrite
+// the map holding such a leaf, and never descend into the leaf.
+//
+// TODO: Fix the guessing of unions on value of a field equal to a sibling property name.
+// https://github.com/Kong/kong-operator/issues/7087
+func (g *Generator) collectSDKOpsUnionLookalikeFields(prop *parser.Property, path []string, fields *[]sdkOpsFreeformKeyField) {
+	if prop == nil || len(prop.Properties) < 2 || len(prop.OneOf) > 0 || len(prop.AnyOf) > 0 {
+		return
+	}
+	discriminators := defaultSDKUnionDiscriminatorKeys
+	if len(g.config.SDKUnionDiscriminators) > 0 {
+		discriminators = g.config.SDKUnionDiscriminators
+	}
+	for _, disc := range prop.Properties {
+		if len(disc.Enum) == 0 || !slices.ContainsFunc(discriminators, func(d string) bool {
+			return camelToSnakeCase(d) == camelToSnakeCase(disc.Name)
+		}) {
+			continue
+		}
+		for _, member := range prop.Properties {
+			if member == disc || skipProperty(member) {
+				continue
+			}
+			for _, value := range disc.Enum {
+				name, ok := value.(string)
+				if !ok || camelToSnakeCase(name) != camelToSnakeCase(member.Name) {
+					continue
+				}
+				memberPath := append(append([]string(nil), path...), member.Name)
+				if !slices.ContainsFunc(*fields, func(f sdkOpsFreeformKeyField) bool { return slices.Equal(f.Path, memberPath) }) {
+					*fields = append(*fields, sdkOpsFreeformKeyField{Path: memberPath})
+				}
+				break
+			}
 		}
 	}
 }

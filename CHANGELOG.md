@@ -189,6 +189,9 @@
   The `ValidatingAdmissionPolicy` warning about a `PodDisruptionBudget` set
   while the replica floor is lower than 2 also covers a `GWAdmin`.
   [#7025](https://github.com/Kong/kong-operator/pull/7025)
+- `AIGatewayAuthStrategy` supports specifying `principals.actors` in OIDC
+  authentication configuration in `spec.apiSpec.openid-connect.config.principals.actors`.
+  [#7066](https://github.com/Kong/kong-operator/pull/7066)
 
 ### Changed
 

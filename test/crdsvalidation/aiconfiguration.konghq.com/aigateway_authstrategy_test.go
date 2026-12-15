@@ -51,6 +51,82 @@ func TestAIGatewayAuthStrategy(t *testing.T) {
 		common.NewCRDValidationTestCasesGroupParentRefChange(t, cfg, obj)
 	})
 
+	t.Run("OIDC principals actors sources", func(t *testing.T) {
+		const claimRule = "claim is required when type is claim, and not allowed for the other types"
+
+		type source = aiconfigurationv1alpha1.AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActorsSources
+
+		actorsOIDC := func(sources ...source) *aiconfigurationv1alpha1.AIGatewayAuthStrategy {
+			return &aiconfigurationv1alpha1.AIGatewayAuthStrategy{
+				Kind:       "AIGatewayAuthStrategy",
+				APIVersion: aiconfigurationv1alpha1.GroupVersion.String(),
+				ObjectMeta: common.CommonObjectMeta(ns.Name),
+				Spec: aiconfigurationv1alpha1.AIGatewayAuthStrategySpec{
+					AIGatewayRef: aiconfigurationv1alpha1.AIGatewayRef{
+						NamespacedRef: &commonv1alpha1.NamespacedRef{
+							Name: "aigateway-1",
+						},
+					},
+					APISpec: aiconfigurationv1alpha1.AIGatewayAuthStrategyAPISpec{
+						AIGatewayAuthStrategyConfig: &aiconfigurationv1alpha1.AIGatewayAuthStrategyConfig{
+							Type: aiconfigurationv1alpha1.AIGatewayAuthStrategyConfigTypeOpenIDConnect,
+							OpenIDConnect: &aiconfigurationv1alpha1.AIGatewayAuthStrategyOpenIDConnect{
+								Name:        "oidc-with-actors",
+								DisplayName: "OIDC with actors",
+								Config: aiconfigurationv1alpha1.AIGatewayAuthStrategyOpenIDConnectConfig{
+									Issuer:          "https://oidc.example.com/.well-known/openid-configuration",
+									CacheTokensSalt: "oidc-cache-salt",
+									Principals: aiconfigurationv1alpha1.AIGatewayAuthStrategyOpenIDConnectConfigPrincipals{
+										Enabled: "Enabled",
+										Actors: aiconfigurationv1alpha1.AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActors{
+											Enabled: "Enabled",
+											Sources: sources,
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			}
+		}
+
+		common.TestCasesGroup[*aiconfigurationv1alpha1.AIGatewayAuthStrategy]{
+			{
+				Name: "sources of every type are accepted",
+				TestObject: actorsOIDC(
+					source{Type: "act_chain", MaxDepth: 3},
+					source{Type: "claim", Claim: []string{"act", "sub"}},
+					source{Type: "client_id"},
+				),
+			},
+			{
+				Name:       "claim source with maxDepth is accepted",
+				TestObject: actorsOIDC(source{Type: "claim", Claim: []string{"actor"}, MaxDepth: 2}),
+			},
+			{
+				Name:                 "claim source without claim is rejected",
+				TestObject:           actorsOIDC(source{Type: "claim"}),
+				ExpectedErrorMessage: new(claimRule),
+			},
+			{
+				Name:                 "claim source with an empty claim is rejected",
+				TestObject:           actorsOIDC(source{Type: "claim", Claim: []string{}}),
+				ExpectedErrorMessage: new(claimRule),
+			},
+			{
+				Name:                 "act_chain source with claim is rejected",
+				TestObject:           actorsOIDC(source{Type: "act_chain", Claim: []string{"act", "sub"}}),
+				ExpectedErrorMessage: new(claimRule),
+			},
+			{
+				Name:                 "client_id source with claim is rejected",
+				TestObject:           actorsOIDC(source{Type: "client_id", Claim: []string{"client_id"}}),
+				ExpectedErrorMessage: new(claimRule),
+			},
+		}.RunWithConfig(t, cfg, scheme)
+	})
+
 	t.Run("OIDC Redis credentials", func(t *testing.T) {
 		const valueRequired = "value required when type=inline; secretRef required when type=secretRef"
 
