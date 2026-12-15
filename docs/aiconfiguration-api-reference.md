@@ -8029,6 +8029,7 @@ AIGatewaySettingStatus defines the observed state of AIGatewaySetting.
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
+| `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
 
 _Appears in:_
