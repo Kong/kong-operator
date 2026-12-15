@@ -468,7 +468,7 @@
   On Konnect, an entity already in Konnect whose change isn't sent no longer
   holds back its child entities: they are sent against the version Konnect
   holds.
-  [#TODO](https://github.com/Kong/kong-operator/pull/TODO)
+  [#7098](https://github.com/Kong/kong-operator/pull/7098)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that
