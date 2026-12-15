@@ -1256,6 +1256,29 @@ func ClearInstanceFromError(err error) error {
 		return err
 	}
 
+	// A 429 has no stable text. Its trace ID, detail and body differ on each response.
+	// A message that changes on each attempt makes the status update start a new
+	// reconcile at once, so the operator retries without waiting for Retry-After.
+	// Clear a copy of the error. It keeps its type and raw response, so the
+	// caller can still read the Retry-After header from it.
+	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok {
+		c := *errRateLimited
+		c.Instance, c.Detail = nil, nil
+		return &c
+	}
+
+	if errTooManyRequests, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
+		c := *errTooManyRequests
+		c.Instance, c.Detail = "", ""
+		return &c
+	}
+
+	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok && errSDK.StatusCode == http.StatusTooManyRequests {
+		c := *errSDK
+		c.Body = ""
+		return &c
+	}
+
 	if errBadRequest, ok := errors.AsType[*sdkkonnecterrs.BadRequestError](err); ok {
 		errBadRequest.Instance = ""
 		return errBadRequest

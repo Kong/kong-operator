@@ -342,11 +342,30 @@ func ErrorIsRateLimited(err error) bool {
 		return true
 	}
 
+	if _, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
+		return true
+	}
+
 	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
 		return errSDK.StatusCode == http.StatusTooManyRequests
 	}
 
 	return false
+}
+
+// rateLimitResponse returns the raw HTTP response of a rate limit error, or nil.
+func rateLimitResponse(err error) *http.Response {
+	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
+		return errSDK.RawResponse
+	}
+	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok {
+		return errRateLimited.RawResponse
+	}
+	if errTooManyRequests, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
+		return errTooManyRequests.RawResponse
+	}
+
+	return nil
 }
 
 // ErrorIsServerError returns true if the provided error is a Konnect 5xx server error.
@@ -391,8 +410,8 @@ func GetRetryAfterFromRateLimitError(err error) (time.Duration, bool) {
 		return 0, false
 	}
 
-	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok && errSDK.RawResponse != nil {
-		if retryAfter := errSDK.RawResponse.Header.Get("Retry-After"); retryAfter != "" {
+	if resp := rateLimitResponse(err); resp != nil {
+		if retryAfter := resp.Header.Get("Retry-After"); retryAfter != "" {
 			// Try parsing as seconds (integer)
 			if seconds, parseErr := strconv.ParseInt(retryAfter, 10, 64); parseErr == nil && seconds > 0 {
 				return time.Duration(seconds) * time.Second, true

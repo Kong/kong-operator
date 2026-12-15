@@ -443,6 +443,15 @@
   finalizer from DataPlane-owned resources when the object was modified
   concurrently, instead of failing the reconcile with a conflict error.
   [#6790](https://github.com/Kong/kong-operator/pull/6790)
+- Konnect: a rate limited (`429`) create, update or delete of a Konnect entity
+  no longer makes the operator retry in a tight loop. The `Programmed`
+  condition message held the body of the response, which has the remaining wait
+  and a trace ID that change on each attempt. Each status update then started a
+  new reconcile at once, so the operator sent about 85 requests a second and
+  ignored the `Retry-After` wait. The message is now the same on each attempt.
+  A `429` that Konnect sends as `application/problem+json`, which the SDK
+  returns as a `TooManyRequestsError`, is now also treated as rate limited, so
+  the operator waits for `Retry-After` for it.
 
 ## [v2.4.0]
 

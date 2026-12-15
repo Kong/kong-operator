@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"testing"
+	"time"
 
 	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
@@ -757,6 +758,98 @@ func TestClearInstanceFromErrorKeepsOriginal5xx(t *testing.T) {
 	assert.NotContains(t, cleared.Error(), trace)
 	assert.Equal(t, trace, original.Instance, "original error must keep the trace ID for logs")
 	assert.Contains(t, wrapped.Error(), trace)
+}
+
+// A rate limit error must give the same message on every attempt. A status update that
+// changes the message starts a new reconcile, so the operator retries without waiting
+// for Retry-After.
+func TestClearInstanceFromErrorRateLimit(t *testing.T) {
+	t.Parallel()
+
+	withRetryAfter := func(seconds string) *http.Response {
+		return &http.Response{Header: http.Header{"Retry-After": []string{seconds}}}
+	}
+
+	tests := []struct {
+		name   string
+		first  error
+		second error
+	}{
+		{
+			name: "generic 429 with a body that changes",
+			first: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Body: `{"code":8,"message":"rate limit exceeded","details":[{"retry_delay":"11.788193s"}]}`,
+			},
+			second: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Body: `{"code":8,"message":"rate limit exceeded","details":[{"retry_delay":"2.988296s"}]}`,
+			},
+		},
+		{
+			name: "generic 429 with a trace ID in the body",
+			first: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Body: `{"status":429,"instance":"kong:trace:aaa","detail":"Slow down [org-1]"}`,
+			},
+			second: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Body: `{"status":429,"instance":"kong:trace:bbb","detail":"Slow down [org-2]"}`,
+			},
+		},
+		{
+			name: "generic 429 with a body that is not JSON",
+			first: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Body: "retry in 11 s",
+			},
+			second: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Body: "retry in 2 s",
+			},
+		},
+		{
+			name: "RateLimited",
+			first: &sdkkonnecterrs.RateLimited{
+				Status: new(int64(429)), Title: new("Too Many Requests"), RawResponse: withRetryAfter("12"),
+				Instance: new("kong:trace:aaa"), Detail: new("Slow down [org-1]"),
+			},
+			second: &sdkkonnecterrs.RateLimited{
+				Status: new(int64(429)), Title: new("Too Many Requests"), RawResponse: withRetryAfter("12"),
+				Instance: new("kong:trace:bbb"), Detail: new("Slow down [org-2]"),
+			},
+		},
+		{
+			name: "TooManyRequestsError",
+			first: &sdkkonnecterrs.TooManyRequestsError{
+				Status: 429, Title: "Too Many Requests", RawResponse: withRetryAfter("12"),
+				Instance: "kong:trace:aaa", Detail: "Slow down [org-1]",
+			},
+			second: &sdkkonnecterrs.TooManyRequestsError{
+				Status: 429, Title: "Too Many Requests", RawResponse: withRetryAfter("12"),
+				Instance: "kong:trace:bbb", Detail: "Slow down [org-2]",
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			original := tc.first.Error()
+
+			cleared := ClearInstanceFromError(fmt.Errorf("create failed: %w", tc.first))
+			assert.Equal(t, cleared.Error(), ClearInstanceFromError(tc.second).Error())
+			assert.Contains(t, cleared.Error(), "429")
+			assert.NotContains(t, cleared.Error(), "kong:trace")
+			assert.Equal(t, original, tc.first.Error(), "the original error must keep its values for the logs")
+
+			// The cleared error is still a rate limit error, with its Retry-After wait.
+			// The delete path returns it to the reconciler.
+			assert.True(t, ErrorIsRateLimited(cleared))
+			retryAfter, ok := GetRetryAfterFromRateLimitError(cleared)
+			assert.True(t, ok)
+			assert.Equal(t, 12*time.Second, retryAfter)
+		})
+	}
 }
 
 func TestClearInstanceFromErrorSDKError(t *testing.T) {

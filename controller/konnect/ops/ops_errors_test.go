@@ -582,6 +582,11 @@ func TestErrorIsRateLimited(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "error is TooManyRequestsError",
+			err:  &sdkkonnecterrs.TooManyRequestsError{Status: 429, Title: "Too Many Requests"},
+			want: true,
+		},
+		{
 			name: "error is SDKError with 429 status code",
 			err: &sdkkonnecterrs.SDKError{
 				StatusCode: http.StatusTooManyRequests,
@@ -642,6 +647,30 @@ func TestGetRetryAfterFromRateLimitError(t *testing.T) {
 				},
 			},
 			wantDuration:      30 * time.Second,
+			wantIsRateLimited: true,
+		},
+		{
+			name: "RateLimited with Retry-After header in seconds",
+			err: &sdkkonnecterrs.RateLimited{
+				Status:      new(int64(429)),
+				RawResponse: &http.Response{Header: http.Header{"Retry-After": []string{"7"}}},
+			},
+			wantDuration:      7 * time.Second,
+			wantIsRateLimited: true,
+		},
+		{
+			name: "TooManyRequestsError with Retry-After header in seconds",
+			err: &sdkkonnecterrs.TooManyRequestsError{
+				Status:      429,
+				RawResponse: &http.Response{Header: http.Header{"Retry-After": []string{"7"}}},
+			},
+			wantDuration:      7 * time.Second,
+			wantIsRateLimited: true,
+		},
+		{
+			name:              "TooManyRequestsError with nil RawResponse returns default",
+			err:               &sdkkonnecterrs.TooManyRequestsError{Status: 429},
+			wantDuration:      DefaultRateLimitRetryAfter,
 			wantIsRateLimited: true,
 		},
 		{
