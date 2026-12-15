@@ -110,6 +110,21 @@
   `)`, `*`, `+` or `$`.
   [#6966](https://github.com/Kong/kong-operator/pull/6966)
   [#6973](https://github.com/Kong/kong-operator/pull/6973)
+- The admission webhook no longer fails or wrongly rejects changes while
+  another `Gateway` is starting, for example `KongPlugin` changes failing with
+  `internal validation error`. It now validates against a Kong Gateway that
+  already received its configuration and license, instead of one still
+  waiting for its first sync.
+  [#6808](https://github.com/Kong/kong-operator/pull/6808)
+- With several on-prem `Gateway`s, the admission webhook accepts a
+  `KongPlugin` or `KongClusterPlugin`, or a change to a `Secret` they use, when
+  any of the Kong Gateways accepts it. Before, it validated against one
+  Gateway picked at random and could reject a plugin meant for another
+  Gateway, for example a custom plugin installed on only one of them.
+  Gateways that are still starting, or have no running data plane, are only
+  used when no ready Gateway can validate.
+  [#6893](https://github.com/Kong/kong-operator/pull/6893)
+  [#7072](https://github.com/Kong/kong-operator/pull/7072)
 
 ## [v2.3.4]
 
