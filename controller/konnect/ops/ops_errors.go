@@ -353,6 +353,17 @@ func ErrorIsRateLimited(err error) bool {
 	return false
 }
 
+// failureStatusCode returns the status code for the failure metric of an operation.
+// The SDK returns a 429 as a RateLimited or a TooManyRequestsError, which have no
+// StatusCode field, so the caller has no status code for them.
+func failureStatusCode(statusCode int, err error) int {
+	if statusCode == 0 && ErrorIsRateLimited(err) {
+		return http.StatusTooManyRequests
+	}
+
+	return statusCode
+}
+
 // rateLimitHeader returns the headers of the raw HTTP response of a rate limit error, or nil.
 func rateLimitHeader(err error) http.Header {
 	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok && errSDK.RawResponse != nil {

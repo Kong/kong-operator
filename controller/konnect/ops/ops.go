@@ -217,7 +217,7 @@ func Create[
 			metrics.KonnectEntityOperationCreate,
 			entityType,
 			time.Since(start),
-			statusCode,
+			failureStatusCode(statusCode, err),
 		)
 	} else if !isMirror {
 		metricRecorder.RecordKonnectEntityOperationSuccess(
@@ -549,7 +549,7 @@ func Delete[
 			metrics.KonnectEntityOperationDelete,
 			entityType,
 			time.Since(start),
-			statusCode,
+			failureStatusCode(statusCode, err),
 		)
 	} else if !isMirror {
 		metricRecorder.RecordKonnectEntityOperationSuccess(
@@ -891,7 +891,7 @@ func Update[
 			metrics.KonnectEntityOperationUpdate,
 			entityType,
 			time.Since(start),
-			statusCode,
+			failureStatusCode(statusCode, err),
 		)
 	} else if !isMirror {
 		metricRecorder.RecordKonnectEntityOperationSuccess(
@@ -1050,7 +1050,7 @@ func Adopt[
 			metrics.KonnectEntityOperationAdopt,
 			entityType,
 			time.Since(start),
-			statusCode,
+			failureStatusCode(statusCode, err),
 		)
 	} else {
 		metricRecorder.RecordKonnectEntityOperationSuccess(

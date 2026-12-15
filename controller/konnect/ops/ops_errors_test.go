@@ -1058,3 +1058,24 @@ func TestErrorWithTraceIDDoesNotAddATraceIDTwice(t *testing.T) {
 
 	require.Equal(t, err.Error(), errorWithTraceID(err).Error())
 }
+
+func TestFailureStatusCode(t *testing.T) {
+	tests := []struct {
+		name       string
+		statusCode int
+		err        error
+		want       int
+	}{
+		{name: "keeps the status code of the caller", statusCode: http.StatusBadRequest, err: errors.New("x"), want: 400},
+		{name: "keeps the status code of the caller for a rate limit error", statusCode: 429, err: &sdkkonnecterrs.SDKError{StatusCode: 429}, want: 429},
+		{name: "RateLimited has no status code in the caller", err: &sdkkonnecterrs.RateLimited{}, want: http.StatusTooManyRequests},
+		{name: "TooManyRequestsError has no status code in the caller", err: &sdkkonnecterrs.TooManyRequestsError{}, want: http.StatusTooManyRequests},
+		{name: "an error that is not a rate limit error stays 0", err: errors.New("x"), want: 0},
+		{name: "a nil error stays 0", want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, failureStatusCode(tt.statusCode, tt.err))
+		})
+	}
+}
