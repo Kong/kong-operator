@@ -33,7 +33,7 @@ breaking_changes_only() {
 			}
 			next
 		}
-		keep && ($0 == "" || /^[[:space:]]/ || /^[-+]/ || substr($0, 1, 2) == "\302\240") {
+		keep && ($0 == "" || /^[[:space:]]/ || /^[-+]/ || index($0, "\302\240") == 1) {
 			print
 			next
 		}
