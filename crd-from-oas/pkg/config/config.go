@@ -421,6 +421,11 @@ type ParentRefConfig struct {
 	// accessors keep their commonv1alpha1.ObjectRef signature. When unset, the
 	// field is emitted as commonv1alpha1.ObjectRef.
 	TypeName string `yaml:"typeName,omitempty"`
+	// AccessorName optionally names the typed accessor (Get<AccessorName>)
+	// emitted when TypeName is set. It defaults to TypeName. Set it when
+	// several fields share one TypeName, e.g. to EventGatewayListenerRef for
+	// GetEventGatewayListenerRef.
+	AccessorName string `yaml:"accessorName,omitempty"`
 	// SupportsOnPremAIGateway declares that the TypeName type can reference
 	// either a Konnect or an on-prem AI Gateway. Such a type must provide
 	// TargetsOnPremAIGateway, TargetsKonnectAIGateway and ParentGVK methods.
@@ -1474,4 +1479,13 @@ func (c *Config) GetFieldValidations(entityName, fieldName string) []string {
 		return nil
 	}
 	return fc.Validations
+}
+
+// TypedAccessorName returns the name of the typed accessor (Get<name>) of a
+// parent ref with a custom TypeName: AccessorName when set, TypeName otherwise.
+func (p *ParentRefConfig) TypedAccessorName() string {
+	if p.AccessorName != "" {
+		return p.AccessorName
+	}
+	return p.TypeName
 }

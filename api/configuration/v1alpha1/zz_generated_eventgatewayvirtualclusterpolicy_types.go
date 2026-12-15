@@ -5,7 +5,6 @@ package v1alpha1
 import (
 	"encoding/json"
 	"fmt"
-	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -22,7 +21,6 @@ import (
 // +apireference:kgo:include
 // +kong:channels=kong-operator
 // +kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayVirtualClusterRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == 'Programmed' && c.status == 'True') || oldSelf.spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef", message="spec.eventGatewayVirtualClusterRef is immutable when an entity is already Programmed"
-// +kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayVirtualClusterRef) || self.spec.eventGatewayVirtualClusterRef.type == 'namespacedRef' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayVirtualClusterRef) && oldSelf.value().spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef)",message="spec.eventGatewayVirtualClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayVirtualClusterRef",optionalOldSelf=true
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef",message="spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect",fieldPath=".spec.eventGatewayVirtualClusterRef"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)",message="spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead",fieldPath=".spec.apiSpec.type"
 type EventGatewayVirtualClusterPolicy struct {
@@ -50,7 +48,7 @@ type EventGatewayVirtualClusterPolicySpec struct {
 	// EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object.
 	//
 	// +required
-	EventGatewayVirtualClusterRef commonv1alpha1.ObjectRef `json:"eventGatewayVirtualClusterRef,omitzero"`
+	EventGatewayVirtualClusterRef EventGatewayObjectRef `json:"eventGatewayVirtualClusterRef,omitzero"`
 
 	// APISpec defines the desired state of the resource's API spec fields.
 	//

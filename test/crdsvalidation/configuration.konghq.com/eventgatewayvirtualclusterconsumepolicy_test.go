@@ -23,8 +23,8 @@ func TestEventGatewayVirtualClusterConsumePolicy(t *testing.T) {
 	t.Run("schemaRegistry reference", func(t *testing.T) {
 		policy := func(schemaRegistry string) *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy {
 			obj := &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy{ObjectMeta: common.CommonObjectMeta(ns.Name)}
-			obj.Spec.EventGatewayVirtualClusterRef = commonv1alpha1.ObjectRef{
-				Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+			obj.Spec.EventGatewayVirtualClusterRef = configurationv1alpha1.EventGatewayObjectRef{
+				Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "my-event-gateway-virtual-cluster"},
 			}
 			require.NoError(t, yaml.UnmarshalStrict([]byte(`
@@ -63,8 +63,8 @@ schemaValidation:
 	t.Run("parentPolicyRef of maskFields and transcode", func(t *testing.T) {
 		policy := func(apiSpec string) *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy {
 			obj := &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy{ObjectMeta: common.CommonObjectMeta(ns.Name)}
-			obj.Spec.EventGatewayVirtualClusterRef = commonv1alpha1.ObjectRef{
-				Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+			obj.Spec.EventGatewayVirtualClusterRef = configurationv1alpha1.EventGatewayObjectRef{
+				Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "my-event-gateway-virtual-cluster"},
 			}
 			require.NoError(t, yaml.UnmarshalStrict([]byte(apiSpec), &obj.Spec.APISpec))

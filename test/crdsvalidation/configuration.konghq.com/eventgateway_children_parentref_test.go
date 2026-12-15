@@ -30,7 +30,31 @@ func TestEventGatewayChildrenParentRefImmutableOnceInKonnect(t *testing.T) {
 	cfg, ns := envtest.Setup(t, ctx, scheme.Get())
 
 	t.Run("EventGatewayVirtualCluster", func(t *testing.T) {
-		runChildParentRefImmutableOnceInKonnect(t, cfg, fromYAML[configurationv1alpha1.EventGatewayVirtualCluster](t, ns.Name, `
+		runChildParentRefImmutableOnceInKonnect(t, cfg, fromYAML[configurationv1alpha1.EventGatewayVirtualCluster](t, ns.Name, virtualClusterYAML), "spec.eventGatewayBackendClusterRef")
+	})
+	t.Run("EventGatewayListenerPolicy", func(t *testing.T) {
+		runChildParentRefImmutableOnceInKonnect(t, cfg, validListenerPolicy(ns.Name), "spec.eventGatewayListenerRef")
+	})
+
+	t.Run("EventGatewayVirtualClusterProducePolicy", func(t *testing.T) {
+		runChildParentRefImmutableOnceInKonnect(t, cfg,
+			fromYAML[configurationv1alpha1.EventGatewayVirtualClusterProducePolicy](t, ns.Name, modifyHeadersPolicyYAML),
+			"spec.eventGatewayVirtualClusterRef")
+	})
+	t.Run("EventGatewayVirtualClusterConsumePolicy", func(t *testing.T) {
+		runChildParentRefImmutableOnceInKonnect(t, cfg,
+			fromYAML[configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy](t, ns.Name, modifyHeadersPolicyYAML),
+			"spec.eventGatewayVirtualClusterRef")
+	})
+	t.Run("EventGatewayVirtualClusterPolicy", func(t *testing.T) {
+		runChildParentRefImmutableOnceInKonnect(t, cfg, fromYAML[configurationv1alpha1.EventGatewayVirtualClusterPolicy](t, ns.Name, virtualClusterACLsPolicyYAML), "spec.eventGatewayVirtualClusterRef")
+	})
+}
+
+// Specs of valid Event Gateway child entities, shared by the tests of their
+// parent reference.
+const (
+	virtualClusterYAML = `
 spec:
   eventGatewayBackendClusterRef: {type: namespacedRef, namespacedRef: {name: backend}}
   apiSpec:
@@ -39,13 +63,9 @@ spec:
     aclMode: enforce_on_gateway
     authentication: [{type: anonymous, anonymous: {}}]
     namespace: {mode: hide_prefix, prefix: tenant_}
-`), "spec.eventGatewayBackendClusterRef")
-	})
-	t.Run("EventGatewayListenerPolicy", func(t *testing.T) {
-		runChildParentRefImmutableOnceInKonnect(t, cfg, validListenerPolicy(ns.Name), "spec.eventGatewayListenerRef")
-	})
+`
 
-	const modifyHeaders = `
+	modifyHeadersPolicyYAML = `
 spec:
   eventGatewayVirtualClusterRef: {type: namespacedRef, namespacedRef: {name: virtual-cluster}}
   apiSpec:
@@ -55,18 +75,8 @@ spec:
       config:
         actions: [{op: set, set: {key: x-header, value: value}}]
 `
-	t.Run("EventGatewayVirtualClusterProducePolicy", func(t *testing.T) {
-		runChildParentRefImmutableOnceInKonnect(t, cfg,
-			fromYAML[configurationv1alpha1.EventGatewayVirtualClusterProducePolicy](t, ns.Name, modifyHeaders),
-			"spec.eventGatewayVirtualClusterRef")
-	})
-	t.Run("EventGatewayVirtualClusterConsumePolicy", func(t *testing.T) {
-		runChildParentRefImmutableOnceInKonnect(t, cfg,
-			fromYAML[configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy](t, ns.Name, modifyHeaders),
-			"spec.eventGatewayVirtualClusterRef")
-	})
-	t.Run("EventGatewayVirtualClusterPolicy", func(t *testing.T) {
-		runChildParentRefImmutableOnceInKonnect(t, cfg, fromYAML[configurationv1alpha1.EventGatewayVirtualClusterPolicy](t, ns.Name, `
+
+	virtualClusterACLsPolicyYAML = `
 spec:
   eventGatewayVirtualClusterRef: {type: namespacedRef, namespacedRef: {name: virtual-cluster}}
   apiSpec:
@@ -81,9 +91,8 @@ spec:
             resourceNames:
               type: stat
               stat: [{match: orders.*}]
-`), "spec.eventGatewayVirtualClusterRef")
-	})
-}
+`
+)
 
 // fromYAML returns an object of type T, named "test-*" in the namespace, with
 // the given spec.
@@ -134,16 +143,14 @@ func runChildParentRefImmutableOnceInKonnect[
 			NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "another-parent"},
 		})
 	}
-	konnectIDRef := commonv1alpha1.ObjectRef{
-		Type:      commonv1alpha1.ObjectRefTypeKonnectID,
-		KonnectID: new("8ae65120-cdec-4310-84c1-4b19caf67967"),
-	}
+	// The parent reference type has no konnectID field: only the type is set.
+	konnectIDRef := commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeKonnectID}
 	withKonnectIDRef := func() T {
 		obj := valid.DeepCopy()
 		obj.SetParentRef(konnectIDRef)
 		return obj
 	}
-	mustUseNamespacedRef := refField + " must use namespacedRef"
+	unsupportedKonnectID := refField + `.type: Unsupported value: "konnectID"`
 
 	common.TestCasesGroup[T]{
 		{
@@ -160,7 +167,7 @@ func runChildParentRefImmutableOnceInKonnect[
 		{
 			Name:                 "parent ref with a konnectID is rejected",
 			TestObject:           withKonnectIDRef(),
-			ExpectedErrorMessage: new(mustUseNamespacedRef),
+			ExpectedErrorMessage: new(unsupportedKonnectID),
 		},
 		{
 			Name:       "parent ref can't be changed to a konnectID",
@@ -168,7 +175,7 @@ func runChildParentRefImmutableOnceInKonnect[
 			Update: func(obj T) {
 				obj.SetParentRef(konnectIDRef)
 			},
-			ExpectedUpdateErrorMessage: new(mustUseNamespacedRef),
+			ExpectedUpdateErrorMessage: new(unsupportedKonnectID),
 		},
 	}.RunWithConfig(t, cfg, scheme.Get())
 }

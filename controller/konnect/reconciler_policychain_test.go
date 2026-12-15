@@ -37,7 +37,7 @@ func testPolicyChain(name string) *configurationv1alpha1.EventGatewayVirtualClus
 	return &configurationv1alpha1.EventGatewayVirtualClusterPolicyChain{
 		Name: name, Namespace: "default", UID: types.UID(name + "-uid"),
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterPolicyChainSpec{
-			EventGatewayVirtualClusterRef: testNamespacedObjectRef("vc"),
+			EventGatewayVirtualClusterRef: testEventGatewayObjectRef("vc"),
 			APISpec: configurationv1alpha1.EventGatewayVirtualClusterPolicyChainAPISpec{
 				Policies: []configurationv1alpha1.EventGatewayVirtualClusterPolicyRef{},
 			},
@@ -439,18 +439,18 @@ func TestPolicyChainRetainOnDeletion(t *testing.T) {
 		name   string
 		owner  string
 		parent bool
-		ref    *commonv1alpha1.ObjectRef
+		ref    *configurationv1alpha1.EventGatewayObjectRef
 	}{
 		{name: "release owner", owner: "chain/chain-uid", parent: true},
 		{name: "preserve other owner", owner: "other/other-uid", parent: true},
 		{name: "missing parent"},
-		{name: "cross-namespace parent", owner: "chain/chain-uid", parent: true, ref: &commonv1alpha1.ObjectRef{
-			Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+		{name: "cross-namespace parent", owner: "chain/chain-uid", parent: true, ref: &configurationv1alpha1.EventGatewayObjectRef{
+			Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 			NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "vc", Namespace: new("other")},
 		}},
-		{name: "nil parent reference", owner: "chain/chain-uid", parent: true, ref: &commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeNamespacedRef}},
-		{name: "nameless parent reference", owner: "chain/chain-uid", parent: true, ref: &commonv1alpha1.ObjectRef{
-			Type: commonv1alpha1.ObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{},
+		{name: "nil parent reference", owner: "chain/chain-uid", parent: true, ref: &configurationv1alpha1.EventGatewayObjectRef{Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef}},
+		{name: "nameless parent reference", owner: "chain/chain-uid", parent: true, ref: &configurationv1alpha1.EventGatewayObjectRef{
+			Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{},
 		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

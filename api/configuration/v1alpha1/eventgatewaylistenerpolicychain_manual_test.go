@@ -63,8 +63,8 @@ func TestEventGatewayListenerPolicyChainPolicyOrder(t *testing.T) {
 func TestEventGatewayListenerPolicyChainReferences(t *testing.T) {
 	t.Parallel()
 
-	parent := commonv1alpha1.ObjectRef{
-		Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+	parent := EventGatewayObjectRef{
+		Type:          EventGatewayObjectRefTypeNamespacedRef,
 		NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "listener"},
 	}
 	readError := errors.New("policy read unavailable")
@@ -93,9 +93,6 @@ func TestEventGatewayListenerPolicyChainReferences(t *testing.T) {
 		}, err: "supplied explicitly"},
 		{name: "missing parent", change: func(c *EventGatewayListenerPolicyChain, _ *EventGatewayListenerPolicy) {
 			c.Spec.EventGatewayListenerRef.NamespacedRef = nil
-		}, err: "must reference an EventGatewayListener"},
-		{name: "parent by ID", change: func(c *EventGatewayListenerPolicyChain, _ *EventGatewayListenerPolicy) {
-			c.Spec.EventGatewayListenerRef.Type = commonv1alpha1.ObjectRefTypeKonnectID
 		}, err: "must reference an EventGatewayListener"},
 		{name: "cross namespace parent with local policies", change: func(c *EventGatewayListenerPolicyChain, _ *EventGatewayListenerPolicy) {
 			c.Spec.EventGatewayListenerRef.NamespacedRef.Namespace = new("other")

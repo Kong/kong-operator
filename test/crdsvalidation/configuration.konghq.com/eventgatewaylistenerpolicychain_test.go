@@ -29,8 +29,8 @@ func TestEventGatewayListenerPolicyChain(t *testing.T) {
 		return &configurationv1alpha1.EventGatewayListenerPolicyChain{
 			ObjectMeta: common.CommonObjectMeta(ns.Name),
 			Spec: configurationv1alpha1.EventGatewayListenerPolicyChainSpec{
-				EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "listener"},
 				},
 				APISpec: configurationv1alpha1.EventGatewayListenerPolicyChainAPISpec{Policies: policies},
@@ -152,7 +152,7 @@ func TestEventGatewayListenerPolicyChainRequiredFields(t *testing.T) {
 		}, "spec", "eventGatewayListenerRef"))
 		err := cl.Create(t.Context(), obj)
 		require.True(t, apierrors.IsInvalid(err))
-		require.ErrorContains(t, err, "spec.eventGatewayListenerRef must use namespacedRef")
+		require.ErrorContains(t, err, `spec.eventGatewayListenerRef.type: Unsupported value: "konnectID"`)
 	})
 }
 

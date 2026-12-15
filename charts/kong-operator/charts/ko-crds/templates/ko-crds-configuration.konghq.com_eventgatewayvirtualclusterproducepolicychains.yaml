@@ -70,9 +70,6 @@ spec:
                 type: object
               eventGatewayVirtualClusterRef:
                 properties:
-                  konnectID:
-                    maxLength: 36
-                    type: string
                   namespacedRef:
                     properties:
                       name:
@@ -86,23 +83,13 @@ spec:
                     - name
                     type: object
                   type:
+                    default: namespacedRef
                     enum:
-                    - konnectID
                     - namespacedRef
                     type: string
                 required:
-                - type
+                - namespacedRef
                 type: object
-                x-kubernetes-validations:
-                - message: when type is namespacedRef, namespacedRef must be set
-                  rule: 'self.type == ''namespacedRef'' ? has(self.namespacedRef)
-                    : true'
-                - message: when type is namespacedRef, konnectID must not be set
-                  rule: 'self.type == ''namespacedRef'' ? !has(self.konnectID) : true'
-                - message: when type is konnectID, konnectID must be set
-                  rule: 'self.type == ''konnectID'' ? has(self.konnectID) : true'
-                - message: when type is konnectID, namespacedRef must not be set
-                  rule: 'self.type == ''konnectID'' ? !has(self.namespacedRef) : true'
             required:
             - apiSpec
             - eventGatewayVirtualClusterRef
@@ -187,9 +174,6 @@ spec:
         - fieldPath: .spec.eventGatewayVirtualClusterRef
           message: spec.eventGatewayVirtualClusterRef is immutable
           rule: self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef
-        - fieldPath: .spec.eventGatewayVirtualClusterRef
-          message: spec.eventGatewayVirtualClusterRef must use namespacedRef
-          rule: self.spec.eventGatewayVirtualClusterRef.type == 'namespacedRef'
         - fieldPath: .status.id
           message: status.id must be unset because policy chains have no independent
             Konnect ID

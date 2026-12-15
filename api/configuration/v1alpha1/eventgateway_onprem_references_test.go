@@ -30,15 +30,15 @@ func TestEventGatewayReferencesToOnPremEntities(t *testing.T) {
 			&EventGatewayTLSTrustBundle{Name: "bundle", Namespace: ns, Spec: EventGatewayTLSTrustBundleSpec{ParentRef: onPremRef}},
 			&EventGatewayBackendCluster{Name: "backend", Namespace: ns, Spec: EventGatewayBackendClusterSpec{ParentRef: onPremRef}},
 			&EventGatewayVirtualCluster{Name: "virtual-cluster", Namespace: ns, Spec: EventGatewayVirtualClusterSpec{
-				EventGatewayBackendClusterRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayBackendClusterRef: EventGatewayObjectRef{
+					Type:          EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "backend"},
 				},
 			}},
 			// Its backend cluster doesn't exist (yet): it waits to be programmed.
 			&EventGatewayVirtualCluster{Name: "orphan", Namespace: ns, Spec: EventGatewayVirtualClusterSpec{
-				EventGatewayBackendClusterRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayBackendClusterRef: EventGatewayObjectRef{
+					Type:          EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "missing"},
 				},
 			}},

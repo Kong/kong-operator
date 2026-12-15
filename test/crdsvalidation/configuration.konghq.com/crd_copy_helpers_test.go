@@ -32,25 +32,13 @@ type crdCopy struct {
 	withRules apiextensionsv1.CustomResourceDefinition
 }
 
-// installCRDCopy installs a copy of the operator CRD in file, in group,
-// without the validation rules of its root schema for which drop returns
-// true, and waits for it to be established. It fails the test if drop matches
-// no rule. The copy is removed when the test ends.
+// installCRDCopyAt installs a copy of the operator CRD in file, in group,
+// without the validation rules of the schema at path for which drop returns
+// true, and waits for it to be established. path names properties, and
+// "items" the schema of the items of an array, e.g. spec, to, items. It fails
+// the test if drop matches no rule. The copy is removed when the test ends.
 //
 // group must be unique to the test: the API server is shared by the package.
-func installCRDCopy(
-	t *testing.T,
-	cfg *rest.Config,
-	file, group string,
-	drop func(apiextensionsv1.ValidationRule) bool,
-) *crdCopy {
-	t.Helper()
-	return installCRDCopyAt(t, cfg, file, group, nil, drop)
-}
-
-// installCRDCopyAt is installCRDCopy dropping the rules of the schema at path
-// instead of the root one: path names properties, and "items" the schema of
-// the items of an array, e.g. spec, to, items.
 func installCRDCopyAt(
 	t *testing.T,
 	cfg *rest.Config,
@@ -59,7 +47,44 @@ func installCRDCopyAt(
 	drop func(apiextensionsv1.ValidationRule) bool,
 ) *crdCopy {
 	t.Helper()
-	ctx := t.Context()
+
+	cl, withRules := loadCRDCopy(t, cfg, file, group)
+	withoutRules := withRules.DeepCopy()
+	removed := 0
+	for i := range withoutRules.Spec.Versions {
+		removed += dropRulesAt(withoutRules.Spec.Versions[i].Schema.OpenAPIV3Schema, path, drop)
+	}
+	require.Positive(t, removed, "no validation rule of %s at %v matches", file, path)
+	return installCRD(t, cl, withoutRules, withRules)
+}
+
+// installCRDCopyWithOlderSchema installs a copy of the operator CRD in file, in
+// group, with the schema older changes to an earlier form, and waits for it to
+// be established. AddRules then installs the current schema. It lets a test
+// store objects the current schema rejects, as if stored before the schema
+// changed. The copy is removed when the test ends.
+//
+// group must be unique to the test: the API server is shared by the package.
+func installCRDCopyWithOlderSchema(
+	t *testing.T,
+	cfg *rest.Config,
+	file, group string,
+	older func(t *testing.T, schema *apiextensionsv1.JSONSchemaProps),
+) *crdCopy {
+	t.Helper()
+
+	cl, current := loadCRDCopy(t, cfg, file, group)
+	old := current.DeepCopy()
+	for i := range old.Spec.Versions {
+		older(t, old.Spec.Versions[i].Schema.OpenAPIV3Schema)
+	}
+	return installCRD(t, cl, old, current)
+}
+
+// loadCRDCopy reads the operator CRD in file, moved to group, and returns it
+// with a client able to install it.
+func loadCRDCopy(t *testing.T, cfg *rest.Config, file, group string) (client.Client, apiextensionsv1.CustomResourceDefinition) {
+	t.Helper()
 
 	s := runtime.NewScheme()
 	require.NoError(t, apiextensionsv1.AddToScheme(s))
@@ -68,18 +93,24 @@ func installCRDCopyAt(
 
 	manifest, err := os.ReadFile(filepath.Join(kcfg.KongOperatorCRDsPath(), file))
 	require.NoError(t, err)
-	var withRules apiextensionsv1.CustomResourceDefinition
-	require.NoError(t, yaml.Unmarshal(manifest, &withRules))
-	withRules.Spec.Group = group
-	withRules.Name = withRules.Spec.Names.Plural + "." + group
-	withRules.Annotations = nil
+	var crd apiextensionsv1.CustomResourceDefinition
+	require.NoError(t, yaml.Unmarshal(manifest, &crd))
+	crd.Spec.Group = group
+	crd.Name = crd.Spec.Names.Plural + "." + group
+	crd.Annotations = nil
+	return cl, crd
+}
 
-	withoutRules := withRules.DeepCopy()
-	removed := 0
-	for i := range withoutRules.Spec.Versions {
-		removed += dropRulesAt(withoutRules.Spec.Versions[i].Schema.OpenAPIV3Schema, path, drop)
-	}
-	require.Positive(t, removed, "no validation rule of %s at %v matches", file, path)
+// installCRD installs withoutRules, waits for it to be established, and
+// returns the crdCopy whose AddRules replaces it with withRules.
+func installCRD(
+	t *testing.T,
+	cl client.Client,
+	withoutRules *apiextensionsv1.CustomResourceDefinition,
+	withRules apiextensionsv1.CustomResourceDefinition,
+) *crdCopy {
+	t.Helper()
+	ctx := t.Context()
 
 	require.NoError(t, cl.Create(ctx, withoutRules))
 	t.Cleanup(func() {
@@ -105,7 +136,7 @@ func installCRDCopyAt(
 	}
 	return &crdCopy{
 		Client:     cl,
-		APIVersion: group + "/" + version,
+		APIVersion: withRules.Spec.Group + "/" + version,
 		Kind:       withRules.Spec.Names.Kind,
 		withRules:  withRules,
 	}
@@ -135,8 +166,9 @@ func dropRulesAt(schema *apiextensionsv1.JSONSchemaProps, path []string, drop fu
 	return removed
 }
 
-// AddRules adds the dropped rules back to the copy. The API server may take
-// a moment to enforce them: callers wait for it with a probe of their own.
+// AddRules adds the dropped rules back to the copy, or installs the current
+// schema of a copy installed with an older one. The API server may take a
+// moment to enforce them: callers wait for it with a probe of their own.
 func (c *crdCopy) AddRules(t *testing.T) {
 	t.Helper()
 	require.EventuallyWithT(t, func(ct *assert.CollectT) {

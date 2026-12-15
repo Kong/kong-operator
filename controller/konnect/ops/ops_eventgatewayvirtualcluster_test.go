@@ -112,8 +112,8 @@ func testEventGatewayVirtualCluster() *configurationv1alpha1.EventGatewayVirtual
 		UID:        "event-virtual-cluster-uid",
 		Generation: 2,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-			EventGatewayBackendClusterRef: commonv1alpha1.ObjectRef{
-				Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+			EventGatewayBackendClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{
 					Name: "backend-cluster",
 				},

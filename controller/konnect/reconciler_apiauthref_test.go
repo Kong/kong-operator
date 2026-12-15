@@ -596,8 +596,8 @@ func TestGetAPIAuthRefNN_EventGatewayVirtualCluster(t *testing.T) {
 			Name:      "virtual-cluster",
 			Namespace: virtualClusterNamespace,
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-				EventGatewayBackendClusterRef: commonv1alpha1.ObjectRef{
-					Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayBackendClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{
 						Name:      backendClusterName,
 						Namespace: backendClusterRefNamespace,
@@ -713,8 +713,8 @@ func TestGetAPIAuthRefNN_EventGatewayListenerPolicy(t *testing.T) {
 			Name:      "listener-policy",
 			Namespace: policyNamespace,
 			Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-				EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-					Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{
 						Name:      listenerName,
 						Namespace: listenerRefNamespace,
@@ -834,8 +834,8 @@ func TestGetAPIAuthRefNN_EventGatewayVirtualClusterConsumePolicy(t *testing.T) {
 			Name:       virtualClusterName,
 			Namespace:  virtualClusterNamespace,
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-				EventGatewayBackendClusterRef: commonv1alpha1.ObjectRef{
-					Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayBackendClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{
 						Name:      backendClusterName,
 						Namespace: backendClusterRefNamespace,
@@ -850,8 +850,8 @@ func TestGetAPIAuthRefNN_EventGatewayVirtualClusterConsumePolicy(t *testing.T) {
 			Name:      "consume-policy",
 			Namespace: policyNamespace,
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicySpec{
-				EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-					Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{
 						Name:      virtualClusterName,
 						Namespace: virtualClusterRefNamespace,

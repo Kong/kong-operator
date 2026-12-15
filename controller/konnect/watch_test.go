@@ -309,8 +309,8 @@ func TestEnqueueEventGatewayVirtualClusterForEventGatewayBackendCluster(t *testi
 		Name:      "matching-virtual-cluster",
 		Namespace: "default",
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-			EventGatewayBackendClusterRef: commonv1alpha1.ObjectRef{
-				Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+			EventGatewayBackendClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{
 					Name: backendCluster.Name,
 				},
@@ -321,8 +321,8 @@ func TestEnqueueEventGatewayVirtualClusterForEventGatewayBackendCluster(t *testi
 		Name:      "other-virtual-cluster",
 		Namespace: "default",
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-			EventGatewayBackendClusterRef: commonv1alpha1.ObjectRef{
-				Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+			EventGatewayBackendClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{
 					Name: "different-backend-cluster",
 				},

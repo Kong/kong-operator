@@ -41,7 +41,7 @@ func newTestEventGatewayProducePolicy(namespace, name, virtualClusterName string
 		Name:      name,
 		Namespace: namespace,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterProducePolicySpec{
-			EventGatewayVirtualClusterRef: testNamespacedObjectRef(virtualClusterName),
+			EventGatewayVirtualClusterRef: testEventGatewayObjectRef(virtualClusterName),
 		},
 	}
 }
@@ -68,7 +68,7 @@ func TestSkipsKonnectReconciliation(t *testing.T) {
 		Name:      "onprem-listener-policy",
 		Namespace: ns,
 		Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-			EventGatewayListenerRef: testNamespacedObjectRef(onPremListener.Name),
+			EventGatewayListenerRef: testEventGatewayObjectRef(onPremListener.Name),
 		},
 	}
 

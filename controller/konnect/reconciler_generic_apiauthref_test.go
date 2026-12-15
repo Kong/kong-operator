@@ -29,7 +29,7 @@ import (
 func TestReconcileWithMissingAncestorBeforeAPIAuthLookup(t *testing.T) {
 	t.Run("produce policy", func(t *testing.T) {
 		testReconcileWithMissingAncestorBeforeAPIAuthLookup[configurationv1alpha1.EventGatewayVirtualClusterProducePolicy](
-			t, func(ref commonv1alpha1.ObjectRef) *configurationv1alpha1.EventGatewayVirtualClusterProducePolicy {
+			t, func(ref configurationv1alpha1.EventGatewayObjectRef) *configurationv1alpha1.EventGatewayVirtualClusterProducePolicy {
 				return &configurationv1alpha1.EventGatewayVirtualClusterProducePolicy{
 					Name:      "produce-policy",
 					Namespace: "default",
@@ -42,7 +42,7 @@ func TestReconcileWithMissingAncestorBeforeAPIAuthLookup(t *testing.T) {
 	})
 	t.Run("consume policy", func(t *testing.T) {
 		testReconcileWithMissingAncestorBeforeAPIAuthLookup[configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy](
-			t, func(ref commonv1alpha1.ObjectRef) *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy {
+			t, func(ref configurationv1alpha1.EventGatewayObjectRef) *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy {
 				return &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy{
 					Name:      "consume-policy",
 					Namespace: "default",
@@ -55,7 +55,7 @@ func TestReconcileWithMissingAncestorBeforeAPIAuthLookup(t *testing.T) {
 	})
 	t.Run("virtual cluster policy", func(t *testing.T) {
 		testReconcileWithMissingAncestorBeforeAPIAuthLookup[configurationv1alpha1.EventGatewayVirtualClusterPolicy](
-			t, func(ref commonv1alpha1.ObjectRef) *configurationv1alpha1.EventGatewayVirtualClusterPolicy {
+			t, func(ref configurationv1alpha1.EventGatewayObjectRef) *configurationv1alpha1.EventGatewayVirtualClusterPolicy {
 				return &configurationv1alpha1.EventGatewayVirtualClusterPolicy{
 					Name:      "virtual-cluster-policy",
 					Namespace: "default",
@@ -148,7 +148,7 @@ func testReconcileWithMissingAncestorBeforeAPIAuthLookup[
 	TEnt constraints.EntityType[T],
 ](
 	t *testing.T,
-	newEntity func(commonv1alpha1.ObjectRef) TEnt,
+	newEntity func(configurationv1alpha1.EventGatewayObjectRef) TEnt,
 ) {
 	t.Helper()
 
@@ -197,7 +197,7 @@ func testReconcileWithMissingAncestorBeforeAPIAuthLookup[
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ent := newEntity(testNamespacedObjectRef("virtual-cluster"))
+			ent := newEntity(testEventGatewayObjectRef("virtual-cluster"))
 			gateway := newTestEventGateway(ent.GetNamespace(), "gateway", "api-auth")
 			backend := newTestEventGatewayBackendCluster(ent.GetNamespace(), "backend", gateway.Name)
 			virtualCluster := newTestEventGatewayVirtualCluster(ent.GetNamespace(), "virtual-cluster", backend.Name)

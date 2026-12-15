@@ -13,9 +13,9 @@ import (
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 )
 
-func policyVirtualClusterRef(name string) commonv1alpha1.ObjectRef {
-	return commonv1alpha1.ObjectRef{
-		Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+func policyVirtualClusterRef(name string) EventGatewayObjectRef {
+	return EventGatewayObjectRef{
+		Type:          EventGatewayObjectRefTypeNamespacedRef,
 		NamespacedRef: &commonv1alpha1.NamespacedRef{Name: name},
 	}
 }
@@ -140,7 +140,6 @@ func TestEventGatewayParentPolicyResolution(t *testing.T) {
 				deleting   bool
 				existing   bool
 				missing    bool
-				mixedRefs  bool
 				parentVCID string
 				childVCID  string
 				self       bool
@@ -154,8 +153,8 @@ func TestEventGatewayParentPolicyResolution(t *testing.T) {
 				{name: "missing from the named namespace", namespace: "other", wantError: "not found"},
 				{name: "deleting parent", parentType: "schemaValidation", cluster: "vc", id: "parent-id", deleting: true, wantError: "being deleted"},
 				{name: "existing child may sync", parentType: "schemaValidation", cluster: "vc", id: "parent-id", deleting: true, existing: true},
-				{name: "different cluster with mixed reference types", parentType: "schemaValidation", cluster: "vc", id: "parent-id", mixedRefs: true, parentVCID: "other-vc-id", childVCID: "vc-id", wantError: "different EventGatewayVirtualCluster"},
-				{name: "same cluster with mixed reference types", parentType: "schemaValidation", cluster: "vc", id: "parent-id", mixedRefs: true, parentVCID: "vc-id", childVCID: "vc-id"},
+				{name: "same reference resolved to different cluster IDs", parentType: "schemaValidation", cluster: "vc", id: "parent-id", parentVCID: "other-vc-id", childVCID: "vc-id", wantError: "different EventGatewayVirtualCluster"},
+				{name: "same reference resolved to the same cluster ID", parentType: "schemaValidation", cluster: "vc", id: "parent-id", parentVCID: "vc-id", childVCID: "vc-id"},
 				{name: "self reference", parentType: "schemaValidation", cluster: "vc", id: "parent-id", self: true, wantError: "must not reference itself"},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
@@ -181,9 +180,6 @@ func TestEventGatewayParentPolicyResolution(t *testing.T) {
 						}
 						p.SetKonnectID(tc.id)
 						p.SetVirtualClusterID(tc.parentVCID)
-						if tc.mixedRefs {
-							p.Spec.EventGatewayVirtualClusterRef = commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeKonnectID, KonnectID: new(tc.parentVCID)}
-						}
 						child := p.DeepCopy()
 						child.ObjectMeta = metav1.ObjectMeta{Name: "child", Namespace: "default"}
 						child.Spec.EventGatewayVirtualClusterRef = policyVirtualClusterRef("vc")
@@ -207,9 +203,6 @@ func TestEventGatewayParentPolicyResolution(t *testing.T) {
 						}
 						p.SetKonnectID(tc.id)
 						p.SetVirtualClusterID(tc.parentVCID)
-						if tc.mixedRefs {
-							p.Spec.EventGatewayVirtualClusterRef = commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeKonnectID, KonnectID: new(tc.parentVCID)}
-						}
 						child := p.DeepCopy()
 						child.ObjectMeta = metav1.ObjectMeta{Name: "child", Namespace: "default"}
 						child.Spec.EventGatewayVirtualClusterRef = policyVirtualClusterRef("vc")

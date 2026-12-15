@@ -38,7 +38,7 @@ func testConsumePolicyChain(name string) *configurationv1alpha1.EventGatewayVirt
 	return &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain{
 		Name: name, Namespace: "default", UID: types.UID(name + "-uid"), Generation: 1,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainSpec{
-			EventGatewayVirtualClusterRef: testNamespacedObjectRef("vc"),
+			EventGatewayVirtualClusterRef: testEventGatewayObjectRef("vc"),
 			APISpec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainAPISpec{
 				Policies: []configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyRef{},
 			},
@@ -76,7 +76,7 @@ func TestConsumePolicyChainReconcileSnapshotsAndContender(t *testing.T) {
 		chain.Spec.APISpec.Policies = append(chain.Spec.APISpec.Policies, configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyRef{Name: name})
 		p := &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy{Name: name, Namespace: chain.Namespace, Generation: 1,
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicySpec{
-				EventGatewayVirtualClusterRef: testNamespacedObjectRef("vc"),
+				EventGatewayVirtualClusterRef: testEventGatewayObjectRef("vc"),
 				APISpec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyAPISpec{
 					EventGatewayVirtualClusterConsumePolicyConfig: &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyConfig{
 						Type:                   configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyConfigTypeSkipRecordPolicyCreate,
@@ -341,14 +341,14 @@ func TestConsumePolicyChainScopeWatch(t *testing.T) {
 	t.Parallel()
 	listed, empty, other := testConsumePolicyChain("listed"), testConsumePolicyChain("empty"), testConsumePolicyChain("other")
 	listed.Spec.APISpec.Policies = []configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyRef{{Name: "policy"}}
-	other.Spec.EventGatewayVirtualClusterRef = testNamespacedObjectRef("other-vc")
+	other.Spec.EventGatewayVirtualClusterRef = testEventGatewayObjectRef("other-vc")
 	builder := newFakeClientBuilder(scheme.Get()).WithObjects(listed, empty, other)
 	for _, opt := range index.OptionsForEventGatewayVirtualClusterConsumePolicyChain() {
 		builder.WithIndex(opt.Object, opt.Field, opt.ExtractValueFn)
 	}
 	cl := builder.Build()
 	policy := &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy{Name: "policy", Namespace: "default",
-		Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicySpec{EventGatewayVirtualClusterRef: testNamespacedObjectRef("vc")},
+		Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicySpec{EventGatewayVirtualClusterRef: testEventGatewayObjectRef("vc")},
 	}
 	watch := enqueueEventGatewayVirtualClusterConsumePolicyChainForEventGatewayVirtualClusterConsumePolicy(cl)
 	for _, name := range []string{"policy", "unlisted"} {

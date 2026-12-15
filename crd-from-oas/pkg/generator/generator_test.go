@@ -8588,3 +8588,59 @@ func TestGenerateIndex_SecretRefIndex(t *testing.T) {
 		})
 	}
 }
+
+func TestGenerateCustomParentRefAccessorName(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name         string
+		accessorName string
+		wantAccessor string
+	}{
+		{name: "defaults to the type name", wantAccessor: "ConfigStoreControlPlaneRef"},
+		{name: "set explicitly", accessorName: "ControlPlaneRef", wantAccessor: "ControlPlaneRef"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			g := NewGenerator(Config{
+				APIGroup:   "konnect.konghq.com",
+				APIVersion: "v1alpha1",
+				CommonTypes: &config.CommonTypesConfig{
+					ObjectRef: &config.ObjectRefConfig{
+						Import: &config.ImportConfig{
+							Path:  "github.com/kong/kong-operator/v2/api/common/v1alpha1",
+							Alias: "commonv1alpha1",
+						},
+					},
+				},
+				ReconcilerConfig: map[string]*config.ReconcilerConfig{"KonnectConfigStore": {
+					ParentEntityGVK: &config.EntityGVKConfig{
+						Kind:    "KonnectGatewayControlPlane",
+						Group:   "konnect.konghq.com",
+						Version: "v1alpha2",
+					},
+					ParentRef: &config.ParentRefConfig{
+						FieldName:    "controlPlaneRef",
+						TypeName:     "ConfigStoreControlPlaneRef",
+						AccessorName: tc.accessorName,
+					},
+				}},
+			})
+			schema := &parser.Schema{
+				Name: "CreateKonnectConfigStore",
+				Dependencies: []*parser.Dependency{{
+					ParamName:  "controlPlaneId",
+					EntityName: "ControlPlane",
+					FieldName:  "ControlPlaneRef",
+					JSONName:   "controlPlaneRef",
+				}},
+			}
+			funcs, err := g.generateCRDFuncs(schema.Name, schema)
+			require.NoError(t, err)
+			require.Contains(t, funcs, "func (obj *KonnectConfigStore) Get"+tc.wantAccessor+"() ConfigStoreControlPlaneRef {")
+			require.Contains(t, funcs, "return obj.Get"+tc.wantAccessor+"().ToObjectRef()")
+			require.Contains(t, funcs, "ConfigStoreControlPlaneRefFromObjectRef(ref)")
+		})
+	}
+}

@@ -53,8 +53,8 @@ func TestEventGatewayVirtualClusterPolicyChainPolicyOrder(t *testing.T) {
 func TestEventGatewayVirtualClusterPolicyChainReferences(t *testing.T) {
 	t.Parallel()
 
-	parent := commonv1alpha1.ObjectRef{
-		Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+	parent := EventGatewayObjectRef{
+		Type: EventGatewayObjectRefTypeNamespacedRef,
 		NamespacedRef: &commonv1alpha1.NamespacedRef{
 			Name: "vc",
 		},

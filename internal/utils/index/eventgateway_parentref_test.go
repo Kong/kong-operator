@@ -16,8 +16,8 @@ func TestConsumePolicyChainIndexes(t *testing.T) {
 	chain := &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain{
 		Name: "chain", Namespace: "ns",
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainSpec{
-			EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-				Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+			EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "vc", Namespace: new("")},
 			},
 			APISpec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainAPISpec{

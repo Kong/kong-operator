@@ -174,8 +174,8 @@ func testSideChainCrossNamespaceGrantedLifecycle[
 
 // crossNamespaceVirtualClusterRef references the virtual cluster "vc" of the
 // namespace "parent".
-func crossNamespaceVirtualClusterRef() commonv1alpha1.ObjectRef {
-	ref := testNamespacedObjectRef("vc")
+func crossNamespaceVirtualClusterRef() configurationv1alpha1.EventGatewayObjectRef {
+	ref := testEventGatewayObjectRef("vc")
 	ref.NamespacedRef.Namespace = new("parent")
 	return ref
 }

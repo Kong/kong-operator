@@ -1,6 +1,9 @@
 package configuration_test
 
 import (
+	"encoding/json"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -9,67 +12,131 @@ import (
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/test/envtest"
 )
 
 // TestEventGatewayStoredKonnectIDParentRef covers an object stored with a
-// konnectID parent reference before the CRD rejected one: it can still be
-// updated, e.g. its finalizer removed, as long as it keeps that reference.
+// konnectID parent reference while the field still accepted one: it can still
+// be updated, e.g. its finalizer removed, as long as it keeps that reference.
+// The API server ratchets the validation of the unchanged reference. It covers
+// every kind whose parent reference accepted a stored konnectID: the policy
+// chains never did.
 //
 // The API server can't store such an object with the installed CRD, so the
-// test installs a copy of the EventGatewayVirtualClusterProducePolicy CRD in a
-// group of its own, first without the rule, creates the object, then adds the
-// rule. The copy doesn't change the CRD the other tests use.
+// test installs a copy of each CRD in a group of its own, first with the
+// parent reference schema that accepted konnectID, creates the object, then
+// installs the current schema. The copies don't change the CRDs the other
+// tests use.
 func TestEventGatewayStoredKonnectIDParentRef(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
 	cfg, ns := envtest.Setup(t, ctx, scheme.Get())
 
-	const (
-		group        = "konnectid-ratcheting.test.konghq.com"
-		mustUseNsRef = "spec.eventGatewayVirtualClusterRef must use namespacedRef"
-		konnectID    = "8ae65120-cdec-4310-84c1-4b19caf67967"
-	)
+	for _, tc := range []struct {
+		kind string
+		file string
+		// object is a valid object of the kind, its parent reference replaced.
+		object client.Object
+		// refField is the JSON name of the parent reference in the spec.
+		refField string
+		// renamePath is a string field of the spec the update can change.
+		renamePath []string
+	}{
+		{
+			kind:       "EventGatewayVirtualCluster",
+			file:       "configuration.konghq.com_eventgatewayvirtualclusters.yaml",
+			object:     fromYAML[configurationv1alpha1.EventGatewayVirtualCluster](t, ns.Name, virtualClusterYAML),
+			refField:   "eventGatewayBackendClusterRef",
+			renamePath: []string{"spec", "apiSpec", "name"},
+		},
+		{
+			kind:       "EventGatewayListenerPolicy",
+			file:       "configuration.konghq.com_eventgatewaylistenerpolicies.yaml",
+			object:     validListenerPolicy(ns.Name),
+			refField:   "eventGatewayListenerRef",
+			renamePath: []string{"spec", "apiSpec", "tlsServer", "name"},
+		},
+		{
+			kind:       "EventGatewayVirtualClusterProducePolicy",
+			file:       "configuration.konghq.com_eventgatewayvirtualclusterproducepolicies.yaml",
+			object:     fromYAML[configurationv1alpha1.EventGatewayVirtualClusterProducePolicy](t, ns.Name, modifyHeadersPolicyYAML),
+			refField:   "eventGatewayVirtualClusterRef",
+			renamePath: []string{"spec", "apiSpec", "modifyHeaders", "name"},
+		},
+		{
+			kind:       "EventGatewayVirtualClusterConsumePolicy",
+			file:       "configuration.konghq.com_eventgatewayvirtualclusterconsumepolicies.yaml",
+			object:     fromYAML[configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy](t, ns.Name, modifyHeadersPolicyYAML),
+			refField:   "eventGatewayVirtualClusterRef",
+			renamePath: []string{"spec", "apiSpec", "modifyHeaders", "name"},
+		},
+		{
+			kind:       "EventGatewayVirtualClusterPolicy",
+			file:       "configuration.konghq.com_eventgatewayvirtualclusterpolicies.yaml",
+			object:     fromYAML[configurationv1alpha1.EventGatewayVirtualClusterPolicy](t, ns.Name, virtualClusterACLsPolicyYAML),
+			refField:   "eventGatewayVirtualClusterRef",
+			renamePath: []string{"spec", "apiSpec", "acls", "name"},
+		},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			t.Parallel()
+			runStoredKonnectIDParentRef(t, cfg, ns.Name, tc.file, strings.ToLower(tc.kind), tc.object, tc.refField, tc.renamePath)
+		})
+	}
+}
 
-	crd := installCRDCopy(t, cfg, "configuration.konghq.com_eventgatewayvirtualclusterproducepolicies.yaml", group,
-		func(r apiextensionsv1.ValidationRule) bool { return r.Message == mustUseNsRef })
+// runStoredKonnectIDParentRef runs TestEventGatewayStoredKonnectIDParentRef
+// for one kind, on a copy of its CRD in an API group named after id.
+func runStoredKonnectIDParentRef(
+	t *testing.T,
+	cfg *rest.Config,
+	namespace, file, id string,
+	valid client.Object,
+	refField string,
+	renamePath []string,
+) {
+	ctx := t.Context()
+	const konnectID = "8ae65120-cdec-4310-84c1-4b19caf67967"
+	unsupportedKonnectID := "spec." + refField + `.type: Unsupported value: "konnectID"`
+
+	crd := installCRDCopyWithOlderSchema(t, cfg, file, id+".konnectid-ratcheting.test.konghq.com",
+		acceptKonnectIDParentRef(refField))
 	cl := crd.Client
 
-	policy := func(parentRef map[string]any) *unstructured.Unstructured {
-		return &unstructured.Unstructured{Object: map[string]any{
-			"apiVersion": crd.APIVersion,
-			"kind":       crd.Kind,
-			"metadata": map[string]any{
-				"namespace":    ns.Name,
-				"generateName": "stored-konnectid-",
-			},
-			"spec": map[string]any{
-				"eventGatewayVirtualClusterRef": parentRef,
-				"apiSpec": map[string]any{
-					"type": "modifyHeaders",
-					"modifyHeaders": map[string]any{
-						"name": "add-header",
-						"config": map[string]any{
-							"actions": []any{map[string]any{
-								"op":  "set",
-								"set": map[string]any{"key": "x-header", "value": "value"},
-							}},
-						},
-					},
-				},
-			},
-		}}
-	}
+	// The spec of valid, through JSON so the API types' own marshaling applies.
+	raw, err := json.Marshal(valid)
+	require.NoError(t, err)
+	var validObj map[string]any
+	require.NoError(t, json.Unmarshal(raw, &validObj))
+	spec, ok := validObj["spec"].(map[string]any)
+	require.True(t, ok, "the object has no spec")
+
 	konnectIDRef := func(id string) map[string]any {
 		return map[string]any{"type": "konnectID", "konnectID": id}
 	}
+	object := func(parentRef map[string]any) *unstructured.Unstructured {
+		obj := &unstructured.Unstructured{Object: map[string]any{
+			"apiVersion": crd.APIVersion,
+			"kind":       crd.Kind,
+			"metadata": map[string]any{
+				"namespace":    namespace,
+				"generateName": "stored-konnectid-",
+			},
+			"spec": runtime.DeepCopyJSON(spec),
+		}}
+		require.NoError(t, unstructured.SetNestedMap(obj.Object, parentRef, "spec", refField))
+		return obj
+	}
 
 	// The CRD may take a moment to be served once established.
-	stored := policy(konnectIDRef(konnectID))
+	stored := object(konnectIDRef(konnectID))
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
 		assert.NoError(c, cl.Create(ctx, stored))
 	}, time.Minute, 100*time.Millisecond)
@@ -79,10 +146,10 @@ func TestEventGatewayStoredKonnectIDParentRef(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, hasStatus)
 
-	// Add the rule, and wait for the API server to enforce it.
+	// Install the current schema, and wait for the API server to enforce it.
 	crd.AddRules(t)
 	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		probe := policy(konnectIDRef(konnectID))
+		probe := object(konnectIDRef(konnectID))
 		err := cl.Create(ctx, probe)
 		if err == nil {
 			assert.NoError(c, cl.Delete(ctx, probe))
@@ -90,7 +157,7 @@ func TestEventGatewayStoredKonnectIDParentRef(t *testing.T) {
 			return
 		}
 		assert.True(c, apierrors.IsInvalid(err), "expected an admission validation error, got %v", err)
-		assert.ErrorContains(c, err, mustUseNsRef)
+		assert.ErrorContains(c, err, unsupportedKonnectID)
 	}, time.Minute, 100*time.Millisecond)
 
 	// update applies change to the latest stored object.
@@ -104,40 +171,55 @@ func TestEventGatewayStoredKonnectIDParentRef(t *testing.T) {
 		return cl.Update(ctx, obj)
 	}
 
-	t.Run("a finalizer can be added and removed", func(t *testing.T) {
+	// The steps depend on each other, so they run in order.
+	require.True(t, t.Run("a finalizer can be added and removed", func(t *testing.T) {
 		require.NoError(t, update(func(obj *unstructured.Unstructured) {
 			obj.SetFinalizers([]string{"test.konghq.com/finalizer"})
 		}))
 		require.NoError(t, update(func(obj *unstructured.Unstructured) {
 			obj.SetFinalizers(nil)
 		}))
-	})
-	t.Run("the rest of the spec can change", func(t *testing.T) {
+	}))
+	require.True(t, t.Run("the rest of the spec can change", func(t *testing.T) {
 		require.NoError(t, update(func(obj *unstructured.Unstructured) {
-			require.NoError(t, unstructured.SetNestedField(obj.Object, "renamed", "spec", "apiSpec", "modifyHeaders", "name"))
+			require.NoError(t, unstructured.SetNestedField(obj.Object, "renamed", renamePath...))
 		}))
-	})
-	t.Run("the konnectID can't change", func(t *testing.T) {
-		err := update(func(obj *unstructured.Unstructured) {
-			require.NoError(t, unstructured.SetNestedMap(obj.Object,
-				konnectIDRef("00000000-0000-4000-8000-000000000000"), "spec", "eventGatewayVirtualClusterRef"))
-		})
-		require.True(t, apierrors.IsInvalid(err), "expected an admission validation error, got %v", err)
-		require.ErrorContains(t, err, mustUseNsRef)
-	})
-	t.Run("the reference can be moved to namespacedRef", func(t *testing.T) {
+	}))
+	require.True(t, t.Run("the reference can be moved to namespacedRef", func(t *testing.T) {
 		require.NoError(t, update(func(obj *unstructured.Unstructured) {
 			require.NoError(t, unstructured.SetNestedMap(obj.Object, map[string]any{
 				"type":          "namespacedRef",
-				"namespacedRef": map[string]any{"name": "virtual-cluster"},
-			}, "spec", "eventGatewayVirtualClusterRef"))
+				"namespacedRef": map[string]any{"name": "parent"},
+			}, "spec", refField))
 		}))
-	})
+	}))
 	t.Run("once moved, it can't go back to a konnectID", func(t *testing.T) {
 		err := update(func(obj *unstructured.Unstructured) {
-			require.NoError(t, unstructured.SetNestedMap(obj.Object, konnectIDRef(konnectID), "spec", "eventGatewayVirtualClusterRef"))
+			require.NoError(t, unstructured.SetNestedMap(obj.Object, konnectIDRef(konnectID), "spec", refField))
 		})
 		require.True(t, apierrors.IsInvalid(err), "expected an admission validation error, got %v", err)
-		require.ErrorContains(t, err, mustUseNsRef)
+		require.ErrorContains(t, err, unsupportedKonnectID)
 	})
+}
+
+// acceptKonnectIDParentRef returns the change of a CRD schema that gives the
+// parent reference field of the spec the schema it had while it accepted a
+// konnectID reference: the type enum and the konnectID field of
+// commonv1alpha1.ObjectRef, and an optional namespacedRef.
+func acceptKonnectIDParentRef(field string) func(*testing.T, *apiextensionsv1.JSONSchemaProps) {
+	return func(t *testing.T, schema *apiextensionsv1.JSONSchemaProps) {
+		t.Helper()
+		spec, ok := schema.Properties["spec"]
+		require.True(t, ok, "the schema has no spec")
+		ref, ok := spec.Properties[field]
+		require.True(t, ok, "the spec has no %s", field)
+		refType, ok := ref.Properties["type"]
+		require.True(t, ok, "%s has no type", field)
+		refType.Enum = append(refType.Enum, apiextensionsv1.JSON{Raw: []byte(`"konnectID"`)})
+		ref.Properties["type"] = refType
+		ref.Properties["konnectID"] = apiextensionsv1.JSONSchemaProps{Type: "string", MaxLength: new(int64(36))}
+		ref.Required = slices.DeleteFunc(ref.Required, func(name string) bool { return name == "namespacedRef" })
+		spec.Properties[field] = ref
+		schema.Properties["spec"] = spec
+	}
 }

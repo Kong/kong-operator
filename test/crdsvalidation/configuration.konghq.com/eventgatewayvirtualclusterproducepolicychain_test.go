@@ -28,8 +28,8 @@ func TestEventGatewayVirtualClusterProducePolicyChain(t *testing.T) {
 		return &configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain{
 			ObjectMeta: common.CommonObjectMeta(ns.Name),
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChainSpec{
-				EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "virtual-cluster"},
 				},
 				APISpec: configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChainAPISpec{Policies: policies},

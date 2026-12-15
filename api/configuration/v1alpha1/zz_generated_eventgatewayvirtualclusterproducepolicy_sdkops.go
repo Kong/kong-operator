@@ -619,7 +619,7 @@ func resolveEventGatewayVirtualClusterProducePolicyParentPolicyRef(ctx context.C
 			errs = append(errs, ReferenceSelfError{Kind: "EventGatewayVirtualClusterProducePolicy", Namespace: ns, Name: ref.Name})
 			continue
 		}
-		if commonv1alpha1.ObjectRefsDiffer(obj.Spec.EventGatewayVirtualClusterRef, referenced.Spec.EventGatewayVirtualClusterRef, obj.GetNamespace(), ns) {
+		if commonv1alpha1.ObjectRefsDiffer(obj.Spec.EventGatewayVirtualClusterRef.ToObjectRef(), referenced.Spec.EventGatewayVirtualClusterRef.ToObjectRef(), obj.GetNamespace(), ns) {
 			errs = append(errs, ReferenceDifferentParentError{Kind: "EventGatewayVirtualClusterProducePolicy", Namespace: ns, Name: ref.Name, ParentKind: "EventGatewayVirtualCluster"})
 			continue
 		}

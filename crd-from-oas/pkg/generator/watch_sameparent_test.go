@@ -23,8 +23,12 @@ func TestGenerateProducePolicyChainScopeWatch(t *testing.T) {
 		{name: "wrong parent kind", change: func(c *config.ReconcilerConfig) { c.ParentEntityGVK.Kind = "EventGatewayListener" }, err: "matching configured parent"},
 		{name: "wrong parent group", change: func(c *config.ReconcilerConfig) { c.ParentEntityGVK.Group = "other" }, err: "matching configured parent"},
 		{name: "wrong parent version", change: func(c *config.ReconcilerConfig) { c.ParentEntityGVK.Version = "v2" }, err: "matching configured parent"},
-		{name: "custom parent", change: func(c *config.ReconcilerConfig) { c.ParentRef.TypeName = "CustomRef" }, err: "ObjectRef parents"},
-		{name: "missing parent", change: func(c *config.ReconcilerConfig) { c.ParentRef = nil }, err: "ObjectRef parents"},
+		{name: "custom parent", change: func(c *config.ReconcilerConfig) { c.ParentRef.TypeName = "CustomRef" }},
+		{name: "parent supporting on-prem AI Gateway", change: func(c *config.ReconcilerConfig) {
+			c.ParentRef.TypeName = "AIGatewayRef"
+			c.ParentRef.SupportsOnPremAIGateway = true
+		}, err: "single parent kind"},
+		{name: "missing parent", change: func(c *config.ReconcilerConfig) { c.ParentRef = nil }, err: "single parent kind"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			parsed := &parser.ParsedSpec{RequestBodies: map[string]*parser.Schema{

@@ -205,8 +205,8 @@ func TestEventGatewayTLSTrustBundle(t *testing.T) {
 		policy := &configurationv1alpha1.EventGatewayListenerPolicy{
 			GenerateName: "listener-policy-",
 			Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-				EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "listener"},
 				},
 				APISpec: configurationv1alpha1.EventGatewayListenerPolicyAPISpec{

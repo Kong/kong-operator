@@ -50,16 +50,17 @@ func eventGatewayListenerPolicyOnEventGatewayListenerRef(object client.Object) [
 	if !ok {
 		return nil
 	}
-	if ent.Spec.EventGatewayListenerRef.NamespacedRef == nil {
+	ref := ent.GetParentRef()
+	if ref.NamespacedRef == nil {
 		return nil
 	}
 
 	refNamespace := ent.GetNamespace()
-	if ent.Spec.EventGatewayListenerRef.NamespacedRef.Namespace != nil && *ent.Spec.EventGatewayListenerRef.NamespacedRef.Namespace != "" {
-		refNamespace = *ent.Spec.EventGatewayListenerRef.NamespacedRef.Namespace
+	if ref.NamespacedRef.Namespace != nil && *ref.NamespacedRef.Namespace != "" {
+		refNamespace = *ref.NamespacedRef.Namespace
 	}
 
-	return []string{refNamespace + "/" + ent.Spec.EventGatewayListenerRef.NamespacedRef.Name}
+	return []string{refNamespace + "/" + ref.NamespacedRef.Name}
 }
 
 func eventGatewayListenerPolicyOnEventGatewayTLSTrustBundleRef(object client.Object) []string {

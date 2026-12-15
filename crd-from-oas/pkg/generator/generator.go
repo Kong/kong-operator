@@ -3532,6 +3532,7 @@ func (g *Generator) generateCRDFuncs(name string, schema *parser.Schema) (string
 		funcsParentRef               *config.ParentRefConfig
 		funcsParentRefGoFieldName    string
 		funcsParentRefCustomTypeName string
+		funcsParentRefAccessorName   string
 		funcsSetParentIDEntityName   string
 		funcsParentStatusEntityName  string
 		emitParentRefStatusField     bool
@@ -3540,6 +3541,7 @@ func (g *Generator) generateCRDFuncs(name string, schema *parser.Schema) (string
 		funcsParentRef = rc.ParentRef
 		funcsParentRefGoFieldName = goFieldName(rc.ParentRef.FieldName)
 		funcsParentRefCustomTypeName = rc.ParentRef.TypeName
+		funcsParentRefAccessorName = rc.ParentRef.TypedAccessorName()
 		funcsSetParentIDEntityName = rc.ParentEntityKind()
 		funcsParentStatusEntityName = parentRefStatusEntityName(rootRefDependency, rc)
 		emitParentRefStatusField = shouldEmitParentRefStatusField(rootRefDependency, rc)
@@ -3652,6 +3654,7 @@ func (g *Generator) generateCRDFuncs(name string, schema *parser.Schema) (string
 		ParentRef                          *config.ParentRefConfig
 		ParentRefGoFieldName               string
 		ParentRefCustomTypeName            string
+		ParentRefAccessorName              string
 		GatewayRef                         *gatewayRefTemplateData
 		SetParentIDEntityName              string
 		ParentStatusEntityName             string
@@ -3701,6 +3704,7 @@ func (g *Generator) generateCRDFuncs(name string, schema *parser.Schema) (string
 		ParentRef:                funcsParentRef,
 		ParentRefGoFieldName:     funcsParentRefGoFieldName,
 		ParentRefCustomTypeName:  funcsParentRefCustomTypeName,
+		ParentRefAccessorName:    funcsParentRefAccessorName,
 		GatewayRef:               g.gatewayRefData(rc, rootRefDependency),
 		SetParentIDEntityName:    funcsSetParentIDEntityName,
 		ParentStatusEntityName:   funcsParentStatusEntityName,
@@ -5706,6 +5710,10 @@ type TemplateReferenceConfig struct {
 	// whose parent differs from the referrer's because Konnect scopes child
 	// entities under their parent.
 	SameParentRefField string
+	// SameParentRefCustomType is true when SameParentRefField has a custom
+	// parent ref type (ParentRefConfig.TypeName), compared through its
+	// ToObjectRef conversion.
+	SameParentRefCustomType bool
 	// SameParentRefKind is the parent kind (e.g. "Portal") used in the
 	// ReferenceDifferentParentError message. Set together with
 	// SameParentRefField.
@@ -5860,10 +5868,12 @@ func (g *Generator) templateReferences(entityName string) []TemplateReferenceCon
 		// the object itself or an object under a different parent.
 		sameTypeRef := (objectRefField || optionalRef) && len(ref.Kinds) == 1 && ref.Kinds[0] == entityName
 		var sameParentRefField, sameParentRefKind string
+		var sameParentRefCustomType bool
 		var sameParentIDGetter string
 		if sameTypeRef {
 			if rc := g.config.ReconcilerConfig[entityName]; rc != nil && rc.ParentRef != nil {
 				sameParentRefField = goFieldName(rc.ParentRef.FieldName)
+				sameParentRefCustomType = rc.ParentRef.TypeName != ""
 				sameParentRefKind = rc.ParentEntityKind()
 			} else if schema := findEntitySchema(g.parsed, entityName); schema != nil {
 				if dep := rootRefDependency(schema); dep != nil {
@@ -5911,6 +5921,7 @@ func (g *Generator) templateReferences(entityName string) []TemplateReferenceCon
 			SkipsKonnectReconciliation:         g.kindsSkippingKonnectReconciliation(ref.Kinds),
 			AncestorSkipsKonnectReconciliation: g.kindsUnderAncestorSkippingKonnectReconciliation(ref.Kinds),
 			SameParentRefField:                 sameParentRefField,
+			SameParentRefCustomType:            sameParentRefCustomType,
 			SameParentRefKind:                  sameParentRefKind,
 			SameParentIDGetter:                 sameParentIDGetter,
 			OptionalRef:                        optionalRef,

@@ -254,8 +254,8 @@ func testEnvtestEventGatewayVirtualClusterConsumePolicy(
 		Name:      "virtual-cluster-consume-policy",
 		Namespace: namespace,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicySpec{
-			EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-				Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+			EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{
 					Name: virtualClusterName,
 				},

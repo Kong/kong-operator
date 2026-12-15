@@ -43,16 +43,17 @@ func eventGatewayVirtualClusterConsumePolicyOnEventGatewayVirtualClusterRef(obje
 	if !ok {
 		return nil
 	}
-	if ent.Spec.EventGatewayVirtualClusterRef.NamespacedRef == nil {
+	ref := ent.GetParentRef()
+	if ref.NamespacedRef == nil {
 		return nil
 	}
 
 	refNamespace := ent.GetNamespace()
-	if ent.Spec.EventGatewayVirtualClusterRef.NamespacedRef.Namespace != nil && *ent.Spec.EventGatewayVirtualClusterRef.NamespacedRef.Namespace != "" {
-		refNamespace = *ent.Spec.EventGatewayVirtualClusterRef.NamespacedRef.Namespace
+	if ref.NamespacedRef.Namespace != nil && *ref.NamespacedRef.Namespace != "" {
+		refNamespace = *ref.NamespacedRef.Namespace
 	}
 
-	return []string{refNamespace + "/" + ent.Spec.EventGatewayVirtualClusterRef.NamespacedRef.Name}
+	return []string{refNamespace + "/" + ref.NamespacedRef.Name}
 }
 
 func eventGatewayVirtualClusterConsumePolicyOnEventGatewayVirtualClusterConsumePolicyRef(object client.Object) []string {

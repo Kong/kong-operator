@@ -211,8 +211,8 @@ func TestEventGatewayStaticKey(t *testing.T) {
 		policy := &configurationv1alpha1.EventGatewayVirtualClusterProducePolicy{
 			GenerateName: "encrypt-",
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterProducePolicySpec{
-				EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "virtual-cluster"},
 				},
 				APISpec: configurationv1alpha1.EventGatewayVirtualClusterProducePolicyAPISpec{

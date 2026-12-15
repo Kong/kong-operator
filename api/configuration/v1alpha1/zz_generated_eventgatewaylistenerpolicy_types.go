@@ -5,7 +5,6 @@ package v1alpha1
 import (
 	"encoding/json"
 	"fmt"
-	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -22,7 +21,6 @@ import (
 // +apireference:kgo:include
 // +kong:channels=kong-operator
 // +kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayListenerRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == 'Programmed' && c.status == 'True') || oldSelf.spec.eventGatewayListenerRef == self.spec.eventGatewayListenerRef", message="spec.eventGatewayListenerRef is immutable when an entity is already Programmed"
-// +kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayListenerRef) || self.spec.eventGatewayListenerRef.type == 'namespacedRef' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayListenerRef) && oldSelf.value().spec.eventGatewayListenerRef == self.spec.eventGatewayListenerRef)",message="spec.eventGatewayListenerRef must use namespacedRef",fieldPath=".spec.eventGatewayListenerRef",optionalOldSelf=true
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayListenerRef == oldSelf.spec.eventGatewayListenerRef",message="spec.eventGatewayListenerRef is immutable once the entity has been created in Konnect",fieldPath=".spec.eventGatewayListenerRef"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)",message="spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead",fieldPath=".spec.apiSpec.type"
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.forwardToVirtualCluster) || !has(oldSelf.spec.apiSpec.forwardToVirtualCluster.config) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.forwardToVirtualCluster) && has(self.spec.apiSpec.forwardToVirtualCluster.config) && self.spec.apiSpec.forwardToVirtualCluster.config.type == oldSelf.spec.apiSpec.forwardToVirtualCluster.config.type)",message="spec.apiSpec.forwardToVirtualCluster.config.type is immutable once the policy has been created in Konnect: create a new policy instead",fieldPath=".spec.apiSpec.forwardToVirtualCluster.config.type"
@@ -51,7 +49,7 @@ type EventGatewayListenerPolicySpec struct {
 	// EventGatewayListenerRef is the reference to the parent EventGatewayListener object.
 	//
 	// +required
-	EventGatewayListenerRef commonv1alpha1.ObjectRef `json:"eventGatewayListenerRef,omitzero"`
+	EventGatewayListenerRef EventGatewayObjectRef `json:"eventGatewayListenerRef,omitzero"`
 
 	// APISpec defines the desired state of the resource's API spec fields.
 	//

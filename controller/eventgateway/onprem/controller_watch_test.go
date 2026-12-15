@@ -209,9 +209,9 @@ func konnectGatewayRef(name string) *commonv1alpha1.GatewayRef {
 	return &commonv1alpha1.GatewayRef{Name: name}
 }
 
-func namespacedRef(name string) commonv1alpha1.ObjectRef {
-	return commonv1alpha1.ObjectRef{
-		Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+func namespacedRef(name string) configurationv1alpha1.EventGatewayObjectRef {
+	return configurationv1alpha1.EventGatewayObjectRef{
+		Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 		NamespacedRef: &commonv1alpha1.NamespacedRef{Name: name},
 	}
 }
@@ -389,7 +389,7 @@ func TestMapEntityToOnPremEventGateway(t *testing.T) {
 			name: "root entity with the deprecated gatewayRef naming an OnPremEventGateway",
 			obj: &configurationv1alpha1.EventGatewayBackendCluster{
 				Name: "deprecated-gateway-ref", Namespace: ns,
-				Spec: configurationv1alpha1.EventGatewayBackendClusterSpec{GatewayRef: namespacedRef("onprem-gw")},
+				Spec: configurationv1alpha1.EventGatewayBackendClusterSpec{GatewayRef: namespacedRef("onprem-gw").ToObjectRef()},
 			},
 		},
 		{
@@ -415,14 +415,13 @@ func TestMapEntityToOnPremEventGateway(t *testing.T) {
 			},
 		},
 		{
-			name: "parent referenced by Konnect ID",
+			// A stored object from before konnectID was dropped: the API server
+			// prunes the konnectID field, leaving no namespaced reference.
+			name: "stored parent reference by Konnect ID",
 			obj: &configurationv1alpha1.EventGatewayVirtualCluster{
 				Name: "konnect-id-vc", Namespace: ns,
 				Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-					EventGatewayBackendClusterRef: commonv1alpha1.ObjectRef{
-						Type:      commonv1alpha1.ObjectRefTypeKonnectID,
-						KonnectID: new("5f7a9b1e-0c3d-4e8f-9a2b-6c1d3e5f7a9b"),
-					},
+					EventGatewayBackendClusterRef: configurationv1alpha1.EventGatewayObjectRef{Type: "konnectID"},
 				},
 			},
 		},

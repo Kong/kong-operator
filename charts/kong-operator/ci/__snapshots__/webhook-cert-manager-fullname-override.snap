@@ -51004,9 +51004,6 @@ spec:
                   rule: 'self.type == ''tlsServer'' ? has(self.tlsServer) : !has(self.tlsServer)'
               eventGatewayListenerRef:
                 properties:
-                  konnectID:
-                    maxLength: 36
-                    type: string
                   namespacedRef:
                     properties:
                       name:
@@ -51020,22 +51017,13 @@ spec:
                     - name
                     type: object
                   type:
+                    default: namespacedRef
                     enum:
-                    - konnectID
                     - namespacedRef
                     type: string
                 required:
-                - type
+                - namespacedRef
                 type: object
-                x-kubernetes-validations:
-                - message: when type is namespacedRef, namespacedRef must be set
-                  rule: 'self.type == ''namespacedRef'' ? has(self.namespacedRef) : true'
-                - message: when type is namespacedRef, konnectID must not be set
-                  rule: 'self.type == ''namespacedRef'' ? !has(self.konnectID) : true'
-                - message: when type is konnectID, konnectID must be set
-                  rule: 'self.type == ''konnectID'' ? has(self.konnectID) : true'
-                - message: when type is konnectID, namespacedRef must not be set
-                  rule: 'self.type == ''konnectID'' ? !has(self.namespacedRef) : true'
             required:
             - eventGatewayListenerRef
             type: object
@@ -51110,10 +51098,6 @@ spec:
         x-kubernetes-validations:
         - message: spec.eventGatewayListenerRef is immutable when an entity is already Programmed
           rule: '!has(self.spec.eventGatewayListenerRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == ''Programmed'' && c.status == ''True'') || oldSelf.spec.eventGatewayListenerRef == self.spec.eventGatewayListenerRef'
-        - fieldPath: .spec.eventGatewayListenerRef
-          message: spec.eventGatewayListenerRef must use namespacedRef
-          optionalOldSelf: true
-          rule: '!has(self.spec.eventGatewayListenerRef) || self.spec.eventGatewayListenerRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayListenerRef) && oldSelf.value().spec.eventGatewayListenerRef == self.spec.eventGatewayListenerRef)'
         - fieldPath: .spec.eventGatewayListenerRef
           message: spec.eventGatewayListenerRef is immutable once the entity has been created in Konnect
           rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayListenerRef == oldSelf.spec.eventGatewayListenerRef'
@@ -51198,9 +51182,6 @@ spec:
                 type: object
               eventGatewayListenerRef:
                 properties:
-                  konnectID:
-                    maxLength: 36
-                    type: string
                   namespacedRef:
                     properties:
                       name:
@@ -51214,22 +51195,13 @@ spec:
                     - name
                     type: object
                   type:
+                    default: namespacedRef
                     enum:
-                    - konnectID
                     - namespacedRef
                     type: string
                 required:
-                - type
+                - namespacedRef
                 type: object
-                x-kubernetes-validations:
-                - message: when type is namespacedRef, namespacedRef must be set
-                  rule: 'self.type == ''namespacedRef'' ? has(self.namespacedRef) : true'
-                - message: when type is namespacedRef, konnectID must not be set
-                  rule: 'self.type == ''namespacedRef'' ? !has(self.konnectID) : true'
-                - message: when type is konnectID, konnectID must be set
-                  rule: 'self.type == ''konnectID'' ? has(self.konnectID) : true'
-                - message: when type is konnectID, namespacedRef must not be set
-                  rule: 'self.type == ''konnectID'' ? !has(self.namespacedRef) : true'
             required:
             - apiSpec
             - eventGatewayListenerRef
@@ -51310,9 +51282,6 @@ spec:
         - fieldPath: .spec.eventGatewayListenerRef
           message: spec.eventGatewayListenerRef is immutable
           rule: self.spec.eventGatewayListenerRef == oldSelf.spec.eventGatewayListenerRef
-        - fieldPath: .spec.eventGatewayListenerRef
-          message: spec.eventGatewayListenerRef must use namespacedRef
-          rule: self.spec.eventGatewayListenerRef.type == 'namespacedRef'
         - fieldPath: .status.id
           message: status.id must be unset because policy chains have no independent Konnect ID
           rule: '!has(self.status) || !has(self.status.id) || size(self.status.id) == 0'
@@ -53676,9 +53645,6 @@ spec:
                   rule: 'self.type == ''transcode'' ? has(self.transcode) : !has(self.transcode)'
               eventGatewayVirtualClusterRef:
                 properties:
-                  konnectID:
-                    maxLength: 36
-                    type: string
                   namespacedRef:
                     properties:
                       name:
@@ -53692,22 +53658,13 @@ spec:
                     - name
                     type: object
                   type:
+                    default: namespacedRef
                     enum:
-                    - konnectID
                     - namespacedRef
                     type: string
                 required:
-                - type
+                - namespacedRef
                 type: object
-                x-kubernetes-validations:
-                - message: when type is namespacedRef, namespacedRef must be set
-                  rule: 'self.type == ''namespacedRef'' ? has(self.namespacedRef) : true'
-                - message: when type is namespacedRef, konnectID must not be set
-                  rule: 'self.type == ''namespacedRef'' ? !has(self.konnectID) : true'
-                - message: when type is konnectID, konnectID must be set
-                  rule: 'self.type == ''konnectID'' ? has(self.konnectID) : true'
-                - message: when type is konnectID, namespacedRef must not be set
-                  rule: 'self.type == ''konnectID'' ? !has(self.namespacedRef) : true'
             required:
             - eventGatewayVirtualClusterRef
             type: object
@@ -53782,10 +53739,6 @@ spec:
         x-kubernetes-validations:
         - message: spec.eventGatewayVirtualClusterRef is immutable when an entity is already Programmed
           rule: '!has(self.spec.eventGatewayVirtualClusterRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == ''Programmed'' && c.status == ''True'') || oldSelf.spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef'
-        - fieldPath: .spec.eventGatewayVirtualClusterRef
-          message: spec.eventGatewayVirtualClusterRef must use namespacedRef
-          optionalOldSelf: true
-          rule: '!has(self.spec.eventGatewayVirtualClusterRef) || self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayVirtualClusterRef) && oldSelf.value().spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef)'
         - fieldPath: .spec.eventGatewayVirtualClusterRef
           message: spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect
           rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef'
@@ -53879,9 +53832,6 @@ spec:
                 type: object
               eventGatewayVirtualClusterRef:
                 properties:
-                  konnectID:
-                    maxLength: 36
-                    type: string
                   namespacedRef:
                     properties:
                       name:
@@ -53895,22 +53845,13 @@ spec:
                     - name
                     type: object
                   type:
+                    default: namespacedRef
                     enum:
-                    - konnectID
                     - namespacedRef
                     type: string
                 required:
-                - type
+                - namespacedRef
                 type: object
-                x-kubernetes-validations:
-                - message: when type is namespacedRef, namespacedRef must be set
-                  rule: 'self.type == ''namespacedRef'' ? has(self.namespacedRef) : true'
-                - message: when type is namespacedRef, konnectID must not be set
-                  rule: 'self.type == ''namespacedRef'' ? !has(self.konnectID) : true'
-                - message: when type is konnectID, konnectID must be set
-                  rule: 'self.type == ''konnectID'' ? has(self.konnectID) : true'
-                - message: when type is konnectID, namespacedRef must not be set
-                  rule: 'self.type == ''konnectID'' ? !has(self.namespacedRef) : true'
             required:
             - apiSpec
             - eventGatewayVirtualClusterRef
@@ -53991,9 +53932,6 @@ spec:
         - fieldPath: .spec.eventGatewayVirtualClusterRef
           message: spec.eventGatewayVirtualClusterRef is immutable
           rule: self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef
-        - fieldPath: .spec.eventGatewayVirtualClusterRef
-          message: spec.eventGatewayVirtualClusterRef must use namespacedRef
-          rule: self.spec.eventGatewayVirtualClusterRef.type == 'namespacedRef'
         - fieldPath: .status.id
           message: status.id must be unset because policy chains have no independent Konnect ID
           rule: '!has(self.status) || !has(self.status.id) || size(self.status.id) == 0'
@@ -54669,9 +54607,6 @@ spec:
                   rule: 'self.type == ''requestRuleValidator'' ? has(self.requestRuleValidator) : !has(self.requestRuleValidator)'
               eventGatewayVirtualClusterRef:
                 properties:
-                  konnectID:
-                    maxLength: 36
-                    type: string
                   namespacedRef:
                     properties:
                       name:
@@ -54685,22 +54620,13 @@ spec:
                     - name
                     type: object
                   type:
+                    default: namespacedRef
                     enum:
-                    - konnectID
                     - namespacedRef
                     type: string
                 required:
-                - type
+                - namespacedRef
                 type: object
-                x-kubernetes-validations:
-                - message: when type is namespacedRef, namespacedRef must be set
-                  rule: 'self.type == ''namespacedRef'' ? has(self.namespacedRef) : true'
-                - message: when type is namespacedRef, konnectID must not be set
-                  rule: 'self.type == ''namespacedRef'' ? !has(self.konnectID) : true'
-                - message: when type is konnectID, konnectID must be set
-                  rule: 'self.type == ''konnectID'' ? has(self.konnectID) : true'
-                - message: when type is konnectID, namespacedRef must not be set
-                  rule: 'self.type == ''konnectID'' ? !has(self.namespacedRef) : true'
             required:
             - eventGatewayVirtualClusterRef
             type: object
@@ -54775,10 +54701,6 @@ spec:
         x-kubernetes-validations:
         - message: spec.eventGatewayVirtualClusterRef is immutable when an entity is already Programmed
           rule: '!has(self.spec.eventGatewayVirtualClusterRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == ''Programmed'' && c.status == ''True'') || oldSelf.spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef'
-        - fieldPath: .spec.eventGatewayVirtualClusterRef
-          message: spec.eventGatewayVirtualClusterRef must use namespacedRef
-          optionalOldSelf: true
-          rule: '!has(self.spec.eventGatewayVirtualClusterRef) || self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayVirtualClusterRef) && oldSelf.value().spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef)'
         - fieldPath: .spec.eventGatewayVirtualClusterRef
           message: spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect
           rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef'
@@ -54860,9 +54782,6 @@ spec:
                 type: object
               eventGatewayVirtualClusterRef:
                 properties:
-                  konnectID:
-                    maxLength: 36
-                    type: string
                   namespacedRef:
                     properties:
                       name:
@@ -54876,22 +54795,13 @@ spec:
                     - name
                     type: object
                   type:
+                    default: namespacedRef
                     enum:
-                    - konnectID
                     - namespacedRef
                     type: string
                 required:
-                - type
+                - namespacedRef
                 type: object
-                x-kubernetes-validations:
-                - message: when type is namespacedRef, namespacedRef must be set
-                  rule: 'self.type == ''namespacedRef'' ? has(self.namespacedRef) : true'
-                - message: when type is namespacedRef, konnectID must not be set
-                  rule: 'self.type == ''namespacedRef'' ? !has(self.konnectID) : true'
-                - message: when type is konnectID, konnectID must be set
-                  rule: 'self.type == ''konnectID'' ? has(self.konnectID) : true'
-                - message: when type is konnectID, namespacedRef must not be set
-                  rule: 'self.type == ''konnectID'' ? !has(self.namespacedRef) : true'
             required:
             - apiSpec
             - eventGatewayVirtualClusterRef
@@ -54972,9 +54882,6 @@ spec:
         - fieldPath: .spec.eventGatewayVirtualClusterRef
           message: spec.eventGatewayVirtualClusterRef is immutable
           rule: self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef
-        - fieldPath: .spec.eventGatewayVirtualClusterRef
-          message: spec.eventGatewayVirtualClusterRef must use namespacedRef
-          rule: self.spec.eventGatewayVirtualClusterRef.type == 'namespacedRef'
         - fieldPath: .status.id
           message: status.id must be unset because policy chains have no independent Konnect ID
           rule: '!has(self.status) || !has(self.status.id) || size(self.status.id) == 0'
@@ -56107,9 +56014,6 @@ spec:
                   rule: 'self.type == ''transcode'' ? has(self.transcode) : !has(self.transcode)'
               eventGatewayVirtualClusterRef:
                 properties:
-                  konnectID:
-                    maxLength: 36
-                    type: string
                   namespacedRef:
                     properties:
                       name:
@@ -56123,22 +56027,13 @@ spec:
                     - name
                     type: object
                   type:
+                    default: namespacedRef
                     enum:
-                    - konnectID
                     - namespacedRef
                     type: string
                 required:
-                - type
+                - namespacedRef
                 type: object
-                x-kubernetes-validations:
-                - message: when type is namespacedRef, namespacedRef must be set
-                  rule: 'self.type == ''namespacedRef'' ? has(self.namespacedRef) : true'
-                - message: when type is namespacedRef, konnectID must not be set
-                  rule: 'self.type == ''namespacedRef'' ? !has(self.konnectID) : true'
-                - message: when type is konnectID, konnectID must be set
-                  rule: 'self.type == ''konnectID'' ? has(self.konnectID) : true'
-                - message: when type is konnectID, namespacedRef must not be set
-                  rule: 'self.type == ''konnectID'' ? !has(self.namespacedRef) : true'
             required:
             - eventGatewayVirtualClusterRef
             type: object
@@ -56213,10 +56108,6 @@ spec:
         x-kubernetes-validations:
         - message: spec.eventGatewayVirtualClusterRef is immutable when an entity is already Programmed
           rule: '!has(self.spec.eventGatewayVirtualClusterRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == ''Programmed'' && c.status == ''True'') || oldSelf.spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef'
-        - fieldPath: .spec.eventGatewayVirtualClusterRef
-          message: spec.eventGatewayVirtualClusterRef must use namespacedRef
-          optionalOldSelf: true
-          rule: '!has(self.spec.eventGatewayVirtualClusterRef) || self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayVirtualClusterRef) && oldSelf.value().spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef)'
         - fieldPath: .spec.eventGatewayVirtualClusterRef
           message: spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect
           rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef'
@@ -56310,9 +56201,6 @@ spec:
                 type: object
               eventGatewayVirtualClusterRef:
                 properties:
-                  konnectID:
-                    maxLength: 36
-                    type: string
                   namespacedRef:
                     properties:
                       name:
@@ -56326,22 +56214,13 @@ spec:
                     - name
                     type: object
                   type:
+                    default: namespacedRef
                     enum:
-                    - konnectID
                     - namespacedRef
                     type: string
                 required:
-                - type
+                - namespacedRef
                 type: object
-                x-kubernetes-validations:
-                - message: when type is namespacedRef, namespacedRef must be set
-                  rule: 'self.type == ''namespacedRef'' ? has(self.namespacedRef) : true'
-                - message: when type is namespacedRef, konnectID must not be set
-                  rule: 'self.type == ''namespacedRef'' ? !has(self.konnectID) : true'
-                - message: when type is konnectID, konnectID must be set
-                  rule: 'self.type == ''konnectID'' ? has(self.konnectID) : true'
-                - message: when type is konnectID, namespacedRef must not be set
-                  rule: 'self.type == ''konnectID'' ? !has(self.namespacedRef) : true'
             required:
             - apiSpec
             - eventGatewayVirtualClusterRef
@@ -56422,9 +56301,6 @@ spec:
         - fieldPath: .spec.eventGatewayVirtualClusterRef
           message: spec.eventGatewayVirtualClusterRef is immutable
           rule: self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef
-        - fieldPath: .spec.eventGatewayVirtualClusterRef
-          message: spec.eventGatewayVirtualClusterRef must use namespacedRef
-          rule: self.spec.eventGatewayVirtualClusterRef.type == 'namespacedRef'
         - fieldPath: .status.id
           message: status.id must be unset because policy chains have no independent Konnect ID
           rule: '!has(self.status) || !has(self.status.id) || size(self.status.id) == 0'
@@ -56871,9 +56747,6 @@ spec:
                 type: object
               eventGatewayBackendClusterRef:
                 properties:
-                  konnectID:
-                    maxLength: 36
-                    type: string
                   namespacedRef:
                     properties:
                       name:
@@ -56887,22 +56760,13 @@ spec:
                     - name
                     type: object
                   type:
+                    default: namespacedRef
                     enum:
-                    - konnectID
                     - namespacedRef
                     type: string
                 required:
-                - type
+                - namespacedRef
                 type: object
-                x-kubernetes-validations:
-                - message: when type is namespacedRef, namespacedRef must be set
-                  rule: 'self.type == ''namespacedRef'' ? has(self.namespacedRef) : true'
-                - message: when type is namespacedRef, konnectID must not be set
-                  rule: 'self.type == ''namespacedRef'' ? !has(self.konnectID) : true'
-                - message: when type is konnectID, konnectID must be set
-                  rule: 'self.type == ''konnectID'' ? has(self.konnectID) : true'
-                - message: when type is konnectID, namespacedRef must not be set
-                  rule: 'self.type == ''konnectID'' ? !has(self.namespacedRef) : true'
             required:
             - eventGatewayBackendClusterRef
             type: object
@@ -56992,10 +56856,6 @@ spec:
         x-kubernetes-validations:
         - message: spec.eventGatewayBackendClusterRef is immutable when an entity is already Programmed
           rule: '!has(self.spec.eventGatewayBackendClusterRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == ''Programmed'' && c.status == ''True'') || oldSelf.spec.eventGatewayBackendClusterRef == self.spec.eventGatewayBackendClusterRef'
-        - fieldPath: .spec.eventGatewayBackendClusterRef
-          message: spec.eventGatewayBackendClusterRef must use namespacedRef
-          optionalOldSelf: true
-          rule: '!has(self.spec.eventGatewayBackendClusterRef) || self.spec.eventGatewayBackendClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayBackendClusterRef) && oldSelf.value().spec.eventGatewayBackendClusterRef == self.spec.eventGatewayBackendClusterRef)'
         - fieldPath: .spec.eventGatewayBackendClusterRef
           message: spec.eventGatewayBackendClusterRef is immutable once the entity has been created in Konnect
           rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayBackendClusterRef == oldSelf.spec.eventGatewayBackendClusterRef'
