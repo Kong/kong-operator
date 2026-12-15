@@ -140,9 +140,18 @@ func Create[
 		// MCPServer is mirror-only, so we use Konnect as the source of truth for it.
 		err = ensureMCPServer(ctx, sdk.GetMCPServersSDK(), ent)
 	case *configurationv1alpha1.EventGatewayListener:
-		err = createChecked(ctx, cl, ent, checkEventGatewayListener, func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+		err = sendChecked(ctx, cl, ent, checkEventGatewayListener, func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
 	case *configurationv1alpha1.EventGatewayListenerPolicy:
-		err = createChecked(ctx, cl, ent, checkEventGatewayListenerPolicy, func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+		err = sendChecked(ctx, cl, ent, checkEventGatewayListenerPolicy, func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+	case *configurationv1alpha1.EventGatewayBackendCluster:
+		// Not in Konnect yet, Konnect holds no virtual cluster of it: no lock.
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayBackendCluster), func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+	case *configurationv1alpha1.EventGatewayVirtualCluster:
+		err = withAnonymousRuleLock(ent.GetEventGatewayBackendClusterID(), func() error {
+			return sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayVirtualCluster), func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+		})
+	case *configurationv1alpha1.EventGatewayVirtualClusterPolicy:
+		err = sendChecked(ctx, cl, ent, checkEventGatewayVirtualClusterPolicy, func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
 
 	// ---------------------------------------------------------------------
 	// TODO: add other manually maintained Konnect types here
@@ -186,6 +195,10 @@ func Create[
 		}
 	case IsNotSent(err):
 		SetKonnectEntityProgrammedConditionFalse(e, konnectv1alpha1.KonnectEntityProgrammedReasonInvalid, err)
+	case isCheckFailed(err):
+		// Nothing was sent, but the check failed, e.g. reading Konnect with
+		// an expired token: told as a create sent would tell it, and retried.
+		SetKonnectEntityProgrammedConditionFalse(e, kcfgkonnect.KonnectEntitiesFailedToCreateReason, err)
 	case err != nil:
 		if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
 			statusCode = errSDK.StatusCode
@@ -827,6 +840,17 @@ func Update[
 		// MCPServer is mirror-only, so we use Konnect as the source of truth for it.
 		break
 
+	case *configurationv1alpha1.EventGatewayBackendCluster:
+		err = withAnonymousRuleLock(ent.GetKonnectID(), func() error {
+			return sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayBackendCluster), func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+		})
+	case *configurationv1alpha1.EventGatewayVirtualCluster:
+		err = withAnonymousRuleLock(ent.GetEventGatewayBackendClusterID(), func() error {
+			return sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayVirtualCluster), func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+		})
+	case *configurationv1alpha1.EventGatewayVirtualClusterPolicy:
+		err = sendChecked(ctx, cl, ent, checkEventGatewayVirtualClusterPolicy, func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+
 	// ---------------------------------------------------------------------
 	// TODO: add other manually maintained Konnect types here
 	default:
@@ -861,6 +885,12 @@ func Update[
 	errParentNotFound, isParentNotFound := errors.AsType[ParentNotFoundInKonnectError](err)
 
 	switch {
+	case IsNotSent(err):
+		SetKonnectEntityProgrammedConditionFalse(e, konnectv1alpha1.KonnectEntityProgrammedReasonInvalid, err)
+	case isCheckFailed(err):
+		// Nothing was sent, but the check failed, e.g. reading Konnect with
+		// an expired token: told as an update sent would tell it, and retried.
+		SetKonnectEntityProgrammedConditionFalse(e, kcfgkonnect.KonnectEntitiesFailedToUpdateReason, err)
 	case isParentNotFound:
 		if isSDKErr {
 			statusCode = errSDK.StatusCode
@@ -894,7 +924,10 @@ func Update[
 
 	logOpComplete(ctx, start, UpdateOp, e, err)
 
-	if err != nil {
+	switch {
+	case IsNotSent(err), isCheckFailed(err):
+		// Not sent: no update to record.
+	case err != nil:
 		metricRecorder.RecordKonnectEntityOperationFailure(
 			sdk.GetServerURL(),
 			metrics.KonnectEntityOperationUpdate,
@@ -902,7 +935,7 @@ func Update[
 			time.Since(start),
 			failureStatusCode(statusCode, err),
 		)
-	} else if !isMirror {
+	case !isMirror:
 		metricRecorder.RecordKonnectEntityOperationSuccess(
 			sdk.GetServerURL(),
 			metrics.KonnectEntityOperationUpdate,

@@ -1,0 +1,43 @@
+# The listener listener, terminating TLS with the certificate and key of the
+# Secret listener-tls.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayListener
+metadata:
+  name: listener
+spec:
+  parentRef:
+    group: eventgateway.konghq.com
+    kind: OnPremEventGateway
+    name: ($gateway_name)
+  apiSpec:
+    name: listener
+    addresses:
+      - "0.0.0.0"
+    ports:
+      - "19092"
+---
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayListenerPolicy
+metadata:
+  name: listener-tls
+spec:
+  eventGatewayListenerRef:
+    type: namespacedRef
+    namespacedRef:
+      name: listener
+  apiSpec:
+    type: tlsServer
+    tlsServer:
+      name: listener-tls
+      config:
+        certificates:
+          - certificate:
+              type: secretRef
+              secretRef:
+                name: listener-tls
+                key: tls.crt
+            key:
+              type: secretRef
+              secretRef:
+                name: listener-tls
+                key: tls.key

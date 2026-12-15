@@ -372,6 +372,9 @@ type TypeConfig struct {
 	OpsResponseStatusFields []ResponseStatusFieldConfig `yaml:"-"`
 	// OpsTrackCreateInputs records a fingerprint of create-only entity inputs.
 	OpsTrackCreateInputs bool `yaml:"-"`
+	// OpsCheckRequest makes the generated create and update check the SDK
+	// request they send (see EntityOpsConfig.CheckRequest).
+	OpsCheckRequest bool `yaml:"-"`
 	// OpsSkipUnchangedUpdates makes the generated update skip periodic updates
 	// of entities that did not change, like Kong Gateway entities do.
 	OpsSkipUnchangedUpdates bool `yaml:"-"`
@@ -765,6 +768,9 @@ type ResponseStatusSubField struct {
 type typeOpsYAML struct {
 	// TrackCreateInputs generates status and helpers for detecting create-input drift.
 	TrackCreateInputs bool `yaml:"trackCreateInputs,omitempty"`
+	// CheckRequest makes the generated create and update check the SDK
+	// request they send (see EntityOpsConfig.CheckRequest).
+	CheckRequest bool `yaml:"checkRequest,omitempty"`
 	// SkipUnchangedUpdates makes the generated update skip periodic updates of
 	// entities whose update request did not change and that did not change in
 	// Konnect. Konnect changes are detected through the expected config version
@@ -848,6 +854,7 @@ func (tc *TypeConfig) UnmarshalYAML(value *yaml.Node) error {
 		tc.OpsSDK = raw.Ops.SDK
 		tc.OpsResponseStatusFields = raw.Ops.ResponseStatusFields
 		tc.OpsTrackCreateInputs = raw.Ops.TrackCreateInputs
+		tc.OpsCheckRequest = raw.Ops.CheckRequest
 		tc.OpsSkipUnchangedUpdates = raw.Ops.SkipUnchangedUpdates
 	}
 
@@ -858,6 +865,11 @@ func (tc *TypeConfig) UnmarshalYAML(value *yaml.Node) error {
 type EntityOpsConfig struct {
 	// TrackCreateInputs enables fingerprints for create-only entities.
 	TrackCreateInputs bool
+	// CheckRequest makes the generated create and update of the entity call
+	// check<Entity>CreateRequest and check<Entity>UpdateRequest, written by
+	// hand in the ops package, with the SDK request they built, before
+	// sending it: an error they return is returned as it is.
+	CheckRequest bool
 	// SkipUnchangedUpdates makes the generated update skip periodic updates of
 	// unchanged entities through the Konnect sync guard.
 	SkipUnchangedUpdates bool
@@ -1017,6 +1029,7 @@ func (c *APIGroupVersionConfig) OpsConfig(pathToEntityName map[string]string) ma
 			SDK:                         tc.OpsSDK,
 			ResponseStatusFields:        tc.OpsResponseStatusFields,
 			TrackCreateInputs:           tc.OpsTrackCreateInputs,
+			CheckRequest:                tc.OpsCheckRequest,
 			SkipUnchangedUpdates:        tc.OpsSkipUnchangedUpdates,
 		}
 	}
@@ -1281,6 +1294,9 @@ func (tc *TypeConfig) validate() error {
 				return fmt.Errorf("ops.delete.requestFields[%d].value is required", i)
 			}
 		}
+	}
+	if getOp, ok := tc.Ops["get"]; ok && getOp != nil && getOp.Path != "" {
+		return fmt.Errorf("ops.get takes no path: it reads the entity the GET of its item path returns")
 	}
 	if tc.OpsSkipGetForUID && tc.OpsGetForUID != nil {
 		return fmt.Errorf("ops.skipGetForUID and ops.getForUID are mutually exclusive")

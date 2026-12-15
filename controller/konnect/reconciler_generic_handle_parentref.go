@@ -262,7 +262,7 @@ func (prh parentRefHandler[p, pPTr]) handleParentRef(
 	// KongReferenceGrant was deleted along with them.
 	beingDeletedWithParentID := !obj.GetDeletionTimestamp().IsZero() && parent.GetKonnectID() != ""
 	cond, ok := k8sutils.GetCondition(konnectv1alpha1.KonnectEntityProgrammedConditionType, parent)
-	if (!ok || cond.Status != metav1.ConditionTrue) && !beingDeletedWithParentID {
+	if (!ok || cond.Status != metav1.ConditionTrue) && !beingDeletedWithParentID && !heldWithEditNotSent(parent.GetKonnectID(), cond) {
 		msg := fmt.Sprintf("Referenced %s %s is not programmed yet", parentType, nn)
 		if res, errStatus := patch.StatusWithCondition(
 			ctx, cl, obj,
@@ -514,4 +514,14 @@ func konnectEntityStatusOf(obj client.Object) *konnectv1alpha2.KonnectEntityStat
 		return nil
 	}
 	return withStatus.GetKonnectStatus()
+}
+
+// heldWithEditNotSent tells whether Konnect holds the parent, while its last
+// edit isn't sent for being invalid (e.g. it breaks a rule across Event
+// Gateway entities): its children are sent against what Konnect holds of it,
+// as before the edit. Held back, a child fixed to let the parent's edit be
+// sent never would be.
+func heldWithEditNotSent(konnectID string, cond metav1.Condition) bool {
+	return konnectID != "" &&
+		cond.Status == metav1.ConditionFalse && cond.Reason == konnectv1alpha1.KonnectEntityProgrammedReasonInvalid
 }

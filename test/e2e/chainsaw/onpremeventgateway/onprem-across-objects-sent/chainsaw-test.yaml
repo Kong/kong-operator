@@ -1,0 +1,169 @@
+# Pairs breaking a rule across two objects that gw-admin already holds, as an
+# earlier Kong Operator, not checking these rules, sent them: Kong Operator
+# reads what was sent back from gw-admin once restarted.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: eventgateway-onprem-across-objects-sent
+spec:
+  description: |
+    1. Two backend clusters allowing anonymous virtual clusters, each with an
+       anonymous virtual cluster, one of them enforcing ACLs with an ACL
+       policy, are pushed.
+    2. With Kong Operator stopped, one backend cluster is switched to
+       disallow anonymous virtual clusters and the virtual cluster with the
+       ACL policy to passthrough, in Kubernetes and in what gw-admin holds,
+       as an earlier Kong Operator would have pushed them.
+    3. Kong Operator started again, the anonymous virtual cluster stops the
+       push: keg would refuse the whole configuration. The ACL policy and
+       its passthrough virtual cluster aren't reported: keg enforces the
+       policy.
+    4. The backend cluster allowing anonymous virtual clusters again, the
+       push goes on, with the ACL policy and its passthrough virtual cluster
+       as they are.
+  # Stops Kong Operator.
+  concurrent: false
+  bindings:
+    - name: gwadmin_name
+      value: gw-admin
+    - name: gateway_name
+      value: gateway
+
+  steps:
+    - name: License-input
+      use:
+        template: ../../common/_step_templates/apply-gwadmin-license.yaml
+
+    - name: 1-Pairs-pushed
+      try:
+        - apply:
+            file: ../onprem-shared/gateway.yaml
+        - apply:
+            file: ../onprem-across-objects/backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - apply:
+            file: ../onprem-across-objects/vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: enforce_on_gateway
+        - apply:
+            file: ../onprem-across-objects/acls.yaml
+        - apply:
+            file: ../onprem-across-objects/closed-backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - apply:
+            file: ../onprem-across-objects/closed-vcluster.yaml
+        - assert:
+            file: ../onprem-across-objects/assert-acls-programmed.yaml
+        - assert:
+            file: ../onprem-across-objects/assert-closed-vcluster-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: &env
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: GATEWAY
+                value: ($gateway_name)
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.virtual_clusters | map(.name) | sort) == ["closed-vcluster", "vcluster"] and ([.entities.virtual_clusters[].cluster_policies[]?.name] == ["acls"])'
+
+    - name: 2-Pairs-sent-by-an-earlier-operator
+      try:
+        - script:
+            env: *env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh operator-stop 150
+        - apply:
+            file: ../onprem-across-objects/closed-backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Disabled
+        - apply:
+            file: ../onprem-across-objects/vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: passthrough
+        - script:
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: GATEWAY
+                value: ($gateway_name)
+              - name: FILTER
+                value: >-
+                  (.entities.backend_clusters[] | select(.name == "closed") | .insecure_allow_anonymous_virtual_cluster_auth) = false
+                  | (.entities.virtual_clusters[] | select(.name == "vcluster") | .acl_mode) = "passthrough"
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh gwadmin-rewrite-entities "$GATEWAY" "$FILTER"
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.backend_clusters[] | select(.name == "closed") | .insecure_allow_anonymous_virtual_cluster_auth) == false and (.entities.virtual_clusters[] | select(.name == "vcluster") | .acl_mode) == "passthrough"'
+      finally:
+        # Kong Operator runs again whatever happens: other tests share it.
+        - script:
+            env: *env
+            timeout: 4m
+            content: ../onprem-shared/onprem.sh operator-start 210
+
+    - name: 3-Anonymous-pair-stops-the-push
+      try:
+        - script:
+            env: *env
+            timeout: 4m
+            content: ../onprem-shared/onprem.sh wait-operator-idle 210
+        - assert:
+            file: assert-closed-vcluster-blocks.yaml
+        - assert:
+            file: ../onprem-across-objects/assert-gateway-blocked.yaml
+            bindings:
+              - name: blocked_by_kind
+                value: EventGatewayVirtualCluster
+              - name: blocked_by
+                value: closed-vcluster
+        - error:
+            file: ../onprem-across-objects/assert-vcluster-invalid.yaml
+        - error:
+            file: ../onprem-across-objects/assert-acls-left-out.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.backend_clusters[] | select(.name == "closed") | .insecure_allow_anonymous_virtual_cluster_auth) == false'
+
+    - name: 4-Fixed-the-push-goes-on
+      try:
+        - apply:
+            file: ../onprem-across-objects/closed-backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - assert:
+            file: ../onprem-across-objects/assert-closed-vcluster-programmed.yaml
+        - assert:
+            file: ../onprem-across-objects/assert-vcluster-programmed.yaml
+        - assert:
+            file: ../onprem-across-objects/assert-acls-programmed.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.backend_clusters[] | select(.name == "closed") | .insecure_allow_anonymous_virtual_cluster_auth) == true and ([.entities.virtual_clusters[] | select(.name == "vcluster") | .acl_mode, (.cluster_policies | map(.name))] == ["passthrough", ["acls"]])'
+
+  catch:
+    - description: Capture debug snapshot on test failure.
+      script:
+        env:
+          - name: TEST_NAME
+            value: ($test.metadata.name)
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: OPERATOR_NAMESPACE
+            value: kong-system
+        content: |
+          bash ../../common/scripts/debug_snapshot.sh

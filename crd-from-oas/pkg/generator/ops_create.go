@@ -21,6 +21,7 @@ type OpsCreateFileInfo struct {
 // opsCreateFuncData holds template data for a single create<Entity> function.
 type opsCreateFuncData struct {
 	TrackCreateInputs    bool
+	CheckRequest         bool
 	Entity               string
 	APIAlias             string
 	SDKInterface         string
@@ -229,6 +230,7 @@ func (g *Generator) generateOpsCreateFuncBody(
 
 	return &opsCreateFuncData{
 		TrackCreateInputs:             opsConfig.TrackCreateInputs,
+		CheckRequest:                  opsConfig.CheckRequest,
 		APIAlias:                      g.config.APIGroupPackageAlias,
 		Associations:                  associations,
 		CreateBodyField:               createBodyField,

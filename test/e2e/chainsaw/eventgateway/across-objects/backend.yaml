@@ -1,0 +1,22 @@
+# The backend cluster backend of the gateway, allowing virtual clusters
+# letting clients in anonymously when allow_anonymous is Enabled.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayBackendCluster
+metadata:
+  name: backend
+spec:
+  gatewayRef:
+    type: namespacedRef
+    namespacedRef:
+      name: ($keg_cp_name)
+  apiSpec:
+    name: backend
+    description: ($backend_description)
+    bootstrapServers:
+      - kafka-bootstrap.kafka-shared.svc:9092
+    authentication:
+      type: anonymous
+      anonymous: {}
+    insecureAllowAnonymousVirtualClusterAuth: ($allow_anonymous)
+    tls:
+      enabled: Disabled

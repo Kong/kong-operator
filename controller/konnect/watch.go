@@ -88,6 +88,8 @@ func ReconciliationWatchOptionsForEntity[
 		return eventGatewayListenerReconciliationWatchOptions(cl)
 	case *configurationv1alpha1.EventGatewayListenerPolicy:
 		return eventGatewayListenerPolicyReconciliationWatchOptions(cl)
+	case *configurationv1alpha1.EventGatewayVirtualCluster:
+		return eventGatewayVirtualClusterReconciliationWatchOptions(cl)
 	default:
 		// This handles watch options for generated entities.
 		// reconciliationWatchOptionsForEntity is generated via crd-from-oas.

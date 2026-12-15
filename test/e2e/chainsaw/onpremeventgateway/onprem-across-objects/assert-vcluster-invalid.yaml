@@ -1,0 +1,13 @@
+# The virtual cluster vcluster, sent, switched to aclMode passthrough while
+# its ACL policy is sent, can't be.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualCluster
+metadata:
+  name: vcluster
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "False"
+        observedGeneration: ($obj.metadata.generation)
+        reason: Invalid
+        (contains(message, 'its spec.apiSpec.aclMode is passthrough, and EventGatewayVirtualClusterPolicy')): true

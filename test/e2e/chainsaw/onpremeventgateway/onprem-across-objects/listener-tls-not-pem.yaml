@@ -1,0 +1,11 @@
+# The Secret listener-tls, its certificate overwritten with a value that isn't
+# PEM.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: listener-tls
+  labels:
+    konghq.com/secret: "true"
+type: kubernetes.io/tls
+stringData:
+  tls.crt: not a certificate

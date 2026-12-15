@@ -1,0 +1,13 @@
+# The object of kind kind named name isn't sent, for its current generation,
+# and tells why with the reason Invalid, in a message holding text.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: ($kind)
+metadata:
+  name: ($name)
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: 'False'
+        reason: Invalid
+        observedGeneration: ($obj.metadata.generation)
+        (contains(message, ($text))): true

@@ -28,6 +28,11 @@ func createEventGatewayTLSTrustBundle(
 	if err != nil {
 		return fmt.Errorf("failed creating %s SDK request: %w", obj.GetTypeName(), err)
 	}
+	// The request is checked as it is sent: it holds the values of the
+	// Secrets the object reads.
+	if err := checkEventGatewayTLSTrustBundleCreateRequest(req); err != nil {
+		return err
+	}
 	req.Labels = WithKubernetesMetadataLabels(obj, req.Labels)
 
 	resp, err := sdk.CreateEventGatewayTLSTrustBundle(ctx, parentID, *req)
@@ -57,6 +62,11 @@ func updateEventGatewayTLSTrustBundle(
 	req, err := obj.ToUpdateEventGatewayTLSTrustBundleRequest(ctx, cl)
 	if err != nil {
 		return fmt.Errorf("failed building %s SDK update request: %w", obj.GetTypeName(), err)
+	}
+	// The request is checked as it is sent: it holds the values of the
+	// Secrets the object reads.
+	if err := checkEventGatewayTLSTrustBundleUpdateRequest(req); err != nil {
+		return err
 	}
 	req.UpdateTLSTrustBundleRequest.Labels = WithKubernetesMetadataLabels(obj, req.UpdateTLSTrustBundleRequest.Labels)
 	req.GatewayID = parentID

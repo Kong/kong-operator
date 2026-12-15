@@ -1,0 +1,14 @@
+# The ACL policy acls, never sent, is left out: its virtual cluster has
+# aclMode passthrough.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualClusterPolicy
+metadata:
+  name: acls
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "False"
+        observedGeneration: ($obj.metadata.generation)
+        reason: Invalid
+        (contains(message, 'it is an ACL policy, and its virtual cluster')): true
+        (contains(message, 'has spec.apiSpec.aclMode passthrough')): true

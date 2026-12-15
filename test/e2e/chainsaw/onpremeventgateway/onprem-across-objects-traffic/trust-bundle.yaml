@@ -1,0 +1,17 @@
+# A trust bundle whose CA isn't PEM: keg refuses the whole configuration once
+# a listener uses it.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayTLSTrustBundle
+metadata:
+  name: not-pem
+spec:
+  parentRef:
+    group: eventgateway.konghq.com
+    kind: OnPremEventGateway
+    name: ($gateway_name)
+  apiSpec:
+    name: not-pem
+    config:
+      trustedCa:
+        type: inline
+        value: not a certificate

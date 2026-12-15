@@ -1,0 +1,17 @@
+# The virtual cluster vcluster of backend, letting clients in anonymously,
+# with the ACL mode acl_mode.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualCluster
+metadata:
+  name: vcluster
+spec:
+  eventGatewayBackendClusterRef:
+    type: namespacedRef
+    namespacedRef:
+      name: backend
+  apiSpec:
+    name: vcluster
+    dnsLabel: vcluster
+    aclMode: ($acl_mode)
+    authentication:
+      - type: anonymous

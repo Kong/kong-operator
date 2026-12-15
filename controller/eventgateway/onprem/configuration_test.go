@@ -91,14 +91,14 @@ spec:
     tls:
       enabled: Enabled
       tlsVersions: [tls13]
-      caBundle: ca-bundle
+      caBundle: `+quoted(pemCertificate)+`
       clientIdentity:
         certificate: {type: secretRef, secretRef: {name: backend-cluster-tls, key: tls.crt}}
         key: {type: secretRef, secretRef: {name: backend-cluster-tls, key: tls.key}}
 `)
 	backendClusterSecret := &corev1.Secret{
 		Name: "backend-cluster-tls", Namespace: ns,
-		Data: map[string][]byte{"tls.crt": []byte("client-cert"), "tls.key": []byte("client-key")},
+		Data: map[string][]byte{"tls.crt": []byte(pemCertificate), "tls.key": []byte(pemKey)},
 	}
 	newBackendCluster := func(name, apiName string) *configurationv1alpha1.EventGatewayBackendCluster {
 		return fromYAML[configurationv1alpha1.EventGatewayBackendCluster](t, created, `
@@ -164,8 +164,8 @@ spec:
 				"enabled": true,
 				"insecure_skip_verify": false,
 				"tls_versions": ["tls13"],
-				"ca_bundle": "ca-bundle",
-				"client_identity": {"certificate": "client-cert", "key": "client-key"}
+				"ca_bundle": `+quoted(pemCertificate)+`,
+				"client_identity": {"certificate": `+quoted(pemCertificate)+`, "key": `+quoted(pemKey)+`}
 			}
 		}`, string(got))
 		assert.Equal(t, map[string]string{
@@ -299,7 +299,7 @@ spec:
 		assert.Equal(t, 1, grantLists)
 		assert.Empty(t, cfg.excluded)
 		require.Len(t, cfg.entities.BackendClusters, 1)
-		assert.Equal(t, "client-cert", cfg.entities.BackendClusters[0].Tls.ClientIdentity.Certificate)
+		assert.Equal(t, pemCertificate, cfg.entities.BackendClusters[0].Tls.ClientIdentity.Certificate)
 	})
 
 	t.Run("held while being deleted, an entity whose grant is revoked", func(t *testing.T) {
@@ -398,7 +398,7 @@ spec:
   parentRef: {group: eventgateway.konghq.com, kind: OnPremEventGateway, name: gateway}
   apiSpec:
     name: bundle
-    config: {trustedCa: {type: inline, value: ca-pem}}
+    config: {trustedCa: {type: inline, value: `+quoted(pemCertificate)+`}}
 `)
 	registry := fromYAML[configurationv1alpha1.EventGatewaySchemaRegistry](t, created, `
 metadata: {name: registry}
@@ -826,7 +826,7 @@ spec:
 	assert.Equal(t, metav1.ConditionFalse, cfg.excluded[0].secretRefValid.Status)
 
 	t.Run("it stops the push once it was sent too", func(t *testing.T) {
-		sent, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, secret("ca-pem")), gateway, "")
+		sent, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, secret(pemCertificate)), gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, sent.excluded)
 		after, err := buildConfigurationAfter(t.Context(), newFakeClient(t, bundle, secret("")), gateway, "", &sent.entities)

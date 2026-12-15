@@ -457,6 +457,18 @@
   policy chain of the listener, or from the policy chain listing the policy;
   one already sent, or with ports keg can't read, stops the push.
   [#6996](https://github.com/Kong/kong-operator/pull/6996)
+- Event Gateway entities that Konnect refuses or keg can't run are no longer
+  sent, and report why with the reason `Invalid`: a certificate, key or CA
+  that isn't PEM, a virtual cluster letting clients in anonymously on a
+  backend cluster that doesn't allow it, and an ACL policy on a virtual
+  cluster with `aclMode: passthrough`. On an `OnPremEventGateway`, a
+  certificate, key or CA that isn't PEM, or one of these virtual clusters or
+  policies already sent, stops the push until it is fixed (an ACL policy and
+  its `passthrough` virtual cluster both already sent stay as they are).
+  On Konnect, an entity already in Konnect whose change isn't sent no longer
+  holds back its child entities: they are sent against the version Konnect
+  holds.
+  [#TODO](https://github.com/Kong/kong-operator/pull/TODO)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that

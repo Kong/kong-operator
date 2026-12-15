@@ -24,6 +24,7 @@ import (
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	eventgatewayv1alpha1 "github.com/kong/kong-operator/v2/api/eventgateway/v1alpha1"
 	"github.com/kong/kong-operator/v2/internal/gwadmin/gwadminapi"
+	"github.com/kong/kong-operator/v2/internal/utils/eventgatewaycheck"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
 )
 
@@ -35,7 +36,14 @@ func (c *configuration) addGatewayEntities(ctx context.Context, cl client.Client
 		entityKind[*configurationv1alpha1.EventGatewayBackendCluster, gwadminapi.EventGatewayBackendClusterOnPrem]{
 			kind: "EventGatewayBackendCluster",
 			request: func(ctx context.Context, cl client.Client, bc *configurationv1alpha1.EventGatewayBackendCluster) (any, error) {
-				return bc.ToCreateBackendClusterRequest(ctx, cl)
+				req, err := bc.ToCreateBackendClusterRequest(ctx, cl)
+				if err != nil {
+					return nil, err
+				}
+				if err := eventgatewaycheck.BackendCluster(req); err != nil {
+					return nil, err
+				}
+				return req, nil
 			},
 			name: func(e gwadminapi.EventGatewayBackendClusterOnPrem) string { return e.Name },
 			list: in[*configurationv1alpha1.EventGatewayBackendCluster]("backend_clusters", &c.entities.BackendClusters),
@@ -49,7 +57,16 @@ func (c *configuration) addGatewayEntities(ctx context.Context, cl client.Client
 		entityKind[*configurationv1alpha1.EventGatewayTLSTrustBundle, gwadminapi.EventGatewayTLSTrustBundleOnPrem]{
 			kind: "EventGatewayTLSTrustBundle",
 			request: func(ctx context.Context, cl client.Client, b *configurationv1alpha1.EventGatewayTLSTrustBundle) (any, error) {
-				return b.ToCreateTLSTrustBundleRequest(ctx, cl)
+				req, err := b.ToCreateTLSTrustBundleRequest(ctx, cl)
+				if err != nil {
+					return nil, err
+				}
+				// keg refuses the whole configuration once a listener uses a
+				// CA that isn't PEM.
+				if err := eventgatewaycheck.TLSTrustBundle(req); err != nil {
+					return nil, err
+				}
+				return req, nil
 			},
 			name: func(e gwadminapi.EventGatewayTLSTrustBundleOnPrem) string { return e.Name },
 			list: in[*configurationv1alpha1.EventGatewayTLSTrustBundle]("tls_trust_bundles", &c.entities.TlsTrustBundles),

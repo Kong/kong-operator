@@ -249,6 +249,26 @@ apiGroupVersions:
 		assert.Contains(t, err.Error(), "ops.delete.requestFields[0].value is required")
 	})
 
+	t.Run("invalid config with get path", func(t *testing.T) {
+		content := `
+apiGroupVersions:
+  konnect.konghq.com/v1alpha1:
+    types:
+      - path: /v2/control-planes/{controlPlaneId}/config-stores
+        ops:
+          create:
+            path: github.com/Kong/sdk-konnect-go/models/components.CreateConfigStore
+          get:
+            path: github.com/Kong/sdk-konnect-go/models/components.ConfigStore
+`
+		path := filepath.Join(t.TempDir(), "config.yaml")
+		require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+
+		_, err := LoadProjectConfig(path)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "ops.get takes no path")
+	})
+
 	t.Run("valid config with ops uid tag filter", func(t *testing.T) {
 		content := `
 apiGroupVersions:
