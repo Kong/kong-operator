@@ -4,41 +4,52 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-// TestFlattenSDKUnionsExceptUnder_ArrayDescentMultiSegmentPath covers array
-// descent ("[]") and multi-segment freeform paths, mirroring the real
-// AIGatewayMCPServer path ["conversion-listener", "tools", "[]", "headers"].
-// The sibling string "headers" names the protected key, so without protection
-// the union rewrite deletes the headers map and hoists its fields.
-func TestFlattenSDKUnionsExceptUnder_ArrayDescentMultiSegmentPath(t *testing.T) {
-	fields := []sdkOpsFreeformKeyField{
-		{Path: []string{"conversion-listener", "tools", "[]", "headers"}},
+// TestFlattenSDKUnionsUnder_OnlyListedPaths covers the root-union variant
+// prefix, array descent ("[]") and the member wildcard ("{}"): only the
+// listed unions are flattened. A tool named "headers" has the shape the old
+// union heuristic rewrote (a string value naming a sibling key), but it isn't
+// a union, so it is left as is.
+func TestFlattenSDKUnionsUnder_OnlyListedPaths(t *testing.T) {
+	fields := []sdkOpsUnionFlattenField{
+		{Path: []string{"conversion-listener", "tools", "[]", "auth"}, Discriminator: "type"},
+		{Path: []string{"conversion-listener", "tools", "[]", "auth", "{}", "port"}, Discriminator: "type"},
+		{Path: []string{"listener", "tools", "[]", "headers"}, Discriminator: "type"},
 	}
 	in := map[string]any{
 		"tools": []any{
 			map[string]any{
 				"name":    "headers",
 				"headers": map[string]any{"x-a": "1"},
+				"auth": map[string]any{
+					"type": "basic",
+					"basic": map[string]any{
+						"username": "u",
+						"port":     map[string]any{"type": "integer", "integer": float64(6379)},
+					},
+				},
 			},
 		},
 	}
 
-	out, ok := flattenSDKUnionsExceptUnder(in, fields, "conversion-listener").(map[string]any)
-	assert.True(t, ok)
+	out, ok := flattenSDKUnionsUnder(in, fields, "conversion-listener").(map[string]any)
+	require.True(t, ok)
 
-	tools, ok := out["tools"].([]any)
-	assert.True(t, ok)
-	if len(tools) != 1 {
-		t.Fatalf("expected 1 tool, got %d", len(tools))
-	}
-	tool, ok := tools[0].(map[string]any)
-	assert.True(t, ok)
-
-	// The headers map must survive verbatim; the sibling string "headers"
-	// must not trigger the union rewrite on the element map.
-	assert.Equal(t, "headers", tool["name"])
-	assert.Equal(t, map[string]any{"x-a": "1"}, tool["headers"])
+	assert.Equal(t, map[string]any{
+		"tools": []any{
+			map[string]any{
+				"name":    "headers",
+				"headers": map[string]any{"x-a": "1"},
+				"auth": map[string]any{
+					"type":     "basic",
+					"username": "u",
+					"port":     float64(6379),
+				},
+			},
+		},
+	}, out)
 }
 
 // TestFlattenSensitiveDataExcept_FreeformScoping covers the freeform scoping

@@ -71,16 +71,13 @@ func (s *AIGatewayCustomPolicyAPISpec) selectedSDKOpsPayload(payload map[string]
 
 	var selected any
 	var variant string
-	variantJSON := ""
 	switch s.AIGatewayCustomPolicyConfig.Type {
 	case AIGatewayCustomPolicyConfigTypeInstalled:
 		selected = payload["installed"]
 		variant = "Installed"
-		variantJSON = "installed"
 	case AIGatewayCustomPolicyConfigTypeStreaming:
 		selected = payload["streaming"]
 		variant = "Streaming"
-		variantJSON = "streaming"
 	default:
 		return nil, "", fmt.Errorf("unsupported AIGatewayCustomPolicy config type %q", s.AIGatewayCustomPolicyConfig.Type)
 	}
@@ -88,7 +85,6 @@ func (s *AIGatewayCustomPolicyAPISpec) selectedSDKOpsPayload(payload map[string]
 	if selected == nil {
 		return nil, "", fmt.Errorf("AIGatewayCustomPolicy config payload missing for type %q", s.AIGatewayCustomPolicyConfig.Type)
 	}
-	selected = flattenSDKUnionsExceptUnder(selected, AIGatewayCustomPolicySDKOpsFreeformKeyFields, variantJSON)
 	if selectedMap, ok := selected.(map[string]any); ok {
 		if typeValue, ok := payload["type"]; ok {
 			if _, hasType := selectedMap["type"]; !hasType {

@@ -71,12 +71,11 @@ func TestGenerateSDKOps_RootUnionUsesDiscriminatorJSONNames(t *testing.T) {
 	assert.NotContains(t, content, `payload["forwardtovirtualclust"]`)
 }
 
-func TestGenerateSDKOps_RootUnionFlattenSkipsFreeformFields(t *testing.T) {
+func TestGenerateSDKOps_RootUnionFlattensVariantUnionPaths(t *testing.T) {
 	// Root-union entities select the variant payload before flattening, and
-	// their free-form paths are stored with the variant's JSON name as the
-	// first segment (they are shared with the full-payload-scope rename walk).
-	// The flatten call must therefore strip the variant prefix via
-	// flattenSDKUnionsExceptUnder instead of flattening unconditionally.
+	// their union paths are stored with the variant's JSON name as the first
+	// segment. The flatten call must therefore strip the variant prefix via
+	// flattenSDKUnionsUnder. Free-form subtrees (labels) are not listed.
 	g := NewGenerator(Config{APIVersion: "v1alpha1"})
 
 	schema := &parser.Schema{
@@ -90,6 +89,13 @@ func TestGenerateSDKOps_RootUnionFlattenSkipsFreeformFields(t *testing.T) {
 						Type: "object",
 						AdditionalProperties: &parser.Property{
 							Type: "object",
+						},
+					},
+					{
+						Name: "auth",
+						Type: "object",
+						OneOf: []*parser.Property{
+							{Name: "Variant", Type: "object", Properties: []*parser.Property{{Name: "token", Type: "string"}}},
 						},
 					},
 				},
@@ -118,20 +124,18 @@ func TestGenerateSDKOps_RootUnionFlattenSkipsFreeformFields(t *testing.T) {
 	_, err = format.Source([]byte(content))
 	require.NoError(t, err)
 
-	assert.Contains(t, content, `selected = flattenSDKUnionsExceptUnder(selected, EventGatewayListenerPolicySDKOpsFreeformKeyFields, variantJSON)`)
+	assert.Contains(t, content, `selected = flattenSDKUnionsUnder(selected, EventGatewayListenerPolicySDKOpsUnionFlattenFields, variantJSON)`)
 	assert.Contains(t, content, `variantJSON = "tls_server"`)
-	assert.NotContains(t, content, `selected = flattenSDKUnions(selected)`)
+	assert.Contains(t, content, "var EventGatewayListenerPolicySDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{\n\t{\n\t\tPath: []string{\n\t\t\t\"tls_server\",\n\t\t\t\"auth\",\n\t\t},\n\t\tDiscriminator: \"type\",\n\t},\n}")
 }
 
 func TestFlattenSDKUnionsHelper_FlattensNonObjectMembers(t *testing.T) {
 	t.Parallel()
 
 	assert.Contains(t, flattenSDKUnionsHelper, `if len(x) == 2 {`)
-	assert.Contains(t, flattenSDKUnionsHelper, `return inner`)
-	assert.Contains(t, flattenSDKUnionsHelper, `func nestedSDKUnionMember(object map[string]any) (string, string, any, bool) {`)
-	assert.Contains(t, flattenSDKUnionsHelper, `func nestedSDKUnionMemberForKey(object map[string]any, key string) (string, any, bool) {`)
-	assert.Contains(t, flattenSDKUnionsHelper, `func flattenSDKUnionsExcept(v any, fields []sdkOpsFreeformKeyField) any {`)
-	assert.Contains(t, flattenSDKUnionsHelper, `func flattenSDKUnionsExceptUnder(v any, fields []sdkOpsFreeformKeyField, variant string) any {`)
+	assert.Contains(t, flattenSDKUnionsHelper, `return member, true`)
+	assert.Contains(t, flattenSDKUnionsHelper, `func flattenSDKUnion(x map[string]any, discriminator string) (any, bool) {`)
+	assert.NotContains(t, flattenSDKUnionsHelper, `nestedSDKUnionMember`, "no union guessing from the value shape")
 }
 
 func TestRootUnionUpdateVariantTypeName(t *testing.T) {

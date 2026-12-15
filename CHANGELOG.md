@@ -289,6 +289,14 @@
 
 ### Fixes
 
+- AI Gateway, Event Gateway and Konnect entities no longer lose or move fields
+  when a string value equals the name of a sibling field, both in the Konnect
+  requests and in the on-prem AI Gateway configuration. Only real union types
+  are rewritten to the Konnect shape now. Before this fix, a `name` or
+  `displayName` of `config` dropped an `AIGatewayAuthStrategy`'s `config`, and
+  an `AIGatewayMCPServer` session with `strategy: client` lost its
+  `client.secrets`, which the on-prem `ai-mcp-proxy` plugin rejects.
+  [#TODO](https://github.com/Kong/kong-operator/issues/TODO)
 - A route `parentRef` with an explicitly empty `group` keeps being served and
   is now read the same way by every component: it inherits Gateway tags, counts
   in the operator's `attachedRoutes`, and appears in BackendTLSPolicy ancestors

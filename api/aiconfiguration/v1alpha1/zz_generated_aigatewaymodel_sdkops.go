@@ -1557,6 +1557,269 @@ func normalizeAIGatewayModelSDKOpsBoolField(value any, path []string) (any, erro
 	}
 }
 
+// AIGatewayModelSDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var AIGatewayModelSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"api",
+			"access",
+			"acls",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"api",
+			"config",
+			"balancer",
+		},
+		Discriminator: "algorithm",
+	},
+	{
+		Path: []string{
+			"api",
+			"config",
+			"balancer",
+			"{}",
+			"classifier",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"api",
+			"config",
+			"balancer",
+			"{}",
+			"classifier",
+			"{}",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"api",
+			"config",
+			"balancer",
+			"{}",
+			"embeddings",
+			"config",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"api",
+			"config",
+			"balancer",
+			"{}",
+			"session_affinity",
+			"storage",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"api",
+			"config",
+			"balancer",
+			"{}",
+			"session_affinity",
+			"storage",
+			"{}",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"api",
+			"config",
+			"balancer",
+			"{}",
+			"session_affinity",
+			"storage",
+			"{}",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"api",
+			"config",
+			"balancer",
+			"{}",
+			"vectordb",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"api",
+			"config",
+			"balancer",
+			"{}",
+			"vectordb",
+			"{}",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"api",
+			"config",
+			"balancer",
+			"{}",
+			"vectordb",
+			"{}",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"api",
+			"targets",
+			"[]",
+			"config",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"access",
+			"acls",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"config",
+			"balancer",
+		},
+		Discriminator: "algorithm",
+	},
+	{
+		Path: []string{
+			"model",
+			"config",
+			"balancer",
+			"{}",
+			"classifier",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"config",
+			"balancer",
+			"{}",
+			"classifier",
+			"{}",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"config",
+			"balancer",
+			"{}",
+			"embeddings",
+			"config",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"config",
+			"balancer",
+			"{}",
+			"session_affinity",
+			"storage",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"config",
+			"balancer",
+			"{}",
+			"session_affinity",
+			"storage",
+			"{}",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"config",
+			"balancer",
+			"{}",
+			"session_affinity",
+			"storage",
+			"{}",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"config",
+			"balancer",
+			"{}",
+			"vectordb",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"config",
+			"balancer",
+			"{}",
+			"vectordb",
+			"{}",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"config",
+			"balancer",
+			"{}",
+			"vectordb",
+			"{}",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"model",
+			"targets",
+			"[]",
+			"config",
+		},
+		Discriminator: "type",
+	},
+}
+
 // AIGatewayModelSDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -1651,7 +1914,7 @@ func (s *AIGatewayModelAPISpec) selectedSDKOpsPayload(payload map[string]any) ([
 	if selected == nil {
 		return nil, "", fmt.Errorf("AIGatewayModel config payload missing for type %q", s.AIGatewayModelConfig.Type)
 	}
-	selected = flattenSDKUnionsExceptUnder(selected, AIGatewayModelSDKOpsFreeformKeyFields, variantJSON)
+	selected = flattenSDKUnionsUnder(selected, AIGatewayModelSDKOpsUnionFlattenFields, variantJSON)
 	if selectedMap, ok := selected.(map[string]any); ok {
 		if typeValue, ok := payload["type"]; ok {
 			if _, hasType := selectedMap["type"]; !hasType {
