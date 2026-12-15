@@ -172,7 +172,7 @@ crdify: mise ## Download crdify locally if necessary.
 CHANGELOG_VERSION = $(shell $(YQ) -r '.changelog' < $(TOOLS_VERSIONS_FILE))
 CHANGELOG_BIN = $(PROJECT_DIR)/bin/installs/github-kong-gateway-changelog/$(CHANGELOG_VERSION:v%=%)/changelog
 .PHONY: changelog-tool
-changelog-tool: mise yq ## Download the gateway-changelog generator locally if necessary.
+changelog-tool: mise ## Download the gateway-changelog generator locally if necessary.
 	$(MAKE) mise-install DEP_VER=github:Kong/gateway-changelog@$(CHANGELOG_VERSION)
 
 .PHONY: changelog
@@ -181,7 +181,7 @@ changelog: changelog-tool ## Assemble CHANGELOG.md for a release from fragments.
 	CHANGELOG_BIN="$(CHANGELOG_BIN)" REPO="Kong/kong-operator" ./scripts/changelog/generate.sh "$(VERSION)"
 
 .PHONY: changelog.verify
-changelog.verify: yq ## Schema-lint changelog fragments in the unreleased dir.
+changelog.verify: ## Schema-lint changelog fragments in the unreleased dir.
 	YQ="$(YQ)" ./scripts/changelog/verify.sh changelog/unreleased/kong-operator
 
 .PHONY: test.changelog
