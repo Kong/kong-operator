@@ -5,18 +5,21 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 	sdkkonnecterrs "github.com/Kong/sdk-konnect-go/models/sdkerrors"
+	"github.com/go-logr/logr/funcr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	fakectrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
+	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
 	aiconfigurationv1alpha1 "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1"
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
@@ -760,14 +763,35 @@ func TestClearInstanceFromErrorKeepsOriginal5xx(t *testing.T) {
 	assert.Contains(t, wrapped.Error(), trace)
 }
 
+// The log line of a failed operation has the trace ID of the response in its error,
+// so a user can give it to support. The returned error does not have it.
+func TestLogOpCompleteHasTheTraceIDInTheError(t *testing.T) {
+	t.Parallel()
+
+	var out strings.Builder
+	logger := funcr.New(func(_, args string) { out.WriteString(args) }, funcr.Options{})
+	ctx := ctrllog.IntoContext(t.Context(), logger)
+	err := &sdkkonnecterrs.SDKError{
+		Message: "API error occurred", StatusCode: http.StatusForbidden, Body: `{"message":"no access"}`,
+		RawResponse: &http.Response{Header: http.Header{"X-Trace-Id": []string{"0123abcd"}}},
+	}
+
+	logOpComplete(ctx, time.Now(), CreateOp, &configurationv1alpha1.KongService{}, err)
+
+	assert.Contains(t, out.String(), "operation in Konnect API failed")
+	assert.Contains(t, out.String(), "no access")
+	assert.Contains(t, out.String(), "(trace ID: 0123abcd)")
+	assert.NotContains(t, err.Error(), "0123abcd")
+}
+
 // A rate limit error must give the same message on every attempt. A status update that
 // changes the message starts a new reconcile, so the operator retries without waiting
 // for Retry-After.
 func TestClearInstanceFromErrorRateLimit(t *testing.T) {
 	t.Parallel()
 
-	withRetryAfter := func(seconds string) *http.Response {
-		return &http.Response{Header: http.Header{"Retry-After": []string{seconds}}}
+	retryAfterHeader := func(seconds string) http.Header {
+		return http.Header{"Retry-After": []string{seconds}}
 	}
 
 	tests := []struct {
@@ -778,55 +802,55 @@ func TestClearInstanceFromErrorRateLimit(t *testing.T) {
 		{
 			name: "generic 429 with a body that changes",
 			first: &sdkkonnecterrs.SDKError{
-				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
 				Body: `{"code":8,"message":"rate limit exceeded","details":[{"retry_delay":"11.788193s"}]}`,
 			},
 			second: &sdkkonnecterrs.SDKError{
-				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
 				Body: `{"code":8,"message":"rate limit exceeded","details":[{"retry_delay":"2.988296s"}]}`,
 			},
 		},
 		{
 			name: "generic 429 with a trace ID in the body",
 			first: &sdkkonnecterrs.SDKError{
-				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
 				Body: `{"status":429,"instance":"kong:trace:aaa","detail":"Slow down [org-1]"}`,
 			},
 			second: &sdkkonnecterrs.SDKError{
-				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
 				Body: `{"status":429,"instance":"kong:trace:bbb","detail":"Slow down [org-2]"}`,
 			},
 		},
 		{
 			name: "generic 429 with a body that is not JSON",
 			first: &sdkkonnecterrs.SDKError{
-				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
 				Body: "retry in 11 s",
 			},
 			second: &sdkkonnecterrs.SDKError{
-				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: withRetryAfter("12"),
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
 				Body: "retry in 2 s",
 			},
 		},
 		{
 			name: "RateLimited",
 			first: &sdkkonnecterrs.RateLimited{
-				Status: new(int64(429)), Title: new("Too Many Requests"), RawResponse: withRetryAfter("12"),
+				Status: new(int64(429)), Title: new("Too Many Requests"), RawResponse: &http.Response{Header: retryAfterHeader("12")},
 				Instance: new("kong:trace:aaa"), Detail: new("Slow down [org-1]"),
 			},
 			second: &sdkkonnecterrs.RateLimited{
-				Status: new(int64(429)), Title: new("Too Many Requests"), RawResponse: withRetryAfter("12"),
+				Status: new(int64(429)), Title: new("Too Many Requests"), RawResponse: &http.Response{Header: retryAfterHeader("12")},
 				Instance: new("kong:trace:bbb"), Detail: new("Slow down [org-2]"),
 			},
 		},
 		{
 			name: "TooManyRequestsError",
 			first: &sdkkonnecterrs.TooManyRequestsError{
-				Status: 429, Title: "Too Many Requests", RawResponse: withRetryAfter("12"),
+				Status: 429, Title: "Too Many Requests", RawResponse: &http.Response{Header: retryAfterHeader("12")},
 				Instance: "kong:trace:aaa", Detail: "Slow down [org-1]",
 			},
 			second: &sdkkonnecterrs.TooManyRequestsError{
-				Status: 429, Title: "Too Many Requests", RawResponse: withRetryAfter("12"),
+				Status: 429, Title: "Too Many Requests", RawResponse: &http.Response{Header: retryAfterHeader("12")},
 				Instance: "kong:trace:bbb", Detail: "Slow down [org-2]",
 			},
 		},

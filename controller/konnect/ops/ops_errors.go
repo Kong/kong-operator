@@ -353,19 +353,44 @@ func ErrorIsRateLimited(err error) bool {
 	return false
 }
 
-// rateLimitResponse returns the raw HTTP response of a rate limit error, or nil.
-func rateLimitResponse(err error) *http.Response {
-	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
-		return errSDK.RawResponse
+// rateLimitHeader returns the headers of the raw HTTP response of a rate limit error, or nil.
+func rateLimitHeader(err error) http.Header {
+	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok && errSDK.RawResponse != nil {
+		return errSDK.RawResponse.Header
 	}
-	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok {
-		return errRateLimited.RawResponse
+	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok && errRateLimited.RawResponse != nil {
+		return errRateLimited.RawResponse.Header
 	}
-	if errTooManyRequests, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
-		return errTooManyRequests.RawResponse
+	if errTooManyRequests, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok &&
+		errTooManyRequests.RawResponse != nil {
+		return errTooManyRequests.RawResponse.Header
 	}
 
 	return nil
+}
+
+// traceIDHeader is the response header with the trace ID of a request.
+const traceIDHeader = "X-Trace-Id"
+
+// traceIDOf returns the trace ID in the x-trace-id header of the response, or an empty string.
+func traceIDOf(resp *http.Response) string {
+	if resp == nil {
+		return ""
+	}
+
+	return resp.Header.Get(traceIDHeader)
+}
+
+// errorWithTraceID adds the trace ID of the response to the text of the error.
+// A user can give it to support. It returns the error as it is without a trace ID.
+// Use it for the logs only. The trace ID differs on each response.
+func errorWithTraceID(err error) error {
+	traceID, _ := clearInstance(err)
+	if traceID == "" {
+		return err
+	}
+
+	return fmt.Errorf("%w (trace ID: %s)", err, traceID)
 }
 
 // ErrorIsServerError returns true if the provided error is a Konnect 5xx server error.
@@ -410,8 +435,8 @@ func GetRetryAfterFromRateLimitError(err error) (time.Duration, bool) {
 		return 0, false
 	}
 
-	if resp := rateLimitResponse(err); resp != nil {
-		if retryAfter := resp.Header.Get("Retry-After"); retryAfter != "" {
+	if header := rateLimitHeader(err); header != nil {
+		if retryAfter := header.Get("Retry-After"); retryAfter != "" {
 			// Try parsing as seconds (integer)
 			if seconds, parseErr := strconv.ParseInt(retryAfter, 10, 64); parseErr == nil && seconds > 0 {
 				return time.Duration(seconds) * time.Second, true

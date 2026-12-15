@@ -452,6 +452,7 @@
   A `429` that Konnect sends as `application/problem+json`, which the SDK
   returns as a `TooManyRequestsError`, is now also treated as rate limited, so
   the operator waits for `Retry-After` for it.
+  [#7088](https://github.com/Kong/kong-operator/pull/7088)
 - Konnect: the `Programmed` condition message no longer holds the trace ID of
   the failed request for an `Unauthorized`, `Forbidden`, `Gone`,
   `PreconditionFailed`, `UnsupportedMediaType`, `NotImplemented` or
@@ -459,6 +460,12 @@
   Each status update then started a new reconcile at once, so the operator
   sent requests in a tight loop. The message is now the same on each attempt.
   The trace ID stays in the operator logs.
+  [#7088](https://github.com/Kong/kong-operator/pull/7088)
+- Konnect: the error in the `operation in Konnect API failed` log line now
+  ends with the trace ID of the Konnect response (its `x-trace-id` header), for
+  example `(trace ID: 0123abcd)`. A user can give it to support. The trace ID is
+  not in the `Programmed` condition message.
+  [#7088](https://github.com/Kong/kong-operator/pull/7088)
 
 ## [v2.4.0]
 

@@ -930,3 +930,73 @@ func TestErrorIsServerError(t *testing.T) {
 		})
 	}
 }
+
+func TestErrorWithTraceID(t *testing.T) {
+	traceHeader := func(id string) http.Header {
+		return http.Header{"X-Trace-Id": []string{id}}
+	}
+	sdkErr := &sdkkonnecterrs.SDKError{
+		Message: "API error occurred", StatusCode: http.StatusBadRequest, Body: `{"message":"bad"}`,
+		RawResponse: &http.Response{Header: traceHeader("0123abcd")},
+	}
+
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			name: "SDKError",
+			err:  sdkErr,
+			want: sdkErr.Error() + " (trace ID: 0123abcd)",
+		},
+		{
+			name: "typed error",
+			err: &sdkkonnecterrs.ForbiddenError{
+				Title: "Forbidden", Instance: "kong:trace:1", RawResponse: &http.Response{Header: traceHeader("0123abcd")},
+			},
+			want: (&sdkkonnecterrs.ForbiddenError{Title: "Forbidden", Instance: "kong:trace:1"}).Error() + " (trace ID: 0123abcd)",
+		},
+		{
+			name: "wrapped error",
+			err:  fmt.Errorf("create failed: %w", sdkErr),
+			want: "create failed: " + sdkErr.Error() + " (trace ID: 0123abcd)",
+		},
+		{
+			name: "error that wraps several errors",
+			err:  fmt.Errorf("lookup failed: %w, %w", errors.New("not found"), sdkErr),
+			want: "lookup failed: not found, " + sdkErr.Error() + " (trace ID: 0123abcd)",
+		},
+		{
+			name: "response without a trace ID",
+			err:  &sdkkonnecterrs.SDKError{Message: "m", StatusCode: 500, RawResponse: &http.Response{Header: http.Header{}}},
+			want: (&sdkkonnecterrs.SDKError{Message: "m", StatusCode: 500}).Error(),
+		},
+		{
+			name: "error without a response",
+			err:  &sdkkonnecterrs.SDKError{Message: "m", StatusCode: 500},
+			want: (&sdkkonnecterrs.SDKError{Message: "m", StatusCode: 500}).Error(),
+		},
+		{
+			name: "error that is not from the SDK",
+			err:  errors.New("some other error"),
+			want: "some other error",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, errorWithTraceID(tt.err).Error())
+		})
+	}
+
+	t.Run("nil error", func(t *testing.T) {
+		require.NoError(t, errorWithTraceID(nil))
+	})
+
+	t.Run("keeps the error in the chain", func(t *testing.T) {
+		got := errorWithTraceID(fmt.Errorf("create failed: %w", sdkErr))
+		errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](got)
+		require.True(t, ok)
+		require.Same(t, sdkErr, errSDK)
+	})
+}
