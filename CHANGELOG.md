@@ -77,7 +77,6 @@ fragment workflow are included below and kept in
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
 
-<!-- BEGIN LEGACY CHANGELOG -->
 ## Unreleased
 
 ### Breaking changes
@@ -454,6 +453,7 @@ fragment workflow are included below and kept in
   concurrently, instead of failing the reconcile with a conflict error.
   [#6790](https://github.com/Kong/kong-operator/pull/6790)
 
+<!-- BEGIN LEGACY CHANGELOG -->
 ## [v2.4.0]
 
 > Release date: 2026-11-17

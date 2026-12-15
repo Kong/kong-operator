@@ -41,6 +41,12 @@ cat > "$work/CHANGELOG.md" <<'EOF'
 # Changelog
 
 ## Table of Contents
+
+## Unreleased
+
+### Fixes
+
+- Old unreleased fix.
 EOF
 cat > "$work/CHANGELOG_old.md" <<'EOF'
 # Changelog
@@ -52,12 +58,6 @@ cat > "$work/CHANGELOG_old.md" <<'EOF'
 <!-- END LEGACY TOC -->
 
 <!-- BEGIN LEGACY CHANGELOG -->
-## Unreleased
-
-### Fixes
-
-- Old unreleased fix.
-
 ## [v2.3.0]
 
 > Release date: 2026-07-01
@@ -71,7 +71,7 @@ cat > "$work/CHANGELOG_old.md" <<'EOF'
 <!-- END LEGACY CHANGELOG -->
 EOF
 "$repo_root/scripts/changelog/merge-old-changelog.sh" "$work/CHANGELOG.md" "$work/CHANGELOG_old.md"
-cat > "$work/changelog/unreleased/kong-operator/99.yaml" <<'EOF'
+cat > "$work/changelog/unreleased/kong-operator/99.yml" <<'EOF'
 message: Stub feature entry.
 type: feature
 EOF
@@ -79,10 +79,10 @@ EOF
   cd "$work"
   CHANGELOG_BIN="$repo_root/scripts/changelog/tests/stub-changelog" \
   RELEASE_DATE="2026-08-01" \
-  "$repo_root/scripts/changelog/generate.sh" "v2.4.0"
+  "$repo_root/scripts/changelog/generate.sh" "2.4.0"
 )
 # fragment archived
-[ -f "$work/changelog/v2.4.0/99.yaml" ] && echo "ok   - generate: fragment archived" || { echo "FAIL - generate: fragment not archived"; fail=1; }
+[ -f "$work/changelog/v2.4.0/99.yml" ] && echo "ok   - generate: fragment archived" || { echo "FAIL - generate: fragment not archived"; fail=1; }
 [ -z "$(ls -A "$work/changelog/unreleased/kong-operator" | grep -v '^\.gitkeep$' || true)" ] && echo "ok   - generate: unreleased drained" || { echo "FAIL - generate: unreleased not drained"; fail=1; }
 # section + TOC present
 grep -q '^- \[v2.4.0\](#v240)$' "$work/CHANGELOG.md" && echo "ok   - generate: toc entry" || { echo "FAIL - generate: no toc entry"; fail=1; }
@@ -92,9 +92,11 @@ grep -q '^> Release date: 2026-08-01$' "$work/CHANGELOG.md" && echo "ok   - gene
 grep -q '^## \[v2.3.0\]$' "$work/CHANGELOG.md" && echo "ok   - generate: legacy section heading" || { echo "FAIL - generate: legacy heading missing"; fail=1; }
 grep -q '^\[v2.3.0\]: ' "$work/CHANGELOG.md" && echo "ok   - generate: legacy link reference" || { echo "FAIL - generate: legacy link reference missing"; fail=1; }
 awk '/^## \[v2\.4\.0\]$/{n=NR} /^<!-- BEGIN LEGACY CHANGELOG -->$/{l=NR} /^## \[v2\.3\.0\]$/{o=NR} END{exit !(n && l && o && n < l && l < o)}' "$work/CHANGELOG.md" && echo "ok   - generate: new section above legacy block" || { echo "FAIL - generate: section order wrong"; fail=1; }
+awk '/^## Unreleased$/{u=NR} /^## \[v2\.4\.0\]$/{n=NR} END{exit !(u && n && u < n)}' "$work/CHANGELOG.md" && echo "ok   - generate: unreleased section above new release" || { echo "FAIL - generate: unreleased section order wrong"; fail=1; }
+[ "$(grep -c '^## Unreleased$' "$work/CHANGELOG.md")" -eq 1 ] && echo "ok   - generate: unreleased section not duplicated" || { echo "FAIL - generate: unreleased section duplicated"; fail=1; }
 awk '/^- \[v2\.4\.0\]\(#v240\)$/{n=NR} /^- \[v2\.3\.0\]\(#v230\)$/{o=NR} END{exit !(n && o && n < o)}' "$work/CHANGELOG.md" && echo "ok   - generate: new toc above legacy toc" || { echo "FAIL - generate: toc order wrong"; fail=1; }
 # a later release stays above earlier releases and legacy entries
-cat > "$work/changelog/unreleased/kong-operator/100.yaml" <<'EOF'
+cat > "$work/changelog/unreleased/kong-operator/100.yml" <<'EOF'
 message: Stub fix entry.
 type: fix
 EOF
@@ -132,7 +134,7 @@ cat > "$work/CHANGELOG.md" <<'EOF'
   [#1](https://github.com/Kong/kong-operator/pull/1)
 EOF
 cp "$work/CHANGELOG.md" "$work/CHANGELOG.md.orig"
-cat > "$work/changelog/unreleased/kong-operator/100.yaml" <<'EOF'
+cat > "$work/changelog/unreleased/kong-operator/100.yml" <<'EOF'
 message: Entry the empty stub will not surface.
 type: feature
 EOF
@@ -151,9 +153,31 @@ if [ "$rc" -ne 0 ] && grep -q "refusing to archive fragments" "$work/generate.er
 else
   echo "FAIL - generate: empty section guard did not fail as expected (rc=$rc)"; cat "$work/generate.err"; fail=1
 fi
-[ -f "$work/changelog/unreleased/kong-operator/100.yaml" ] && echo "ok   - generate: guard leaves fragment un-archived" || { echo "FAIL - generate: guard archived fragment despite empty section"; fail=1; }
+[ -f "$work/changelog/unreleased/kong-operator/100.yml" ] && echo "ok   - generate: guard leaves fragment un-archived" || { echo "FAIL - generate: guard archived fragment despite empty section"; fail=1; }
 [ ! -d "$work/changelog/v2.4.0" ] && echo "ok   - generate: guard creates no archive dir" || { echo "FAIL - generate: guard created archive dir despite empty section"; fail=1; }
 diff -u "$work/CHANGELOG.md.orig" "$work/CHANGELOG.md" >/dev/null && echo "ok   - generate: guard leaves CHANGELOG.md untouched" || { echo "FAIL - generate: guard modified CHANGELOG.md"; fail=1; }
+rm -rf "$work"
+
+# --- generate: rejects .yaml fragments ---
+work="$(mktemp -d)"
+mkdir -p "$work/changelog/unreleased/kong-operator"
+printf 'message: Wrong extension.\ntype: feature\n' > "$work/changelog/unreleased/kong-operator/1.yaml"
+printf '# Changelog\n\n## Table of Contents\n' > "$work/CHANGELOG.md"
+repo_root="$PWD"
+set +e
+(
+  cd "$work"
+  CHANGELOG_BIN="$repo_root/scripts/changelog/tests/stub-changelog" \
+  "$repo_root/scripts/changelog/generate.sh" "v2.4.0"
+) >"$work/generate.out" 2>"$work/generate.err"
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] && grep -q "use the .yml extension" "$work/generate.err"; then
+  echo "ok   - generate: rejects .yaml fragment"
+else
+  echo "FAIL - generate: did not reject .yaml fragment (rc=$rc)"; cat "$work/generate.err"; fail=1
+fi
+[ -f "$work/changelog/unreleased/kong-operator/1.yaml" ] && echo "ok   - generate: rejected .yaml fragment left in place" || { echo "FAIL - generate: archived .yaml fragment"; fail=1; }
 rm -rf "$work"
 
 # --- real-tool extension filter test ---
@@ -162,10 +186,7 @@ rm -rf "$work"
 # error, no warning at normal verbosity). The stub used above ignores file
 # content/extension entirely, so it structurally cannot catch this. Exercise
 # the real installed binary directly to pin this behavior down.
-changelog_version=""
-if command -v yq >/dev/null 2>&1; then
-  changelog_version="$(yq -r '.changelog' .tools_versions.yaml 2>/dev/null | sed 's/^v//')"
-fi
+changelog_version="$(sed -n 's/^changelog:[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/p' .tools_versions.yaml | head -n 1)"
 default_changelog_bin="$PWD/bin/installs/github-kong-gateway-changelog/${changelog_version:-unknown}/changelog"
 real_bin="${CHANGELOG_BIN:-$default_changelog_bin}"
 
@@ -206,6 +227,55 @@ else
   rm -rf "$ext_dir"
 fi
 
+# --- post-process-changelog-for-konghq test ---
+work="$(mktemp -d)"
+cat > "$work/in.md" <<'EOF'
+# Changelog
+
+## Table of Contents
+
+- [v2.4.0](#v240)
+
+## Unreleased
+
+### Fixes
+
+- Pending change.
+
+## [v2.5.0]
+
+> Release date: 2026-08-01
+
+### Features
+
+- New change.
+  [#2](https://github.com/Kong/kong-operator/pull/2)
+
+<!-- BEGIN LEGACY CHANGELOG -->
+## [v2.4.0]
+
+> Release date: 2026-07-01
+
+### Fixes
+
+- Old change.
+  [#1](https://github.com/Kong/kong-operator/pull/1)
+
+[v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.3.0..v2.4.0
+<!-- END LEGACY CHANGELOG -->
+EOF
+scripts/post-process-changelog-for-konghq.sh "$work/in.md" "$work/out.md" "2.4.0"
+grep -q '^## 2\.5\.0$' "$work/out.md" && echo "ok   - post-process: new release heading" || { echo "FAIL - post-process: new release heading missing"; fail=1; }
+grep -q '^\*\*Release date\*\*: 2026-08-01$' "$work/out.md" && echo "ok   - post-process: release date" || { echo "FAIL - post-process: release date missing"; fail=1; }
+grep -q '^## 2\.4\.0$' "$work/out.md" && echo "ok   - post-process: legacy release heading" || { echo "FAIL - post-process: legacy release heading missing"; fail=1; }
+if grep -qE 'Unreleased|LEGACY|Pending change|^\[v2\.4\.0\]:' "$work/out.md"; then
+  echo "FAIL - post-process: leaked pending entries, markers, or link definition"; fail=1
+else
+  echo "ok   - post-process: omits pending entries, markers, and link definitions"
+fi
+awk '/^## 2\.5\.0$/{n=NR} /^## 2\.4\.0$/{o=NR} END{exit !(n && o && n < o)}' "$work/out.md" && echo "ok   - post-process: release order" || { echo "FAIL - post-process: release order wrong"; fail=1; }
+rm -rf "$work"
+
 # --- verify test ---
 if scripts/changelog/verify.sh "$here/verify/good" >/dev/null 2>&1; then
   echo "ok   - verify: accepts good fragments"
@@ -216,6 +286,16 @@ if scripts/changelog/verify.sh "$here/verify/bad" >/dev/null 2>&1; then
   echo "FAIL - verify: accepted bad fragment"; fail=1
 else
   echo "ok   - verify: rejects bad fragments"
+fi
+if scripts/changelog/verify.sh "$here/verify/bad-scope" >/dev/null 2>&1; then
+  echo "FAIL - verify: accepted invalid scope"; fail=1
+else
+  echo "ok   - verify: rejects invalid scope"
+fi
+if scripts/changelog/verify.sh "$here/verify/wrong-extension" >/dev/null 2>&1; then
+  echo "FAIL - verify: accepted .yaml fragment"; fail=1
+else
+  echo "ok   - verify: rejects .yaml fragments"
 fi
 
 # --- pr-fragment-status: the required/changelog label is the only signal ---
