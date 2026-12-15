@@ -172,6 +172,9 @@ func TestEventGatewayVirtualClusterProducePolicyChainReferences(t *testing.T) {
 		{name: "virtual cluster of another namespace than the policies", change: func(c *EventGatewayVirtualClusterProducePolicyChain, _ map[string]*EventGatewayVirtualClusterProducePolicy) {
 			c.Spec.EventGatewayVirtualClusterRef.NamespacedRef.Namespace = new("other")
 		}, err: "different EventGatewayVirtualCluster"},
+		{name: "parent by ID", change: func(c *EventGatewayVirtualClusterProducePolicyChain, _ map[string]*EventGatewayVirtualClusterProducePolicy) {
+			c.Spec.EventGatewayVirtualClusterRef.Type = "konnectID"
+		}, err: "must reference an EventGatewayVirtualCluster"},
 		{name: "missing name", change: func(c *EventGatewayVirtualClusterProducePolicyChain, _ map[string]*EventGatewayVirtualClusterProducePolicy) {
 			c.Spec.APISpec.Policies[0].Name = ""
 		}, err: "must name"},

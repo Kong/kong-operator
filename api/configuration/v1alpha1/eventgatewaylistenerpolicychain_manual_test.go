@@ -94,6 +94,9 @@ func TestEventGatewayListenerPolicyChainReferences(t *testing.T) {
 		{name: "missing parent", change: func(c *EventGatewayListenerPolicyChain, _ *EventGatewayListenerPolicy) {
 			c.Spec.EventGatewayListenerRef.NamespacedRef = nil
 		}, err: "must reference an EventGatewayListener"},
+		{name: "parent by ID", change: func(c *EventGatewayListenerPolicyChain, _ *EventGatewayListenerPolicy) {
+			c.Spec.EventGatewayListenerRef.Type = "konnectID"
+		}, err: "must reference an EventGatewayListener"},
 		{name: "cross namespace parent with local policies", change: func(c *EventGatewayListenerPolicyChain, _ *EventGatewayListenerPolicy) {
 			c.Spec.EventGatewayListenerRef.NamespacedRef.Namespace = new("other")
 		}, err: "different EventGatewayListener"},
