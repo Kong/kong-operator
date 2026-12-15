@@ -1,28 +1,44 @@
 package onprem
 
-import "strconv"
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/pem"
+	"math/big"
+	"strconv"
+	"time"
+)
 
 // pemCertificate and pemKey are a self-signed certificate and its key, for
 // the entities whose certificates and keys must be PEM.
-const (
-	pemCertificate = `-----BEGIN CERTIFICATE-----
-MIIBUzCB+qADAgECAhRORNFbM5FyNEAFqSNrRosDPKA7JDAKBggqhkjOPQQDAjAP
-MQ0wCwYDVQQDDAR0ZXN0MCAXDTI2MTIwOTE0MjY1NloYDzIxMjYxMTE1MTQyNjU2
-WjAPMQ0wCwYDVQQDDAR0ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE+7CZ
-0CD6BZ570JsdwlAO9QdPceJxl0p3RCOpMWBmh0YibMkrRX9SpQ4kSfI7LO2LwG7L
-9hg6ijOvCSFx2wVdyaMyMDAwHQYDVR0OBBYEFMyDkS4tK/HLViM/nkWsqmhUUaIl
-MA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSAAwRQIhALVunO56ERMiyTUx
-kwYCyMSUaVJoT0hyDbpCbhiBJUI/AiAUk4W7S/5Cjc+Y/KpwWYnLXI+/xgnBGo3w
-VRjFnKt84A==
------END CERTIFICATE-----
-`
-	pemKey = `-----BEGIN PRIVATE KEY-----
-MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg8a+28izq6REzDwBj
-pNDwRaD0ux2WU5xWgQ4CxeaavwGhRANCAAT7sJnQIPoFnnvQmx3CUA71B09x4nGX
-SndEI6kxYGaHRiJsyStFf1KlDiRJ8jss7YvAbsv2GDqKM68JIXHbBV3J
------END PRIVATE KEY-----
-`
-)
+var pemCertificate, pemKey = selfSigned()
+
+// selfSigned returns a new self-signed certificate and its key, PEM encoded.
+func selfSigned() (string, string) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "test"},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		panic(err)
+	}
+	pkcs8, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		panic(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})),
+		string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pkcs8}))
+}
 
 // quoted returns the value as a YAML double-quoted string.
 func quoted(value string) string {
