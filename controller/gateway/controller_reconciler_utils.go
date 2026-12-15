@@ -1003,6 +1003,9 @@ func countAttachedRoutesForGatewayListener(ctx context.Context, g *gwtypes.Gatew
 	var (
 		count int32
 		opts  []client.ListOption
+		// nsFilter holds the namespaces selected by a Selector based AllowedRoutes.
+		// It stays nil for every other AllowedRoutes mode, which means "no filter".
+		nsFilter map[string]struct{}
 	)
 
 	namespaces := allowedRoutes.Namespaces
@@ -1054,8 +1057,11 @@ func countAttachedRoutesForGatewayListener(ctx context.Context, g *gwtypes.Gatew
 			return 0, nil
 
 		default:
+			// client.InNamespace can hold a single namespace only, so list all
+			// routes and filter by namespace below instead.
+			nsFilter = make(map[string]struct{}, len(nsList.Items))
 			for _, ns := range nsList.Items {
-				opts = append(opts, client.InNamespace(ns.Name))
+				nsFilter[ns.Name] = struct{}{}
 			}
 		}
 	}
@@ -1083,6 +1089,9 @@ func countAttachedRoutesForGatewayListener(ctx context.Context, g *gwtypes.Gatew
 					client.ObjectKeyFromObject(g), err,
 				)
 			}
+			httpRoutes = filterRoutesByNamespace(httpRoutes, nsFilter, func(r gwtypes.HTTPRoute) string {
+				return r.Namespace
+			})
 			count += countAttachedHTTPRoutes(g, listener, httpRoutes)
 		case "TLSRoute":
 			tlsRoutes, err := gatewayutils.ListTLSRoutesForGateway(ctx, cl, g, opts...)
@@ -1092,6 +1101,9 @@ func countAttachedRoutesForGatewayListener(ctx context.Context, g *gwtypes.Gatew
 					client.ObjectKeyFromObject(g), err,
 				)
 			}
+			tlsRoutes = filterRoutesByNamespace(tlsRoutes, nsFilter, func(r gwtypes.TLSRoute) string {
+				return r.Namespace
+			})
 			count += countAttachedTLSRoutes(g, listener, tlsRoutes)
 		case "GRPCRoute":
 			grpcRoutes, err := gatewayutils.ListGRPCRoutesForGateway(ctx, cl, g, opts...)
@@ -1101,6 +1113,9 @@ func countAttachedRoutesForGatewayListener(ctx context.Context, g *gwtypes.Gatew
 					client.ObjectKeyFromObject(g), err,
 				)
 			}
+			grpcRoutes = filterRoutesByNamespace(grpcRoutes, nsFilter, func(r gwtypes.GRPCRoute) string {
+				return r.Namespace
+			})
 			count += countAttachedGRPCRoutes(g, listener, grpcRoutes)
 		case "UDPRoute":
 			udpRoutes, err := gatewayutils.ListUDPRoutesForGateway(ctx, cl, g, opts...)
@@ -1110,6 +1125,9 @@ func countAttachedRoutesForGatewayListener(ctx context.Context, g *gwtypes.Gatew
 					client.ObjectKeyFromObject(g), err,
 				)
 			}
+			udpRoutes = filterRoutesByNamespace(udpRoutes, nsFilter, func(r gwtypes.UDPRoute) string {
+				return r.Namespace
+			})
 			count += countAttachedUDPRoutes(g, listener, udpRoutes)
 		case "TCPRoute":
 			tcpRoutes, err := gatewayutils.ListTCPRoutesForGateway(ctx, cl, g, opts...)
@@ -1119,6 +1137,9 @@ func countAttachedRoutesForGatewayListener(ctx context.Context, g *gwtypes.Gatew
 					client.ObjectKeyFromObject(g), err,
 				)
 			}
+			tcpRoutes = filterRoutesByNamespace(tcpRoutes, nsFilter, func(r gwtypes.TCPRoute) string {
+				return r.Namespace
+			})
 			count += countAttachedTCPRoutes(listener, tcpRoutes)
 		// Unsupported route kinds. Should be unreachable.
 		default:
@@ -1127,6 +1148,18 @@ func countAttachedRoutesForGatewayListener(ctx context.Context, g *gwtypes.Gatew
 	}
 
 	return count, nil
+}
+
+// filterRoutesByNamespace keeps only the routes whose namespace is in allowed.
+// A nil allowed set means that every namespace is allowed, and the routes are returned unchanged.
+func filterRoutesByNamespace[T any](routes []T, allowed map[string]struct{}, namespaceOf func(T) string) []T {
+	if allowed == nil {
+		return routes
+	}
+	return lo.Filter(routes, func(r T, _ int) bool {
+		_, ok := allowed[namespaceOf(r)]
+		return ok
+	})
 }
 
 // countAttachedHTTPRoutes counts the number of attached HTTPRoutes for a given listener,
