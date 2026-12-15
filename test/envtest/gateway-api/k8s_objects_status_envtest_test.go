@@ -1,4 +1,4 @@
-package envtest
+package gatewayapi
 
 import (
 	"context"
@@ -15,6 +15,7 @@ import (
 	managercfg "github.com/kong/kong-operator/v2/ingress-controller/pkg/manager/config"
 	"github.com/kong/kong-operator/v2/ingress-controller/test/util/builder"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	"github.com/kong/kong-operator/v2/test/envtest"
 	"github.com/kong/kong-operator/v2/test/envtest/create"
 	"github.com/kong/kong-operator/v2/test/helpers/asserts"
 )
@@ -24,15 +25,15 @@ func TestHTTPRouteReconciliation_DoesNotBlockSyncLoopWhenStatusQueueBufferIsExce
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	scheme := Scheme(t, WithGatewayAPI)
-	envcfg, _ := Setup(t, ctx, scheme, WithInstallGatewayCRDs(true))
-	ctrlClient := NewControllerClient(t, scheme, envcfg)
+	scheme := envtest.Scheme(t, envtest.WithGatewayAPI)
+	envcfg, _ := envtest.Setup(t, ctx, scheme, envtest.WithInstallGatewayCRDs(true))
+	ctrlClient := envtest.NewControllerClient(t, scheme, envcfg)
 
 	gw, _ := create.Gateway(ctx, t, ctrlClient)
-	RunManager(ctx, t, envcfg,
-		AdminAPIOptFns(),
-		WithPublishService(gw.Namespace),
-		WithGatewayAPIControllers(),
+	envtest.RunManager(ctx, t, envcfg,
+		envtest.AdminAPIOptFns(),
+		envtest.WithPublishService(gw.Namespace),
+		envtest.WithGatewayAPIControllers(),
 		func(cfg *managercfg.Config) {
 			// Enable status updates and change the queue's buffer size to 0 to
 			// ensure that the status update notifications do not block the
@@ -118,15 +119,15 @@ func Test_WatchNamespaces(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	scheme := Scheme(t, WithGatewayAPI)
-	envcfg, _ := Setup(t, ctx, scheme, WithInstallGatewayCRDs(true))
-	ctrlClient := NewControllerClient(t, scheme, envcfg)
+	scheme := envtest.Scheme(t, envtest.WithGatewayAPI)
+	envcfg, _ := envtest.Setup(t, ctx, scheme, envtest.WithInstallGatewayCRDs(true))
+	ctrlClient := envtest.NewControllerClient(t, scheme, envcfg)
 	gw, _ := create.Gateway(ctx, t, ctrlClient)
-	hidden := CreateNamespace(ctx, t, ctrlClient)
-	RunManager(ctx, t, envcfg,
-		AdminAPIOptFns(),
-		WithPublishService(gw.Namespace),
-		WithGatewayAPIControllers(),
+	hidden := envtest.CreateNamespace(ctx, t, ctrlClient)
+	envtest.RunManager(ctx, t, envcfg,
+		envtest.AdminAPIOptFns(),
+		envtest.WithPublishService(gw.Namespace),
+		envtest.WithGatewayAPIControllers(),
 		func(cfg *managercfg.Config) {
 			// Enable status updates and change the queue's buffer size to 0 to
 			// ensure that the status update notifications do not block the

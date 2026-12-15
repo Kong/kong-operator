@@ -18,6 +18,7 @@ package v1alpha1
 
 import (
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
@@ -151,6 +152,72 @@ type GWAdminSpec struct {
 	//
 	// +optional
 	TLS *GWAdminTLS `json:"tls,omitempty"`
+
+	// Resources configures the resources Kong Operator creates and manages
+	// for gw-admin on request.
+	//
+	// +optional
+	Resources *GWAdminResources `json:"resources,omitempty"`
+}
+
+// GWAdminResources defines the resources created and managed for a GWAdmin
+// on request.
+type GWAdminResources struct {
+	// PodDisruptionBudget configures the PodDisruptionBudget created for the
+	// gw-admin pods. None is created when it is not set.
+	//
+	// +optional
+	PodDisruptionBudget *GWAdminPodDisruptionBudget `json:"podDisruptionBudget,omitempty"`
+}
+
+// GWAdminPodDisruptionBudget defines the PodDisruptionBudget of the gw-admin
+// pods.
+type GWAdminPodDisruptionBudget struct {
+	// Spec defines the specification of the PodDisruptionBudget.
+	// Kong Operator sets the selector: it can't be set here.
+	//
+	// +required
+	Spec GWAdminPodDisruptionBudgetSpec `json:"spec,omitzero"`
+}
+
+// GWAdminPodDisruptionBudgetSpec defines the specification of the
+// PodDisruptionBudget of the gw-admin pods.
+//
+// With fewer than two gw-admin pods, a PodDisruptionBudget that keeps one
+// available stops the drain of the node of the only pod.
+//
+// +kubebuilder:validation:XValidation:message="One of minAvailable and maxUnavailable must be set, and not both.",rule="(has(self.minAvailable) && !has(self.maxUnavailable)) || (!has(self.minAvailable) && has(self.maxUnavailable))"
+type GWAdminPodDisruptionBudgetSpec struct {
+	// MinAvailable allows an eviction if at least this many of the gw-admin
+	// pods, a number or a percentage, are still available after it.
+	// This field and maxUnavailable are mutually exclusive.
+	//
+	// +optional
+	// +kubebuilder:validation:XValidation:message="minAvailable must be a non-negative number or a percentage from 0% to 100%.",rule="type(self) == int ? self >= 0 : self.matches('^(100|[0-9][0-9]?)%$')"
+	MinAvailable *intstr.IntOrString `json:"minAvailable,omitempty"`
+
+	// MaxUnavailable allows an eviction if at most this many of the gw-admin
+	// pods, a number or a percentage, are unavailable after it.
+	// This field and minAvailable are mutually exclusive.
+	//
+	// +optional
+	// +kubebuilder:validation:XValidation:message="maxUnavailable must be a non-negative number or a percentage from 0% to 100%.",rule="type(self) == int ? self >= 0 : self.matches('^(100|[0-9][0-9]?)%$')"
+	MaxUnavailable *intstr.IntOrString `json:"maxUnavailable,omitempty"`
+
+	// UnhealthyPodEvictionPolicy tells when a pod that runs and is not Ready
+	// can be evicted. AlwaysAllow, the default, lets it be evicted at any
+	// time. IfHealthyBudget only lets it be evicted while enough pods are
+	// Ready.
+	//
+	// A gw-admin pod turns Ready once Kong Operator has pushed its
+	// configuration to it, and serves nothing before. With IfHealthyBudget,
+	// the drain of a node holding a pod that is not Ready waits for Kong
+	// Operator while it is down, as during the upgrade of a cluster.
+	//
+	// +optional
+	// +kubebuilder:default=AlwaysAllow
+	// +kubebuilder:validation:Enum=IfHealthyBudget;AlwaysAllow
+	UnhealthyPodEvictionPolicy *policyv1.UnhealthyPodEvictionPolicyType `json:"unhealthyPodEvictionPolicy,omitempty"`
 }
 
 // GWAdminLicense configures the license and entitlements of gw-admin.
@@ -548,6 +615,15 @@ func (g *GWAdmin) GetConditions() []metav1.Condition {
 // SetConditions sets the GWAdmin Status Conditions.
 func (g *GWAdmin) SetConditions(conditions []metav1.Condition) {
 	g.Status.Conditions = conditions
+}
+
+// GetPodDisruptionBudget returns the PodDisruptionBudget asked for the
+// gw-admin pods, or nil when none is.
+func (g *GWAdmin) GetPodDisruptionBudget() *GWAdminPodDisruptionBudget {
+	if g.Spec.Resources == nil {
+		return nil
+	}
+	return g.Spec.Resources.PodDisruptionBudget
 }
 
 // GetReplicas returns the GWAdmin static replica count, or nil when it is not

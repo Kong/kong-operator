@@ -1,0 +1,19 @@
+# The CRDs that the OLM bundle carries: the operator core, the Kong
+# configuration and the Konnect CRDs. The AI Gateway, Event Gateway, MCP and
+# gw-admin CRDs are not in the bundle. OLM copies the gvk list of the bundle
+# into each InstallPlan step, so the InstallPlan grows with the square of the
+# CRD count. With all CRDs it exceeds the etcd object size limit and the install
+# fails. The controllers of these CRDs are off by default. To use them, apply
+# their CRDs from config/crd/kong-operator and enable the controller.
+resources:
+- ../../crd/kong-operator
+patches:
+- target:
+    kind: CustomResourceDefinition
+    name: '(aigateway|eventgateway)[a-z]*\..*|.*\.(aiconfiguration|aigateway|eventgateway|mcp)\.konghq\.com|(kegdataplanes|gwadmins)\.gateway-operator\.konghq\.com|(konnectaigateways|konnecteventgateways|mcpservers)\.konnect\.konghq\.com'
+  patch: |-
+    $patch: delete
+    apiVersion: apiextensions.k8s.io/v1
+    kind: CustomResourceDefinition
+    metadata:
+      name: unused

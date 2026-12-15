@@ -1,7 +1,6 @@
-package envtest
+package gatewayapi
 
 import (
-	"fmt"
 	"testing"
 	"time"
 
@@ -26,30 +25,34 @@ import (
 	k8sresources "github.com/kong/kong-operator/v2/pkg/utils/kubernetes/resources"
 	testutils "github.com/kong/kong-operator/v2/pkg/utils/test"
 	"github.com/kong/kong-operator/v2/pkg/vars"
+	"github.com/kong/kong-operator/v2/test/envtest"
 )
 
 // TestGatewayListenerSetPorts attaches ListenerSets to a Gateway and deletes them, and
 // checks the ports of the DataPlane the Gateway generates: the ingress Service ports,
 // KONG_PORT_MAPS and KONG_STREAM_LISTEN. It also checks that a Kong port held by a
 // ListenerSet listener stays with it when a Gateway listener asks for it, and that a
-// Gateway without spec.allowedListeners ignores the ListenerSets targeting it.
+// Gateway without spec.allowedListeners ignores the ListenerSets targeting it, and that
+// moving a ListenerSet to another Gateway leaves the first one at its pre-attach state.
 //
-// ListenerSets are not watched, so the test triggers a reconciliation of the Gateway
-// after each ListenerSet change by patching an annotation of the Gateway.
+// The Gateway watches ListenerSets, so the test never touches the Gateway to trigger a
+// reconciliation: every port change must come from the watch.
+//
+// The return of the ingress Service to its previous ports is proven only through the
+// DataPlane spec: the Service is created once, further down.
 func TestGatewayListenerSetPorts(t *testing.T) {
 	t.Parallel()
 
 	const (
-		waitTime        = 30 * time.Second
-		tickTime        = 500 * time.Millisecond
-		touchAnnotation = "test.konghq.com/touch"
+		waitTime = 30 * time.Second
+		tickTime = 500 * time.Millisecond
 	)
 
 	ctx := t.Context()
 	scheme := managerscheme.Get()
 
-	cfg, ns := Setup(t, ctx, scheme, WithInstallGatewayCRDs(true))
-	mgr, logs := NewManager(t, ctx, cfg, scheme)
+	cfg, ns := envtest.Setup(t, ctx, scheme, envtest.WithInstallGatewayCRDs(true))
+	mgr, logs := envtest.NewManager(t, ctx, cfg, scheme)
 
 	r := &kogateway.Reconciler{
 		DataPlaneIPFamily:     ipfamily.IPv4,
@@ -57,9 +60,9 @@ func TestGatewayListenerSetPorts(t *testing.T) {
 		Scheme:                scheme,
 		Namespace:             ns.Name,
 		DefaultDataPlaneImage: "kong:latest",
-		ReferenceGrantVersion: ReferenceGrantVersion,
+		ReferenceGrantVersion: envtest.ReferenceGrantVersion,
 	}
-	StartReconcilers(ctx, t, mgr, logs, r)
+	envtest.StartReconcilers(ctx, t, mgr, logs, r)
 
 	c := mgr.GetClient()
 
@@ -71,20 +74,6 @@ func TestGatewayListenerSetPorts(t *testing.T) {
 	}
 	require.NoError(t, c.Create(ctx, gc))
 	require.Eventually(t, testutils.GatewayClassAcceptedStatusUpdate(t, ctx, gc.Name, c), waitTime, tickTime)
-
-	touches := 0
-	touchGateway := func(t *testing.T, gw *gwtypes.Gateway) {
-		t.Helper()
-		touches++
-		var current gwtypes.Gateway
-		require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(gw), &current))
-		old := current.DeepCopy()
-		if current.Annotations == nil {
-			current.Annotations = map[string]string{}
-		}
-		current.Annotations[touchAnnotation] = fmt.Sprint(touches)
-		require.NoError(t, c.Patch(ctx, &current, client.MergeFrom(old)))
-	}
 
 	// getDataPlane returns the only DataPlane of the Gateway.
 	getDataPlane := func(ct assert.TestingT, gw *gwtypes.Gateway) *operatorv1beta1.DataPlane {
@@ -152,9 +141,20 @@ func TestGatewayListenerSetPorts(t *testing.T) {
 	}
 	require.NoError(t, c.Create(ctx, gw))
 
+	// Ports of the DataPlane before any ListenerSet is attached: the test comes back to
+	// them once the last set is deleted or re-parented.
+	beforeAttach := dataPlanePorts{
+		ingress:      []operatorv1beta1.DataPlaneServicePort{tcpPort("http", 80, 8000)},
+		portMaps:     "80:8000",
+		streamListen: "",
+	}
+	require.EventuallyWithT(t, func(ct *assert.CollectT) {
+		assertDataPlanePorts(ct, gw, beforeAttach)
+	}, waitTime, tickTime, "DataPlane ports before any ListenerSet is attached")
+
 	// The ListenerSets live in another namespace than the Gateway: allowedListeners
 	// from All admits them.
-	setsNS := CreateNamespace(ctx, t, c)
+	setsNS := envtest.CreateNamespace(ctx, t, c)
 	parentRef := gatewayv1.ParentGatewayReference{
 		Name:      gatewayv1.ObjectName(gw.Name),
 		Namespace: new(gatewayv1.Namespace(gw.Namespace)),
@@ -189,7 +189,6 @@ func TestGatewayListenerSetPorts(t *testing.T) {
 	require.NoError(t, c.Create(ctx, teamB))
 	require.True(t, teamB.CreationTimestamp.After(teamA.CreationTimestamp.Time),
 		"team-b (%s) must be created after team-a (%s)", teamB.CreationTimestamp, teamA.CreationTimestamp)
-	touchGateway(t, gw)
 
 	withBothSets := dataPlanePorts{
 		ingress: []operatorv1beta1.DataPlaneServicePort{
@@ -275,7 +274,6 @@ func TestGatewayListenerSetPorts(t *testing.T) {
 
 	t.Log("deleting ListenerSet team-a")
 	require.NoError(t, c.Delete(ctx, teamA))
-	touchGateway(t, gw)
 
 	require.EventuallyWithT(t, func(ct *assert.CollectT) {
 		assertDataPlanePorts(ct, gw, dataPlanePorts{
@@ -287,6 +285,49 @@ func TestGatewayListenerSetPorts(t *testing.T) {
 			streamListen: "0.0.0.0:17020 reuseport",
 		})
 	}, waitTime, tickTime, "DataPlane ports after team-a is deleted")
+
+	t.Log("moving ListenerSet team-b from gw to gw-b")
+	gwB := &gwtypes.Gateway{
+		Namespace: ns.Name,
+		Name:      "gw-b",
+		Spec: gatewayv1.GatewaySpec{
+			GatewayClassName: gatewayv1.ObjectName(gc.Name),
+			AllowedListeners: &gatewayv1.AllowedListeners{
+				Namespaces: &gatewayv1.ListenerNamespaces{
+					From: new(gatewayv1.NamespacesFromAll),
+				},
+			},
+			Listeners: []gatewayv1.Listener{{
+				Name:     "http",
+				Protocol: gatewayv1.HTTPProtocolType,
+				Port:     80,
+			}},
+		},
+	}
+	require.NoError(t, c.Create(ctx, gwB))
+	require.EventuallyWithT(t, func(ct *assert.CollectT) {
+		assertDataPlanePorts(ct, gwB, beforeAttach)
+	}, waitTime, tickTime, "DataPlane ports of gw-b before team-b moves onto it")
+
+	require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(teamB), teamB))
+	oldSet := teamB.DeepCopy()
+	teamB.Spec.ParentRef.Name = gatewayv1.ObjectName(gwB.Name)
+	require.NoError(t, c.Patch(ctx, teamB, client.MergeFrom(oldSet)))
+
+	// The Gateway the set left returns to its pre-attach ports, the new parent takes them.
+	require.EventuallyWithT(t, func(ct *assert.CollectT) {
+		assertDataPlanePorts(ct, gw, beforeAttach)
+	}, waitTime, tickTime, "DataPlane ports of gw after team-b moved away")
+	require.EventuallyWithT(t, func(ct *assert.CollectT) {
+		assertDataPlanePorts(ct, gwB, dataPlanePorts{
+			ingress: []operatorv1beta1.DataPlaneServicePort{
+				tcpPort("http", 80, 8000),
+				tcpPort("team-b-tcp", 636, 17020),
+			},
+			portMaps:     "80:8000,636:17020",
+			streamListen: "0.0.0.0:17020 reuseport",
+		})
+	}, waitTime, tickTime, "DataPlane ports of gw-b after team-b moved onto it")
 
 	t.Run("not allowed", func(t *testing.T) {
 		gwNone := &gwtypes.Gateway{
@@ -315,7 +356,6 @@ func TestGatewayListenerSetPorts(t *testing.T) {
 		}
 		require.NoError(t, c.Create(ctx, set))
 		require.NoError(t, c.Create(ctx, gwNone))
-		touchGateway(t, gwNone)
 
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
 			dp := getDataPlane(ct, gwNone)

@@ -11,6 +11,55 @@ import (
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
 )
 
+func TestParentRefMatchGateway(t *testing.T) {
+	// A Gateway read from the cache carries no type metadata.
+	cachedGateway := &gwtypes.Gateway{Name: "gw", Namespace: "default"}
+	gatewayWithMetadata := &gwtypes.Gateway{
+		Name: "gw", Namespace: "default",
+		APIVersion: gwtypes.GroupVersion.String(), Kind: "Gateway",
+	}
+
+	testCases := []struct {
+		name      string
+		gateway   *gwtypes.Gateway
+		parentRef gwtypes.ParentReference
+		expected  bool
+	}{
+		{
+			name:      "missing group matches a cached Gateway",
+			gateway:   cachedGateway,
+			parentRef: gwtypes.ParentReference{Name: "gw"},
+			expected:  true,
+		},
+		{
+			name:    "default group matches a cached Gateway",
+			gateway: cachedGateway,
+			parentRef: gwtypes.ParentReference{
+				Name: "gw", Group: new(gwtypes.V1Group), Kind: new(gwtypes.KindGateway),
+			},
+			expected: true,
+		},
+		{
+			name:      "empty group matches the Gateway",
+			gateway:   gatewayWithMetadata,
+			parentRef: gwtypes.ParentReference{Name: "gw", Group: new(gwtypes.Group(""))},
+			expected:  true,
+		},
+		{
+			name:      "another group does not match",
+			gateway:   gatewayWithMetadata,
+			parentRef: gwtypes.ParentReference{Name: "gw", Group: new(gwtypes.Group("example.com"))},
+			expected:  false,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.expected, parentRefMatchGateway("default", tc.parentRef, tc.gateway))
+		})
+	}
+}
+
 func TestListHTTPRoutesForGateway(t *testing.T) {
 	testCases := []struct {
 		name        string

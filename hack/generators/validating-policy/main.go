@@ -46,6 +46,16 @@ func main() {
 			},
 		},
 		{
+			validatingPoliciesSubPath:     "gwadmin",
+			chartValidatingPolicyFileName: "validation-policy-gwadmin.yaml",
+			policyOverrides: []policyOverride{
+				{
+					policyName:    "pdb-replicas.gwadmin.gateway-operator.konghq.com",
+					helmValueName: "podDisruptionBudgetReplicas",
+				},
+			},
+		},
+		{
 			validatingPoliciesSubPath:     "service",
 			chartValidatingPolicyFileName: "validation-policy-service-annotations.yaml",
 			helmValueName:                 "serviceAnnotations",

@@ -1,4 +1,4 @@
-package envtest
+package gatewayapi
 
 import (
 	"bytes"
@@ -22,6 +22,8 @@ import (
 	"github.com/kong/kong-operator/v2/ingress-controller/test/diagnostics"
 	"github.com/kong/kong-operator/v2/ingress-controller/test/helpers"
 	"github.com/kong/kong-operator/v2/ingress-controller/test/util/builder"
+	"github.com/kong/kong-operator/v2/test/envtest"
+	"github.com/kong/kong-operator/v2/test/envtest/consts"
 )
 
 func TestIngressWorksWithServiceBackendsSpecifyingOnlyPortNames(t *testing.T) {
@@ -31,23 +33,23 @@ func TestIngressWorksWithServiceBackendsSpecifyingOnlyPortNames(t *testing.T) {
 	defer cancel()
 
 	// Add Gateway API Schema because its controllers are enabled by default.
-	scheme := Scheme(t, WithGatewayAPI)
-	envcfg, _ := Setup(t, ctx, scheme)
-	ctrlClient := NewControllerClient(t, scheme, envcfg)
+	scheme := envtest.Scheme(t, envtest.WithGatewayAPI)
+	envcfg, _ := envtest.Setup(t, ctx, scheme)
+	ctrlClient := envtest.NewControllerClient(t, scheme, envcfg)
 	ingressClassName := "kongenvtest"
-	DeployIngressClass(ctx, t, ingressClassName, ctrlClient)
+	envtest.DeployIngressClass(ctx, t, ingressClassName, ctrlClient)
 
 	diagPort := helpers.GetFreePort(t)
-	ns := CreateNamespace(ctx, t, ctrlClient)
+	ns := envtest.CreateNamespace(ctx, t, ctrlClient)
 
-	multimgr := SetupMultiInstanceDiagnosticsManager(ctx, t, diagPort)
+	multimgr := envtest.SetupMultiInstanceDiagnosticsManager(ctx, t, diagPort)
 
-	mgr := SetupManager(ctx, t, manager.NewRandomID(), envcfg,
-		AdminAPIOptFns(),
-		WithPublishService(ns.Name),
-		WithIngressClass(ingressClassName),
-		WithProxySyncInterval(10*time.Millisecond),
-		WithDiagnosticsWithoutServer(),
+	mgr := envtest.SetupManager(ctx, t, manager.NewRandomID(), envcfg,
+		envtest.AdminAPIOptFns(),
+		envtest.WithPublishService(ns.Name),
+		envtest.WithIngressClass(ingressClassName),
+		envtest.WithProxySyncInterval(10*time.Millisecond),
+		envtest.WithDiagnosticsWithoutServer(),
 	)
 
 	t.Log("deploying a minimal HTTP container deployment to test Ingress routes")
@@ -94,7 +96,7 @@ func TestIngressWorksWithServiceBackendsSpecifyingOnlyPortNames(t *testing.T) {
 					Ready:       new(true),
 					Terminating: new(false),
 				},
-				TargetRef: PodReference("pod-1", ns.Name),
+				TargetRef: envtest.PodReference("pod-1", ns.Name),
 			},
 		},
 		Ports: builder.NewEndpointPort(80).WithName("http").IntoSlice(),
@@ -188,5 +190,5 @@ func TestIngressWorksWithServiceBackendsSpecifyingOnlyPortNames(t *testing.T) {
 		}
 
 		return true
-	}, waitTime, tickTime)
+	}, consts.WaitTime, consts.TickTime)
 }

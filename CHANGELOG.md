@@ -119,11 +119,32 @@
 
 ### Added
 
+- The Gateway controller now watches `ListenerSet`s: creating, re-parenting or
+  deleting a set refreshes the DataPlane ports of the Gateways it attaches to,
+  including one that takes sets from a `Selector` and lives in another namespace.
+  [#6849](https://github.com/Kong/kong-operator/issues/6849)
+- The Kong Ingress Controller resolves Gateway API `ListenerSet` parents and
+  listeners behind the `GWAPI_LISTENERSET` switch: routes attach to a set's
+  listeners, their status is reported per parent kind, the set's TLS listeners
+  are programmed with their certificate SNIs, and translation follows the
+  set's ports, protocols, hostnames and Gateway tags. The switch is off by
+  default: routes on a set need the ListenerSet status writer, which arrives
+  with [#6848](https://github.com/Kong/kong-operator/issues/6848), and stay
+  `Pending` until it lands.
+  [#6850](https://github.com/Kong/kong-operator/issues/6850)
 - The listeners of the `ListenerSet`s attached to a `Gateway` now get a DataPlane
   port and an ingress Service port, after the Gateway's own listeners. They use
   the same Kong port rules, and a listener that collides with a Gateway listener
   is refused with `Accepted=False` instead of serving the wrong traffic.
   [#6910](https://github.com/Kong/kong-operator/pull/6910)
+- Add OLM bundle generation for the Red Hat certification. The bundle does not
+  carry the AI Gateway, Event Gateway, MCP and gw-admin CRDs. To use these
+  features, apply their CRDs and enable their controllers.
+  [#6860](https://github.com/Kong/kong-operator/pull/6860)
+- Added the `--max-concurrent-reconciles-hybrid-route-controller` flag. It
+  sets the number of workers for each Hybrid Gateway route controller. The
+  default is 1.
+  [#6890](https://github.com/Kong/kong-operator/pull/6890)
 - Added the `condition` field to `KongPlugin` and `KongClusterPlugin`. It sets the
   plugin's `condition`, an expression Kong Gateway evaluates for each request
   right before the plugin's `access` phase, skipping the plugin when it is false.
@@ -161,6 +182,13 @@
   `password` and `sentinel.password` from a Secret (`secretRef`) instead of
   setting them inline, on both Konnect and on-prem gateways.
   [#6933](https://github.com/Kong/kong-operator/pull/6933)
+- `GWAdmin`: a `PodDisruptionBudget` of the gw-admin pods can be asked for in
+  `spec.resources.podDisruptionBudget`, so that a node drain leaves a gw-admin
+  pod serving. Its `unhealthyPodEvictionPolicy` defaults to `AlwaysAllow`: a
+  gw-admin pod that isn't Ready serves nothing, and doesn't stop a drain.
+  The `ValidatingAdmissionPolicy` warning about a `PodDisruptionBudget` set
+  while the replica floor is lower than 2 also covers a `GWAdmin`.
+  [#7025](https://github.com/Kong/kong-operator/pull/7025)
 
 ### Changed
 
@@ -247,6 +275,24 @@
 
 ### Fixes
 
+- A route `parentRef` with an explicitly empty `group` keeps being served and
+  is now read the same way by every component: it inherits Gateway tags, counts
+  in the operator's `attachedRoutes`, and appears in BackendTLSPolicy ancestors
+  and in hybrid mode. This changes in v3.0, when an empty `group` will be the
+  core group as the Gateway API defines it and will no longer attach the route
+  to a `Gateway`; omitting `group` stays valid.
+  [#7002](https://github.com/Kong/kong-operator/pull/7002)
+  [#7000](https://github.com/Kong/kong-operator/issues/7000)
+- KIC picks the TLS mode of a `TLSRoute` per listener hostname: a route
+  attached to both a Terminate and a Passthrough listener now emits separate
+  `tls` and `tls_passthrough` routes instead of sending every hostname through
+  one mode. A `sectionName` parentRef still pins the mode.
+  [#3511](https://github.com/Kong/kubernetes-ingress-controller/issues/3511)
+- KIC with `--watch-namespaces` no longer retries a route forever when a
+  `parentRef` names a Gateway, or a ListenerSet or its Gateway, in a namespace
+  it does not watch: that parent is treated as absent. A KIC instance also no
+  longer removes another instance's route status for such a parent.
+  [#6850](https://github.com/Kong/kong-operator/issues/6850)
 - `AIGatewayMCPServer` prompt and resource ACLs (`defaultPromptAcls`,
   `defaultResourceAcls`, and each prompt's or resource's `access.acls`) are now
   resolved to the referenced consumer groups' names before being sent to
@@ -338,6 +384,14 @@
   never programmed, no longer hangs on the `gateway.konghq.com/konnect-cleanup`
   finalizer.
   [#6755](https://github.com/Kong/kong-operator/pull/6755)
+- With several on-prem `Gateway`s, the admission webhook accepts a
+  `KongPlugin` or `KongClusterPlugin`, or a change to a `Secret` they use, when
+  any of the Kong Gateways accepts it. Before, it validated against one
+  Gateway picked at random and could reject a plugin meant for another
+  Gateway, for example a custom plugin installed on only one of them.
+  Gateways that are still starting, or have no running data plane, are only
+  used when no ready Gateway can validate.
+  [#6893](https://github.com/Kong/kong-operator/pull/6893)
 - The operator now creates the configured cluster CA `Secret` before the
   manager starts when the `Secret` is missing. This enables certificate issuance
   and metrics scraping for installations such as OLM that cannot create the

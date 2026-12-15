@@ -1,4 +1,4 @@
-package envtest
+package eventgateway
 
 import (
 	"context"
@@ -17,6 +17,7 @@ import (
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/pkg/consts"
+	"github.com/kong/kong-operator/v2/test/envtest"
 )
 
 // TestHybridRouteOwnerIndexCachedListing verifies, against a real (informer-based)
@@ -28,9 +29,9 @@ import (
 func TestHybridRouteOwnerIndexCachedListing(t *testing.T) {
 	ctx := t.Context()
 	s := scheme.Get()
-	envcfg, ns := Setup(t, ctx, s)
+	envcfg, ns := envtest.Setup(t, ctx, s)
 
-	mgr, _ := NewManager(t, ctx, envcfg, s)
+	mgr, _ := envtest.NewManager(t, ctx, envcfg, s)
 	require.NoError(t, metadata.RegisterHybridRouteOwnerIndexes(ctx, mgr.GetFieldIndexer()))
 	// Registering twice mirrors the root-object controllers sharing one manager.
 	// This pins the wording of the conflict error the real manager field indexer

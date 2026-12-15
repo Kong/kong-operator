@@ -17,7 +17,7 @@ import (
 
 const (
 	// postgresImage is the default image used for the Postgres container.
-	postgresImage = "postgres:16-alpine"
+	postgresImage = "postgres:16.16-alpine" // renovate: datasource=docker versioning=docker
 
 	// postgresUser is the default user for the Postgres container.
 	postgresUser = "postgres"

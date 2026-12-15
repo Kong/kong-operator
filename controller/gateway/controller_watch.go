@@ -7,8 +7,10 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/go-logr/logr"
 	"github.com/samber/lo"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
@@ -27,6 +29,7 @@ import (
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/internal/utils/gatewayclass"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 	"github.com/kong/kong-operator/v2/pkg/vars"
 )
@@ -336,8 +339,10 @@ func (r *Reconciler) listGatewaysForKonnectAPIAuthReferenceGrant(ctx context.Con
 	return recs
 }
 
-// listManagedGatewaysInNamespace is a watch predicate which finds all Gateways
-// in provided namespace.
+// listManagedGatewaysInNamespace is a watch predicate which returns the Gateways
+// to reconcile for an event on the given namespace: the managed ones in it, and
+// the parents outside it of its ListenerSets that allow sets from a selector,
+// plus any parent whose read failed.
 func (r *Reconciler) listManagedGatewaysInNamespace(ctx context.Context, obj client.Object) []reconcile.Request {
 	logger := ctrllog.FromContext(ctx)
 
@@ -356,9 +361,7 @@ func (r *Reconciler) listManagedGatewaysInNamespace(ctx context.Context, obj cli
 	}
 
 	gateways := &gatewayv1.GatewayList{}
-	if err := r.List(ctx, gateways, &client.ListOptions{
-		Namespace: ns.Name,
-	}); err != nil {
+	if err := r.List(ctx, gateways, &client.ListOptions{Namespace: ns.Name}); err != nil {
 		logger.Error(err, "Failed to list gateways in watch", "namespace", ns.Name)
 		return nil
 	}
@@ -388,7 +391,82 @@ func (r *Reconciler) listManagedGatewaysInNamespace(ctx context.Context, obj cli
 			Name:      gateway.Name,
 		})
 	}
+	return r.appendSelectorGatewaysForNamespace(ctx, logger, ns.Name, recs)
+}
+
+// appendSelectorGatewaysForNamespace adds the Gateways outside ns that take
+// ListenerSets from it through a label selector: what they accept depends on the
+// labels of ns.
+func (r *Reconciler) appendSelectorGatewaysForNamespace(
+	ctx context.Context, logger logr.Logger, ns string, recs []reconcile.Request,
+) []reconcile.Request {
+	if !r.listenerSetInstalled {
+		return recs
+	}
+	sets := &gatewayv1.ListenerSetList{}
+	if err := r.List(ctx, sets, client.InNamespace(ns)); err != nil {
+		logger.Error(err, "Failed to list ListenerSets in watch", "namespace", ns)
+		return recs
+	}
+	for i := range sets.Items {
+		req, gw, ok := r.listenerSetParentRequest(ctx, &sets.Items[i])
+		// Gateways in the changed namespace are already returned by listManagedGatewaysInNamespace.
+		if !ok || (gw != nil && (gw.Namespace == ns || !r.gatewaySelectsListenerSetNamespaces(gw))) {
+			continue
+		}
+		recs = append(recs, req)
+	}
 	return recs
+}
+
+// gatewaySelectsListenerSetNamespaces reports whether the Gateway takes ListenerSets
+// from the namespaces a label selects. WatchNamespaces is already enforced by the
+// parent read, so only the Selector policy matters here.
+func (r *Reconciler) gatewaySelectsListenerSetNamespaces(gw *gatewayv1.Gateway) bool {
+	return gatewayapipkg.ListenerSetNamespacesFrom(gw) == gatewayv1.NamespacesFromSelector
+}
+
+// listenerSetParentRequest returns the Gateway to reconcile for a ListenerSet and
+// that Gateway, or a nil Gateway when the read fails with another error than NotFound.
+// The group and kind of the parentRef are not read on purpose: the Gateway decides
+// whether the set attaches (listAttachedListenerSets) and the empty-group rule is
+// being reworked elsewhere, so a set that is not attached costs one empty reconcile.
+func (r *Reconciler) listenerSetParentRequest(ctx context.Context, ls *gatewayv1.ListenerSet) (reconcile.Request, *gatewayv1.Gateway, bool) {
+	namespace := ls.Namespace
+	if ls.Spec.ParentRef.Namespace != nil {
+		namespace = string(*ls.Spec.ParentRef.Namespace)
+	}
+	if len(r.WatchNamespaces) > 0 && !slices.Contains(r.WatchNamespaces, namespace) {
+		return reconcile.Request{}, nil, false
+	}
+	req := reconcile.Request{
+		Namespace: namespace,
+		Name:      string(ls.Spec.ParentRef.Name)}
+	var gw gatewayv1.Gateway
+	if err := r.Get(ctx, req.NamespacedName, &gw); err != nil {
+		if apierrors.IsNotFound(err) {
+			return reconcile.Request{}, nil, false
+		}
+		// The terminating update and the final delete both wake the Gateway: keep the
+		// request on a read error, because a lost read would lose either trigger.
+		return req, nil, true
+	}
+	return req, &gw, r.gatewayHasMatchingGatewayClass(&gw)
+}
+
+// listGatewaysForListenerSet returns the Gateway a ListenerSet is attached to. An
+// update maps the old and the new object, so a parentRef move also reaches the Gateway
+// the set left.
+func (r *Reconciler) listGatewaysForListenerSet(ctx context.Context, obj client.Object) []reconcile.Request {
+	ls, ok := obj.(*gatewayv1.ListenerSet)
+	if !ok {
+		return nil
+	}
+	req, _, ok := r.listenerSetParentRequest(ctx, ls)
+	if !ok {
+		return nil
+	}
+	return []reconcile.Request{req}
 }
 
 // listGatewaysAttachedByRoute is the generic method to list gateways attached to the given route with supported type.
@@ -396,7 +474,7 @@ func listGatewaysAttachedByRoute[T gwtypes.SupportedRoute, TPtr gwtypes.Supporte
 	recs := make([]reconcile.Request, 0, len(gwtypes.GetSpecParentRefs(*route)))
 	seen := make(map[types.NamespacedName]struct{})
 	for _, parentRef := range gwtypes.GetSpecParentRefs(*route) {
-		if parentRef.Group != nil && string(*parentRef.Group) != gatewayv1.GroupName {
+		if gatewayapipkg.ParentRefGroup(parentRef) != gatewayv1.GroupName {
 			continue
 		}
 		if parentRef.Kind != nil && string(*parentRef.Kind) != "Gateway" {

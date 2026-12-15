@@ -241,6 +241,10 @@ rows:
     type: '`uint`'
     description: "Maximum number of concurrent reconciles for Gateway controllers."
     default: '`1`'
+  - flag: '`--max-concurrent-reconciles-hybrid-route-controller`'
+    type: '`uint`'
+    description: "Maximum number of concurrent reconciles for each Hybrid Gateway route controller (HTTPRoute, GRPCRoute, TLSRoute, TCPRoute and UDPRoute). Routes with the same backend share generated Kong entities. Increase this value only after you test it with your routes."
+    default: '`1`'
   - flag: '`--max-concurrent-reconciles-konnect-controller`'
     type: '`uint`'
     description: "Maximum number of concurrent reconciles for Konnect controllers."

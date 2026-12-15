@@ -117,7 +117,8 @@ spec:
         app: httpbin
     spec:
       containers:
-      - image: kong/httpbin:0.1.0
+      # renovate: datasource=docker versioning=docker
+      - image: kong/httpbin:0.2.3
         name: httpbin
         ports:
         - containerPort: 80
@@ -156,7 +157,8 @@ spec:
         app: httpbin
     spec:
       containers:
-      - image: kong/httpbin:0.1.0
+      # renovate: datasource=docker versioning=docker
+      - image: kong/httpbin:0.2.3
         name: httpbin
         ports:
         - containerPort: 80

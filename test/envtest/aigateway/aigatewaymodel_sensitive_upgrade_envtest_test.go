@@ -1,4 +1,4 @@
-package envtest
+package aigateway
 
 import (
 	"os"
@@ -21,6 +21,7 @@ import (
 
 	aiconfigurationv1alpha1 "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1"
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
+	"github.com/kong/kong-operator/v2/test/envtest"
 	"github.com/kong/kong-operator/v2/test/helpers/kcfg"
 )
 
@@ -47,11 +48,11 @@ var legacySecretAccessKeyPath = []string{
 func TestAIGatewayModel_PlainStringSecretAfterCRDUpgrade(t *testing.T) {
 	ctx := t.Context()
 
-	scheme := Scheme(t)
+	scheme := envtest.Scheme(t)
 	require.NoError(t, aiconfigurationv1alpha1.AddToScheme(scheme))
 	require.NoError(t, apiextensionsv1.AddToScheme(scheme))
 
-	cfg, ns := Setup(t, ctx, scheme, WithInstallKongCRDs(false))
+	cfg, ns := envtest.Setup(t, ctx, scheme, envtest.WithInstallKongCRDs(false))
 	cl, err := client.New(cfg, client.Options{Scheme: scheme})
 	require.NoError(t, err)
 
