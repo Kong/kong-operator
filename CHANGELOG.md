@@ -452,6 +452,13 @@
   A `429` that Konnect sends as `application/problem+json`, which the SDK
   returns as a `TooManyRequestsError`, is now also treated as rate limited, so
   the operator waits for `Retry-After` for it.
+- Konnect: the `Programmed` condition message no longer holds the trace ID of
+  the failed request for an `Unauthorized`, `Forbidden`, `Gone`,
+  `PreconditionFailed`, `UnsupportedMediaType`, `NotImplemented` or
+  `APISlugConflict` error from Konnect. The trace ID differs on each attempt.
+  Each status update then started a new reconcile at once, so the operator
+  sent requests in a tight loop. The message is now the same on each attempt.
+  The trace ID stays in the operator logs.
 
 ## [v2.4.0]
 

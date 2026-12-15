@@ -852,6 +852,52 @@ func TestClearInstanceFromErrorRateLimit(t *testing.T) {
 	}
 }
 
+// Every typed SDK error that carries a trace ID must give the same message on each attempt.
+// A message that changes starts a new reconcile at once.
+func TestClearInstanceFromErrorTypedErrorsWithTraceID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		new  func(instance string) error
+	}{
+		{"UnauthorizedError", func(i string) error {
+			return &sdkkonnecterrs.UnauthorizedError{Title: "Unauthorized", Instance: i, Detail: "Invalid token"}
+		}},
+		{"ForbiddenError", func(i string) error {
+			return &sdkkonnecterrs.ForbiddenError{Title: "Forbidden", Instance: i, Detail: "No access"}
+		}},
+		{"GoneError", func(i string) error {
+			return &sdkkonnecterrs.GoneError{Title: "Gone", Instance: i, Detail: "Removed"}
+		}},
+		{"PreconditionFailed", func(i string) error {
+			title, detail := "Precondition Failed", "Etag differs"
+			return &sdkkonnecterrs.PreconditionFailed{Title: &title, Instance: &i, Detail: &detail}
+		}},
+		{"UnsupportedMediaTypeError", func(i string) error {
+			return &sdkkonnecterrs.UnsupportedMediaTypeError{Title: "Unsupported Media Type", Instance: i, Detail: "Not JSON"}
+		}},
+		{"NotImplementedError", func(i string) error {
+			return &sdkkonnecterrs.NotImplementedError{Title: "Not Implemented", Instance: i, Detail: "Not yet"}
+		}},
+		{"APISlugConflict", func(i string) error {
+			return &sdkkonnecterrs.APISlugConflict{Title: "Conflict", Instance: i}
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			original := tc.new("kong:trace:aaa")
+			originalMessage := original.Error()
+
+			cleared := ClearInstanceFromError(fmt.Errorf("update failed: %w", original))
+			assert.NotContains(t, cleared.Error(), "kong:trace")
+			assert.Equal(t, cleared.Error(), ClearInstanceFromError(tc.new("kong:trace:bbb")).Error())
+			assert.Equal(t, originalMessage, original.Error(), "the original error must keep the trace ID for the logs")
+		})
+	}
+}
+
 func TestClearInstanceFromErrorSDKError(t *testing.T) {
 	t.Parallel()
 

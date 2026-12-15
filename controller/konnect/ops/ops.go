@@ -1294,6 +1294,50 @@ func ClearInstanceFromError(err error) error {
 		return errNotFound
 	}
 
+	// Clear a copy of the other typed errors that carry a trace ID, so the logs
+	// keep it. Without this, the message of each of them differs on each attempt.
+	if errUnauthorized, ok := errors.AsType[*sdkkonnecterrs.UnauthorizedError](err); ok {
+		c := *errUnauthorized
+		c.Instance = ""
+		return &c
+	}
+
+	if errForbidden, ok := errors.AsType[*sdkkonnecterrs.ForbiddenError](err); ok {
+		c := *errForbidden
+		c.Instance = ""
+		return &c
+	}
+
+	if errGone, ok := errors.AsType[*sdkkonnecterrs.GoneError](err); ok {
+		c := *errGone
+		c.Instance = ""
+		return &c
+	}
+
+	if errPreconditionFailed, ok := errors.AsType[*sdkkonnecterrs.PreconditionFailed](err); ok {
+		c := *errPreconditionFailed
+		c.Instance = nil
+		return &c
+	}
+
+	if errUnsupportedMediaType, ok := errors.AsType[*sdkkonnecterrs.UnsupportedMediaTypeError](err); ok {
+		c := *errUnsupportedMediaType
+		c.Instance = ""
+		return &c
+	}
+
+	if errNotImplemented, ok := errors.AsType[*sdkkonnecterrs.NotImplementedError](err); ok {
+		c := *errNotImplemented
+		c.Instance = ""
+		return &c
+	}
+
+	if errSlugConflict, ok := errors.AsType[*sdkkonnecterrs.APISlugConflict](err); ok {
+		c := *errSlugConflict
+		c.Instance = ""
+		return &c
+	}
+
 	// 5xx: clear a copy so logs and the returned error keep the trace ID.
 	if errInternal, ok := errors.AsType[*sdkkonnecterrs.InternalError](err); ok {
 		c := *errInternal
