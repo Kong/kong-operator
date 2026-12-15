@@ -234,7 +234,7 @@
   removed from their schema, and `type` is optional with `namespacedRef` as
   its default. A stored object keeping a `konnectID` reference can still be
   updated, e.g. to remove its finalizer.
-  [#XXXX](https://github.com/Kong/kong-operator/pull/XXXX)
+  [#7099](https://github.com/Kong/kong-operator/pull/7099)
 - The operator now uses the internal Konnect SDK (`sdk-konnect-go-internal`),
   so later releases can support Konnect APIs before they are public.
   `AIGatewayAgent` and `AIGatewayMCPServer` no longer require
