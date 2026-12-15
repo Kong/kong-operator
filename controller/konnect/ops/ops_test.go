@@ -764,24 +764,54 @@ func TestClearInstanceFromErrorKeepsOriginal5xx(t *testing.T) {
 }
 
 // The log line of a failed operation has the trace ID of the response in its error,
-// so a user can give it to support. The returned error does not have it.
+// so a user can give it to support. The error that the function gets does not change.
 func TestLogOpCompleteHasTheTraceIDInTheError(t *testing.T) {
 	t.Parallel()
 
-	var out strings.Builder
-	logger := funcr.New(func(_, args string) { out.WriteString(args) }, funcr.Options{})
-	ctx := ctrllog.IntoContext(t.Context(), logger)
-	err := &sdkkonnecterrs.SDKError{
-		Message: "API error occurred", StatusCode: http.StatusForbidden, Body: `{"message":"no access"}`,
-		RawResponse: &http.Response{Header: http.Header{"X-Trace-Id": []string{"0123abcd"}}},
+	header := http.Header{"X-Trace-Id": []string{"0123abcd"}}
+	tests := []struct {
+		name string
+		err  error
+		// text is in the error itself, so the log line has it as well.
+		text string
+	}{
+		{
+			name: "trace ID only in the response header",
+			err: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusForbidden, Body: `{"message":"no access"}`,
+				RawResponse: &http.Response{Header: header},
+			},
+			text: "no access",
+		},
+		{
+			name: "trace ID in the response header and in the instance of the error",
+			err: &sdkkonnecterrs.ForbiddenError{
+				Title: "Forbidden", Instance: "kong:trace:1234567890", Detail: "no access",
+				RawResponse: &http.Response{Header: header},
+			},
+			text: "kong:trace:1234567890",
+		},
 	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			before := tc.err.Error()
 
-	logOpComplete(ctx, time.Now(), CreateOp, &configurationv1alpha1.KongService{}, err)
+			var out strings.Builder
+			logger := funcr.New(func(_, args string) { out.WriteString(args) }, funcr.Options{})
+			ctx := ctrllog.IntoContext(t.Context(), logger)
 
-	assert.Contains(t, out.String(), "operation in Konnect API failed")
-	assert.Contains(t, out.String(), "no access")
-	assert.Contains(t, out.String(), "(trace ID: 0123abcd)")
-	assert.NotContains(t, err.Error(), "0123abcd")
+			logOpComplete(ctx, time.Now(), CreateOp, &configurationv1alpha1.KongService{}, tc.err)
+
+			assert.Contains(t, out.String(), "operation in Konnect API failed")
+			assert.Contains(t, out.String(), tc.text)
+			assert.Contains(t, out.String(), "(trace ID: 0123abcd)")
+			// The suffix is only in the log. The error that the function got keeps its text,
+			// as the operator returns it and writes it to the condition.
+			assert.Equal(t, before, tc.err.Error())
+			assert.NotContains(t, tc.err.Error(), "(trace ID:")
+		})
+	}
 }
 
 // A rate limit error must give the same message on every attempt. A status update that
