@@ -439,6 +439,10 @@
   for example a static key deleted with its `Secret` and the policies using
   it, as when their namespace is deleted.
   [#7026](https://github.com/Kong/kong-operator/pull/7026)
+- The operator now retries removing the `gateway-operator.konghq.com/wait-for-owner`
+  finalizer from DataPlane-owned resources when the object was modified
+  concurrently, instead of failing the reconcile with a conflict error.
+  [#6790](https://github.com/Kong/kong-operator/pull/6790)
 
 ## [v2.4.0]
 
