@@ -137,8 +137,11 @@ AI Gateway and Event Gateway kinds.
 - The record of a real PUT is committed to the in-memory tracker after the status patch that carries it succeeds.
   A pruned `status.sync` does not make the patch fail, so the record is committed.
 - Periodic reconciles of an unchanged entity use the in-memory record: they skip the update, or verify the entity
-  with a GET, as with a CRD that has `status.sync`. A skipped or verified update does not write status, so the
-  operator does not retry the pruned `status.sync` write on every reconcile.
+  with a GET, as with a CRD that has `status.sync`. A skipped update, or a verification against hashes persisted
+  with the current key, does not write status, so the operator does not retry the pruned `status.sync` write on
+  every reconcile. A verification against hashes persisted with the previous key rewrites `status.sync` once, as
+  described in [Key Rotation](#key-rotation); with a CRD without `status.sync`, that write is pruned and not
+  repeated on later reconciles.
 - After a restart or a leader change, there is no persisted record to verify, so each entity is sent to Konnect
   once and recorded in memory again. With a current CRD, the entity would only be verified with a GET.
 
