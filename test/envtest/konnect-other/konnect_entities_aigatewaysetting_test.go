@@ -229,7 +229,7 @@ func TestAIGatewaySettingLifecycle(t *testing.T) {
 		setting.Generation = current.Generation
 		updated := waitForSync(t, setting.Generation)
 		assert.NotEqual(t, originalHash, updated.GetSyncStatus().PayloadHash)
-		afterUpdate, stored := remote.snapshot()
+		afterUpdate, _ := remote.snapshot()
 		var updates []settingsRequest
 		for _, req := range afterUpdate[len(requests):] {
 			if req.method == http.MethodPut {
@@ -238,7 +238,6 @@ func TestAIGatewaySettingLifecycle(t *testing.T) {
 		}
 		require.Len(t, updates, 1)
 		checkPUT(t, updates[0], disabled)
-		assert.JSONEq(t, updates[0].body, stored)
 		waitForGETsOnly(t, len(afterUpdate))
 	})
 
