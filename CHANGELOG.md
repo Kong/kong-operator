@@ -132,13 +132,13 @@
   new reconcile at once, so the operator sent about 85 requests a second and
   ignored the `Retry-After` wait. The message is now the same on each attempt.
   A `429` that Konnect sends as `application/problem+json`, which the SDK
-  returns as a `TooManyRequestsError`, is now also treated as rate limited, so
-  the operator waits for `Retry-After` for it.
+  returns as a `TooManyRequestsError`, is now also treated as rate limited with
+  the default 15 s wait, because the operator reads no `Retry-After` for it.
   [#7088](https://github.com/Kong/kong-operator/pull/7088)
 - Konnect: the `Programmed` condition message no longer holds the trace ID of
   the failed request for an `Unauthorized`, `Forbidden`, `Gone`,
-  `PreconditionFailed`, `UnsupportedMediaType`, `NotImplemented` or
-  `APISlugConflict` error from Konnect. The trace ID differs on each attempt.
+  `PreconditionFailed`, `UnsupportedMediaType` or `APISlugConflict` error from
+  Konnect. The trace ID differs on each attempt.
   Each status update then started a new reconcile at once, so the operator
   sent requests in a tight loop. The message is now the same on each attempt.
   The trace ID stays in the operator logs.

@@ -984,8 +984,8 @@ func clearInstance(err error) (string, error) {
 	// A 429 has no stable text. Its trace ID, detail and body differ on each response.
 	// A message that changes on each attempt makes the status update start a new
 	// reconcile at once, so the operator retries without waiting for Retry-After.
-	// Clear a copy of the error. It keeps its type and raw response, so the
-	// caller can still read the Retry-After header from it.
+	// Clear a copy of the error. It keeps its type. Only an SDKError response is
+	// read for Retry-After, so the other 429 types wait the default.
 	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok {
 		c := *errRateLimited
 		c.Instance, c.Detail = nil, nil
