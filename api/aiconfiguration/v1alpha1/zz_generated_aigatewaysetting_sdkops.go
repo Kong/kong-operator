@@ -154,7 +154,6 @@ func (s *AIGatewaySettingAPISpec) marshalSDKOpsPayload() ([]byte, error) {
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("failed to decode AIGatewaySettingAPISpec: %w", err)
 	}
-	payload = flattenSDKUnionsExcept(payload, AIGatewaySettingSDKOpsFreeformKeyFields)
 	// Convert camelCase CRD wire-format keys and discriminator values to
 	// snake_case for the Konnect SDK request types.
 	payload = renameKeysToSDKExcept(payload, AIGatewaySettingSDKOpsFreeformKeyFields)
