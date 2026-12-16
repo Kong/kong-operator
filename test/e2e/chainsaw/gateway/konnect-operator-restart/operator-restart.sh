@@ -72,8 +72,9 @@ probe-start)
       while [ ! -e /tmp/stop ]; do
         line=$(date +%s)
         for ip in $TARGETS; do
-          a=$(curl -s -m 2 -o /dev/null -w "%{http_code}" "http://$ip:8000/r0/probe")
-          b=$(curl -s -m 2 -o /dev/null -w "%{http_code}" "http://$ip:8000/r4/probe")
+          case $ip in *:*) host="[$ip]" ;; *) host="$ip" ;; esac
+          a=$(curl -s -m 2 -o /dev/null -w "%{http_code}" "http://$host:8000/r0/probe")
+          b=$(curl -s -m 2 -o /dev/null -w "%{http_code}" "http://$host:8000/r4/probe")
           line="$line $ip:$a/$b"
         done
         echo "$line" >> /tmp/probe.log
