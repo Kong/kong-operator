@@ -4,7 +4,7 @@ We generate `CHANGELOG.md` at release time from per-PR fragment files. Do not ed
 
 ## When a fragment is required
 
-Every PR must contain a changelog fragment (`changelog/unreleased/<PR-number>.yml`). If a change needs no changelog entry, a maintainer adds the `changelog/not-require` label. CI (`changelog-gate`) fails while the file is missing and the label is absent.
+Every PR must contain a changelog fragment (`changelog/unreleased/<PR-number>.yml`). If a change needs no changelog entry, a maintainer adds the `changelog/not-required` label. CI (`changelog-gate`) fails while the file is missing and the label is absent.
 
 You write the fragment yourself. It is not generated from the PR title.
 
@@ -20,7 +20,7 @@ CI schema-lints every fragment in the directory.
 
 ## Re-running the gate
 
-Commit and push the fragment. That push runs `changelog-gate` again. Adding or removing the `changelog/not-require` label also re-runs the check automatically.
+Commit and push the fragment. That push runs `changelog-gate` again. Adding or removing the `changelog/not-required` label also re-runs the check automatically.
 
 ## Generating (release time only)
 
