@@ -727,19 +727,19 @@ func TestManagerConfigToStatusFeatureGates(t *testing.T) {
 			},
 			expected: []gwtypes.ControlPlaneFeatureGate{
 				{
-					Name:  "FillIDs",
-					State: gwtypes.FeatureGateStateEnabled,
-				},
-				{
-					Name:  "RewriteURIs",
-					State: gwtypes.FeatureGateStateDisabled,
-				},
-				{
 					Name:  "FallbackConfiguration",
 					State: gwtypes.FeatureGateStateEnabled,
 				},
 				{
+					Name:  "FillIDs",
+					State: gwtypes.FeatureGateStateEnabled,
+				},
+				{
 					Name:  "KongServiceFacade",
+					State: gwtypes.FeatureGateStateDisabled,
+				},
+				{
+					Name:  "RewriteURIs",
 					State: gwtypes.FeatureGateStateDisabled,
 				},
 			},
@@ -755,15 +755,15 @@ func TestManagerConfigToStatusFeatureGates(t *testing.T) {
 			},
 			expected: []gwtypes.ControlPlaneFeatureGate{
 				{
+					Name:  "FallbackConfiguration",
+					State: gwtypes.FeatureGateStateEnabled,
+				},
+				{
 					Name:  "FillIDs",
 					State: gwtypes.FeatureGateStateEnabled,
 				},
 				{
 					Name:  "RewriteURIs",
-					State: gwtypes.FeatureGateStateEnabled,
-				},
-				{
-					Name:  "FallbackConfiguration",
 					State: gwtypes.FeatureGateStateEnabled,
 				},
 			},
@@ -779,15 +779,15 @@ func TestManagerConfigToStatusFeatureGates(t *testing.T) {
 			},
 			expected: []gwtypes.ControlPlaneFeatureGate{
 				{
+					Name:  "FallbackConfiguration",
+					State: gwtypes.FeatureGateStateDisabled,
+				},
+				{
 					Name:  "FillIDs",
 					State: gwtypes.FeatureGateStateDisabled,
 				},
 				{
 					Name:  "RewriteURIs",
-					State: gwtypes.FeatureGateStateDisabled,
-				},
-				{
-					Name:  "FallbackConfiguration",
 					State: gwtypes.FeatureGateStateDisabled,
 				},
 			},
@@ -797,9 +797,27 @@ func TestManagerConfigToStatusFeatureGates(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := managerConfigToStatusFeatureGates(tt.config)
-			assert.ElementsMatch(t, tt.expected, result)
+			assert.Equal(t, tt.expected, result)
 		})
 	}
+
+	t.Run("order is the same on each call", func(t *testing.T) {
+		cfg := managercfg.Config{
+			FeatureGates: managercfg.FeatureGates{
+				"FillIDs":                    true,
+				"RewriteURIs":                false,
+				"FallbackConfiguration":      true,
+				"KongServiceFacade":          false,
+				"KongCustomEntity":           true,
+				"GatewayAlpha":               false,
+				"SanitizeKonnectConfigDumps": true,
+			},
+		}
+		first := managerConfigToStatusFeatureGates(cfg)
+		for range 100 {
+			require.Equal(t, first, managerConfigToStatusFeatureGates(cfg))
+		}
+	})
 }
 
 func TestWithAnonymousReports(t *testing.T) {
