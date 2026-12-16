@@ -83,7 +83,7 @@ func updateAIGatewayCustomPolicy(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayCustomPoliciesSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *aiconfigurationv1alpha1.AIGatewayCustomPolicy,
 ) error {
 	parentID := obj.GetGatewayID()

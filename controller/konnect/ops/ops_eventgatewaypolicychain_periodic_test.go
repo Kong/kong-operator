@@ -59,7 +59,7 @@ func listenerPeriodicCase() periodicPolicyChainCase {
 				}, nil).Once()
 		},
 		update: func(ctx context.Context, sdk *sdkmocks.MockSDKWrapper, cl client.Client, period time.Duration) (ctrl.Result, error) {
-			res, _, err := Update(ctx, sdk, period, cl, &metricsmocks.MockRecorder{}, chain, nil)
+			res, err := Update(ctx, sdk, period, cl, &metricsmocks.MockRecorder{}, chain, nil)
 			return res, err
 		},
 	}
@@ -91,7 +91,7 @@ func clusterPeriodicCase() periodicPolicyChainCase {
 				}, nil).Once()
 		},
 		update: func(ctx context.Context, sdk *sdkmocks.MockSDKWrapper, cl client.Client, period time.Duration) (ctrl.Result, error) {
-			res, _, err := Update(ctx, sdk, period, cl, &metricsmocks.MockRecorder{}, chain, nil)
+			res, err := Update(ctx, sdk, period, cl, &metricsmocks.MockRecorder{}, chain, nil)
 			return res, err
 		},
 	}
@@ -123,7 +123,7 @@ func producePeriodicCase() periodicPolicyChainCase {
 				}, nil).Once()
 		},
 		update: func(ctx context.Context, sdk *sdkmocks.MockSDKWrapper, cl client.Client, period time.Duration) (ctrl.Result, error) {
-			res, _, err := Update(ctx, sdk, period, cl, &metricsmocks.MockRecorder{}, chain, nil)
+			res, err := Update(ctx, sdk, period, cl, &metricsmocks.MockRecorder{}, chain, nil)
 			return res, err
 		},
 	}
@@ -155,7 +155,7 @@ func consumePeriodicCase() periodicPolicyChainCase {
 				}, nil).Once()
 		},
 		update: func(ctx context.Context, sdk *sdkmocks.MockSDKWrapper, cl client.Client, period time.Duration) (ctrl.Result, error) {
-			res, _, err := Update(ctx, sdk, period, cl, &metricsmocks.MockRecorder{}, chain, nil)
+			res, err := Update(ctx, sdk, period, cl, &metricsmocks.MockRecorder{}, chain, nil)
 			return res, err
 		},
 	}

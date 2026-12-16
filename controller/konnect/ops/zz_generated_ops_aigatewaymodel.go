@@ -83,7 +83,7 @@ func updateAIGatewayModel(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayModelsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *aiconfigurationv1alpha1.AIGatewayModel,
 ) error {
 	parentID := obj.GetGatewayID()

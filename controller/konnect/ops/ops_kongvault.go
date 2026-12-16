@@ -62,7 +62,7 @@ func updateVault(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.VaultsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	vault *configurationv1alpha1.KongVault,
 ) error {
 	cpID := vault.GetControlPlaneID()

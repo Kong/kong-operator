@@ -215,7 +215,7 @@ func updateAIGatewayModelProvider(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayModelProvidersSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *aiconfigurationv1alpha1.AIGatewayModelProvider,
 ) error {
 	parentID := obj.GetGatewayID()

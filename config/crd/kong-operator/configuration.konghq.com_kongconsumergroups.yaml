@@ -319,6 +319,14 @@ spec:
                       It is empty for unkeyed SHA-256 hashes.
                     pattern: ^[0-9a-f]{16}$
                     type: string
+                  lastVerifiedAt:
+                    description: |-
+                      LastVerifiedAt is the time of the last successful PUT, or of the last GET
+                      that found the entity in Konnect equal to the last PUT response. An
+                      unchanged entity is not verified again before the drift check period
+                      after this time.
+                    format: date-time
+                    type: string
                   payloadHash:
                     description: |-
                       PayloadHash is the canonical hash of the payload the operator last sent to

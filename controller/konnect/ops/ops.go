@@ -13,7 +13,6 @@ import (
 	"github.com/go-logr/logr"
 	"github.com/samber/lo"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
@@ -637,31 +636,12 @@ type syncStatusStater interface {
 	SetSyncStatus(*configurationv1alpha1.SyncStatus)
 }
 
-// SyncResult carries the in-memory sync record produced by a real PUT in Update.
-//
-// The record is persisted in the entity status by the reconciler together with
-// the other status changes. Commit stores it in the in-memory tracker and must
-// be called only after the status patch succeeds, so a failed status write
-// cannot make the tracker believe an unpersisted state is durable.
-type SyncResult struct {
-	tracker *ConfigVersionTracker
-	uid     types.UID
-	record  entitySyncRecord
-	ok      bool
-}
-
-// Commit stores the record in the in-memory tracker.
-func (r *SyncResult) Commit() {
-	if r == nil || !r.ok || r.tracker == nil {
-		return
-	}
-	r.tracker.store(r.uid, r.record)
-}
-
 // Update updates a Konnect entity.
 // It returns an error if the entity does not have a Konnect ID or if the operation fails.
-// When tracker is not nil, periodic updates of Kong Gateway entities that are in sync with Konnect are skipped.
-// The returned SyncResult, when non-nil, must be committed after the status carrying it is persisted.
+// When sync is not nil, periodic updates of entities that are in sync with
+// Konnect are skipped or verified with a GET. When an update sends the entity or
+// verifies it, Update sets the sync state on the entity status and the caller
+// must persist it. A skipped update leaves the status unchanged.
 func Update[
 	T constraints.SupportedKonnectEntityType,
 	TEnt constraints.EntityType[T],
@@ -672,8 +652,8 @@ func Update[
 	cl client.Client,
 	metricRecorder metrics.Recorder,
 	e TEnt,
-	tracker *ConfigVersionTracker,
-) (ctrl.Result, *SyncResult, error) {
+	sync *SyncOptions,
+) (ctrl.Result, error) {
 	now := time.Now()
 
 	update, res := shouldUpdate(ctx, e, syncPeriod, now)
@@ -688,12 +668,12 @@ func Update[
 			*configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain,
 			*configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain:
 		default:
-			return res, nil, nil
+			return res, nil
 		}
 	}
 
 	if e.GetKonnectStatus().GetKonnectID() == "" && EntityPersistsKonnectID(e) {
-		return ctrl.Result{}, nil, fmt.Errorf(
+		return ctrl.Result{}, fmt.Errorf(
 			"can't update %T %s when it does not have the Konnect ID",
 			e, client.ObjectKeyFromObject(e),
 		)
@@ -704,36 +684,27 @@ func Update[
 		entityType = e.GetTypeName()
 		statusCode int
 		start      = time.Now()
-		g          *syncGuard
+		g          *syncPlan
 	)
-	var persisted *configurationv1alpha1.SyncStatus
-	if stater, ok := any(e).(syncStatusStater); ok {
-		persisted = stater.GetSyncStatus()
-	}
-	if cpEnt, ok := any(e).(interface{ GetControlPlaneID() string }); ok && tracker != nil {
-		g = tracker.guard(
-			sdk.GetDPNodesSDK(), e.GetUID(), cpEnt.GetControlPlaneID(), isProgrammedForCurrentGeneration(e), persisted,
-		)
-		if isSecretBearingSyncEntity(e) {
-			g = g.withSecretBearingPayload()
+	if sync != nil {
+		// The plan reads the sync state from the status of the entity types that
+		// persist it in status.sync.
+		var persisted *configurationv1alpha1.SyncStatus
+		if stater, ok := any(e).(syncStatusStater); ok {
+			persisted = stater.GetSyncStatus()
 		}
-	} else if gatewayID, ok := generatedAIGatewaySyncScope(e); ok && tracker != nil {
-		// AI Gateway entities whose generated update skips unchanged periodic
-		// updates. Their sync state is persisted in status.sync.
-		g = tracker.aiGatewayGuard(
-			sdk.GetAIGatewayNodesSDK(), e.GetUID(), gatewayID, isProgrammedForCurrentGeneration(e), persisted,
-		)
-		if isSecretBearingSyncEntity(e) {
-			g = g.withSecretBearingPayload()
-		}
-	} else if gatewayID, ok := generatedEventGatewaySyncScope(e); ok && tracker != nil {
-		// Event Gateway entities whose generated update skips unchanged
-		// periodic updates. Their sync state is persisted in status.sync.
-		g = tracker.eventGatewayGuard(
-			sdk.GetEventGatewaysSDK(), e.GetUID(), gatewayID, isProgrammedForCurrentGeneration(e), persisted,
-		)
-		if isSecretBearingSyncEntity(e) {
-			g = g.withSecretBearingPayload()
+		periodic := isProgrammedForCurrentGeneration(e)
+		// The payload of a secret-bearing entity must be hashed with a key
+		// before its hash can be persisted in status.
+		secretBearing := isSecretBearingSyncEntity(e)
+		if cpEnt, ok := any(e).(interface{ GetControlPlaneID() string }); ok {
+			g = newSyncPlan(
+				sync, e.GetUID(), cpEnt.GetControlPlaneID(), periodic, persisted, secretBearing,
+			)
+		} else if gatewayID, ok := generatedAIGatewaySyncScope(e); ok {
+			g = newSyncPlan(sync, e.GetUID(), AIGatewayWriteScope(gatewayID), periodic, persisted, secretBearing)
+		} else if gatewayID, ok := generatedEventGatewaySyncScope(e); ok {
+			g = newSyncPlan(sync, e.GetUID(), EventGatewayWriteScope(gatewayID), periodic, persisted, secretBearing)
 		}
 	}
 	switch ent := any(e).(type) {
@@ -824,27 +795,20 @@ func Update[
 		err = UpdateGeneratedOps(ctx, sdk, cl, g, e)
 	}
 
-	// Persist the sync state produced by a real PUT, or by a verification of
-	// hashes persisted with the previous sync hash key, together with the rest of
-	// the status. The caller commits the in-memory record only after the status
-	// patch that carries it succeeds.
-	var syncResult *SyncResult
+	// Persist the sync state produced by a real PUT, or by a GET verification,
+	// together with the rest of the status. A nil state clears hashes that must
+	// not be persisted, for example of a secret-bearing entity without a sync
+	// hash key.
 	if err == nil && g.pendingStatusWrite() {
 		if stater, ok := any(e).(syncStatusStater); ok {
-			// A nil status clears hashes that must not be persisted, for
-			// example of a secret-bearing entity without a sync hash key.
 			stater.SetSyncStatus(g.pendingStatus())
-		}
-		if record, ok := g.pendingRecord(); ok {
-			syncResult = &SyncResult{tracker: tracker, uid: e.GetUID(), record: record, ok: true}
 		}
 	}
 
 	// Leave the Programmed condition untouched so that it keeps the time of the
-	// last update sent to Konnect. A verification that rewrote the sync hashes
-	// still returns its record to be committed after the status patch.
+	// last update sent to Konnect.
 	if err == nil && g.notSent() {
-		return ctrl.Result{RequeueAfter: syncPeriod}, syncResult, nil
+		return ctrl.Result{RequeueAfter: syncPeriod}, nil
 	}
 
 	errSDK, isSDKErr := errors.AsType[*sdkkonnecterrs.SDKError](err)
@@ -907,13 +871,13 @@ func Update[
 		*configurationv1alpha1.EventGatewayListenerPolicyChain,
 		*configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain,
 		*configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain:
-		return ctrl.Result{}, nil, policyChainOperationError(err)
+		return ctrl.Result{}, policyChainOperationError(err)
 	}
 	logger := loggerForEntity(ctx, e, UpdateOp)
 	err = IgnoreUnrecoverableAPIErr(err, logger)
 	err = IgnoreAlreadyHandledErr(err, logger)
 
-	return ctrl.Result{}, syncResult, err
+	return ctrl.Result{}, err
 }
 
 // policyChainUnchanged handles a policy chain whose complete remote order already
@@ -925,7 +889,7 @@ func policyChainUnchanged(
 	ent entityType,
 	res ctrl.Result,
 	syncPeriod time.Duration,
-) (ctrl.Result, *SyncResult, error) {
+) (ctrl.Result, error) {
 	condition, ok := k8sutils.GetCondition(konnectv1alpha1.KonnectEntityProgrammedConditionType, ent)
 	if !ok || condition.Status != metav1.ConditionTrue ||
 		condition.Reason != konnectv1alpha1.KonnectEntityProgrammedReasonProgrammed ||
@@ -935,7 +899,7 @@ func policyChainUnchanged(
 	if res.IsZero() {
 		res.RequeueAfter = syncPeriod
 	}
-	return res, nil, nil
+	return res, nil
 }
 
 // Adopt adopts an exiting entity in Konnect and take over the management of the entity.

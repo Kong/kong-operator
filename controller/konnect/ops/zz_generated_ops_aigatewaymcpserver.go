@@ -101,7 +101,7 @@ func updateAIGatewayMCPServer(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayMCPServersSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *aiconfigurationv1alpha1.AIGatewayMCPServer,
 ) error {
 	parentID := obj.GetGatewayID()

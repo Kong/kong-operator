@@ -43,7 +43,7 @@ func createEventGatewayVirtualCluster(
 func updateEventGatewayVirtualCluster(
 	ctx context.Context,
 	sdk sdkkonnectgo.EventGatewayVirtualClustersSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *configurationv1alpha1.EventGatewayVirtualCluster,
 ) error {
 	parentID := obj.GetGatewayID()

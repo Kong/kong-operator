@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
@@ -23,6 +24,7 @@ import (
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/test/envtest"
 	"github.com/kong/kong-operator/v2/test/envtest/consts"
+	"github.com/kong/kong-operator/v2/test/helpers/asserts"
 	"github.com/kong/kong-operator/v2/test/helpers/deploy"
 	"github.com/kong/kong-operator/v2/test/mocks/metricsmocks"
 	"github.com/kong/kong-operator/v2/test/mocks/sdkmocks"
@@ -77,10 +79,10 @@ func (f *fakeKonnectServiceConnector) calls() (gets, upserts int) {
 	return f.gets, f.upserts
 }
 
-// TestKongServiceSyncStatusPersistsAcrossRestart verifies that a new tracker
-// (as after a restart or leader change) uses the persisted status hashes to
-// verify an unchanged entity with a GET instead of sending a PUT, and still
-// sends a PUT when the representation drifted.
+// TestKongServiceSyncStatusAcrossRestart verifies that a new operator process,
+// which holds no sync state in memory, uses status.sync to skip an entity
+// verified recently, verifies it with a GET when the drift window elapsed, and
+// sends a PUT only when the representation drifted.
 func TestKongServiceSyncStatusPersistsAcrossRestart(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := envtest.Context(t, t.Context())
@@ -107,16 +109,11 @@ func TestKongServiceSyncStatusPersistsAcrossRestart(t *testing.T) {
 	factory := sdkmocks.NewMockSDKFactory(t)
 	connector := &fakeKonnectServiceConnector{}
 	connector.expect(t, factory.SDK)
-	factory.SDK.DPNodesSDK.EXPECT().
-		GetExpectedConfigVersion(mock.Anything, cp.GetKonnectID()).
-		Return(&sdkkonnectops.GetExpectedConfigVersionResponse{
-			GetExpectedConfigVersionResponse: &sdkkonnectcomp.GetExpectedConfigVersionResponse{
-				ExpectedConfigVersion: "1",
-			},
-		}, nil).
-		Maybe()
 
-	startManager := func(t *testing.T, tracker *ops.ConfigVersionTracker) {
+	// syncOptions are built again for every manager, like in an operator process
+	// that starts after a restart or a leader change.
+	syncOptions := ops.SyncOptions{DriftCheckPeriod: time.Hour}
+	startManager := func(t *testing.T) {
 		t.Helper()
 		mgrCtx, mgrCancel := context.WithCancel(ctx)
 		mgr, logs := envtest.NewManager(t, mgrCtx, cfg, scheme.Get())
@@ -125,7 +122,7 @@ func TestKongServiceSyncStatusPersistsAcrossRestart(t *testing.T) {
 				factory, logging.DevelopmentMode, mgr.GetClient(),
 				konnect.WithKonnectEntitySyncPeriod[configurationv1alpha1.KongService](0),
 				konnect.WithMetricRecorder[configurationv1alpha1.KongService](&metricsmocks.MockRecorder{}),
-				konnect.WithConfigVersionTracker[configurationv1alpha1.KongService](tracker),
+				konnect.WithSyncOptions[configurationv1alpha1.KongService](syncOptions),
 			),
 		)
 		// Registered after StartReconcilers so it runs first and lets the
@@ -140,57 +137,79 @@ func TestKongServiceSyncStatusPersistsAcrossRestart(t *testing.T) {
 			if !assert.NoError(c, seed.Get(ctx, k8stypes.NamespacedName{Name: svc.Name, Namespace: ns.Name}, &got)) {
 				return
 			}
-			assert.NotNil(c, got.GetSyncStatus(), "sync status must be persisted after a PUT")
+			if assert.NotNil(c, got.GetSyncStatus(), "sync status must be persisted after a PUT") {
+				assert.NotNil(c, got.GetSyncStatus().LastVerifiedAt)
+			}
 		}, consts.WaitTime, consts.TickTime)
 		return &got
 	}
 
+	// expireVerification moves the last verification of the service out of its
+	// drift window.
+	expireVerification := func(t *testing.T) {
+		t.Helper()
+		var got configurationv1alpha1.KongService
+		require.NoError(t, seed.Get(ctx, k8stypes.NamespacedName{Name: svc.Name, Namespace: ns.Name}, &got))
+		require.NotNil(t, got.GetSyncStatus())
+		got.GetSyncStatus().LastVerifiedAt = &metav1.Time{Time: time.Now().Add(-2 * time.Hour)}
+		require.NoError(t, seed.Status().Update(ctx, &got))
+	}
+
 	t.Run("first reconcile sends and persists the sync state", func(t *testing.T) {
-		startManager(t, ops.NewConfigVersionTracker(consts.KonnectInfiniteSyncTime, 0))
+		startManager(t)
 
 		waitForSyncStatus(t)
 		_, upserts := connector.calls()
 		assert.GreaterOrEqual(t, upserts, 1)
 	})
 
-	t.Run("restart with matching representation verifies without a PUT", func(t *testing.T) {
+	t.Run("a new process makes no request for an entity verified recently", func(t *testing.T) {
 		getsBefore, upsertsBefore := connector.calls()
 
-		startManager(t, ops.NewConfigVersionTracker(consts.KonnectInfiniteSyncTime, 0))
+		startManager(t)
+
+		asserts.Never(t, func(context.Context) bool {
+			gets, upserts := connector.calls()
+			return gets > getsBefore || upserts > upsertsBefore
+		}, 3*time.Second, consts.TickTime, "an entity verified recently must not be read or sent")
+	})
+
+	t.Run("a new process verifies with a GET and without a PUT when the drift window elapsed", func(t *testing.T) {
+		getsBefore, upsertsBefore := connector.calls()
+
+		expireVerification(t)
+		startManager(t)
 
 		require.EventuallyWithT(t, func(c *assert.CollectT) {
 			gets, _ := connector.calls()
-			assert.Greater(c, gets, getsBefore, "the restarted tracker must GET-verify the entity")
+			assert.Greater(c, gets, getsBefore, "the entity must be verified when the drift window elapsed")
 		}, consts.WaitTime, consts.TickTime)
-		gets, upserts := connector.calls()
-		assert.Greater(t, gets, getsBefore)
+		_, upserts := connector.calls()
 		assert.Equal(t, upsertsBefore, upserts, "no PUT must be sent when the representation matches")
 
-		persisted := waitForSyncStatus(t)
-		assert.NotNil(t, persisted.GetSyncStatus())
-	})
-
-	t.Run("restart with a drifted representation sends a PUT", func(t *testing.T) {
-		getsBefore, upsertsBefore := connector.calls()
-		connector.setHost("changed.example.com")
-
-		startManager(t, ops.NewConfigVersionTracker(consts.KonnectInfiniteSyncTime, 0))
-
-		require.EventuallyWithT(t, func(c *assert.CollectT) {
-			gets, upserts := connector.calls()
-			assert.Greater(c, gets, getsBefore, "the restarted tracker must GET-verify the entity")
-			assert.Greater(c, upserts, upsertsBefore, "a drifted representation must be sent")
-		}, consts.WaitTime, consts.TickTime)
-
-		// The PUT records the new representation, which matches the desired state again.
+		// The status write follows the GET: wait until the verification is recorded.
 		require.EventuallyWithT(t, func(c *assert.CollectT) {
 			var got configurationv1alpha1.KongService
 			if !assert.NoError(c, seed.Get(ctx, k8stypes.NamespacedName{Name: svc.Name, Namespace: ns.Name}, &got)) {
 				return
 			}
-			assert.NotNil(c, got.GetSyncStatus())
-			assert.Equal(c, host, connectorHost(t, connector))
+			requireRecordedVerification(c, got.GetSyncStatus())
 		}, consts.WaitTime, consts.TickTime)
+	})
+
+	t.Run("a drifted representation found by a verification sends a PUT", func(t *testing.T) {
+		getsBefore, upsertsBefore := connector.calls()
+		connector.setHost("changed.example.com")
+
+		expireVerification(t)
+		startManager(t)
+
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			gets, upserts := connector.calls()
+			assert.Greater(c, gets, getsBefore, "the entity must be verified when the drift window elapsed")
+			assert.Greater(c, upserts, upsertsBefore, "a drifted representation must be sent")
+		}, consts.WaitTime, consts.TickTime)
+		assert.Equal(t, host, connectorHost(t, connector))
 	})
 }
 
@@ -199,6 +218,16 @@ func connectorHost(t *testing.T, connector *fakeKonnectServiceConnector) string 
 	connector.mu.Lock()
 	defer connector.mu.Unlock()
 	return connector.stored.Host
+}
+
+// requireRecordedVerification checks that the sync state holds a verification
+// time of the last five minutes.
+func requireRecordedVerification(c *assert.CollectT, sync *configurationv1alpha1.SyncStatus) {
+	if !assert.NotNil(c, sync) || !assert.NotNil(c, sync.LastVerifiedAt) {
+		return
+	}
+	assert.WithinDuration(c, time.Now(), sync.LastVerifiedAt.Time, 5*time.Minute,
+		"the verification must be recorded in status")
 }
 
 // fakeKonnectVaultConnector emulates the Konnect Vault API for the sync state tests.
@@ -257,9 +286,10 @@ func (f *fakeKonnectVaultConnector) calls() (gets, upserts int) {
 	return f.gets, f.upserts
 }
 
-// TestKongVaultSyncStatusPersistsAcrossRestart verifies that KongVault persists
-// sync status in its CRD status and uses it across restarts to GET-verify
-// unchanged vaults instead of sending a PUT, while still sending a PUT on drift.
+// TestKongVaultSyncStatusAcrossRestart verifies that KongVault persists its sync
+// state in status, and that a new operator process, which holds no sync state in
+// memory, skips a vault verified recently, verifies it with a GET when the drift
+// window elapsed, and sends a PUT only when the representation drifted.
 func TestKongVaultSyncStatusPersistsAcrossRestart(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := envtest.Context(t, t.Context())
@@ -305,16 +335,11 @@ func TestKongVaultSyncStatusPersistsAcrossRestart(t *testing.T) {
 	factory := sdkmocks.NewMockSDKFactory(t)
 	connector := &fakeKonnectVaultConnector{}
 	connector.expect(t, factory.SDK)
-	factory.SDK.DPNodesSDK.EXPECT().
-		GetExpectedConfigVersion(mock.Anything, cp.GetKonnectID()).
-		Return(&sdkkonnectops.GetExpectedConfigVersionResponse{
-			GetExpectedConfigVersionResponse: &sdkkonnectcomp.GetExpectedConfigVersionResponse{
-				ExpectedConfigVersion: "1",
-			},
-		}, nil).
-		Maybe()
 
-	startManager := func(t *testing.T, tracker *ops.ConfigVersionTracker) {
+	// syncOptions are built again for every manager, like in an operator process
+	// that starts after a restart or a leader change.
+	syncOptions := ops.SyncOptions{DriftCheckPeriod: time.Hour}
+	startManager := func(t *testing.T) {
 		t.Helper()
 		mgrCtx, mgrCancel := context.WithCancel(ctx)
 		mgr, logs := envtest.NewManager(t, mgrCtx, cfg, scheme.Get())
@@ -323,7 +348,7 @@ func TestKongVaultSyncStatusPersistsAcrossRestart(t *testing.T) {
 				factory, logging.DevelopmentMode, mgr.GetClient(),
 				konnect.WithKonnectEntitySyncPeriod[configurationv1alpha1.KongVault](0),
 				konnect.WithMetricRecorder[configurationv1alpha1.KongVault](&metricsmocks.MockRecorder{}),
-				konnect.WithConfigVersionTracker[configurationv1alpha1.KongVault](tracker),
+				konnect.WithSyncOptions[configurationv1alpha1.KongVault](syncOptions),
 			),
 		)
 		t.Cleanup(mgrCancel)
@@ -336,55 +361,78 @@ func TestKongVaultSyncStatusPersistsAcrossRestart(t *testing.T) {
 			if !assert.NoError(c, clusterClient.Get(ctx, k8stypes.NamespacedName{Name: vault.Name}, &got)) {
 				return
 			}
-			assert.NotNil(c, got.GetSyncStatus(), "sync status must be persisted after a PUT")
+			if assert.NotNil(c, got.GetSyncStatus(), "sync status must be persisted after a PUT") {
+				assert.NotNil(c, got.GetSyncStatus().LastVerifiedAt)
+			}
 		}, consts.WaitTime, consts.TickTime)
 		return &got
 	}
 
+	// expireVerification moves the last verification of the vault out of its
+	// drift window.
+	expireVerification := func(t *testing.T) {
+		t.Helper()
+		var got configurationv1alpha1.KongVault
+		require.NoError(t, clusterClient.Get(ctx, k8stypes.NamespacedName{Name: vault.Name}, &got))
+		require.NotNil(t, got.GetSyncStatus())
+		got.GetSyncStatus().LastVerifiedAt = &metav1.Time{Time: time.Now().Add(-2 * time.Hour)}
+		require.NoError(t, clusterClient.Status().Update(ctx, &got))
+	}
+
 	t.Run("first reconcile sends and persists the sync state", func(t *testing.T) {
-		startManager(t, ops.NewConfigVersionTracker(consts.KonnectInfiniteSyncTime, 0))
+		startManager(t)
 
 		waitForSyncStatus(t)
 		_, upserts := connector.calls()
 		assert.GreaterOrEqual(t, upserts, 1)
 	})
 
-	t.Run("restart with matching representation verifies without a PUT", func(t *testing.T) {
+	t.Run("a new process makes no request for a vault verified recently", func(t *testing.T) {
 		getsBefore, upsertsBefore := connector.calls()
 
-		startManager(t, ops.NewConfigVersionTracker(consts.KonnectInfiniteSyncTime, 0))
+		startManager(t)
+
+		asserts.Never(t, func(context.Context) bool {
+			gets, upserts := connector.calls()
+			return gets > getsBefore || upserts > upsertsBefore
+		}, 3*time.Second, consts.TickTime, "a vault verified recently must not be read or sent")
+	})
+
+	t.Run("a new process verifies with a GET and without a PUT when the drift window elapsed", func(t *testing.T) {
+		getsBefore, upsertsBefore := connector.calls()
+
+		expireVerification(t)
+		startManager(t)
 
 		require.EventuallyWithT(t, func(c *assert.CollectT) {
 			gets, _ := connector.calls()
-			assert.Greater(c, gets, getsBefore, "the restarted tracker must GET-verify the vault")
+			assert.Greater(c, gets, getsBefore, "the vault must be verified when the drift window elapsed")
 		}, consts.WaitTime, consts.TickTime)
-		gets, upserts := connector.calls()
-		assert.Greater(t, gets, getsBefore)
+		_, upserts := connector.calls()
 		assert.Equal(t, upsertsBefore, upserts, "no PUT must be sent when the representation matches")
 
-		persisted := waitForSyncStatus(t)
-		assert.NotNil(t, persisted.GetSyncStatus())
-	})
-
-	t.Run("restart with a drifted representation sends a PUT", func(t *testing.T) {
-		getsBefore, upsertsBefore := connector.calls()
-		connector.setDescription("drifted-description")
-
-		startManager(t, ops.NewConfigVersionTracker(consts.KonnectInfiniteSyncTime, 0))
-
-		require.EventuallyWithT(t, func(c *assert.CollectT) {
-			gets, upserts := connector.calls()
-			assert.Greater(c, gets, getsBefore, "the restarted tracker must GET-verify the vault")
-			assert.Greater(c, upserts, upsertsBefore, "a drifted representation must be sent")
-		}, consts.WaitTime, consts.TickTime)
-
+		// The status write follows the GET: wait until the verification is recorded.
 		require.EventuallyWithT(t, func(c *assert.CollectT) {
 			var got configurationv1alpha1.KongVault
 			if !assert.NoError(c, clusterClient.Get(ctx, k8stypes.NamespacedName{Name: vault.Name}, &got)) {
 				return
 			}
-			assert.NotNil(c, got.GetSyncStatus())
-			assert.Equal(c, description, connector.description())
+			requireRecordedVerification(c, got.GetSyncStatus())
 		}, consts.WaitTime, consts.TickTime)
+	})
+
+	t.Run("a drifted representation found by a verification sends a PUT", func(t *testing.T) {
+		getsBefore, upsertsBefore := connector.calls()
+		connector.setDescription("drifted-description")
+
+		expireVerification(t)
+		startManager(t)
+
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			gets, upserts := connector.calls()
+			assert.Greater(c, gets, getsBefore, "the vault must be verified when the drift window elapsed")
+			assert.Greater(c, upserts, upsertsBefore, "a drifted representation must be sent")
+		}, consts.WaitTime, consts.TickTime)
+		assert.Equal(t, description, connector.description())
 	})
 }

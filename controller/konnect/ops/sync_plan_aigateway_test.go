@@ -13,40 +13,19 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8stypes "k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	fakectrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	aiconfigurationv1alpha1 "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1"
+	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
-	sdkops "github.com/kong/kong-operator/v2/controller/konnect/ops/sdk"
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/test/mocks/metricsmocks"
 	"github.com/kong/kong-operator/v2/test/mocks/sdkmocks"
 )
 
 const testAIGatewayID = "aigw-1"
-
-// fakeAIGatewayVersion serves the expected config version of an AI Gateway.
-type fakeAIGatewayVersion struct {
-	sdk     *mocks.MockAIGatewayNodesSDK
-	version string
-	calls   int
-}
-
-func newFakeAIGatewayVersion(t *testing.T) *fakeAIGatewayVersion {
-	f := &fakeAIGatewayVersion{sdk: mocks.NewMockAIGatewayNodesSDK(t), version: "1"}
-	f.sdk.EXPECT().GetAiGatewayExpectedConfigVersion(mock.Anything, testAIGatewayID).RunAndReturn(
-		func(context.Context, string, ...sdkkonnectops.Option) (*sdkkonnectops.GetAiGatewayExpectedConfigVersionResponse, error) {
-			f.calls++
-			return &sdkkonnectops.GetAiGatewayExpectedConfigVersionResponse{
-				AIGatewayExpectedConfigVersion: &sdkkonnectcomp.AIGatewayExpectedConfigVersion{
-					ExpectedConfigVersion: f.version,
-				},
-			}, nil
-		},
-	).Maybe()
-	return f
-}
 
 // fakeAIGatewayConsumers stores the consumer and its consumer group membership
 // like Konnect does, and counts the requests.
@@ -130,21 +109,19 @@ func newTestAIGatewayConsumerGroup(name, konnectName string) *aiconfigurationv1a
 	return group
 }
 
-// aiGatewayConsumerSync runs guarded updates of an AIGatewayConsumer and, like
-// the reconciler, commits the pending record after each update.
+// aiGatewayConsumerSync runs updates of an AIGatewayConsumer and, like the
+// reconciler, writes the sync state an update produced to the consumer status.
 type aiGatewayConsumerSync struct {
 	t         *testing.T
-	tracker   *ConfigVersionTracker
-	clock     *testClock
-	version   *fakeAIGatewayVersion
+	opts      *SyncOptions
 	consumers *fakeAIGatewayConsumers
 	cl        client.Client
 	consumer  *aiconfigurationv1alpha1.AIGatewayConsumer
 }
 
 func newAIGatewayConsumerSync(t *testing.T) *aiGatewayConsumerSync {
-	tracker, clock := newTestConfigVersionTracker()
 	consumer := testGeneratedAIGatewayConsumerForSDKOps()
+	consumer.UID = k8stypes.UID("consumer-uid")
 	consumer.SetGatewayID(testAIGatewayID)
 	consumer.SetKonnectID("consumer-konnect-id")
 	consumer.Spec.ConsumerGroups = []aiconfigurationv1alpha1.AIGatewayConsumerGroupRef{{Name: "group-b"}, {Name: "group-a"}}
@@ -154,49 +131,61 @@ func newAIGatewayConsumerSync(t *testing.T) *aiGatewayConsumerSync {
 	).Build()
 	return &aiGatewayConsumerSync{
 		t:         t,
-		tracker:   tracker,
-		clock:     clock,
-		version:   newFakeAIGatewayVersion(t),
+		opts:      testSyncOptions(),
 		consumers: newFakeAIGatewayConsumers(t),
 		cl:        cl,
 		consumer:  consumer,
 	}
 }
 
-func (s *aiGatewayConsumerSync) update(periodic bool) (*syncGuard, aiGatewayConsumerCalls) {
+func (s *aiGatewayConsumerSync) plan(periodic bool) *syncPlan {
+	return newSyncPlan(
+		s.opts, s.consumer.GetUID(), AIGatewayWriteScope(testAIGatewayID), periodic, s.consumer.GetSyncStatus(), false,
+	)
+}
+
+// update runs an update, writes the sync state it produced to the status, and
+// returns the plan and the requests it made.
+func (s *aiGatewayConsumerSync) update(periodic bool) (*syncPlan, aiGatewayConsumerCalls) {
 	s.t.Helper()
-	g := s.tracker.aiGatewayGuard(s.version.sdk, s.consumer.GetUID(), testAIGatewayID, periodic, nil)
+	g := s.plan(periodic)
 	require.NoError(s.t, updateAIGatewayConsumer(s.t.Context(), s.cl, s.consumers.sdk, g, s.consumer))
-	if rec, ok := g.pendingRecord(); ok {
-		s.tracker.store(s.consumer.GetUID(), rec)
+	if g.pendingStatusWrite() {
+		s.consumer.SetSyncStatus(g.pendingStatus())
 	}
 	return g, s.consumers.calls()
 }
 
-func TestAIGatewayConsumerGuardedUpdate(t *testing.T) {
-	t.Run("first update sends the consumer and its membership", func(t *testing.T) {
+// makeDueForDriftCheck moves the last verification of the consumer out of its drift window.
+func (s *aiGatewayConsumerSync) makeDueForDriftCheck() {
+	sync := s.consumer.GetSyncStatus()
+	require.NotNil(s.t, sync, "the consumer must have been sent before")
+	sync.LastVerifiedAt = verifiedAgo(testDriftCheckPeriod + testDriftCheckPeriod/10)
+}
+
+func TestSyncPlanAIGatewayConsumer(t *testing.T) {
+	t.Run("first update sends the consumer, its membership, and persists the sync state", func(t *testing.T) {
 		s := newAIGatewayConsumerSync(t)
 		g, calls := s.update(true)
 		assert.Equal(t, syncOutcomeSent, g.outcome)
 		assert.Equal(t, aiGatewayConsumerCalls{updates: 1, groupPuts: 1}, calls)
 		assert.Equal(t, []string{"konnect-group-b", "konnect-group-a"}, s.consumers.groups)
+		sync := s.consumer.GetSyncStatus()
+		require.NotNil(t, sync, "the sync state of an AI Gateway entity is persisted in status")
+		assert.Equal(t, SyncHashVersion, sync.HashVersion)
+		assert.Regexp(t, `^sha256:[0-9a-f]{64}$`, sync.PayloadHash)
+		assert.NotNil(t, sync.LastVerifiedAt)
 	})
 
-	t.Run("unchanged periodic update is skipped without any request but the version read", func(t *testing.T) {
+	t.Run("unchanged periodic update is skipped without any request", func(t *testing.T) {
 		s := newAIGatewayConsumerSync(t)
 		s.update(true)
-		versionReads := s.version.calls
 
-		s.clock.Advance(testVersionTTL)
-		g, calls := s.update(true)
-		assert.Equal(t, syncOutcomeSkipped, g.outcome)
-		assert.Equal(t, aiGatewayConsumerCalls{}, calls)
-		assert.Equal(t, versionReads+1, s.version.calls, "the version is read once per TTL")
-
-		g, calls = s.update(true)
-		assert.Equal(t, syncOutcomeSkipped, g.outcome)
-		assert.Equal(t, aiGatewayConsumerCalls{}, calls)
-		assert.Equal(t, versionReads+1, s.version.calls, "the version is not read again within the TTL")
+		for range 2 {
+			g, calls := s.update(true)
+			assert.Equal(t, syncOutcomeSkipped, g.outcome)
+			assert.Equal(t, aiGatewayConsumerCalls{}, calls)
+		}
 	})
 
 	t.Run("non periodic update always sends", func(t *testing.T) {
@@ -207,11 +196,10 @@ func TestAIGatewayConsumerGuardedUpdate(t *testing.T) {
 		assert.Equal(t, aiGatewayConsumerCalls{updates: 1, groupPuts: 1}, calls)
 	})
 
-	t.Run("external change of nothing is verified without writes", func(t *testing.T) {
+	t.Run("drift check of an unchanged consumer makes no write", func(t *testing.T) {
 		s := newAIGatewayConsumerSync(t)
 		s.update(true)
-		s.version.version = "2"
-		s.clock.Advance(testVersionTTL)
+		s.makeDueForDriftCheck()
 
 		g, calls := s.update(true)
 		assert.Equal(t, syncOutcomeVerified, g.outcome)
@@ -222,8 +210,7 @@ func TestAIGatewayConsumerGuardedUpdate(t *testing.T) {
 		s := newAIGatewayConsumerSync(t)
 		s.update(true)
 		s.consumers.stored.DisplayName = "changed in Konnect"
-		s.version.version = "2"
-		s.clock.Advance(testVersionTTL)
+		s.makeDueForDriftCheck()
 
 		g, calls := s.update(true)
 		assert.Equal(t, syncOutcomeSent, g.outcome)
@@ -234,11 +221,10 @@ func TestAIGatewayConsumerGuardedUpdate(t *testing.T) {
 	t.Run("external change of only updated_at sends it again", func(t *testing.T) {
 		s := newAIGatewayConsumerSync(t)
 		s.update(true)
-		// A write-only secret field changes in Konnect but is not returned by
-		// the GET. The changed updated_at is what makes the change visible.
+		// A write-only secret field changes in Konnect but is not returned by the
+		// GET. The changed updated_at is what makes the change visible.
 		s.consumers.stored.UpdatedAt = s.consumers.updatedAt.Add(time.Second)
-		s.version.version = "2"
-		s.clock.Advance(testVersionTTL)
+		s.makeDueForDriftCheck()
 
 		g, calls := s.update(true)
 		assert.Equal(t, syncOutcomeSent, g.outcome)
@@ -249,8 +235,7 @@ func TestAIGatewayConsumerGuardedUpdate(t *testing.T) {
 		s := newAIGatewayConsumerSync(t)
 		s.update(true)
 		s.consumers.groups = []string{"konnect-group-a"}
-		s.version.version = "2"
-		s.clock.Advance(testVersionTTL)
+		s.makeDueForDriftCheck()
 
 		g, calls := s.update(true)
 		assert.Equal(t, syncOutcomeVerified, g.outcome)
@@ -262,33 +247,20 @@ func TestAIGatewayConsumerGuardedUpdate(t *testing.T) {
 		s := newAIGatewayConsumerSync(t)
 		s.consumer.Spec.ConsumerGroups = append(s.consumer.Spec.ConsumerGroups, aiconfigurationv1alpha1.AIGatewayConsumerGroupRef{Name: "group-a"})
 		s.update(true)
-		s.version.version = "2"
-		s.clock.Advance(testVersionTTL)
+		s.makeDueForDriftCheck()
 
 		g, calls := s.update(true)
 		assert.Equal(t, syncOutcomeVerified, g.outcome)
 		assert.Equal(t, aiGatewayConsumerCalls{gets: 1, groupLists: 1}, calls, "the membership is already in sync")
 	})
 
-	t.Run("drift check verifies the membership without a version change", func(t *testing.T) {
-		s := newAIGatewayConsumerSync(t)
-		s.update(true)
-		s.consumers.groups = nil
-		s.clock.Advance(testDriftCheckPeriod + testDriftCheckPeriod/10)
-
-		g, calls := s.update(true)
-		assert.Equal(t, syncOutcomeVerified, g.outcome)
-		assert.Equal(t, aiGatewayConsumerCalls{gets: 1, groupLists: 1, groupPuts: 1}, calls)
-	})
-
 	t.Run("a referenced group becoming available sends the consumer again", func(t *testing.T) {
 		s := newAIGatewayConsumerSync(t)
 		s.consumer.Spec.ConsumerGroups = append(s.consumer.Spec.ConsumerGroups, aiconfigurationv1alpha1.AIGatewayConsumerGroupRef{Name: "group-c"})
-		g := s.tracker.aiGatewayGuard(s.version.sdk, s.consumer.GetUID(), testAIGatewayID, true, nil)
+		g := s.plan(true)
 		err := updateAIGatewayConsumer(t.Context(), s.cl, s.consumers.sdk, g, s.consumer)
 		require.Error(t, err, "an invalid reference is reported")
-		_, ok := s.tracker.record(s.consumer.GetUID())
-		require.False(t, ok, "a failed membership must not be recorded")
+		assert.Nil(t, s.consumer.GetSyncStatus(), "a failed membership must not be recorded")
 		s.consumers.calls()
 
 		require.NoError(t, s.cl.Create(t.Context(), newTestAIGatewayConsumerGroup("group-c", "konnect-group-c")))
@@ -299,109 +271,36 @@ func TestAIGatewayConsumerGuardedUpdate(t *testing.T) {
 	})
 }
 
-// TestAIGatewayConsumerSyncStatusPersistsAcrossRestart verifies that a new
-// tracker (as after a restart or leader change) uses the persisted status.sync
-// to verify an unchanged AI Gateway entity with a GET instead of sending a PUT.
-func TestAIGatewayConsumerSyncStatusPersistsAcrossRestart(t *testing.T) {
-	s := newAIGatewayConsumerSync(t)
+func TestSyncPlanAIGatewayScope(t *testing.T) {
+	assert.Equal(t, "ai-gateways/aigw-1", AIGatewayWriteScope("aigw-1"))
+	assert.Equal(t, "event-gateways/eg-1", EventGatewayWriteScope("eg-1"))
 
-	g, _ := s.update(true)
-	require.Equal(t, syncOutcomeSent, g.outcome)
-	persisted := g.pendingStatus()
-	require.NotNil(t, persisted, "the first update must persist status.sync")
-	require.Equal(t, SyncHashVersion, persisted.HashVersion)
+	// An AI Gateway and a control plane with the same ID are separate config
+	// scopes, so the scope is part of the payload hash.
+	uid := k8stypes.UID("uid")
+	payload := "payload"
+	aiHash, err := entityPayloadHash(syncHasher{}, AIGatewayWriteScope(testAIGatewayID), "id", payload)
+	require.NoError(t, err)
+	cpHash, err := entityPayloadHash(syncHasher{}, testAIGatewayID, "id", payload)
+	require.NoError(t, err)
+	assert.NotEqual(t, aiHash, cpHash)
 
-	getsBefore, updatesBefore := s.consumers.gets, s.consumers.updates
-
-	// A new tracker starts with the sync state that the reconciler persisted.
-	tracker, _ := newTestConfigVersionTracker()
-	restarted := tracker.aiGatewayGuard(
-		s.version.sdk, s.consumer.GetUID(), testAIGatewayID, true, persisted,
-	)
-	require.NoError(t, updateAIGatewayConsumer(t.Context(), s.cl, s.consumers.sdk, restarted, s.consumer))
-
-	assert.Equal(t, syncOutcomeVerified, restarted.outcome, "an unchanged entity must be verified with a GET")
-	assert.Greater(t, s.consumers.gets, getsBefore, "the restarted tracker must GET-verify the entity")
-	assert.Equal(t, updatesBefore, s.consumers.updates, "no PUT must be sent when the representation matches")
-}
-
-func TestConfigVersionTrackerAIGatewayScope(t *testing.T) {
-	t.Run("operator writes to the AI Gateway do not trigger a verification", func(t *testing.T) {
-		s := newAIGatewayConsumerSync(t)
-		s.update(true)
-
-		// An operator write elsewhere in the same AI Gateway changes its version.
-		scope := sdkops.AIGatewayWriteScope(testAIGatewayID)
-		s.tracker.BeforeWrite(t.Context(), scope)
-		s.version.version = "2"
-		s.tracker.AfterWrite(t.Context(), scope)
-		s.tracker.waitForRebaseline()
-		s.clock.Advance(testVersionTTL)
-
-		g, calls := s.update(true)
-		assert.Equal(t, syncOutcomeSkipped, g.outcome)
-		assert.Equal(t, aiGatewayConsumerCalls{}, calls)
-	})
-
-	t.Run("a control plane with the same ID does not share the AI Gateway state", func(t *testing.T) {
-		s := newAIGatewayConsumerSync(t)
-		s.update(true)
-
-		// A Kong Gateway control plane scope with the same ID as the AI Gateway
-		// sees an external change.
-		cp := newFakeConfigVersion(t)
-		source := newDPNodesVersionSource(cp.sdk, testCPID)
-		_, ok, err := s.tracker.lastExternalChange(t.Context(), source, testAIGatewayID)
-		require.NoError(t, err)
-		require.True(t, ok)
-		cp.version = "2"
-		s.clock.Advance(testVersionTTL)
-		changedAt, ok, err := s.tracker.lastExternalChange(t.Context(), source, testAIGatewayID)
-		require.NoError(t, err)
-		require.True(t, ok)
-		require.False(t, changedAt.IsZero(), "the control plane scope must record the external change")
-
-		g, calls := s.update(true)
-		assert.Equal(t, syncOutcomeSkipped, g.outcome)
-		assert.Equal(t, aiGatewayConsumerCalls{}, calls)
-	})
-
-	t.Run("the sync state is persisted in status", func(t *testing.T) {
-		s := newAIGatewayConsumerSync(t)
-		g := s.tracker.aiGatewayGuard(s.version.sdk, s.consumer.GetUID(), testAIGatewayID, true, nil)
-		require.NoError(t, updateAIGatewayConsumer(t.Context(), s.cl, s.consumers.sdk, g, s.consumer))
-		require.Equal(t, syncOutcomeSent, g.outcome)
-		assert.True(t, g.persistable)
-		assert.NotNil(t, g.pendingStatus(), "AI Gateway entities persist status.sync after a PUT")
-		_, ok := g.pendingRecord()
-		assert.True(t, ok, "the record is still committed to memory after the status patch")
-	})
-
-	t.Run("nil guard always sends", func(t *testing.T) {
-		tracker, _ := newTestConfigVersionTracker()
-		assert.Nil(t, tracker.aiGatewayGuard(nil, "uid", testAIGatewayID, true, nil))
-		assert.Nil(t, tracker.aiGatewayGuard(newFakeAIGatewayVersion(t).sdk, "uid", "", true, nil))
-		var nilTracker *ConfigVersionTracker
-		assert.Nil(t, nilTracker.aiGatewayGuard(newFakeAIGatewayVersion(t).sdk, "uid", testAIGatewayID, true, nil))
-	})
+	assert.Nil(t, newSyncPlan(testSyncOptions(), uid, "", true, nil, false), "an entity without a scope is always sent")
+	assert.Nil(t, newSyncPlan(testSyncOptions(), "", AIGatewayWriteScope(testAIGatewayID), true, nil, false),
+		"an entity without a UID is always sent")
 }
 
 func TestUpdateSkipsPeriodicUpdateOfUnchangedAIGatewayEntity(t *testing.T) {
-	tracker, _ := newTestConfigVersionTracker()
 	sdk := sdkmocks.NewMockSDKWrapperWithT(t)
-	consumers := newFakeAIGatewayConsumers(t)
-	sdk.AIGatewayConsumersSDK = consumers.sdk
-	version := newFakeAIGatewayVersion(t)
-	sdk.AIGatewayNodesSDK = version.sdk
 	s := newAIGatewayConsumerSync(t)
+	sdk.AIGatewayConsumersSDK = s.consumers.sdk
 	consumer := s.consumer
 	syncPeriod := time.Minute
 
-	_, syncResult, err := Update(t.Context(), sdk, syncPeriod, s.cl, &metricsmocks.MockRecorder{}, consumer, tracker)
+	_, err := Update(t.Context(), sdk, syncPeriod, s.cl, &metricsmocks.MockRecorder{}, consumer, s.opts)
 	require.NoError(t, err)
-	require.NotNil(t, syncResult)
-	syncResult.Commit()
-	assert.Equal(t, aiGatewayConsumerCalls{updates: 1, groupPuts: 1}, consumers.calls())
+	assert.Equal(t, aiGatewayConsumerCalls{updates: 1, groupPuts: 1}, s.consumers.calls())
+	require.NotNil(t, consumer.GetSyncStatus(), "the sync state must be persisted in status")
 
 	programmed, ok := findCondition(consumer.Status.Conditions, konnectv1alpha1.KonnectEntityProgrammedConditionType)
 	require.True(t, ok)
@@ -409,19 +308,42 @@ func TestUpdateSkipsPeriodicUpdateOfUnchangedAIGatewayEntity(t *testing.T) {
 	setConditionTime(consumer, konnectv1alpha1.KonnectEntityProgrammedConditionType, lastUpdate)
 	programmed.LastTransitionTime = lastUpdate
 
-	res, syncResult, err := Update(t.Context(), sdk, syncPeriod, s.cl, &metricsmocks.MockRecorder{}, consumer, tracker)
+	res, err := Update(t.Context(), sdk, syncPeriod, s.cl, &metricsmocks.MockRecorder{}, consumer, s.opts)
 	require.NoError(t, err)
-	assert.Nil(t, syncResult)
 	assert.Equal(t, syncPeriod, res.RequeueAfter)
-	assert.Equal(t, aiGatewayConsumerCalls{}, consumers.calls())
+	assert.Equal(t, aiGatewayConsumerCalls{}, s.consumers.calls())
 	after, ok := findCondition(consumer.Status.Conditions, konnectv1alpha1.KonnectEntityProgrammedConditionType)
 	require.True(t, ok)
 	assert.Equal(t, programmed, after, "a skipped update must not touch the Programmed condition")
 
 	consumer.Generation++
-	_, _, err = Update(t.Context(), sdk, syncPeriod, s.cl, &metricsmocks.MockRecorder{}, consumer, tracker)
+	_, err = Update(t.Context(), sdk, syncPeriod, s.cl, &metricsmocks.MockRecorder{}, consumer, s.opts)
 	require.NoError(t, err)
-	assert.Equal(t, aiGatewayConsumerCalls{updates: 1, groupPuts: 1}, consumers.calls(), "a generation change is sent")
+	assert.Equal(t, aiGatewayConsumerCalls{updates: 1, groupPuts: 1}, s.consumers.calls(), "a generation change is sent")
+}
+
+// TestSecretBearingSyncEntities checks which entities are hashed with a key
+// before their hashes are persisted in status.
+func TestSecretBearingSyncEntities(t *testing.T) {
+	for _, tc := range []struct {
+		entity        any
+		hasSecretData bool
+	}{
+		{&aiconfigurationv1alpha1.AIGatewayAgent{}, true},
+		{&aiconfigurationv1alpha1.AIGatewayAuthStrategy{}, true},
+		{&aiconfigurationv1alpha1.AIGatewayVault{}, true},
+		{&aiconfigurationv1alpha1.AIGatewayDatastore{}, true},
+		{&aiconfigurationv1alpha1.AIGatewayModelProvider{}, true},
+		{&aiconfigurationv1alpha1.AIGatewayConsumer{}, false},
+		{&aiconfigurationv1alpha1.AIGatewayConsumerGroup{}, false},
+		{&aiconfigurationv1alpha1.AIGatewaySNI{}, false},
+		{&configurationv1alpha1.EventGatewaySchemaRegistry{}, true},
+		{&configurationv1alpha1.EventGatewayListener{}, false},
+		{&configurationv1alpha1.EventGatewayVirtualCluster{}, false},
+		{&configurationv1alpha1.KongService{}, false},
+	} {
+		assert.Equal(t, tc.hasSecretData, isSecretBearingSyncEntity(tc.entity), "%T", tc.entity)
+	}
 }
 
 func findCondition(conditions []metav1.Condition, conditionType string) (metav1.Condition, bool) {

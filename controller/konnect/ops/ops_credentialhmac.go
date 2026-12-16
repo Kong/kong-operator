@@ -54,7 +54,7 @@ func createKongCredentialHMAC(
 func updateKongCredentialHMAC(
 	ctx context.Context,
 	sdk sdkkonnectgo.HMACAuthCredentialsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	cred *configurationv1alpha1.KongCredentialHMAC,
 ) error {
 	cpID := cred.GetControlPlaneID()

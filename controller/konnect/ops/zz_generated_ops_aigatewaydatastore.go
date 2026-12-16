@@ -95,7 +95,7 @@ func updateAIGatewayDatastore(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayDatastoresSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *aiconfigurationv1alpha1.AIGatewayDatastore,
 ) error {
 	parentID := obj.GetGatewayID()

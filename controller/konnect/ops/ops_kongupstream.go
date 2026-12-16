@@ -46,7 +46,7 @@ func createUpstream(
 func updateUpstream(
 	ctx context.Context,
 	sdk sdkkonnectgo.UpstreamsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	upstream *configurationv1alpha1.KongUpstream,
 ) error {
 	cpID := upstream.GetControlPlaneID()

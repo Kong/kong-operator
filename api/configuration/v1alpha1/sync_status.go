@@ -1,5 +1,7 @@
 package v1alpha1
 
+import metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 // SyncStatus contains the internal synchronization state of a Kong Gateway
 // configuration entity managed in Konnect.
 //
@@ -7,10 +9,10 @@ package v1alpha1
 // change, also across operator restarts and leader changes. The values are
 // internal implementation details: do not rely on them, and do not edit them.
 //
-// If the CRD schema installed in the cluster predates this field, Kubernetes
-// prunes it from the status. The operator then falls back to the in-memory
-// tracker: it sends one PUT per entity after a restart instead of one PUT per
-// sync period, and it does not retry the pruned status write on every reconcile.
+// If the CRD schema installed in the cluster predates a field, Kubernetes
+// prunes it from the status. A pruned lastVerifiedAt makes the operator verify
+// the entity with a GET on every sync period instead of skipping it. Pruned
+// hashes make it send one PUT per entity on every sync period.
 type SyncStatus struct {
 	// PayloadHash is the canonical hash of the payload the operator last sent to
 	// Konnect for this entity.
@@ -47,6 +49,14 @@ type SyncStatus struct {
 	// +optional
 	// +kubebuilder:validation:Pattern=`^[0-9a-f]{16}$`
 	KeyID string `json:"keyID,omitempty"`
+
+	// LastVerifiedAt is the time of the last successful PUT, or of the last GET
+	// that found the entity in Konnect equal to the last PUT response. An
+	// unchanged entity is not verified again before the drift check period
+	// after this time.
+	//
+	// +optional
+	LastVerifiedAt *metav1.Time `json:"lastVerifiedAt,omitempty"`
 }
 
 // GetSyncStatus returns the internal Konnect synchronization state of the entity.

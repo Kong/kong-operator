@@ -7510,10 +7510,10 @@ _Appears in:_
 SyncStatus contains the internal synchronization state of a Kong Gateway
 configuration entity managed in Konnect.<br /><br />It lets the operator skip periodic PUT requests for entities that did not
 change, also across operator restarts and leader changes. The values are
-internal implementation details: do not rely on them, and do not edit them.<br /><br />If the CRD schema installed in the cluster predates this field, Kubernetes
-prunes it from the status. The operator then falls back to the in-memory
-tracker: it sends one PUT per entity after a restart instead of one PUT per
-sync period, and it does not retry the pruned status write on every reconcile.
+internal implementation details: do not rely on them, and do not edit them.<br /><br />If the CRD schema installed in the cluster predates a field, Kubernetes
+prunes it from the status. A pruned lastVerifiedAt makes the operator verify
+the entity with a GET on every sync period instead of skipping it. Pruned
+hashes make it send one PUT per entity on every sync period.
 
 
 
@@ -7523,6 +7523,7 @@ sync period, and it does not retry the pruned status write on every reconcile.
 | `representationHash` _string_ | RepresentationHash is the canonical hash of the entity representation the operator last received from Konnect.<br /><br />It is an unkeyed SHA-256 digest (sha256:), or a keyed HMAC-SHA256 digest (hmac-sha256:) for entities that can carry data read from Secrets. |
 | `hashVersion` _string_ | HashVersion identifies the hashing scheme used to compute PayloadHash and RepresentationHash. A change of hash version makes the stored hashes unverifiable, so the entity is sent to Konnect once more. |
 | `keyID` _string_ | KeyID identifies the operator-managed key used to compute keyed HMAC-SHA256 hashes. It is derived from the key and does not reveal it. It is empty for unkeyed SHA-256 hashes. |
+| `lastVerifiedAt` _*k8s.io/apimachinery/pkg/apis/meta/v1.Time_ | LastVerifiedAt is the time of the last successful PUT, or of the last GET that found the entity in Konnect equal to the last PUT response. An unchanged entity is not verified again before the drift check period after this time. |
 
 _Appears in:_
 

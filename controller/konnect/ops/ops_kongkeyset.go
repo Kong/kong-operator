@@ -53,7 +53,7 @@ func createKeySet(
 func updateKeySet(
 	ctx context.Context,
 	sdk sdkkonnectgo.KeySetsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	keySet *configurationv1alpha1.KongKeySet,
 ) error {
 	cpID := keySet.GetControlPlaneID()

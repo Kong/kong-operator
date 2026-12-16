@@ -63,7 +63,7 @@ func updateCACertificate(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.CACertificatesSDK,
-	g *syncGuard,
+	g *syncPlan,
 	cert *configurationv1alpha1.KongCACertificate,
 ) error {
 	cpID := cert.GetControlPlaneID()

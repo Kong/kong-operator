@@ -128,7 +128,7 @@ func (in *KongConsumerGroupStatus) DeepCopyInto(out *KongConsumerGroupStatus) {
 	if in.Sync != nil {
 		in, out := &in.Sync, &out.Sync
 		*out = new(configurationv1alpha1.SyncStatus)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Conditions != nil {
 		in, out := &in.Conditions, &out.Conditions

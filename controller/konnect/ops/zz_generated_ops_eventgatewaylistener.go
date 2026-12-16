@@ -43,7 +43,7 @@ func createEventGatewayListener(
 func updateEventGatewayListener(
 	ctx context.Context,
 	sdk sdkkonnectgo.EventGatewayListenersSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *configurationv1alpha1.EventGatewayListener,
 ) error {
 	parentID := obj.GetGatewayID()

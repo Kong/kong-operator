@@ -46,7 +46,7 @@ func updateAIGatewayAgent(
 	ctx context.Context,
 	cl client.Client,
 	sdk sdkkonnectgo.AIGatewayAgentsSDK,
-	g *syncGuard,
+	g *syncPlan,
 	obj *aiconfigurationv1alpha1.AIGatewayAgent,
 ) error {
 	parentID := obj.GetGatewayID()
