@@ -12,7 +12,7 @@ CHANGED_FILES="${CHANGED_FILES:-$(git diff --name-only "${1:-$GITHUB_EVENT_PULL_
 # literally "only documentation" -- so a fragment-only PR is also docs_only.
 DOCS_ONLY=true
 for file in $CHANGED_FILES; do
-  if [[ ! "$file" =~ ^(LICENSE|LICENSES|CODEOWNERS|\.github/ISSUE_TEMPLATE/.*|changelog/unreleased/[^/]+/[0-9]+\.yml|.*\.md)$ ]]; then
+  if [[ ! "$file" =~ ^(LICENSE|LICENSES|CODEOWNERS|\.github/ISSUE_TEMPLATE/.*|changelog/unreleased/[0-9]+\.yml|.*\.md)$ ]]; then
     DOCS_ONLY=false
     break
   fi

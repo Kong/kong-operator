@@ -147,7 +147,7 @@ jobs:
         run: ./scripts/check-docs-only-changes.sh "$BASE_SHA" "$HEAD_SHA"
 
   # Gates the expensive jobs below on a PR having either a changelog fragment
-  # (changelog/unreleased/kong-operator/<PR>.yml) or the changelog/not-require
+  # (changelog/unreleased/<PR>.yml) or the changelog/not-require
   # label before these jobs run. Label changes re-run this job through
   # changelog-gate-label.yaml.
   #
@@ -281,7 +281,7 @@ jobs:
       # malformed fragment (e.g. `type: bogus`) from shipping once
       # fragment-only PRs start skipping the heavy suite.
       - name: Lint changelog fragment schema
-        run: ./scripts/changelog/verify.sh changelog/unreleased/kong-operator
+        run: ./scripts/changelog/verify.sh changelog/unreleased
 
   ensure-actions-sha-pin:
     runs-on: ubuntu-latest

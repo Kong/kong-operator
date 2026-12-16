@@ -36,7 +36,7 @@ rm -f "$out"
 # --- generate test (uses stub tool + isolated work dir) ---
 work="$(mktemp -d)"
 repo_root="$PWD"
-mkdir -p "$work/changelog/unreleased/kong-operator"
+mkdir -p "$work/changelog/unreleased"
 cat > "$work/CHANGELOG.md" <<'EOF'
 # Changelog
 
@@ -71,7 +71,7 @@ cat > "$work/CHANGELOG_old.md" <<'EOF'
 <!-- END LEGACY CHANGELOG -->
 EOF
 "$repo_root/scripts/changelog/merge-old-changelog.sh" "$work/CHANGELOG.md" "$work/CHANGELOG_old.md"
-cat > "$work/changelog/unreleased/kong-operator/99.yml" <<'EOF'
+cat > "$work/changelog/unreleased/99.yml" <<'EOF'
 message: Stub feature entry.
 type: feature
 EOF
@@ -83,7 +83,7 @@ EOF
 )
 # fragment archived
 [ -f "$work/changelog/v2.4.0/99.yml" ] && echo "ok   - generate: fragment archived" || { echo "FAIL - generate: fragment not archived"; fail=1; }
-[ -z "$(ls -A "$work/changelog/unreleased/kong-operator" | grep -v '^\.gitkeep$' || true)" ] && echo "ok   - generate: unreleased drained" || { echo "FAIL - generate: unreleased not drained"; fail=1; }
+[ -z "$(ls -A "$work/changelog/unreleased" | grep -v '^\.gitkeep$' || true)" ] && echo "ok   - generate: unreleased drained" || { echo "FAIL - generate: unreleased not drained"; fail=1; }
 # section + TOC present
 grep -q '^- \[v2.4.0\](#v240)$' "$work/CHANGELOG.md" && echo "ok   - generate: toc entry" || { echo "FAIL - generate: no toc entry"; fail=1; }
 grep -q '^## \[v2.4.0\]$' "$work/CHANGELOG.md" && echo "ok   - generate: section heading" || { echo "FAIL - generate: no section heading"; fail=1; }
@@ -96,7 +96,7 @@ awk '/^## Unreleased$/{u=NR} /^## \[v2\.4\.0\]$/{n=NR} END{exit !(u && n && u < 
 [ "$(grep -c '^## Unreleased$' "$work/CHANGELOG.md")" -eq 1 ] && echo "ok   - generate: unreleased section not duplicated" || { echo "FAIL - generate: unreleased section duplicated"; fail=1; }
 awk '/^- \[v2\.4\.0\]\(#v240\)$/{n=NR} /^- \[v2\.3\.0\]\(#v230\)$/{o=NR} END{exit !(n && o && n < o)}' "$work/CHANGELOG.md" && echo "ok   - generate: new toc above legacy toc" || { echo "FAIL - generate: toc order wrong"; fail=1; }
 # a later release stays above earlier releases and legacy entries
-cat > "$work/changelog/unreleased/kong-operator/100.yml" <<'EOF'
+cat > "$work/changelog/unreleased/100.yml" <<'EOF'
 message: Stub fix entry.
 type: fix
 EOF
@@ -116,7 +116,7 @@ rm -rf "$work"
 # mimicking the real tool when every fragment gets skipped e.g. due to a
 # wrong file extension) ---
 work="$(mktemp -d)"
-mkdir -p "$work/changelog/unreleased/kong-operator"
+mkdir -p "$work/changelog/unreleased"
 cat > "$work/CHANGELOG.md" <<'EOF'
 # Changelog
 
@@ -134,7 +134,7 @@ cat > "$work/CHANGELOG.md" <<'EOF'
   [#1](https://github.com/Kong/kong-operator/pull/1)
 EOF
 cp "$work/CHANGELOG.md" "$work/CHANGELOG.md.orig"
-cat > "$work/changelog/unreleased/kong-operator/100.yml" <<'EOF'
+cat > "$work/changelog/unreleased/100.yml" <<'EOF'
 message: Entry the empty stub will not surface.
 type: feature
 EOF
@@ -153,15 +153,15 @@ if [ "$rc" -ne 0 ] && grep -q "refusing to archive fragments" "$work/generate.er
 else
   echo "FAIL - generate: empty section guard did not fail as expected (rc=$rc)"; cat "$work/generate.err"; fail=1
 fi
-[ -f "$work/changelog/unreleased/kong-operator/100.yml" ] && echo "ok   - generate: guard leaves fragment un-archived" || { echo "FAIL - generate: guard archived fragment despite empty section"; fail=1; }
+[ -f "$work/changelog/unreleased/100.yml" ] && echo "ok   - generate: guard leaves fragment un-archived" || { echo "FAIL - generate: guard archived fragment despite empty section"; fail=1; }
 [ ! -d "$work/changelog/v2.4.0" ] && echo "ok   - generate: guard creates no archive dir" || { echo "FAIL - generate: guard created archive dir despite empty section"; fail=1; }
 diff -u "$work/CHANGELOG.md.orig" "$work/CHANGELOG.md" >/dev/null && echo "ok   - generate: guard leaves CHANGELOG.md untouched" || { echo "FAIL - generate: guard modified CHANGELOG.md"; fail=1; }
 rm -rf "$work"
 
 # --- generate: rejects .yaml fragments ---
 work="$(mktemp -d)"
-mkdir -p "$work/changelog/unreleased/kong-operator"
-printf 'message: Wrong extension.\ntype: feature\n' > "$work/changelog/unreleased/kong-operator/1.yaml"
+mkdir -p "$work/changelog/unreleased"
+printf 'message: Wrong extension.\ntype: feature\n' > "$work/changelog/unreleased/1.yaml"
 printf '# Changelog\n\n## Table of Contents\n' > "$work/CHANGELOG.md"
 repo_root="$PWD"
 set +e
@@ -177,7 +177,7 @@ if [ "$rc" -ne 0 ] && grep -q "use the .yml extension" "$work/generate.err"; the
 else
   echo "FAIL - generate: did not reject .yaml fragment (rc=$rc)"; cat "$work/generate.err"; fail=1
 fi
-[ -f "$work/changelog/unreleased/kong-operator/1.yaml" ] && echo "ok   - generate: rejected .yaml fragment left in place" || { echo "FAIL - generate: archived .yaml fragment"; fail=1; }
+[ -f "$work/changelog/unreleased/1.yaml" ] && echo "ok   - generate: rejected .yaml fragment left in place" || { echo "FAIL - generate: archived .yaml fragment"; fail=1; }
 rm -rf "$work"
 
 # --- real-tool extension filter test ---
@@ -311,8 +311,8 @@ pfs_check() { # name labels expect_status
     echo "FAIL - pr-fragment-status: $name (status got '$status' want '$exp_status')"; echo "$out"; fail=1
     return
   fi
-  if [ "$fragment_path" != "changelog/unreleased/kong-operator/1.yml" ]; then
-    echo "FAIL - pr-fragment-status: $name (fragment_path got '$fragment_path' want 'changelog/unreleased/kong-operator/1.yml')"; echo "$out"; fail=1
+  if [ "$fragment_path" != "changelog/unreleased/1.yml" ]; then
+    echo "FAIL - pr-fragment-status: $name (fragment_path got '$fragment_path' want 'changelog/unreleased/1.yml')"; echo "$out"; fail=1
     return
   fi
   echo "ok   - pr-fragment-status: $name"
@@ -395,22 +395,22 @@ skp_check() { # name changed_files(newline-separated) expect_docs_only
 }
 
 skp_check "per-PR fragment alone is skippable" \
-  "changelog/unreleased/kong-operator/4999.yml" true
+  "changelog/unreleased/4999.yml" true
 skp_check "a markdown file alone is skippable" \
   "docs/some-page.md" true
 skp_check "fragment + markdown mix is skippable" \
-  "$(printf 'changelog/unreleased/kong-operator/4999.yml\ndocs/some-page.md')" true
+  "$(printf 'changelog/unreleased/4999.yml\ndocs/some-page.md')" true
 skp_check "a real script is not skippable" \
   "scripts/changelog/verify.sh" false
 skp_check "a CI workflow itself is not skippable" \
   ".github/workflows/tests.yaml" false
 skp_check "the schema template doc is not skippable" \
-  "changelog/unreleased/kong-operator/CHANGELOG_TEMPLATE.yaml" false
+  "changelog/unreleased/CHANGELOG_TEMPLATE.yaml" false
 skp_check "wrong extension (.yaml instead of .yml) is not skippable" \
-  "changelog/unreleased/kong-operator/4999.yaml" false
+  "changelog/unreleased/4999.yaml" false
 skp_check "a Go file is not skippable" \
   "controller/dataplane/controller.go" false
 skp_check "one non-skippable file poisons a fragment mix" \
-  "$(printf 'changelog/unreleased/kong-operator/4999.yml\ncontroller/dataplane/controller.go')" false
+  "$(printf 'changelog/unreleased/4999.yml\ncontroller/dataplane/controller.go')" false
 
 exit "$fail"

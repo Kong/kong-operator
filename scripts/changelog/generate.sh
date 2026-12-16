@@ -14,7 +14,7 @@ case "$version" in
   *) version="v${version}" ;;
 esac
 here="$(cd "$(dirname "$0")" && pwd)"
-frag_dir="changelog/unreleased/kong-operator"
+frag_dir="changelog/unreleased"
 archive_dir="changelog/${version}"
 changelog="CHANGELOG.md"
 bin="${CHANGELOG_BIN:-changelog}"
