@@ -320,6 +320,13 @@
 - Fix an operator restart makes `DataPlane`s return `404` for all routes for
   one sync period because configs without routes were pushed after the restart.
   [#7107](https://github.com/Kong/kong-operator/pull/7107)
+- KIC no longer waits for an operator-managed `Gateway` to be `Programmed`
+  before it admits routes. It checks that the `Gateway` is `Accepted` and uses
+  the listener status. The operator writes listener `Programmed=False` with
+  reason `Pending` for a transient cause, and keeps the listener status when
+  the `ControlPlane` is not ready. KIC removes a route only when its listener
+  is `Programmed=False` with reason `Invalid`.
+  [#7109](https://github.com/Kong/kong-operator/issues/7109)
 - A route `parentRef` with an explicitly empty `group` keeps being served and
   is now read the same way by every component: it inherits Gateway tags, counts
   in the operator's `attachedRoutes`, and appears in BackendTLSPolicy ancestors
