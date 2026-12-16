@@ -18,6 +18,7 @@ import (
 
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
+	operatorv1beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1beta1"
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
 	konnectv1alpha2 "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
 	"github.com/kong/kong-operator/v2/controller/hybridgateway/namegen"
@@ -425,6 +426,70 @@ func TestSetListenerUnresolvedReferences_NotAccepted(t *testing.T) {
 			assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), setProgrammed.Reason)
 		})
 	}
+}
+
+func TestSetListenerUnresolvedReferences_NotRenderedOrBlocking(t *testing.T) {
+	t.Run("demoted listener does not render its port", func(t *testing.T) {
+		set := testAttachedListenerSetWithCert("")
+		set.Name = "a"
+		set.Spec.Listeners[0].Port = 9443
+		r, cl, key := newListenerSetStatusReconciler(t, true, set)
+		r.ReferenceGrantVersion = referencegranthelpers.V1()
+		reconcileGatewaySettled(t, r, cl, key)
+
+		var got gatewayv1.ListenerSet
+		require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: set.Namespace, Name: set.Name}, &got))
+		require.Len(t, got.Status.Listeners, 1)
+		accepted := apimeta.FindStatusCondition(got.Status.Listeners[0].Conditions, string(gatewayv1.ListenerConditionAccepted))
+		require.NotNil(t, accepted)
+		require.Equal(t, metav1.ConditionFalse, accepted.Status)
+		require.Equal(t, string(gatewayv1.ListenerReasonInvalidCertificateRef), accepted.Reason)
+
+		var dp operatorv1beta1.DataPlane
+		require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: key.Namespace, Name: "test-dataplane"}, &dp))
+		var ports []int32
+		if dp.Spec.Network.Services != nil && dp.Spec.Network.Services.Ingress != nil {
+			for _, p := range dp.Spec.Network.Services.Ingress.Ports {
+				ports = append(ports, p.Port)
+			}
+		}
+		assert.NotContains(t, ports, int32(9443))
+	})
+
+	t.Run("later valid set is not blocked", func(t *testing.T) {
+		a := testAttachedListenerSetWithCert("")
+		a.Name = "a"
+		a.Spec.Listeners[0].Port = 9443
+		a.Spec.Listeners[0].TLS.CertificateRefs[0].Name = "missing-secret"
+		b := testAttachedListenerSetWithCert("")
+		b.Name = "b"
+		b.Spec.Listeners[0].Port = 9443
+		r, cl, key := newListenerSetStatusReconciler(t, true, a, b, testTLSSecret(t, "team-a"))
+		r.ReferenceGrantVersion = referencegranthelpers.V1()
+		reconcileGatewaySettled(t, r, cl, key)
+
+		ctx := t.Context()
+		var gotA, gotB gatewayv1.ListenerSet
+		require.NoError(t, cl.Get(ctx, types.NamespacedName{Namespace: a.Namespace, Name: a.Name}, &gotA))
+		require.NoError(t, cl.Get(ctx, types.NamespacedName{Namespace: b.Namespace, Name: b.Name}, &gotB))
+		require.Len(t, gotA.Status.Listeners, 1)
+		require.Len(t, gotB.Status.Listeners, 1)
+
+		aAccepted := apimeta.FindStatusCondition(gotA.Status.Listeners[0].Conditions, string(gatewayv1.ListenerConditionAccepted))
+		require.NotNil(t, aAccepted)
+		assert.Equal(t, metav1.ConditionFalse, aAccepted.Status)
+		assert.Equal(t, string(gatewayv1.ListenerReasonInvalidCertificateRef), aAccepted.Reason)
+
+		bAccepted := apimeta.FindStatusCondition(gotB.Status.Listeners[0].Conditions, string(gatewayv1.ListenerConditionAccepted))
+		require.NotNil(t, bAccepted)
+		assert.Equal(t, metav1.ConditionTrue, bAccepted.Status)
+		bConflicted := apimeta.FindStatusCondition(gotB.Status.Listeners[0].Conditions, string(gatewayv1.ListenerConditionConflicted))
+		require.NotNil(t, bConflicted)
+		assert.Equal(t, metav1.ConditionFalse, bConflicted.Status)
+		bRefs := apimeta.FindStatusCondition(gotB.Status.Listeners[0].Conditions, string(gatewayv1.ListenerConditionResolvedRefs))
+		require.NotNil(t, bRefs)
+		assert.Equal(t, metav1.ConditionTrue, bRefs.Status)
+	})
 }
 
 func TestSetListenerInvalidRouteKindsKeepsAcceptedAndSupportedKinds(t *testing.T) {

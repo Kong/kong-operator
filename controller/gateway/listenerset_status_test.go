@@ -701,6 +701,10 @@ func TestListenerSetStatus_NotAllowed(t *testing.T) {
 	assert.Equal(t, metav1.ConditionFalse, acc.Status)
 	assert.Equal(t, string(gatewayv1.ListenerSetReasonNotAllowed), acc.Reason)
 	assert.NotContains(t, acc.Message, "allowedListeners")
+	programmed := apimeta.FindStatusCondition(gotSet.Status.Conditions, string(gatewayv1.ListenerSetConditionProgrammed))
+	require.NotNil(t, programmed)
+	assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+	assert.Equal(t, string(gatewayv1.ListenerSetReasonNotAllowed), programmed.Reason)
 	assert.NotContains(t, acc.Message, key.Name)
 	assert.Empty(t, gotSet.Status.Listeners)
 
@@ -1022,6 +1026,36 @@ func TestListenerSetStatus_ProgrammedTrueWhenDataPlaneReady(t *testing.T) {
 		types.NamespacedName{Namespace: set.Namespace, Name: set.Name},
 		metav1.ConditionTrue, string(gatewayv1.ListenerSetReasonProgrammed),
 	)
+}
+
+func TestListenerSetProgrammedSignal(t *testing.T) {
+	testCases := []struct {
+		name   string
+		ready  bool
+		hybrid bool
+		want   listenerProgrammedSignal
+	}{
+		{
+			name:  "self-hosted ready",
+			ready: true,
+			want:  listenerProgrammedSignal{Status: metav1.ConditionTrue, Reason: gatewayv1.ListenerReasonProgrammed},
+		},
+		{
+			name: "self-hosted not ready",
+			want: listenerProgrammedSignal{Status: metav1.ConditionFalse, Reason: gatewayv1.ListenerReasonPending},
+		},
+		{
+			name:   "hybrid ready stays pending",
+			ready:  true,
+			hybrid: true,
+			want:   listenerProgrammedSignal{Status: metav1.ConditionFalse, Reason: gatewayv1.ListenerReasonPending},
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, listenerSetProgrammedSignal(tc.ready, tc.hybrid))
+		})
+	}
 }
 
 func TestListenerSetStatus_GatewayInvalidParametersRefStillReported(t *testing.T) {

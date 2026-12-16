@@ -26,6 +26,17 @@ func (o listenerOrigin) IsGateway() bool {
 	return o.ListenerSet == types.NamespacedName{}
 }
 
+type listenerSetListenerKey struct {
+	set   types.NamespacedName
+	index int
+}
+
+type listenerRefsResolution struct {
+	supportedKinds          []gatewayv1.RouteGroupKind
+	resolvedRefs            metav1.Condition
+	certificateRefsResolved bool
+}
+
 // effectiveListener is an entry of the effective listener list: the listeners of the
 // Gateway followed by the listeners of its attached ListenerSets in precedence order.
 type effectiveListener struct {
@@ -39,6 +50,8 @@ type effectiveListener struct {
 	Reason gatewayv1.ListenerConditionReason
 	// Message explains the reason. It is set for PortUnavailable.
 	Message string
+	// refs holds the resolved ListenerSet listener references, reused by the status plan.
+	refs *listenerRefsResolution
 }
 
 // kongPort returns the port that Kong listens on for the listener: 8000 for HTTP,
@@ -83,6 +96,15 @@ func (l effectiveListener) rendersPorts() bool {
 func buildEffectiveListeners(
 	gw *gwtypes.Gateway, sets []gatewayv1.ListenerSet, kongPortsInUse map[int]int,
 ) []effectiveListener {
+	return buildEffectiveListenersWithRefs(gw, sets, kongPortsInUse, nil)
+}
+
+func buildEffectiveListenersWithRefs(
+	gw *gwtypes.Gateway,
+	sets []gatewayv1.ListenerSet,
+	kongPortsInUse map[int]int,
+	refsByListener map[listenerSetListenerKey]listenerRefsResolution,
+) []effectiveListener {
 	supported := supportedRoutesByProtocol()
 	isSupported := func(p gatewayv1.ProtocolType) bool {
 		_, ok := supported[p]
@@ -106,10 +128,14 @@ func buildEffectiveListeners(
 	}
 
 	for _, ls := range gatewayapipkg.SortListenerSetsByPrecedence(sets) {
-		origin := listenerOrigin{ListenerSet: types.NamespacedName{Namespace: ls.Namespace, Name: ls.Name}}
+		setKey := types.NamespacedName{Namespace: ls.Namespace, Name: ls.Name}
+		origin := listenerOrigin{ListenerSet: setKey}
 		entries := make([]effectiveListener, 0, len(ls.Spec.Listeners))
-		for _, entry := range ls.Spec.Listeners {
+		for j, entry := range ls.Spec.Listeners {
 			e := effectiveListener{Origin: origin, Listener: gatewayv1.Listener(entry), Accepted: true}
+			if refs, ok := refsByListener[listenerSetListenerKey{set: setKey, index: j}]; ok {
+				e.refs = &refs
+			}
 			if !isSupported(e.Listener.Protocol) {
 				e.Accepted = false
 				e.Reason = gatewayv1.ListenerReasonUnsupportedProtocol
@@ -129,6 +155,16 @@ func buildEffectiveListeners(
 					break
 				}
 			}
+		}
+		// An unresolved certificateRef refuses the listener before port reservation
+		// and cross-object conflict arbitration, so it cannot block other listeners.
+		for i := range entries {
+			if !entries[i].Accepted || entries[i].refs == nil || entries[i].refs.certificateRefsResolved {
+				continue
+			}
+			entries[i].Accepted = false
+			entries[i].Reason = gatewayv1.ListenerConditionReason(entries[i].refs.resolvedRefs.Reason)
+			entries[i].Message = entries[i].refs.resolvedRefs.Message
 		}
 		out = append(out, entries...)
 	}

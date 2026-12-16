@@ -375,7 +375,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	effective := buildEffectiveListeners(gateway, sets, inUse)
+	refsByListener, err := r.resolveListenerSetListenerRefs(ctx, gateway, sets)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	effective := buildEffectiveListenersWithRefs(gateway, sets, inUse, refsByListener)
 	if err = gwConditionAware.setAcceptedAndAttachedRoutes(
 		ctx, r.Client, r.installedRouteKinds, portUnavailableGatewayListeners(effective),
 	); err != nil {
@@ -404,11 +408,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	acceptedCondition, _ := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.GatewayConditionAccepted), gwConditionAware)
 	if r.listenerSetInstalled {
 		if acceptedCondition.Status == metav1.ConditionTrue {
-			count, err := r.countAcceptedListenerSets(ctx, gateway, sets, effective)
-			if err != nil {
-				return ctrl.Result{}, err
-			}
-			gateway.Status.AttachedListenerSets = new(count)
+			gateway.Status.AttachedListenerSets = new(countAcceptedListenerSets(sets, effective))
 		} else {
 			// The per-set controller reports ParentNotAccepted on the sets; the Gateway
 			// accepts none of them.
@@ -439,12 +439,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	setStatuses, err := r.buildListenerSetStatusPlan(ctx, gateway, sets, refused, effective, listenerSetRoutesEnabled(gatewayConfig))
+	isHybridGateway := gwconfigutils.IsGatewayHybrid(gatewayConfig)
+	setStatuses, err := r.buildListenerSetStatusPlan(ctx, sets, refused, effective, listenerSetRoutesEnabled(gatewayConfig))
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 	if err := r.writeListenerSetStatuses(ctx, setStatuses,
-		gatewayListenerProgrammedSignal(k8sutils.HasConditionTrue(kcfggateway.DataPlaneReadyType, gwConditionAware))); err != nil {
+		listenerSetProgrammedSignal(k8sutils.HasConditionTrue(kcfggateway.DataPlaneReadyType, gwConditionAware), isHybridGateway)); err != nil {
 		return requeueOnConflict(err)
 	}
 	if err := r.ensureKonnectAPIAuthReferenceGrant(ctx, gateway, gatewayConfig); err != nil {
@@ -455,7 +456,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	}
 
 	var konnectExtension *konnectv1alpha2.KonnectExtension
-	isHybridGateway := gwconfigutils.IsGatewayHybrid(gatewayConfig)
 	if isHybridGateway {
 		log.Trace(logger, "Hybrid Gateway provisioning")
 		konnectControlPlane, cpReady := r.provisionKonnectGatewayControlPlane(ctx, logger, gateway, gwc.GatewayClass, gatewayConfig)
@@ -584,7 +584,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 			// Programmed=True while the DataPlane is down.
 			gwConditionAware.setListenersProgrammedPending()
 			if err := r.writeListenerSetStatuses(ctx, setStatuses,
-				gatewayListenerProgrammedSignal(false)); err != nil {
+				listenerSetProgrammedSignal(false, isHybridGateway)); err != nil {
 				return requeueOnConflict(err)
 			}
 			// requeue will be triggered by the update of the dataplane status
@@ -700,7 +700,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	// being sent to DataPlane.
 	gwConditionAware.setListenersStatus(metav1.ConditionTrue)
 	if err := r.writeListenerSetStatuses(ctx, setStatuses,
-		gatewayListenerProgrammedSignal(k8sutils.HasConditionTrue(kcfggateway.DataPlaneReadyType, gwConditionAware))); err != nil {
+		listenerSetProgrammedSignal(k8sutils.HasConditionTrue(kcfggateway.DataPlaneReadyType, gwConditionAware), isHybridGateway)); err != nil {
 		return requeueOnConflict(err)
 	}
 	if isHybridGateway {
@@ -773,7 +773,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 
 	gwConditionAware.setProgrammed(metav1.ConditionTrue)
 	if err := r.writeListenerSetStatuses(ctx, setStatuses,
-		gatewayListenerProgrammedSignal(true)); err != nil {
+		listenerSetProgrammedSignal(true, isHybridGateway)); err != nil {
 		return requeueOnConflict(err)
 	}
 	if isHybridGateway {

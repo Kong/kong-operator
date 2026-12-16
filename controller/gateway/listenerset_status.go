@@ -70,6 +70,8 @@ func buildListenerSetStatus(
 			acceptedCond.Reason = string(entry.Reason)
 			if entry.Reason == gatewayv1.ListenerReasonPortUnavailable {
 				acceptedCond.Message = listenerSetPortUnavailableMessage(entry.Listener.Port)
+			} else {
+				acceptedCond.Message = entry.Message
 			}
 		}
 
@@ -220,6 +222,15 @@ func gatewayListenerProgrammedSignal(ready bool) listenerProgrammedSignal {
 	return listenerProgrammedSignal{Status: metav1.ConditionFalse, Reason: gatewayv1.ListenerReasonPending}
 }
 
+// listenerSetProgrammedSignal keeps ListenerSets Pending on hybrid Gateways,
+// whose converter binds Gateway listeners only (#6851).
+func listenerSetProgrammedSignal(ready, hybrid bool) listenerProgrammedSignal {
+	if hybrid {
+		return gatewayListenerProgrammedSignal(false)
+	}
+	return gatewayListenerProgrammedSignal(ready)
+}
+
 // buildListenerSetNotAllowedStatus is the status of a set that targets the Gateway
 // but that spec.allowedListeners of the Gateway does not allow. The message does not
 // echo the parent's allowedListeners or its name.
@@ -237,7 +248,7 @@ func buildListenerSetNotAllowedStatus(set gatewayv1.ListenerSet) gatewayv1.Liste
 			{
 				Type:               string(gatewayv1.ListenerSetConditionProgrammed),
 				Status:             metav1.ConditionFalse,
-				Reason:             string(gatewayv1.ListenerSetReasonPending),
+				Reason:             string(gatewayv1.ListenerSetReasonNotAllowed),
 				ObservedGeneration: set.Generation,
 				LastTransitionTime: metav1.Now(),
 			},
@@ -308,12 +319,10 @@ func findListenerEntryStatus(listeners []gatewayv1.ListenerEntryStatus, name gat
 
 // countAcceptedListenerSets counts the attached sets whose Accepted condition is
 // True: every listener accepted, or at least one accepted when some are invalid.
-func (r *Reconciler) countAcceptedListenerSets(
-	ctx context.Context,
-	gateway *gwtypes.Gateway,
+func countAcceptedListenerSets(
 	attached []gatewayv1.ListenerSet,
 	effective []effectiveListener,
-) (int32, error) {
+) int32 {
 	entriesBySet := make(map[types.NamespacedName][]effectiveListener, len(attached))
 	for _, e := range effective {
 		if e.Origin.IsGateway() {
@@ -327,20 +336,8 @@ func (r *Reconciler) countAcceptedListenerSets(
 		key := types.NamespacedName{Namespace: set.Namespace, Name: set.Name}
 		var acceptedCount int
 		hasInvalid := false
-		fromSet := set.DeepCopy()
-		fromSet.TypeMeta = gwtypes.ListenerSetTypeMeta
 		for _, e := range entriesBySet[key] {
 			if !e.Accepted {
-				hasInvalid = true
-				continue
-			}
-			_, _, certificateRefsResolved, err := getSupportedKindsWithResolvedRefsCondition(
-				ctx, r.Client, r.ReferenceGrantVersion, fromSet, gateway, set.Generation, e.Listener, r.installedRouteKinds, r.WatchNamespaces,
-			)
-			if err != nil {
-				return 0, err
-			}
-			if !certificateRefsResolved {
 				hasInvalid = true
 				continue
 			}
@@ -350,7 +347,7 @@ func (r *Reconciler) countAcceptedListenerSets(
 			accepted++
 		}
 	}
-	return accepted, nil
+	return accepted
 }
 
 type listenerSetStatusEntry struct {
@@ -365,13 +362,43 @@ type listenerSetStatusPlan struct {
 	refused  []listenerSetStatusEntry
 }
 
-// buildListenerSetStatusPlan computes the status of each ListenerSet targeting the
-// Gateway: attached sets from the effective listener list, refused sets as
-// NotAllowed (empty for terminating sets). Listener references and attached routes
-// are resolved here, once per reconcile.
-func (r *Reconciler) buildListenerSetStatusPlan(
+// resolveListenerSetListenerRefs resolves the references of every listener of the
+// attached sets once per reconcile.
+func (r *Reconciler) resolveListenerSetListenerRefs(
 	ctx context.Context,
 	gateway *gwtypes.Gateway,
+	sets []gatewayv1.ListenerSet,
+) (map[listenerSetListenerKey]listenerRefsResolution, error) {
+	out := make(map[listenerSetListenerKey]listenerRefsResolution)
+	for i := range sets {
+		set := &sets[i]
+		fromSet := set.DeepCopy()
+		fromSet.TypeMeta = gwtypes.ListenerSetTypeMeta
+		setKey := types.NamespacedName{Namespace: set.Namespace, Name: set.Name}
+		for j := range set.Spec.Listeners {
+			supportedKinds, resolvedRefs, certificateRefsResolved, err := getSupportedKindsWithResolvedRefsCondition(
+				ctx, r.Client, r.ReferenceGrantVersion, fromSet, gateway, set.Generation,
+				gatewayv1.Listener(set.Spec.Listeners[j]), r.installedRouteKinds, r.WatchNamespaces,
+			)
+			if err != nil {
+				return nil, err
+			}
+			out[listenerSetListenerKey{set: setKey, index: j}] = listenerRefsResolution{
+				supportedKinds:          supportedKinds,
+				resolvedRefs:            resolvedRefs,
+				certificateRefsResolved: certificateRefsResolved,
+			}
+		}
+	}
+	return out, nil
+}
+
+// buildListenerSetStatusPlan computes the status of each ListenerSet targeting the
+// Gateway: attached sets from the effective listener list, refused sets as
+// NotAllowed (empty for terminating sets). Attached routes are counted here, once
+// per reconcile; listener references were resolved before building effective listeners.
+func (r *Reconciler) buildListenerSetStatusPlan(
+	ctx context.Context,
 	attached, refused []gatewayv1.ListenerSet,
 	effective []effectiveListener,
 	routesEnabled bool,
@@ -397,32 +424,12 @@ func (r *Reconciler) buildListenerSetStatusPlan(
 		set := &attached[i]
 		entries := entriesByOrigin[types.NamespacedName{Namespace: set.Namespace, Name: set.Name}]
 		status := buildListenerSetStatus(*set, entries, pending)
-		fromSet := set.DeepCopy()
-		fromSet.TypeMeta = gwtypes.ListenerSetTypeMeta
 		for j := range entries {
-			supportedKinds, resolvedRefs, certificateRefsResolved, err := getSupportedKindsWithResolvedRefsCondition(
-				ctx, r.Client, r.ReferenceGrantVersion, fromSet, gateway, set.Generation, entries[j].Listener, r.installedRouteKinds, r.WatchNamespaces,
-			)
-			if err != nil {
-				return nil, err
-			}
+			refs := entries[j].refs
 			lStatus := listenerEntryStatusAware(&status.Listeners[j])
-			demoted := false
-			if !certificateRefsResolved {
-				if accepted := apimeta.FindStatusCondition(status.Listeners[j].Conditions, string(gatewayv1.ListenerConditionAccepted)); accepted != nil && accepted.Status == metav1.ConditionTrue {
-					k8sutils.SetCondition(metav1.Condition{
-						Type:               string(gatewayv1.ListenerConditionAccepted),
-						Status:             metav1.ConditionFalse,
-						Reason:             resolvedRefs.Reason,
-						Message:            resolvedRefs.Message,
-						ObservedGeneration: set.Generation,
-						LastTransitionTime: metav1.Now(),
-					}, lStatus)
-					demoted = true
-				}
-			}
-			applyResolvedRefsAndSupportedKinds(lStatus, set.Generation, supportedKinds, resolvedRefs)
-			if demoted {
+			applyResolvedRefsAndSupportedKinds(lStatus, set.Generation, refs.supportedKinds, refs.resolvedRefs)
+			if !refs.certificateRefsResolved && !entries[j].Accepted &&
+				entries[j].Reason == gatewayv1.ListenerConditionReason(refs.resolvedRefs.Reason) {
 				k8sutils.SetCondition(metav1.Condition{
 					Type:               string(gatewayv1.ListenerConditionProgrammed),
 					Status:             metav1.ConditionFalse,
