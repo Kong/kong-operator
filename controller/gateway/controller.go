@@ -404,7 +404,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	acceptedCondition, _ := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.GatewayConditionAccepted), gwConditionAware)
 	if r.listenerSetInstalled {
 		if acceptedCondition.Status == metav1.ConditionTrue {
-			gateway.Status.AttachedListenerSets = new(countAcceptedListenerSets(sets, effective))
+			count, err := r.countAcceptedListenerSets(ctx, gateway, sets, effective)
+			if err != nil {
+				return ctrl.Result{}, err
+			}
+			gateway.Status.AttachedListenerSets = new(count)
 		} else {
 			// The per-set controller reports ParentNotAccepted on the sets; the Gateway
 			// accepts none of them.

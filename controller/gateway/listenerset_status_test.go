@@ -125,6 +125,10 @@ func TestBuildListenerSetStatus_PartialInvalid(t *testing.T) {
 	assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), accepted.Reason)
 	assert.NotContains(t, accepted.Message, "Listener 0")
 	assert.NotContains(t, accepted.Message, "Listener 1")
+	programmed := apimeta.FindStatusCondition(status.Conditions, string(gatewayv1.ListenerSetConditionProgrammed))
+	require.NotNil(t, programmed)
+	assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+	assert.Equal(t, string(gatewayv1.ListenerSetReasonPending), programmed.Reason)
 
 	entries[0].Accepted = false
 	entries[0].Reason = gatewayv1.ListenerReasonUnsupportedProtocol
@@ -136,6 +140,62 @@ func TestBuildListenerSetStatus_PartialInvalid(t *testing.T) {
 	require.NotNil(t, accepted)
 	assert.Equal(t, metav1.ConditionFalse, accepted.Status)
 	assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), accepted.Reason)
+	programmed = apimeta.FindStatusCondition(status.Conditions, string(gatewayv1.ListenerSetConditionProgrammed))
+	require.NotNil(t, programmed)
+	assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+	assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), programmed.Reason)
+
+	entries[0].Accepted = true
+	entries[0].Reason = ""
+	status = buildListenerSetStatus(set, entries, listenerProgrammedSignal{
+		Status: metav1.ConditionTrue,
+		Reason: gatewayv1.ListenerReasonProgrammed,
+	})
+	accepted = apimeta.FindStatusCondition(status.Conditions, string(gatewayv1.ListenerSetConditionAccepted))
+	require.NotNil(t, accepted)
+	assert.Equal(t, metav1.ConditionTrue, accepted.Status)
+	assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), accepted.Reason)
+	programmed = apimeta.FindStatusCondition(status.Conditions, string(gatewayv1.ListenerSetConditionProgrammed))
+	require.NotNil(t, programmed)
+	assert.Equal(t, metav1.ConditionTrue, programmed.Status)
+	assert.Equal(t, string(gatewayv1.ListenerSetReasonProgrammed), programmed.Reason)
+}
+
+func TestBuildListenerSetStatus_NoUsableListeners(t *testing.T) {
+	set := testListenerSet(2,
+		gatewayv1.ListenerEntry{Name: "bad", Protocol: gatewayv1.ProtocolType("Bogus"), Port: 81},
+	)
+	entries := []effectiveListener{
+		setEffectiveEntry(set, gatewayv1.Listener(set.Spec.Listeners[0]), false, gatewayv1.ListenerReasonUnsupportedProtocol, ""),
+	}
+
+	testCases := []struct {
+		name    string
+		entries []effectiveListener
+	}{
+		{name: "all invalid", entries: entries},
+		{name: "zero listeners", entries: nil},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			status := buildListenerSetStatus(set, tc.entries, listenerProgrammedSignal{
+				Status: metav1.ConditionTrue,
+				Reason: gatewayv1.ListenerReasonProgrammed,
+			})
+
+			accepted := apimeta.FindStatusCondition(status.Conditions, string(gatewayv1.ListenerSetConditionAccepted))
+			require.NotNil(t, accepted)
+			assert.Equal(t, metav1.ConditionFalse, accepted.Status)
+			assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), accepted.Reason)
+
+			programmed := apimeta.FindStatusCondition(status.Conditions, string(gatewayv1.ListenerSetConditionProgrammed))
+			require.NotNil(t, programmed)
+			assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+			assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), programmed.Reason)
+			assert.Equal(t, int64(2), programmed.ObservedGeneration)
+			assert.False(t, programmed.LastTransitionTime.IsZero())
+		})
+	}
 }
 
 func TestBuildListenerSetStatus_CrossObjectConflict(t *testing.T) {
@@ -165,6 +225,11 @@ func TestBuildListenerSetStatus_CrossObjectConflict(t *testing.T) {
 	require.NotNil(t, acc)
 	assert.Equal(t, metav1.ConditionFalse, acc.Status)
 	assert.Equal(t, string(gatewayv1.ListenerReasonHostnameConflict), acc.Reason)
+
+	programmed := apimeta.FindStatusCondition(entry.Conditions, string(gatewayv1.ListenerConditionProgrammed))
+	require.NotNil(t, programmed)
+	assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+	assert.Equal(t, string(gatewayv1.ListenerReasonHostnameConflict), programmed.Reason)
 }
 
 func TestBuildListenerSetStatus_ProtocolConflictMessage(t *testing.T) {
@@ -184,6 +249,11 @@ func TestBuildListenerSetStatus_ProtocolConflictMessage(t *testing.T) {
 	assert.Equal(t, metav1.ConditionTrue, conf.Status)
 	assert.Equal(t, string(gatewayv1.ListenerReasonProtocolConflict), conf.Reason)
 	assert.Equal(t, "conflicts with another listener on the same port with a different protocol", conf.Message)
+
+	programmed := apimeta.FindStatusCondition(status.Listeners[0].Conditions, string(gatewayv1.ListenerConditionProgrammed))
+	require.NotNil(t, programmed)
+	assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+	assert.Equal(t, string(gatewayv1.ListenerReasonProtocolConflict), programmed.Reason)
 }
 
 func TestBuildListenerSetStatus_SameObjectConflictNoWinner(t *testing.T) {
@@ -210,6 +280,10 @@ func TestBuildListenerSetStatus_SameObjectConflictNoWinner(t *testing.T) {
 		acc := apimeta.FindStatusCondition(entry.Conditions, string(gatewayv1.ListenerConditionAccepted))
 		require.NotNil(t, acc, "listener %s", name)
 		assert.Equal(t, metav1.ConditionFalse, acc.Status)
+		programmed := apimeta.FindStatusCondition(entry.Conditions, string(gatewayv1.ListenerConditionProgrammed))
+		require.NotNil(t, programmed, "listener %s", name)
+		assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+		assert.Equal(t, string(gatewayv1.ListenerReasonHostnameConflict), programmed.Reason)
 	}
 }
 
@@ -238,6 +312,11 @@ func TestBuildListenerSetStatus_PortUnavailableNoPortLeak(t *testing.T) {
 	require.NotNil(t, conf)
 	assert.Equal(t, metav1.ConditionFalse, conf.Status)
 	assert.Equal(t, string(gatewayv1.ListenerReasonNoConflicts), conf.Reason)
+
+	programmed := apimeta.FindStatusCondition(entry.Conditions, string(gatewayv1.ListenerConditionProgrammed))
+	require.NotNil(t, programmed)
+	assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+	assert.Equal(t, string(gatewayv1.ListenerReasonInvalid), programmed.Reason)
 }
 
 func TestBuildListenerSetStatus_SetProgrammedCondition(t *testing.T) {
@@ -508,6 +587,27 @@ func TestGatewayAttachedListenerSets(t *testing.T) {
 		require.NoError(t, cl.Get(t.Context(), key, &gw))
 		require.NotNil(t, gw.Status.AttachedListenerSets)
 		assert.Equal(t, int32(0), *gw.Status.AttachedListenerSets)
+	})
+
+	t.Run("unresolved certificate set is not counted", func(t *testing.T) {
+		valid := testAttachedListenerSet()
+		unresolved := testAttachedListenerSetWithCert("")
+		unresolved.Name = "unresolved"
+		unresolved.Spec.Listeners[0].Port = 8443
+		r, cl, key := newListenerSetStatusReconciler(t, true, valid, unresolved)
+		reconcileGatewaySettled(t, r, cl, key)
+
+		var gw gwtypes.Gateway
+		require.NoError(t, cl.Get(t.Context(), key, &gw))
+		require.NotNil(t, gw.Status.AttachedListenerSets)
+		assert.Equal(t, int32(1), *gw.Status.AttachedListenerSets)
+
+		var gotSet gatewayv1.ListenerSet
+		require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: unresolved.Namespace, Name: unresolved.Name}, &gotSet))
+		acc := apimeta.FindStatusCondition(gotSet.Status.Conditions, string(gatewayv1.ListenerSetConditionAccepted))
+		require.NotNil(t, acc)
+		assert.Equal(t, metav1.ConditionFalse, acc.Status)
+		assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), acc.Reason)
 	})
 
 	t.Run("accepted set counted and recomputed on delete", func(t *testing.T) {
@@ -1022,6 +1122,52 @@ func TestApplyListenerProgrammedSignal_KeepsUnresolvedRefsFalse(t *testing.T) {
 	require.NotNil(t, programmed)
 	assert.Equal(t, metav1.ConditionFalse, programmed.Status)
 	assert.Equal(t, string(gatewayv1.ListenerReasonPending), programmed.Reason)
+}
+
+func TestApplyListenerProgrammedSignal_KeepsNotAcceptedListenersFalse(t *testing.T) {
+	set := testListenerSet(1,
+		gatewayv1.ListenerEntry{Name: "conflict", Protocol: gatewayv1.HTTPProtocolType, Port: 80},
+		gatewayv1.ListenerEntry{Name: "unsupported", Protocol: gatewayv1.ProtocolType("Bogus"), Port: 81},
+	)
+	entries := []effectiveListener{
+		setEffectiveEntry(set, gatewayv1.Listener(set.Spec.Listeners[0]), false, gatewayv1.ListenerReasonHostnameConflict, ""),
+		setEffectiveEntry(set, gatewayv1.Listener(set.Spec.Listeners[1]), false, gatewayv1.ListenerReasonUnsupportedProtocol, ""),
+	}
+	status := buildListenerSetStatus(set, entries, listenerProgrammedSignal{
+		Status: metav1.ConditionFalse, Reason: gatewayv1.ListenerReasonPending,
+	})
+
+	applyListenerProgrammedSignal(&status, listenerProgrammedSignal{
+		Status: metav1.ConditionTrue, Reason: gatewayv1.ListenerReasonProgrammed,
+	})
+
+	conflicted := apimeta.FindStatusCondition(status.Listeners[0].Conditions, string(gatewayv1.ListenerConditionProgrammed))
+	require.NotNil(t, conflicted)
+	assert.Equal(t, metav1.ConditionFalse, conflicted.Status)
+	assert.Equal(t, string(gatewayv1.ListenerReasonHostnameConflict), conflicted.Reason)
+
+	unsupported := apimeta.FindStatusCondition(status.Listeners[1].Conditions, string(gatewayv1.ListenerConditionProgrammed))
+	require.NotNil(t, unsupported)
+	assert.Equal(t, metav1.ConditionFalse, unsupported.Status)
+	assert.Equal(t, string(gatewayv1.ListenerReasonInvalid), unsupported.Reason)
+}
+
+func TestApplyListenerProgrammedSignal_KeepsNoUsableListenersFalse(t *testing.T) {
+	set := testListenerSet(1, gatewayv1.ListenerEntry{
+		Name: "bad", Protocol: gatewayv1.ProtocolType("Bogus"), Port: 81,
+	})
+	status := buildListenerSetStatus(set, nil, listenerProgrammedSignal{
+		Status: metav1.ConditionFalse, Reason: gatewayv1.ListenerReasonPending,
+	})
+
+	applyListenerProgrammedSignal(&status, listenerProgrammedSignal{
+		Status: metav1.ConditionTrue, Reason: gatewayv1.ListenerReasonProgrammed,
+	})
+
+	programmed := apimeta.FindStatusCondition(status.Conditions, string(gatewayv1.ListenerSetConditionProgrammed))
+	require.NotNil(t, programmed)
+	assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+	assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), programmed.Reason)
 }
 
 func TestGatewayDelete_ClearKeepsTransitionTime(t *testing.T) {

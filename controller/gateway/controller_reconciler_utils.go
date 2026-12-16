@@ -1121,7 +1121,7 @@ func (g *gatewayConditionsAndListenersAwareT) setResolvedRefsAndSupportedKinds(
 	ctx context.Context, c client.Client, referenceGrantVersion schema.GroupVersion, installedRouteKinds routeKindSet,
 ) error {
 	for _, listener := range g.Spec.Listeners {
-		supportedKinds, resolvedRefsCondition, err := getSupportedKindsWithResolvedRefsCondition(
+		supportedKinds, resolvedRefsCondition, _, err := getSupportedKindsWithResolvedRefsCondition(
 			ctx, c, referenceGrantVersion, g.Gateway, g.Gateway, g.Generation, listener, installedRouteKinds,
 		)
 		if err != nil {
@@ -1934,8 +1934,9 @@ func getSupportedKindsWithResolvedRefsCondition(
 	generation int64,
 	listener gatewayv1.Listener,
 	installedRouteKinds routeKindSet,
-) (supportedKinds []gatewayv1.RouteGroupKind, resolvedRefsCondition metav1.Condition, err error) {
+) (supportedKinds []gatewayv1.RouteGroupKind, resolvedRefsCondition metav1.Condition, certificateRefsResolved bool, err error) {
 	supportedKinds = make([]gatewayv1.RouteGroupKind, 0)
+	certificateRefsResolved = true
 	resolvedRefsCondition = metav1.Condition{
 		Type:               string(gatewayv1.ListenerConditionResolvedRefs),
 		Status:             metav1.ConditionTrue,
@@ -1956,20 +1957,23 @@ func getSupportedKindsWithResolvedRefsCondition(
 			resolvedRefsCondition.Status = metav1.ConditionFalse
 			resolvedRefsCondition.Reason = string(gatewayv1.ListenerReasonInvalidCertificateRef)
 			message = conditionMessage(message, "Only Terminate mode is supported")
+			certificateRefsResolved = false
 		}
 		// We currently do not support more that one listener certificates.
 		// TODO: https://github.com/Kong/kong-operator/issues/3510
 		if len(listener.TLS.CertificateRefs) > 1 {
 			resolvedRefsCondition.Reason = string(kcfggateway.ListenerReasonTooManyTLSSecrets)
 			message = conditionMessage(message, "Only one certificate per listener is supported")
+			certificateRefsResolved = false
 		} else if len(listener.TLS.CertificateRefs) == 1 {
 			if certificateRef := listener.TLS.CertificateRefs[0]; hybridgatewayrefs.IsKongCertificateRef(certificateRef) {
 				if _, err := hybridgatewayrefs.ResolveListenerKongCertificate(ctx, c, referenceGrantVersion, fromObj, gateway, certificateRef); err != nil {
 					if invalid, ok := errors.AsType[*hybridgatewayrefs.ListenerCertificateRefError](err); ok {
 						resolvedRefsCondition.Reason = string(invalid.Reason)
 						message = conditionMessage(message, invalid.Message)
+						certificateRefsResolved = false
 					} else {
-						return nil, metav1.Condition{}, err
+						return nil, metav1.Condition{}, false, err
 					}
 				}
 			} else {
@@ -1982,15 +1986,17 @@ func getSupportedKindsWithResolvedRefsCondition(
 					resolvedRefsCondition.Reason = string(gatewayv1.ListenerReasonInvalidCertificateRef)
 					message = conditionMessage(message, err.Error())
 					isValidGroupKind = false
+					certificateRefsResolved = false
 				}
 
 				msg, isReferenceGranted, err := ref.CheckReferenceGrantForSecret(ctx, c, referenceGrantVersion, fromObj, certificateRef)
 				if err != nil {
-					return nil, metav1.Condition{}, fmt.Errorf("failed to resolve reference: %w", err)
+					return nil, metav1.Condition{}, false, fmt.Errorf("failed to resolve reference: %w", err)
 				}
 				if !isReferenceGranted {
 					resolvedRefsCondition.Reason = string(gatewayv1.ListenerReasonRefNotPermitted)
 					message = conditionMessage(message, msg)
+					certificateRefsResolved = false
 				}
 
 				var secretExists bool
@@ -2003,10 +2009,11 @@ func getSupportedKindsWithResolvedRefsCondition(
 					}, certificateSecret)
 					if err != nil {
 						if !apierrors.IsNotFound(err) {
-							return nil, metav1.Condition{}, fmt.Errorf("failed to get Secret: %w", err)
+							return nil, metav1.Condition{}, false, fmt.Errorf("failed to get Secret: %w", err)
 						}
 						resolvedRefsCondition.Reason = string(gatewayv1.ListenerReasonInvalidCertificateRef)
 						message = conditionMessage(message, fmt.Sprintf("Referenced secret %s/%s does not exist", *certificateRef.Namespace, certificateRef.Name))
+						certificateRefsResolved = false
 					} else {
 						secretExists = true
 					}
@@ -2017,6 +2024,7 @@ func getSupportedKindsWithResolvedRefsCondition(
 					if !secrets.IsTLSSecretValid(certificateSecret) {
 						resolvedRefsCondition.Reason = string(gatewayv1.ListenerReasonInvalidCertificateRef)
 						message = conditionMessage(message, "Referenced secret does not contain a valid TLS certificate")
+						certificateRefsResolved = false
 					}
 				}
 			}
@@ -2078,7 +2086,7 @@ func getSupportedKindsWithResolvedRefsCondition(
 	sort.Slice(supportedKinds, func(i, j int) bool {
 		return supportedKinds[i].Kind < supportedKinds[j].Kind
 	})
-	return supportedKinds, resolvedRefsCondition, nil
+	return supportedKinds, resolvedRefsCondition, certificateRefsResolved, nil
 }
 
 // conditionMessage updates a condition message string with an additional message, for use when a problem

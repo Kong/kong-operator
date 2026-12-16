@@ -173,7 +173,7 @@ func TestSupportedKindsWithMissingRouteCRDs(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cl := fake.NewClientBuilder().WithScheme(scheme.Get()).Build()
 			gateway := &gwtypes.Gateway{Namespace: "default"}
-			kinds, cond, err := getSupportedKindsWithResolvedRefsCondition(t.Context(), cl, referencegranthelpers.V1(),
+			kinds, cond, _, err := getSupportedKindsWithResolvedRefsCondition(t.Context(), cl, referencegranthelpers.V1(),
 				gateway, gateway, 1, tc.listener, tc.installedKinds)
 			require.NoError(t, err)
 			require.Equal(t, tc.expectedKinds, kinds)

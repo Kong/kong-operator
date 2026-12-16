@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
@@ -60,7 +61,7 @@ func TestListenerTLSPassthroughIgnoresCertificateRefs(t *testing.T) {
 					return cl.List(ctx, list, opts...)
 				},
 			}).Build()
-			kinds, condition, err := getSupportedKindsWithResolvedRefsCondition(t.Context(), cl, referencegranthelpers.V1(),
+			kinds, condition, _, err := getSupportedKindsWithResolvedRefsCondition(t.Context(), cl, referencegranthelpers.V1(),
 				gateway, gateway, gateway.Generation, gateway.Spec.Listeners[0], nil)
 			require.NoError(t, err)
 			require.Equal(t, []gatewayv1.RouteGroupKind{{Group: new(gatewayv1.Group(gatewayv1.GroupName)), Kind: "TLSRoute"}}, kinds)
@@ -156,7 +157,7 @@ func TestListenerKongCertificateInvalidStatus(t *testing.T) {
 	}
 	cl := fake.NewClientBuilder().WithScheme(scheme.Get()).Build()
 	gateway := &gwtypes.Gateway{Namespace: "gateways"}
-	_, condition, err := getSupportedKindsWithResolvedRefsCondition(t.Context(), cl, referencegranthelpers.V1(),
+	_, condition, _, err := getSupportedKindsWithResolvedRefsCondition(t.Context(), cl, referencegranthelpers.V1(),
 		gateway, gateway, 3, gatewayv1.Listener{
 			Protocol: gatewayv1.HTTPSProtocolType, TLS: &gatewayv1.ListenerTLSConfig{CertificateRefs: []gatewayv1.SecretObjectReference{ref}},
 		}, nil)
@@ -272,6 +273,162 @@ func TestSetListenerCertificate_GatewayFromDoesNotPermitSet(t *testing.T) {
 	cond := requireSetListenerResolvedRefs(t, got)
 	require.Equal(t, metav1.ConditionFalse, cond.Status)
 	require.Equal(t, string(gatewayv1.ListenerReasonRefNotPermitted), cond.Reason)
+}
+
+func TestSetListenerUnresolvedReferences_NotAccepted(t *testing.T) {
+	badRouteKinds := &gatewayv1.AllowedRoutes{
+		Kinds: []gatewayv1.RouteGroupKind{{
+			Group: new(gatewayv1.Group(gatewayv1.GroupName)),
+			Kind:  gatewayv1.Kind("TLSRoute"),
+		}},
+	}
+
+	testCases := []struct {
+		name          string
+		set           *gatewayv1.ListenerSet
+		extra         []client.Object
+		wantRefs      string
+		wantAccReason string
+	}{
+		{
+			name:          "missing secret",
+			set:           testAttachedListenerSetWithCert(""),
+			wantRefs:      string(gatewayv1.ListenerReasonInvalidCertificateRef),
+			wantAccReason: string(gatewayv1.ListenerReasonInvalidCertificateRef),
+		},
+		{
+			name:          "missing reference grant",
+			set:           testAttachedListenerSetWithCert("team-b"),
+			extra:         []client.Object{testTLSSecret(t, "team-b")},
+			wantRefs:      string(gatewayv1.ListenerReasonRefNotPermitted),
+			wantAccReason: string(gatewayv1.ListenerReasonRefNotPermitted),
+		},
+		{
+			name: "missing secret with invalid route kind",
+			set: func() *gatewayv1.ListenerSet {
+				set := testAttachedListenerSetWithCert("")
+				set.Spec.Listeners[0].AllowedRoutes = badRouteKinds
+				return set
+			}(),
+			wantRefs:      string(gatewayv1.ListenerReasonInvalidRouteKinds),
+			wantAccReason: string(gatewayv1.ListenerReasonInvalidRouteKinds),
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := reconcileListenerSetWithExtras(t, tc.set, tc.extra...)
+
+			require.Len(t, got.Status.Listeners, 1)
+			listener := got.Status.Listeners[0]
+
+			refs := apimeta.FindStatusCondition(listener.Conditions, string(gatewayv1.ListenerConditionResolvedRefs))
+			require.NotNil(t, refs)
+			assert.Equal(t, metav1.ConditionFalse, refs.Status)
+			assert.Equal(t, tc.wantRefs, refs.Reason)
+
+			acc := apimeta.FindStatusCondition(listener.Conditions, string(gatewayv1.ListenerConditionAccepted))
+			require.NotNil(t, acc)
+			assert.Equal(t, metav1.ConditionFalse, acc.Status)
+			assert.Equal(t, tc.wantAccReason, acc.Reason)
+
+			programmed := apimeta.FindStatusCondition(listener.Conditions, string(gatewayv1.ListenerConditionProgrammed))
+			require.NotNil(t, programmed)
+			assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+			assert.Equal(t, string(gatewayv1.ListenerReasonInvalid), programmed.Reason)
+
+			setAccepted := apimeta.FindStatusCondition(got.Status.Conditions, string(gatewayv1.ListenerSetConditionAccepted))
+			require.NotNil(t, setAccepted)
+			assert.Equal(t, metav1.ConditionFalse, setAccepted.Status)
+			assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), setAccepted.Reason)
+
+			setProgrammed := apimeta.FindStatusCondition(got.Status.Conditions, string(gatewayv1.ListenerSetConditionProgrammed))
+			require.NotNil(t, setProgrammed)
+			assert.Equal(t, metav1.ConditionFalse, setProgrammed.Status)
+			assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), setProgrammed.Reason)
+		})
+	}
+}
+
+func TestSetListenerInvalidRouteKindsKeepsAcceptedAndSupportedKinds(t *testing.T) {
+	set := testAttachedListenerSetWithCert("")
+	set.Spec.Listeners[0].AllowedRoutes = &gatewayv1.AllowedRoutes{
+		Kinds: []gatewayv1.RouteGroupKind{
+			{Group: new(gatewayv1.Group(gatewayv1.GroupName)), Kind: "HTTPRoute"},
+			{Group: new(gatewayv1.Group(gatewayv1.GroupName)), Kind: "TLSRoute"},
+		},
+	}
+	got := reconcileListenerSetWithExtras(t, set, testTLSSecret(t, "team-a"))
+
+	require.Len(t, got.Status.Listeners, 1)
+	listener := got.Status.Listeners[0]
+
+	refs := apimeta.FindStatusCondition(listener.Conditions, string(gatewayv1.ListenerConditionResolvedRefs))
+	require.NotNil(t, refs)
+	assert.Equal(t, metav1.ConditionFalse, refs.Status)
+	assert.Equal(t, string(gatewayv1.ListenerReasonInvalidRouteKinds), refs.Reason)
+
+	acc := apimeta.FindStatusCondition(listener.Conditions, string(gatewayv1.ListenerConditionAccepted))
+	require.NotNil(t, acc)
+	assert.Equal(t, metav1.ConditionTrue, acc.Status)
+
+	assert.Equal(t, []gatewayv1.RouteGroupKind{{
+		Group: new(gatewayv1.Group(gatewayv1.GroupName)),
+		Kind:  "HTTPRoute",
+	}}, listener.SupportedKinds)
+}
+
+func TestSetListenerCertificate_StatusFollowsReferenceGrant(t *testing.T) {
+	set := testAttachedListenerSetWithCert("team-b")
+	secret := testTLSSecret(t, "team-b")
+	grant := &gwtypes.ReferenceGrant{
+		Name: "grant", Namespace: "team-b",
+		Spec: gwtypes.ReferenceGrantSpec{
+			From: []gwtypes.ReferenceGrantFrom{{
+				Group: gatewayv1.GroupName, Kind: "ListenerSet", Namespace: "team-a",
+			}},
+			To: []gwtypes.ReferenceGrantTo{{
+				Kind: "Secret", Name: new(gatewayv1.ObjectName("tls-secret")),
+			}},
+		},
+	}
+	r, cl, key := newListenerSetStatusReconciler(t, true, set, secret, grant)
+	r.ReferenceGrantVersion = referencegranthelpers.V1()
+	ctx := t.Context()
+	setKey := types.NamespacedName{Namespace: set.Namespace, Name: set.Name}
+
+	reconcileGatewaySettled(t, r, cl, key)
+	var got gatewayv1.ListenerSet
+	require.NoError(t, cl.Get(ctx, setKey, &got))
+	accepted := apimeta.FindStatusCondition(got.Status.Conditions, string(gatewayv1.ListenerSetConditionAccepted))
+	require.NotNil(t, accepted)
+	require.Equal(t, metav1.ConditionTrue, accepted.Status)
+
+	var storedGrant gwtypes.ReferenceGrant
+	require.NoError(t, cl.Get(ctx, types.NamespacedName{Namespace: grant.Namespace, Name: grant.Name}, &storedGrant))
+	require.NoError(t, cl.Delete(ctx, &storedGrant))
+	reconcileGatewaySettled(t, r, cl, key)
+	require.NoError(t, cl.Get(ctx, setKey, &got))
+	accepted = apimeta.FindStatusCondition(got.Status.Conditions, string(gatewayv1.ListenerSetConditionAccepted))
+	require.NotNil(t, accepted)
+	assert.Equal(t, metav1.ConditionFalse, accepted.Status)
+	assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), accepted.Reason)
+	programmed := apimeta.FindStatusCondition(got.Status.Conditions, string(gatewayv1.ListenerSetConditionProgrammed))
+	require.NotNil(t, programmed)
+	assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+	assert.Equal(t, string(gatewayv1.ListenerSetReasonListenersNotValid), programmed.Reason)
+
+	recreated := grant.DeepCopy()
+	recreated.ResourceVersion = ""
+	require.NoError(t, cl.Create(ctx, recreated))
+	reconcileGatewaySettled(t, r, cl, key)
+	require.NoError(t, cl.Get(ctx, setKey, &got))
+	accepted = apimeta.FindStatusCondition(got.Status.Conditions, string(gatewayv1.ListenerSetConditionAccepted))
+	require.NotNil(t, accepted)
+	assert.Equal(t, metav1.ConditionTrue, accepted.Status)
+	programmed = apimeta.FindStatusCondition(got.Status.Conditions, string(gatewayv1.ListenerSetConditionProgrammed))
+	require.NotNil(t, programmed)
+	assert.Equal(t, metav1.ConditionTrue, programmed.Status)
 }
 
 func TestReferenceGrantMapper_ListenerSetFrom(t *testing.T) {

@@ -2026,7 +2026,7 @@ func runGetSupportedKindsWithResolvedRefsConditionCases(
 				Kind:       "Gateway",
 				Namespace:  tc.gatewayNamespace,
 			}
-			supportedKinds, resolvedRefsCondition, err := getSupportedKindsWithResolvedRefsCondition(
+			supportedKinds, resolvedRefsCondition, _, err := getSupportedKindsWithResolvedRefsCondition(
 				ctx,
 				client,
 				gv,

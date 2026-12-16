@@ -15,6 +15,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/patch"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
+	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 )
 
 // listenerProgrammedSignal is the Programmed status and reason applied to a
@@ -55,8 +56,6 @@ func buildListenerSetStatus(
 	signal listenerProgrammedSignal,
 ) gatewayv1.ListenerSetStatus {
 	listeners := make([]gatewayv1.ListenerEntryStatus, 0, len(entries))
-	var acceptedCount int
-	hasInvalid := false
 
 	for _, entry := range entries {
 		acceptedCond := metav1.Condition{
@@ -66,10 +65,7 @@ func buildListenerSetStatus(
 			ObservedGeneration: set.Generation,
 			LastTransitionTime: metav1.Now(),
 		}
-		if entry.Accepted {
-			acceptedCount++
-		} else {
-			hasInvalid = true
+		if !entry.Accepted {
 			acceptedCond.Status = metav1.ConditionFalse
 			acceptedCond.Reason = string(entry.Reason)
 			if entry.Reason == gatewayv1.ListenerReasonPortUnavailable {
@@ -97,10 +93,16 @@ func buildListenerSetStatus(
 			ObservedGeneration: set.Generation,
 			LastTransitionTime: metav1.Now(),
 		}
-		if !entry.Accepted && entry.Reason == gatewayv1.ListenerReasonPortUnavailable {
+		if !entry.Accepted {
 			programmedCond.Status = metav1.ConditionFalse
 			programmedCond.Reason = string(gatewayv1.ListenerReasonInvalid)
-			programmedCond.Message = "Listener is not accepted: its port is unavailable."
+			if msg := conflictMessage(entry.Reason); msg != "" {
+				programmedCond.Reason = string(entry.Reason)
+				programmedCond.Message = msg
+			}
+			if entry.Reason == gatewayv1.ListenerReasonPortUnavailable {
+				programmedCond.Message = "Listener is not accepted: its port is unavailable."
+			}
 		}
 
 		listeners = append(listeners, gatewayv1.ListenerEntryStatus{
@@ -111,16 +113,38 @@ func buildListenerSetStatus(
 		})
 	}
 
+	return gatewayv1.ListenerSetStatus{
+		Conditions: buildListenerSetConditions(set.Generation, listeners, signal),
+		Listeners:  listeners,
+	}
+}
+
+func buildListenerSetConditions(
+	generation int64,
+	listeners []gatewayv1.ListenerEntryStatus,
+	signal listenerProgrammedSignal,
+) []metav1.Condition {
+	acceptedCount := 0
+	hasInvalid := false
+	for i := range listeners {
+		accepted := apimeta.FindStatusCondition(listeners[i].Conditions, string(gatewayv1.ListenerConditionAccepted))
+		if accepted != nil && accepted.Status == metav1.ConditionTrue {
+			acceptedCount++
+		} else {
+			hasInvalid = true
+		}
+	}
+
 	acceptedCond := metav1.Condition{
 		Type:               string(gatewayv1.ListenerSetConditionAccepted),
 		Status:             metav1.ConditionTrue,
 		Reason:             string(gatewayv1.ListenerSetReasonAccepted),
 		Message:            "All listeners are accepted.",
-		ObservedGeneration: set.Generation,
+		ObservedGeneration: generation,
 		LastTransitionTime: metav1.Now(),
 	}
 	switch {
-	case hasInvalid && acceptedCount == 0:
+	case acceptedCount == 0:
 		acceptedCond.Status = metav1.ConditionFalse
 		acceptedCond.Reason = string(gatewayv1.ListenerSetReasonListenersNotValid)
 		acceptedCond.Message = "No listeners are accepted."
@@ -129,33 +153,34 @@ func buildListenerSetStatus(
 		acceptedCond.Message = "Some listeners are not accepted."
 	}
 
+	programmedStatus := signal.Status
 	programmedReason := gatewayv1.ListenerSetReasonPending
 	if signal.Status == metav1.ConditionTrue {
 		programmedReason = gatewayv1.ListenerSetReasonProgrammed
 	}
-	programmedCond := metav1.Condition{
-		Type:               string(gatewayv1.ListenerSetConditionProgrammed),
-		Status:             signal.Status,
-		Reason:             string(programmedReason),
-		ObservedGeneration: set.Generation,
-		LastTransitionTime: metav1.Now(),
+	if acceptedCount == 0 {
+		programmedStatus = metav1.ConditionFalse
+		programmedReason = gatewayv1.ListenerSetReasonListenersNotValid
 	}
 
-	return gatewayv1.ListenerSetStatus{
-		Conditions: []metav1.Condition{acceptedCond, programmedCond},
-		Listeners:  listeners,
+	programmedCond := metav1.Condition{
+		Type:               string(gatewayv1.ListenerSetConditionProgrammed),
+		Status:             programmedStatus,
+		Reason:             string(programmedReason),
+		ObservedGeneration: generation,
+		LastTransitionTime: metav1.Now(),
 	}
+	return []metav1.Condition{acceptedCond, programmedCond}
 }
 
 // applyListenerProgrammedSignal updates the Programmed conditions of a set status
-// for the given signal. Listeners refused for PortUnavailable or unresolved
+// for the given signal. Listeners that are not accepted or have unresolved
 // references keep their Programmed=False and are not overwritten.
 func applyListenerProgrammedSignal(status *gatewayv1.ListenerSetStatus, signal listenerProgrammedSignal) {
 	for i := range status.Listeners {
 		conditions := status.Listeners[i].Conditions
 		accepted := apimeta.FindStatusCondition(conditions, string(gatewayv1.ListenerConditionAccepted))
-		if accepted != nil && accepted.Status == metav1.ConditionFalse &&
-			accepted.Reason == string(gatewayv1.ListenerReasonPortUnavailable) {
+		if accepted != nil && accepted.Status == metav1.ConditionFalse {
 			continue
 		}
 		resolved := apimeta.FindStatusCondition(conditions, string(gatewayv1.ListenerConditionResolvedRefs))
@@ -170,6 +195,10 @@ func applyListenerProgrammedSignal(status *gatewayv1.ListenerSetStatus, signal l
 	}
 	for i := range status.Conditions {
 		if status.Conditions[i].Type != string(gatewayv1.ListenerSetConditionProgrammed) {
+			continue
+		}
+		accepted := apimeta.FindStatusCondition(status.Conditions, string(gatewayv1.ListenerSetConditionAccepted))
+		if accepted != nil && accepted.Status == metav1.ConditionFalse {
 			continue
 		}
 		status.Conditions[i].Status = signal.Status
@@ -279,7 +308,12 @@ func findListenerEntryStatus(listeners []gatewayv1.ListenerEntryStatus, name gat
 
 // countAcceptedListenerSets counts the attached sets whose Accepted condition is
 // True: every listener accepted, or at least one accepted when some are invalid.
-func countAcceptedListenerSets(attached []gatewayv1.ListenerSet, effective []effectiveListener) int32 {
+func (r *Reconciler) countAcceptedListenerSets(
+	ctx context.Context,
+	gateway *gwtypes.Gateway,
+	attached []gatewayv1.ListenerSet,
+	effective []effectiveListener,
+) (int32, error) {
 	entriesBySet := make(map[types.NamespacedName][]effectiveListener, len(attached))
 	for _, e := range effective {
 		if e.Origin.IsGateway() {
@@ -289,21 +323,34 @@ func countAcceptedListenerSets(attached []gatewayv1.ListenerSet, effective []eff
 	}
 	var accepted int32
 	for i := range attached {
-		key := types.NamespacedName{Namespace: attached[i].Namespace, Name: attached[i].Name}
+		set := &attached[i]
+		key := types.NamespacedName{Namespace: set.Namespace, Name: set.Name}
 		var acceptedCount int
 		hasInvalid := false
+		fromSet := set.DeepCopy()
+		fromSet.TypeMeta = gwtypes.ListenerSetTypeMeta
 		for _, e := range entriesBySet[key] {
-			if e.Accepted {
-				acceptedCount++
-			} else {
+			if !e.Accepted {
 				hasInvalid = true
+				continue
 			}
+			_, _, certificateRefsResolved, err := getSupportedKindsWithResolvedRefsCondition(
+				ctx, r.Client, r.ReferenceGrantVersion, fromSet, gateway, set.Generation, e.Listener, r.installedRouteKinds,
+			)
+			if err != nil {
+				return 0, err
+			}
+			if !certificateRefsResolved {
+				hasInvalid = true
+				continue
+			}
+			acceptedCount++
 		}
 		if !hasInvalid || acceptedCount > 0 {
 			accepted++
 		}
 	}
-	return accepted
+	return accepted, nil
 }
 
 type listenerSetStatusEntry struct {
@@ -353,13 +400,38 @@ func (r *Reconciler) buildListenerSetStatusPlan(
 		fromSet := set.DeepCopy()
 		fromSet.TypeMeta = gwtypes.ListenerSetTypeMeta
 		for j := range entries {
-			supportedKinds, resolvedRefs, err := getSupportedKindsWithResolvedRefsCondition(
+			supportedKinds, resolvedRefs, certificateRefsResolved, err := getSupportedKindsWithResolvedRefsCondition(
 				ctx, r.Client, r.ReferenceGrantVersion, fromSet, gateway, set.Generation, entries[j].Listener, r.installedRouteKinds,
 			)
 			if err != nil {
 				return nil, err
 			}
-			applyResolvedRefsAndSupportedKinds(listenerEntryStatusAware(&status.Listeners[j]), set.Generation, supportedKinds, resolvedRefs)
+			lStatus := listenerEntryStatusAware(&status.Listeners[j])
+			demoted := false
+			if !certificateRefsResolved {
+				if accepted := apimeta.FindStatusCondition(status.Listeners[j].Conditions, string(gatewayv1.ListenerConditionAccepted)); accepted != nil && accepted.Status == metav1.ConditionTrue {
+					k8sutils.SetCondition(metav1.Condition{
+						Type:               string(gatewayv1.ListenerConditionAccepted),
+						Status:             metav1.ConditionFalse,
+						Reason:             resolvedRefs.Reason,
+						Message:            resolvedRefs.Message,
+						ObservedGeneration: set.Generation,
+						LastTransitionTime: metav1.Now(),
+					}, lStatus)
+					demoted = true
+				}
+			}
+			applyResolvedRefsAndSupportedKinds(lStatus, set.Generation, supportedKinds, resolvedRefs)
+			if demoted {
+				k8sutils.SetCondition(metav1.Condition{
+					Type:               string(gatewayv1.ListenerConditionProgrammed),
+					Status:             metav1.ConditionFalse,
+					Reason:             string(gatewayv1.ListenerReasonInvalid),
+					Message:            "Listener is not accepted: its references are not resolved.",
+					ObservedGeneration: set.Generation,
+					LastTransitionTime: metav1.Now(),
+				}, lStatus)
+			}
 			count, err := r.countAttachedRoutesForListenerSetListener(
 				ctx, set, entries[j].Listener, r.installedRouteKinds, routesEnabled,
 			)
@@ -368,6 +440,7 @@ func (r *Reconciler) buildListenerSetStatusPlan(
 			}
 			status.Listeners[j].AttachedRoutes = count
 		}
+		status.Conditions = buildListenerSetConditions(set.Generation, status.Listeners, pending)
 		plan.attached = append(plan.attached, listenerSetStatusEntry{set: set, status: status})
 	}
 
