@@ -5,17 +5,21 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 	sdkkonnecterrs "github.com/Kong/sdk-konnect-go/models/sdkerrors"
+	"github.com/go-logr/logr/funcr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	fakectrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
+	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
 	aiconfigurationv1alpha1 "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1"
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
@@ -669,6 +673,203 @@ func TestClearInstanceFromErrorKeepsOriginal5xx(t *testing.T) {
 	assert.NotContains(t, cleared.Error(), trace)
 	assert.Equal(t, trace, original.Instance, "original error must keep the trace ID for logs")
 	assert.Contains(t, wrapped.Error(), trace)
+}
+
+// The log line of a failed operation has the trace ID of the response in its error,
+// so a user can give it to support. The error that the function gets does not change.
+func TestLogOpCompleteHasTheTraceIDInTheError(t *testing.T) {
+	t.Parallel()
+
+	header := http.Header{"X-Trace-Id": []string{"0123abcd"}}
+	tests := []struct {
+		name string
+		err  error
+		// text is in the error itself, so the log line has it as well.
+		text string
+	}{
+		{
+			name: "trace ID only in the response header",
+			err: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusForbidden, Body: `{"message":"no access"}`,
+				RawResponse: &http.Response{Header: header},
+			},
+			text: "no access",
+		},
+		{
+			name: "instance of a typed error",
+			err: &sdkkonnecterrs.ForbiddenError{
+				Title: "Forbidden", Instance: "kong:trace:1234567890", Detail: "no access",
+			},
+			text: "kong:trace:1234567890",
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			before := tc.err.Error()
+
+			var out strings.Builder
+			logger := funcr.New(func(_, args string) { out.WriteString(args) }, funcr.Options{})
+			ctx := ctrllog.IntoContext(t.Context(), logger)
+
+			logOpComplete(ctx, time.Now(), CreateOp, &configurationv1alpha1.KongService{}, tc.err)
+
+			assert.Contains(t, out.String(), "operation in Konnect API failed")
+			assert.Contains(t, out.String(), tc.text)
+			if _, ok := errors.AsType[*sdkkonnecterrs.SDKError](tc.err); ok {
+				assert.Contains(t, out.String(), "(trace ID: 0123abcd)")
+			}
+			// The suffix is only in the log. The error that the function got keeps its text,
+			// as the operator returns it and writes it to the condition.
+			assert.Equal(t, before, tc.err.Error())
+			assert.NotContains(t, tc.err.Error(), "(trace ID:")
+		})
+	}
+}
+
+// A rate limit error must give the same message on every attempt. A status update that
+// changes the message starts a new reconcile, so the operator retries without waiting
+// for Retry-After.
+func TestClearInstanceFromErrorRateLimit(t *testing.T) {
+	t.Parallel()
+
+	retryAfterHeader := func(seconds string) http.Header {
+		return http.Header{"Retry-After": []string{seconds}}
+	}
+
+	tests := []struct {
+		name           string
+		first          error
+		second         error
+		wantRetryAfter time.Duration
+	}{
+		{
+			name: "generic 429 with a body that changes",
+			first: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
+				Body: `{"code":8,"message":"rate limit exceeded","details":[{"retry_delay":"11.788193s"}]}`,
+			},
+			second: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
+				Body: `{"code":8,"message":"rate limit exceeded","details":[{"retry_delay":"2.988296s"}]}`,
+			},
+		},
+		{
+			name: "generic 429 with a trace ID in the body",
+			first: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
+				Body: `{"status":429,"instance":"kong:trace:aaa","detail":"Slow down [org-1]"}`,
+			},
+			second: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
+				Body: `{"status":429,"instance":"kong:trace:bbb","detail":"Slow down [org-2]"}`,
+			},
+		},
+		{
+			name: "generic 429 with a body that is not JSON",
+			first: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
+				Body: "retry in 11 s",
+			},
+			second: &sdkkonnecterrs.SDKError{
+				Message: "API error occurred", StatusCode: http.StatusTooManyRequests, RawResponse: &http.Response{Header: retryAfterHeader("12")},
+				Body: "retry in 2 s",
+			},
+		},
+		{
+			name: "RateLimited",
+			first: &sdkkonnecterrs.RateLimited{
+				Status: new(int64(429)), Title: new("Too Many Requests"),
+				Instance: new("kong:trace:aaa"), Detail: new("Slow down [org-1]"),
+			},
+			second: &sdkkonnecterrs.RateLimited{
+				Status: new(int64(429)), Title: new("Too Many Requests"),
+				Instance: new("kong:trace:bbb"), Detail: new("Slow down [org-2]"),
+			},
+			wantRetryAfter: DefaultRateLimitRetryAfter,
+		},
+		{
+			name: "TooManyRequestsError",
+			first: &sdkkonnecterrs.TooManyRequestsError{
+				Status: 429, Title: "Too Many Requests",
+				Instance: "kong:trace:aaa", Detail: "Slow down [org-1]",
+			},
+			second: &sdkkonnecterrs.TooManyRequestsError{
+				Status: 429, Title: "Too Many Requests",
+				Instance: "kong:trace:bbb", Detail: "Slow down [org-2]",
+			},
+			wantRetryAfter: DefaultRateLimitRetryAfter,
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			original := tc.first.Error()
+
+			cleared := ClearInstanceFromError(fmt.Errorf("create failed: %w", tc.first))
+			assert.Equal(t, cleared.Error(), ClearInstanceFromError(tc.second).Error())
+			assert.Contains(t, cleared.Error(), "429")
+			assert.NotContains(t, cleared.Error(), "kong:trace")
+			assert.Equal(t, original, tc.first.Error(), "the original error must keep its values for the logs")
+
+			// The cleared error is still a rate limit error, with its Retry-After wait.
+			// The delete path returns it to the reconciler.
+			assert.True(t, ErrorIsRateLimited(cleared))
+			retryAfter, ok := GetRetryAfterFromRateLimitError(cleared)
+			assert.True(t, ok)
+			want := tc.wantRetryAfter
+			if want == 0 {
+				want = 12 * time.Second
+			}
+			assert.Equal(t, want, retryAfter)
+		})
+	}
+}
+
+// Every typed SDK error that carries a trace ID must give the same message on each attempt.
+// A message that changes starts a new reconcile at once.
+func TestClearInstanceFromErrorTypedErrorsWithTraceID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		new  func(instance string) error
+	}{
+		{"UnauthorizedError", func(i string) error {
+			return &sdkkonnecterrs.UnauthorizedError{Title: "Unauthorized", Instance: i, Detail: "Invalid token"}
+		}},
+		{"ForbiddenError", func(i string) error {
+			return &sdkkonnecterrs.ForbiddenError{Title: "Forbidden", Instance: i, Detail: "No access"}
+		}},
+		{"GoneError", func(i string) error {
+			return &sdkkonnecterrs.GoneError{Title: "Gone", Instance: i, Detail: "Removed"}
+		}},
+		{"PreconditionFailed", func(i string) error {
+			title, detail := "Precondition Failed", "Etag differs"
+			return &sdkkonnecterrs.PreconditionFailed{Title: &title, Instance: &i, Detail: &detail}
+		}},
+		{"UnsupportedMediaTypeError", func(i string) error {
+			return &sdkkonnecterrs.UnsupportedMediaTypeError{Title: "Unsupported Media Type", Instance: i, Detail: "Not JSON"}
+		}},
+		{"NotImplementedError", func(i string) error {
+			return &sdkkonnecterrs.NotImplementedError{Title: "Not Implemented", Instance: i, Detail: "Not yet"}
+		}},
+		{"APISlugConflict", func(i string) error {
+			return &sdkkonnecterrs.APISlugConflict{Title: "Conflict", Instance: i}
+		}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			original := tc.new("kong:trace:aaa")
+			originalMessage := original.Error()
+
+			cleared := ClearInstanceFromError(fmt.Errorf("update failed: %w", original))
+			assert.NotContains(t, cleared.Error(), "kong:trace")
+			assert.Equal(t, cleared.Error(), ClearInstanceFromError(tc.new("kong:trace:bbb")).Error())
+			assert.Equal(t, originalMessage, original.Error(), "the original error must keep the trace ID for the logs")
+		})
+	}
 }
 
 func TestClearInstanceFromErrorSDKError(t *testing.T) {
