@@ -716,7 +716,7 @@ func TestLogOpCompleteHasTheTraceIDInTheError(t *testing.T) {
 
 			assert.Contains(t, out.String(), "operation in Konnect API failed")
 			assert.Contains(t, out.String(), tc.text)
-			if _, ok := tc.err.(*sdkkonnecterrs.SDKError); ok {
+			if _, ok := errors.AsType[*sdkkonnecterrs.SDKError](tc.err); ok {
 				assert.Contains(t, out.String(), "(trace ID: 0123abcd)")
 			}
 			// The suffix is only in the log. The error that the function got keeps its text,
