@@ -1994,11 +1994,12 @@ func getSupportedKindsWithResolvedRefsCondition(
 			}
 			// The cache is scoped to watchNamespaces: reading a resource in another
 			// namespace returns a generic error, which must not block the Gateway.
-			if len(watchNamespaces) > 0 && !slices.Contains(watchNamespaces, certNamespace) {
+			switch {
+			case len(watchNamespaces) > 0 && !slices.Contains(watchNamespaces, certNamespace):
 				resolvedRefsCondition.Reason = string(gatewayv1.ListenerReasonRefNotPermitted)
 				message = conditionMessage(message, fmt.Sprintf("CertificateRef namespace %s is outside the operator's watch namespaces", certNamespace))
 				certificateRefsResolved = false
-			} else if hybridgatewayrefs.IsKongCertificateRef(certificateRef) {
+			case hybridgatewayrefs.IsKongCertificateRef(certificateRef):
 				if _, err := hybridgatewayrefs.ResolveListenerKongCertificate(ctx, c, referenceGrantVersion, fromObj, gateway, certificateRef); err != nil {
 					if invalid, ok := errors.AsType[*hybridgatewayrefs.ListenerCertificateRefError](err); ok {
 						resolvedRefsCondition.Reason = string(invalid.Reason)
@@ -2008,7 +2009,7 @@ func getSupportedKindsWithResolvedRefsCondition(
 						return nil, metav1.Condition{}, false, err
 					}
 				}
-			} else {
+			default:
 				isValidGroupKind := true
 				gatewayNamespace := gatewayv1.Namespace(fromObj.GetNamespace())
 				ref.EnsureNamespaceInSecretRef(&certificateRef, gatewayNamespace)

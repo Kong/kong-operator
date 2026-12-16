@@ -42,9 +42,9 @@ func TestGatewayListenerSetWatchNamespaces(t *testing.T) {
 	seedClient := NewControllerClient(t, scheme, cfg)
 	otherNS := CreateNamespace(ctx, t, seedClient)
 	require.NoError(t, seedClient.Create(ctx, &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "other-secret", Namespace: otherNS.Name},
-		Type:       corev1.SecretTypeTLS,
-		Data:       map[string][]byte{"tls.crt": []byte("dummy"), "tls.key": []byte("dummy")},
+		Name: "other-secret", Namespace: otherNS.Name,
+		Type: corev1.SecretTypeTLS,
+		Data: map[string][]byte{"tls.crt": []byte("dummy"), "tls.key": []byte("dummy")},
 	}))
 
 	mgr, logs := NewManager(t, ctx, cfg, scheme, WithManagerOptions(WithWatchNamespace(ns.Name)))

@@ -219,8 +219,8 @@ func requireSetListenerResolvedRefs(t *testing.T, got gatewayv1.ListenerSet) met
 func TestListenerCertificateRefOutsideWatchNamespaces(t *testing.T) {
 	gateway := &gwtypes.Gateway{Namespace: "team-a", Name: "gw"}
 	from := &gatewayv1.ListenerSet{
-		ObjectMeta: metav1.ObjectMeta{Namespace: "team-a", Name: "s"},
-		TypeMeta:   gwtypes.ListenerSetTypeMeta,
+		Namespace: "team-a", Name: "s",
+		TypeMeta: gwtypes.ListenerSetTypeMeta,
 	}
 
 	testCases := []struct {
