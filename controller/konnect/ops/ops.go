@@ -1238,7 +1238,8 @@ func getMatchingEntryFromListResponseData[
 // ClearInstanceFromError clears the instance field from the error.
 // This is needed because the instance field contains the trace ID which changes
 // with each request and makes the reconciliation loop requeue the resource
-// instead of performing the backoff.
+// instead of performing the backoff. The text of an error that wraps the SDK
+// error stays in front of the cleared message.
 func ClearInstanceFromError(err error) error {
 	// Some delete operations wrap the typed SDK error in a richer error that
 	// carries extra context for the reconciler (a DeletionBlockedError such as
@@ -1255,16 +1256,13 @@ func ClearInstanceFromError(err error) error {
 		return err
 	}
 
-	_, cleared := clearInstance(err)
-
-	return cleared
+	return clearInstance(err)
 }
 
 // clearInstance does the work of ClearInstanceFromError, for an error that is not a
-// DeletionBlockedError. It does not change err: it clears a copy. It also returns the trace
-// ID of the request, from the x-trace-id header of the raw HTTP response of the typed
-// error that it found, or an empty string.
-func clearInstance(err error) (string, error) {
+// DeletionBlockedError. It does not change err: it clears a copy. It keeps the text
+// of the wrapper around the SDK error.
+func clearInstance(err error) error {
 	// A 429 has no stable text. Its trace ID, detail and body differ on each response.
 	// A message that changes on each attempt makes the status update start a new
 	// reconcile at once, so the operator retries without waiting for Retry-After.
@@ -1273,37 +1271,37 @@ func clearInstance(err error) (string, error) {
 	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok {
 		c := *errRateLimited
 		c.Instance, c.Detail = nil, nil
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errRateLimited, &c)
 	}
 
 	if errTooManyRequests, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
 		c := *errTooManyRequests
 		c.Instance, c.Detail = "", ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errTooManyRequests, &c)
 	}
 
 	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok && errSDK.StatusCode == http.StatusTooManyRequests {
 		c := *errSDK
 		c.Body = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errSDK, &c)
 	}
 
 	if errBadRequest, ok := errors.AsType[*sdkkonnecterrs.BadRequestError](err); ok {
 		c := *errBadRequest
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errBadRequest, &c)
 	}
 
 	if errConflict, ok := errors.AsType[*sdkkonnecterrs.ConflictError](err); ok {
 		c := *errConflict
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errConflict, &c)
 	}
 
 	if errNotFound, ok := errors.AsType[*sdkkonnecterrs.NotFoundError](err); ok {
 		c := *errNotFound
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errNotFound, &c)
 	}
 
 	// Clear a copy of the other typed errors that carry a trace ID, so the logs
@@ -1311,68 +1309,68 @@ func clearInstance(err error) (string, error) {
 	if errUnauthorized, ok := errors.AsType[*sdkkonnecterrs.UnauthorizedError](err); ok {
 		c := *errUnauthorized
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errUnauthorized, &c)
 	}
 
 	if errForbidden, ok := errors.AsType[*sdkkonnecterrs.ForbiddenError](err); ok {
 		c := *errForbidden
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errForbidden, &c)
 	}
 
 	if errGone, ok := errors.AsType[*sdkkonnecterrs.GoneError](err); ok {
 		c := *errGone
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errGone, &c)
 	}
 
 	if errPreconditionFailed, ok := errors.AsType[*sdkkonnecterrs.PreconditionFailed](err); ok {
 		c := *errPreconditionFailed
 		c.Instance = nil
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errPreconditionFailed, &c)
 	}
 
 	if errUnsupportedMediaType, ok := errors.AsType[*sdkkonnecterrs.UnsupportedMediaTypeError](err); ok {
 		c := *errUnsupportedMediaType
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errUnsupportedMediaType, &c)
 	}
 
 	if errNotImplemented, ok := errors.AsType[*sdkkonnecterrs.NotImplementedError](err); ok {
 		c := *errNotImplemented
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errNotImplemented, &c)
 	}
 
 	if errSlugConflict, ok := errors.AsType[*sdkkonnecterrs.APISlugConflict](err); ok {
 		c := *errSlugConflict
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errSlugConflict, &c)
 	}
 
 	// 5xx: clear a copy so logs and the returned error keep the trace ID.
 	if errInternal, ok := errors.AsType[*sdkkonnecterrs.InternalError](err); ok {
 		c := *errInternal
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errInternal, &c)
 	}
 
 	if errInternalServer, ok := errors.AsType[*sdkkonnecterrs.InternalServerError](err); ok {
 		c := *errInternalServer
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errInternalServer, &c)
 	}
 
 	if errServiceUnavailable, ok := errors.AsType[*sdkkonnecterrs.ServiceUnavailable](err); ok {
 		c := *errServiceUnavailable
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errServiceUnavailable, &c)
 	}
 
 	if errNotAvailable, ok := errors.AsType[*sdkkonnecterrs.NotAvailableError](err); ok {
 		c := *errNotAvailable
 		c.Instance = ""
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errNotAvailable, &c)
 	}
 
 	// The SDK returns a generic SDKError for status codes that the API spec does
@@ -1387,10 +1385,30 @@ func clearInstance(err error) (string, error) {
 			// Keep the 4xx details, as they tell the user what to fix.
 			c.Body = clearPerRequestIDsFromBody(errSDK.Body)
 		}
-		return traceIDOf(c.RawResponse), &c
+		return keepWrapperText(err, errSDK, &c)
 	}
 
-	return "", err
+	return err
+}
+
+// keepWrapperText returns cleared with the text of err in front of the inner error.
+// For example, "failed to create X: <inner>" stays in front of the cleared error.
+// [errors.AsType] still finds the cleared error in the chain of the result.
+func keepWrapperText(err, inner, cleared error) error {
+	// A wrapper that holds more than one error keeps the text of an error that
+	// this clear does not touch. That text can carry a per-request trace ID.
+	for e := err; e != nil; e = errors.Unwrap(e) {
+		if _, multi := e.(interface{ Unwrap() []error }); multi {
+			return cleared
+		}
+	}
+
+	prefix, found := strings.CutSuffix(err.Error(), inner.Error())
+	if !found || prefix == "" {
+		return cleared
+	}
+
+	return fmt.Errorf("%s%w", prefix, cleared)
 }
 
 // perRequestIDBodyFields are the error body fields whose values change with each request.
