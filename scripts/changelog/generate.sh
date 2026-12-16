@@ -59,7 +59,7 @@ if ! grep -qE '^- ' "$section"; then
   exit 1
 fi
 
-"$here/merge-changelog.sh" "$changelog" "$section" "$version"
+"$here/merge-changelog.sh" "$changelog" "$section" "$version" "$repo"
 "$here/merge-old-changelog.sh" "$changelog" "CHANGELOG_old.md"
 rm -f "$raw" "$section"
 

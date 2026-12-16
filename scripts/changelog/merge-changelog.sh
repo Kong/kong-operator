@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # Prepend a version section + TOC entry into CHANGELOG.md, in place.
-# Usage: merge-changelog.sh <changelog-file> <section-file> <version>
+# Usage: merge-changelog.sh <changelog-file> <section-file> <version> [repo]
 set -euo pipefail
 
 changelog="${1:?changelog file}"
 section="${2:?section file}"
 version="${3:?version}"
+repo="${4:-Kong/kong-operator}"
 
 # GitHub heading anchor: lowercase, drop chars other than [a-z0-9 _-], spaces->'-'
 anchor="$(printf '%s' "$version" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9 _-]//g' | tr ' ' '-')"
 toc_line="- [${version}](#${anchor})"
+# Previous release is the newest TOC entry before this one is added.
+prev="$(sed -n 's/^- \[\(v[^]]*\)\](#.*/\1/p' "$changelog" | head -n 1)"
+prev="${prev:-v0.0.0}"
 
 tmp="$(mktemp)"
 awk -v toc="$toc_line" -v secfile="$section" '
@@ -46,3 +50,9 @@ awk -v toc="$toc_line" -v secfile="$section" '
   }
 ' "$changelog" > "$tmp"
 mv "$tmp" "$changelog"
+
+# Link reference for the `## [<version>]` heading.
+if ! grep -qF "[${version}]: " "$changelog"; then
+  printf '\n[%s]: https://github.com/%s/compare/%s..%s\n' \
+    "$version" "$repo" "$prev" "$version" >> "$changelog"
+fi
