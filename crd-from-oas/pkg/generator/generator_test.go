@@ -3652,17 +3652,16 @@ func TestGenerateSDKOps_NormalizesBooleanFields(t *testing.T) {
 	assert.NotContains(t, content, "}\n\n\n// ToCreate")
 	assert.Contains(t, content, "}\n\tvar target")
 	assert.Contains(t, content, "}\n\n// ToCreate")
-	assert.Contains(t, content, "payload = flattenSDKUnions(payload)")
+	assert.NotContains(t, content, "flattenSDKUnions(", "no union: nothing to flatten")
 	assert.Contains(t, content, "if pm, ok := payload.(map[string]any); ok {")
 	assert.Contains(t, content, "if err := normalizePortalSDKOpsBoolFields(pm); err != nil {")
 }
 
-func TestGenerateSDKOps_FlattenSkipsFreeformFields(t *testing.T) {
-	// Free-form (data-keyed) subtrees hold user data, so flattenSDKUnions must
-	// not rewrite them: its union heuristic fires on shapes like
-	// {"provider": "headroom", "headroom": {...}} inside free-form config and
-	// hoists the nested block into config, which Konnect then rejects with
-	// "unknown field" errors.
+func TestGenerateSDKOps_FlattensOnlyUnionPaths(t *testing.T) {
+	// flattenSDKUnions rewrites only the generated unions: free-form (data-keyed)
+	// subtrees and plain objects hold user data, such as
+	// {"provider": "headroom", "headroom": {...}}, which Konnect would reject
+	// with "unknown field" errors once hoisted.
 	g := NewGenerator(Config{APIVersion: "v1alpha1"})
 	schema := &parser.Schema{
 		Properties: []*parser.Property{
@@ -3675,6 +3674,14 @@ func TestGenerateSDKOps_FlattenSkipsFreeformFields(t *testing.T) {
 				Type: "object",
 				AdditionalProperties: &parser.Property{
 					Type: "object",
+				},
+			},
+			{
+				Name:          "auth",
+				Type:          "object",
+				Discriminator: "auth_method",
+				OneOf: []*parser.Property{
+					{Name: "Variant", Type: "object", Properties: []*parser.Property{{Name: "token", Type: "string"}}},
 				},
 			},
 		},
@@ -3693,8 +3700,8 @@ func TestGenerateSDKOps_FlattenSkipsFreeformFields(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Contains(t, content, "var PortalSDKOpsFreeformKeyFields = []sdkOpsFreeformKeyField")
-	assert.Contains(t, content, "payload = flattenSDKUnionsExcept(payload, PortalSDKOpsFreeformKeyFields)")
-	assert.NotContains(t, content, "payload = flattenSDKUnions(payload)")
+	assert.Contains(t, content, "var PortalSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{\n\t{\n\t\tPath: []string{\n\t\t\t\"auth\",\n\t\t},\n\t\tDiscriminator: \"authMethod\",\n\t},\n}")
+	assert.Contains(t, content, "payload = flattenSDKUnions(payload, PortalSDKOpsUnionFlattenFields)")
 }
 
 func TestGenerateSDKOps_SensitiveFreeformLeaf(t *testing.T) {
@@ -4165,8 +4172,9 @@ func TestGenerateSDKOps_NestedUnionFlattensSelectedPayload(t *testing.T) {
 
 	content, err := g.generateSDKOps("IdentityProviderRequest", schema, opsConfig)
 	require.NoError(t, err)
-	// Generic walker handles all nested union shapes — no per-field codegen.
-	assert.Contains(t, content, "payload = flattenSDKUnions(payload)")
+	// The generic walker flattens the listed unions — no per-field codegen.
+	assert.Contains(t, content, "payload = flattenSDKUnions(payload, IdentityProviderRequestSDKOpsUnionFlattenFields)")
+	assert.Contains(t, content, "Path: []string{\n\t\t\t\"config\",\n\t\t},\n\t\tDiscriminator: \"type\",")
 	assert.NotContains(t, content, `rawConfig, ok := payload["config"]`)
 	assert.NotContains(t, content, `objectConfig["type"]`)
 	assert.NotContains(t, content, `selectedConfig = objectConfig["oidc"]`)

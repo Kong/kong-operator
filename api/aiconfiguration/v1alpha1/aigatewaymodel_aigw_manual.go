@@ -40,6 +40,7 @@ package v1alpha1
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -175,8 +176,8 @@ func (obj *AIGatewayModel) ToAIGWModel(ctx context.Context, cl client.Client) (*
 
 	// The semantic balancer's embeddings provider is a bare string in the CRD, so it names the
 	// referenced AIGatewayModelProvider by metadata.name; the document wants its entity name.
-	// The payload strip that keeps it away from the union flattening means it is resolved from
-	// the typed spec, not from the decoded model.
+	// lowerSemanticBalancer strips it from the payload, so it is resolved from the typed spec,
+	// not from the decoded model.
 	if b := model.Config.Balancer; b != nil && embeddingsProvider != "" {
 		if embeddings, ok := b.Fields["embeddings"].(map[string]any); ok {
 			name, err := resolveEntityName[AIGatewayModelProvider](ctx, cl, obj.Namespace, "", embeddingsProvider)
@@ -193,17 +194,26 @@ func (obj *AIGatewayModel) ToAIGWModel(ctx context.Context, cl client.Client) (*
 // marshalAIGWPayload builds the snake_case JSON bytes for the selected config variant
 // (api|model), shaped for direct yaml.Unmarshal into an aigw.Model. It reuses
 // marshalSDKOpsPayload/selectedSDKOpsPayload (generated for the Konnect SDK payload, which needs
-// the same camelCase->snake_case and union-flattening transform) and edits the intermediate
+// the same camelCase->snake_case and union-flattening transform) and edits the resulting
 // payload to strip the CR-reference fields aigw.Model has no room for (they are resolved and
-// reattached in ToAIGWModel) and to re-nest the model selector (see renestModelSelector).
+// reattached in ToAIGWModel), to re-nest the model selector (see renestModelSelector) and to
+// reshape the semantic balancer (see lowerSemanticBalancer). The edits run after the union
+// flattening, which only rewrites the unions at their generated paths.
 func (spec *AIGatewayModelAPISpec) marshalAIGWPayload() ([]byte, error) {
 	payload, err := spec.marshalSDKOpsPayload()
 	if err != nil {
 		return nil, err
 	}
-	cfg, _ := payload[string(spec.Type)].(map[string]any)
-	if cfg == nil {
+	if _, ok := payload[string(spec.Type)].(map[string]any); !ok {
 		return nil, fmt.Errorf("missing %q payload", spec.Type)
+	}
+	data, _, err := spec.selectedSDKOpsPayload(payload)
+	if err != nil {
+		return nil, err
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return nil, fmt.Errorf("decoding %q payload: %w", spec.Type, err)
 	}
 
 	// Konnect-only bookkeeping: no on-prem equivalent.
@@ -228,11 +238,12 @@ func (spec *AIGatewayModelAPISpec) marshalAIGWPayload() ([]byte, error) {
 	renestModelSelector(cfg)
 	lowerSemanticBalancer(cfg)
 
-	data, _, err := spec.selectedSDKOpsPayload(payload)
-	return data, err
+	return json.Marshal(cfg)
 }
 
-// lowerSemanticBalancer reshapes config.balancer's semantic block in place.
+// lowerSemanticBalancer reshapes config.balancer's semantic block in place. It runs on the
+// flattened payload, where the semantic settings sit next to `algorithm` and the vector
+// database's selected member settings (dimensions, host, ssl, ...) next to its `type`.
 //
 // The CRD (like the Konnect API it mirrors) and the ai-deck-converter document
 // name two things differently, and the converter passes unknown keys through
@@ -240,9 +251,7 @@ func (spec *AIGatewayModelAPISpec) marshalAIGWPayload() ([]byte, error) {
 // configuration with "unknown field"/"required field missing" errors:
 //
 //   - the vector database strategy discriminator is `type` in the CRD and
-//     `strategy` in the ai-deck-converter document. Only that key changes: the
-//     union flattening that runs after this edit lifts the selected member's
-//     settings (dimensions, host, ssl, ...) next to it either way;
+//     `strategy` in the ai-deck-converter document;
 //   - the embeddings model is flat in the CRD (`name`, `config`) and nested
 //     under `model` in the ai-deck-converter document, which is also where the
 //     converter resolves the embeddings' provider auth from;
@@ -251,10 +260,7 @@ func (spec *AIGatewayModelAPISpec) marshalAIGWPayload() ([]byte, error) {
 //
 // `provider` is stripped here and re-attached resolved by ToAIGWModel, like
 // targets' provider: it is a bare string in the CRD (not a {kind,name} object)
-// that names the referenced AIGatewayModelProvider by metadata.name, and left in
-// place it would be read by selectedSDKOpsPayload's union flattening as a
-// discriminator: a provider CR named "model" (or "auth") points at the sibling
-// map created below, which the flattening would delete and hoist.
+// that names the referenced AIGatewayModelProvider by metadata.name.
 //
 // See https://github.com/Kong/kong-operator/issues/6231.
 func lowerSemanticBalancer(cfg map[string]any) {
@@ -266,24 +272,16 @@ func lowerSemanticBalancer(cfg map[string]any) {
 	if !ok {
 		return
 	}
-	// The algorithm's settings still sit under a member named by the algorithm
-	// itself; selectedSDKOpsPayload flattens that member into the balancer block
-	// afterwards, which keeps the two edits below independent of each other.
-	algorithm, _ := balancer["algorithm"].(string)
-	if algorithm != "semantic" {
+	if algorithm, _ := balancer["algorithm"].(string); algorithm != "semantic" {
 		return
 	}
-	semantic, ok := balancer[algorithm].(map[string]any)
-	if !ok {
-		return
-	}
-	if vectordb, ok := semantic["vectordb"].(map[string]any); ok {
+	if vectordb, ok := balancer["vectordb"].(map[string]any); ok {
 		if strategy, ok := vectordb["type"]; ok {
 			delete(vectordb, "type")
 			vectordb["strategy"] = strategy
 		}
 	}
-	embeddings, ok := semantic["embeddings"].(map[string]any)
+	embeddings, ok := balancer["embeddings"].(map[string]any)
 	if !ok {
 		return
 	}

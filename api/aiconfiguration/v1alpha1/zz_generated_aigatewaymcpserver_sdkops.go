@@ -1086,6 +1086,292 @@ var AIGatewayMCPServerSDKOpsUnionUnwrapFields = []sdkOpsUnionUnwrapField{
 	},
 }
 
+// AIGatewayMCPServerSDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var AIGatewayMCPServerSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"conversion-listener",
+			"access",
+		},
+		Discriminator: "aclAttributeType",
+	},
+	{
+		Path: []string{
+			"conversion-listener",
+			"access",
+			"{}",
+			"acls",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"conversion-listener",
+			"config",
+			"server",
+			"session",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"conversion-listener",
+			"config",
+			"server",
+			"session",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"conversion-listener",
+			"config",
+			"upstream",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"conversion-listener",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"conversion-listener",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"conversion-only",
+			"config",
+			"upstream",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"conversion-only",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"conversion-only",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"listener",
+			"access",
+		},
+		Discriminator: "aclAttributeType",
+	},
+	{
+		Path: []string{
+			"listener",
+			"access",
+			"{}",
+			"acls",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"listener",
+			"config",
+			"server",
+			"session",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"listener",
+			"config",
+			"server",
+			"session",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"listener",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"listener",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"passthrough-listener",
+			"access",
+		},
+		Discriminator: "aclAttributeType",
+	},
+	{
+		Path: []string{
+			"passthrough-listener",
+			"access",
+			"{}",
+			"acls",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"passthrough-listener",
+			"config",
+			"server",
+			"session",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"passthrough-listener",
+			"config",
+			"server",
+			"session",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"passthrough-listener",
+			"config",
+			"upstream",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"passthrough-listener",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"passthrough-listener",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"upstream-server",
+			"config",
+			"server",
+			"session",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"upstream-server",
+			"config",
+			"server",
+			"session",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"upstream-server",
+			"config",
+			"server",
+			"tools_list_auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"upstream-server",
+			"config",
+			"upstream",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"upstream-server",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"upstream-server",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+}
+
 // AIGatewayMCPServerSDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -1353,7 +1639,7 @@ func (s *AIGatewayMCPServerAPISpec) selectedSDKOpsPayload(payload map[string]any
 	if selected == nil {
 		return nil, "", fmt.Errorf("AIGatewayMCPServer config payload missing for type %q", s.AIGatewayMCPServerConfig.Type)
 	}
-	selected = flattenSDKUnionsExceptUnder(selected, AIGatewayMCPServerSDKOpsFreeformKeyFields, variantJSON)
+	selected = flattenSDKUnionsUnder(selected, AIGatewayMCPServerSDKOpsUnionFlattenFields, variantJSON)
 	if selectedMap, ok := selected.(map[string]any); ok {
 		if typeValue, ok := payload["type"]; ok {
 			if _, hasType := selectedMap["type"]; !hasType {

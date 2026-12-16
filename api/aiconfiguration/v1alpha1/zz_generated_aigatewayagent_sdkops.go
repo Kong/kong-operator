@@ -152,6 +152,26 @@ func normalizeAIGatewayAgentSDKOpsBoolField(value any, path []string) (any, erro
 	}
 }
 
+// AIGatewayAgentSDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var AIGatewayAgentSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"access",
+			"acls",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"config",
+			"upstream",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+}
+
 // AIGatewayAgentSDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -184,7 +204,7 @@ func (s *AIGatewayAgentAPISpec) marshalSDKOpsPayload() ([]byte, error) {
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("failed to decode AIGatewayAgentAPISpec: %w", err)
 	}
-	payload = flattenSDKUnionsExcept(payload, AIGatewayAgentSDKOpsFreeformKeyFields)
+	payload = flattenSDKUnions(payload, AIGatewayAgentSDKOpsUnionFlattenFields)
 	payload = flattenSensitiveDataExcept(payload, AIGatewayAgentSDKOpsFreeformKeyFields)
 	// Convert camelCase CRD wire-format keys and discriminator values to
 	// snake_case for the Konnect SDK request types.

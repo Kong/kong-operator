@@ -105,6 +105,17 @@ func normalizePortalIdentityProviderRequestSDKOpsBoolField(value any, path []str
 	}
 }
 
+// PortalIdentityProviderRequestSDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var PortalIdentityProviderRequestSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"config",
+		},
+		Discriminator: "type",
+	},
+}
+
 func (s *PortalIdentityProviderRequestAPISpec) marshalSDKOpsPayload() ([]byte, error) {
 	data, err := json.Marshal(s)
 	if err != nil {
@@ -114,7 +125,7 @@ func (s *PortalIdentityProviderRequestAPISpec) marshalSDKOpsPayload() ([]byte, e
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("failed to decode PortalIdentityProviderRequestAPISpec: %w", err)
 	}
-	payload = flattenSDKUnions(payload)
+	payload = flattenSDKUnions(payload, PortalIdentityProviderRequestSDKOpsUnionFlattenFields)
 	// Convert camelCase CRD wire-format keys and discriminator values to
 	// snake_case for the Konnect SDK request types.
 	payload = renameKeysToSDK(payload)
