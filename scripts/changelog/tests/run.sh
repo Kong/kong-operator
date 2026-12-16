@@ -298,9 +298,9 @@ else
   echo "ok   - verify: rejects .yaml fragments"
 fi
 
-# --- pr-fragment-status: the required/changelog label is the only signal ---
-# Changelog notes are opt-in. A fragment is required exactly when the PR
-# carries the required/changelog label; the title does not matter.
+# --- pr-fragment-status: the changelog/not-require label is the only signal ---
+# Changelog notes are required by default. A PR is exempt only when it
+# carries the changelog/not-require label; the title does not matter.
 pfs_check() { # name labels expect_status
   local name="$1" labels="$2" exp_status="$3"
   local out status fragment_path
@@ -318,13 +318,14 @@ pfs_check() { # name labels expect_status
   echo "ok   - pr-fragment-status: $name"
 }
 
-pfs_check "no labels: changelog note is optional" "" exempt
-pfs_check "unrelated label: changelog note is optional" "kind/enhancement" exempt
-pfs_check "required/changelog label requires a fragment" "required/changelog" required
-pfs_check "required/changelog among other labels requires a fragment" $'kind/bug\nrequired/changelog' required
+pfs_check "no labels: a fragment is required" "" required
+pfs_check "unrelated label: a fragment is required" "kind/enhancement" required
+pfs_check "changelog/not-require label exempts the PR" "changelog/not-require" exempt
+pfs_check "changelog/not-require among other labels exempts the PR" $'kind/bug\nchangelog/not-require' exempt
 
-# A similar-looking label must not require a fragment.
-pfs_check "required/changelogs label does not match" "required/changelogs" exempt
+# A similar-looking label must not exempt the PR.
+pfs_check "changelog/not-requires label does not match" "changelog/not-requires" required
+pfs_check "required/changelog label does not exempt the PR" "required/changelog" required
 
 # --- pr-fragment-status: fragment_path honours a FRAGMENT_DIR override ---
 out="$(FRAGMENT_DIR="custom/dir" PR_LABELS="" PR_NUMBER=7 scripts/changelog/pr-fragment-status.sh)"
@@ -367,10 +368,10 @@ pfs_json_check() { # name json_content_or_missing expect_status
   echo "ok   - pr-fragment-status(json): $name"
 }
 
-pfs_json_check "valid PR JSON without the label is exempt" \
-  '{"labels":[],"number":42}' exempt
-pfs_json_check "valid PR JSON with the label is required" \
-  '{"labels":[{"name":"required/changelog"}],"number":42}' required
+pfs_json_check "valid PR JSON without the label requires a fragment" \
+  '{"labels":[],"number":42}' required
+pfs_json_check "valid PR JSON with the label is exempt" \
+  '{"labels":[{"name":"changelog/not-require"}],"number":42}' exempt
 pfs_json_check "missing PR_JSON_FILE degrades to error, not a crash" \
   "__MISSING__" error
 pfs_json_check "malformed PR_JSON_FILE degrades to error, not a crash" \

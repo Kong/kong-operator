@@ -4,7 +4,7 @@ We generate `CHANGELOG.md` at release time from per-PR fragment files. Do not ed
 
 ## When a fragment is required
 
-By default a PR needs no changelog fragment. When the change needs a release note, a maintainer adds the `required/changelog` label. A PR with that label must contain `changelog/unreleased/kong-operator/<PR-number>.yml`, and CI (`changelog-gate`) fails while the file is missing.
+Every PR must contain a changelog fragment (`changelog/unreleased/kong-operator/<PR-number>.yml`). If a change needs no changelog entry, a maintainer adds the `changelog/not-require` label. CI (`changelog-gate`) fails while the file is missing and the label is absent.
 
 You write the fragment yourself. It is not generated from the PR title.
 
@@ -16,11 +16,11 @@ Copy `changelog/unreleased/kong-operator/CHANGELOG_TEMPLATE.yaml` to `<PR-number
 - `type` (required): `feature`, `bugfix`, `dependency`, `deprecation`, `breaking_change`, or `performance`.
 - `scope` (optional): `dataplane`, `controlplane`, `gateway`, `hybridgateway`, `konnect`, `aigateway`, `eventgateway`, `crd`, or `deps`.
 
-CI schema-lints every fragment in the directory. A malformed fragment fails even without the label.
+CI schema-lints every fragment in the directory.
 
 ## Re-running the gate
 
-Commit and push the fragment. That push runs `changelog-gate` again. If a label changed after the last run, a user with write access must click "Re-run all jobs" on the `tests` workflow.
+Commit and push the fragment. That push runs `changelog-gate` again. Adding or removing the `changelog/not-require` label also re-runs the check automatically.
 
 ## Generating (release time only)
 

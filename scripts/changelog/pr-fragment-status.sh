@@ -2,10 +2,10 @@
 # Decide whether a PR needs a changelog fragment. The fragment is written by
 # the PR author; it is never generated from the Conventional Commit title.
 #
-# Changelog notes are opt-in: a PR needs a fragment only when it carries the
-# `required/changelog` label. Pure function: no git, no `gh`, no filesystem
-# access beyond an optional PR_JSON_FILE. Always exits 0 -- policy (failing a
-# check, etc.) belongs to callers.
+# Changelog notes are required by default: a PR needs a fragment unless it
+# carries the `changelog/not-require` label. Pure function: no git, no `gh`,
+# no filesystem access beyond an optional PR_JSON_FILE. Always exits 0 --
+# policy (failing a check, etc.) belongs to callers.
 #
 # Inputs (env only):
 #   PR_JSON_FILE   Path to a GitHub PR JSON object (.labels[].name, .number).
@@ -67,14 +67,14 @@ if [ -n "$number" ]; then
 fi
 
 while IFS= read -r label; do
-  if [ "$label" = "required/changelog" ]; then
-    emit status required
-    emit reason "required/changelog label present"
+  if [ "$label" = "changelog/not-require" ]; then
+    emit status exempt
+    emit reason "changelog/not-require label present"
     emit fragment_path "$fragment_path"
     exit 0
   fi
 done <<< "$labels"
 
-emit status exempt
-emit reason "required/changelog label absent: changelog note is optional"
+emit status required
+emit reason "changelog/not-require label absent: changelog fragment is required"
 emit fragment_path "$fragment_path"
