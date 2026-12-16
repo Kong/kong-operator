@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# A labeled event handles only the label that changed, so two labels added
+# together run in parallel for their own branches. The closed event handles all
+# backport labels present at merge time.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event.label.name || github.event.action }}
+  cancel-in-progress: true
+
 jobs:
   backport:
     timeout-minutes: ${{ fromJSON(vars.GHA_DEFAULT_TIMEOUT) }}
@@ -21,7 +28,7 @@ jobs:
         github.event.action == 'closed'
         || (
           github.event.action == 'labeled'
-          && contains(github.event.label.name, 'backport')
+          && startsWith(github.event.label.name, 'backport ')
         )
       )
     steps:
@@ -45,6 +52,23 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
+      - name: Determine backport targets
+        id: targets
+        env:
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
+        run: |
+          if [ "$EVENT_ACTION" = "labeled" ]; then
+            labels=$(jq -n --arg label "$EVENT_LABEL" '[{name: $label}]')
+          else
+            labels="$PR_LABELS"
+          fi
+          targets=$(jq -r '[.[].name | select(test("^backport [^ ]+$")) | sub("^backport "; "")] | join(" ")' <<< "$labels")
+          echo "target_branches=$targets" >> "$GITHUB_OUTPUT"
       - uses: korthout/backport-action@9dce6d167545b056008566103faa694b173d3b3f # v5.1.0
         with:
           github_token: ${{ steps.app-token.outputs.token }}
+          # Targets are computed per event so each run handles only its branches.
+          label_pattern: ''
+          target_branches: ${{ steps.targets.outputs.target_branches }}
