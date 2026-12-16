@@ -151,6 +151,7 @@
 - Fix an operator restart makes `DataPlane`s return `404` for all routes for
   one sync period because configs without routes were pushed after the restart.
   [#7107](https://github.com/Kong/kong-operator/pull/7107)
+  [#7117](https://github.com/Kong/kong-operator/pull/7117)
 
 ## [v2.3.4]
 
