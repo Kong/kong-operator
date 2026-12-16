@@ -26,15 +26,15 @@ import (
 
 type invalidPolicyChainsError struct {
 	problems []string
-	// serving is the revision of the last configuration that could be sent,
+	// serving is the revision of the last configuration gw-admin accepted,
 	// pushed instead, or 0 when there is none (see invalidEntitiesError).
 	serving int64
 }
 
 func (e invalidPolicyChainsError) Error() string {
-	serving := ""
+	serving := ", " + notAcceptedBefore
 	if e.serving != 0 {
-		serving = fmt.Sprintf(", gw-admin pods are pushed revision %d, the last that could be sent", e.serving)
+		serving = fmt.Sprintf(", gw-admin pods are pushed revision %d, the last gw-admin accepted", e.serving)
 	}
 	return "Policy chains prevent applying the complete gateway configuration" + serving + ": " + strings.Join(e.problems, "; ")
 }

@@ -79,8 +79,7 @@ func TestAgent(t *testing.T) {
 		UpdatedAt: time.Now(),
 	}
 
-	expectLicenseToMatchEventually := func(t *testing.T, a *license.Agent, expectedPayload string) time.Time {
-		var matchTime time.Time
+	expectLicenseToMatchEventually := func(t *testing.T, a *license.Agent, expectedPayload string) {
 		require.Eventually(t, func() bool {
 			actualLicense, ok := a.GetLicense().Get()
 			if !ok {
@@ -91,10 +90,8 @@ func TestAgent(t *testing.T) {
 				t.Logf("license mismatch: expected %q, got %q", expectedPayload, *actualLicense.Payload)
 				return false
 			}
-			matchTime = time.Now()
 			return true
 		}, time.Second, time.Millisecond)
-		return matchTime
 	}
 
 	t.Run("initial license is retrieved", func(t *testing.T) {

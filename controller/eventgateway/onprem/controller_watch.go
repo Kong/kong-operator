@@ -438,10 +438,12 @@ func requestsForGWAdmin(ctx context.Context, cl client.Client, gwAdmin client.Ob
 // they serve, and wait for to turn ready (see expectedGateways): but those a
 // pod can't be given whole, the gateway itself when it has no data plane
 // certificate, as withCertificates tells, and any whose last push couldn't
-// give them (see Reconciler.unservable), the gateway itself included, so that
-// its push and those of the others tell the pods the same. Such a gateway
+// give them, as its Servable condition tells, the gateway itself included, so
+// that its push and those of the others tell the pods the same. Such a gateway
 // would keep a pod restarted from turning ready, and from serving every other
-// gateway.
+// gateway. The condition is in the status of the gateways: it tells the same
+// after a restart of the operator. A gateway with no such condition, e.g. not
+// pushed yet, is waited for, as any other.
 func (r *Reconciler) expectedFor(
 	ctx context.Context, gateway *eventgatewayv1alpha1.OnPremEventGateway, gatewayID uuid.UUID, withCertificates bool,
 ) ([]uuid.UUID, error) {
@@ -449,13 +451,31 @@ func (r *Reconciler) expectedFor(
 	if err != nil {
 		return nil, err
 	}
-	return slices.DeleteFunc(ids, func(id uuid.UUID) bool {
-		if id == gatewayID && !withCertificates {
-			return true
+	gateways, err := gwadminref.GatewaysOf(ctx, r.Client, gateway.GWAdminKey())
+	if err != nil {
+		return nil, err
+	}
+	unservable := map[uuid.UUID]bool{}
+	for i := range gateways {
+		if id, ok := uidV4(&gateways[i]); ok && notServable(&gateways[i]) {
+			unservable[id] = true
 		}
-		_, unservable := r.unservable.Load(id)
-		return unservable
+	}
+	// The gateway itself is the one being reconciled, which the cache may not
+	// show yet as it is.
+	unservable[gatewayID] = notServable(gateway)
+	return slices.DeleteFunc(ids, func(id uuid.UUID) bool {
+		return (id == gatewayID && !withCertificates) || unservable[id]
 	}), nil
+}
+
+// notServable tells the gateway reports that a gw-admin pod can't be given it
+// whole (see expectedFor). One no gw-admin pod served tells nothing of that:
+// it is waited for as any other once its GWAdmin can be pushed to.
+func notServable(gateway *eventgatewayv1alpha1.OnPremEventGateway) bool {
+	cond := apimeta.FindStatusCondition(gateway.Status.Conditions, string(eventgatewayv1alpha1.OnPremEventGatewayServableType))
+	return cond != nil && cond.Reason == string(eventgatewayv1alpha1.OnPremEventGatewayNotServableReason) &&
+		apimeta.IsStatusConditionFalse(gateway.Status.Conditions, cond.Type)
 }
 
 // expectedGateways returns the ids of the gateways the gw-admin of the gateway

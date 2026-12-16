@@ -27,7 +27,6 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
@@ -58,8 +57,7 @@ spec:
 	valid := newCertificate("valid", "tls.crt")
 	invalid := newCertificate("invalid", "garbage")
 	withKey := newCertificate("with-key", "tls.key")
-	// Its Secret is gone: left out, rather than kept as it was, as other
-	// entities are, so that gw-admin stops trusting it.
+	// Its Secret is gone: left out, so that gw-admin stops trusting it.
 	gone := newCertificate("gone", "missing")
 	// Being deleted: neither pushed nor reported, gw-admin stops trusting it.
 	deleting := newCertificate("deleting", "tls.crt")
@@ -70,8 +68,7 @@ spec:
 	elsewhere.Spec.ParentRef.Name = "other"
 
 	cl := newFakeClient(t, gateway, secret, valid, invalid, withKey, gone, deleting, elsewhere)
-	previous := map[types.UID]any{gone.UID: certificateEntity{}}
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", previous)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 
 	require.Len(t, cfg.certificates, 1)

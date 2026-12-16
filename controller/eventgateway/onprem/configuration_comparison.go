@@ -152,6 +152,39 @@ func byID[E any](entities []E, id func(E) gwadminapi.UUIDv4) []E {
 	})
 }
 
+// asSent returns the entities gw-admin returned as they can be sent to it
+// again: without the fields of a policy it returns as null, which it refuses
+// when sent (see policyNulls, which adds them back to compare), and without
+// the names of the destinations named by id (see withoutDestinationNames).
+func asSent(e gwadminapi.GatewayEntitySet) gwadminapi.GatewayEntitySet {
+	e = withoutDestinationNames(e)
+	e.VirtualClusters = slices.Clone(e.VirtualClusters)
+	for i := range e.VirtualClusters {
+		vc := &e.VirtualClusters[i]
+		vc.ClusterPolicies = policiesAsSent(vc.ClusterPolicies)
+		vc.ConsumePolicies = policiesAsSent(vc.ConsumePolicies)
+		vc.ProducePolicies = policiesAsSent(vc.ProducePolicies)
+	}
+	e.Listeners = slices.Clone(e.Listeners)
+	for i := range e.Listeners {
+		e.Listeners[i].Policies = policiesAsSent(e.Listeners[i].Policies)
+	}
+	return e
+}
+
+// policiesAsSent returns a copy of the policies gw-admin returned as they can
+// be sent (see asSent), nil for nil.
+func policiesAsSent[P any](policies []P) []P {
+	if policies == nil {
+		return nil
+	}
+	sent := make([]P, 0, len(policies))
+	for _, p := range policies {
+		sent = append(sent, editedJSON(p, func(fields map[string]any) { withoutNulls(fields) }))
+	}
+	return sent
+}
+
 // withGWAdminDefaults returns the entities as gw-admin returns them: with the
 // value it sets on each field left out, e.g. the empty name of the
 // destination of a virtual cluster, the null fields of a policy of a virtual

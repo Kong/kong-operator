@@ -944,6 +944,23 @@ var {{$.EntityName}}SDKOpsConstFields = []sdkOpsConstField{
 {{- end}}
 }
 {{- end}}
+{{- if .UnionFlattenFields}}
+
+// {{$.EntityName}}SDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var {{$.EntityName}}SDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+{{- range .UnionFlattenFields}}
+	{
+		Path: []string{
+{{- range .Path}}
+			"{{.}}",
+{{- end}}
+		},
+		Discriminator: "{{.Discriminator}}",
+	},
+{{- end}}
+}
+{{- end}}
 {{- if .FreeformKeyFields}}
 
 // {{$.EntityName}}SDKOpsFreeformKeyFields lists free-form / map data-keyed
@@ -974,10 +991,8 @@ func (s *{{$.EntityName}}APISpec) marshalSDKOpsPayload() ([]byte, error) {
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("failed to decode {{$.EntityName}}APISpec: %w", err)
 	}
-	{{- if $.FreeformKeyFields}}
-	payload = flattenSDKUnionsExcept(payload, {{$.EntityName}}SDKOpsFreeformKeyFields)
-	{{- else}}
-	payload = flattenSDKUnions(payload)
+	{{- if $.UnionFlattenFields}}
+	payload = flattenSDKUnions(payload, {{$.EntityName}}SDKOpsUnionFlattenFields)
 	{{- end}}
 	{{- if $.DataSources}}
 	{{- if $.FreeformKeyFields}}
@@ -2215,6 +2230,23 @@ var {{$.EntityName}}SDKOpsUnionUnwrapFields = []sdkOpsUnionUnwrapField{
 {{- end}}
 }
 {{- end}}
+{{- if .UnionFlattenFields}}
+
+// {{$.EntityName}}SDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var {{$.EntityName}}SDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+{{- range .UnionFlattenFields}}
+	{
+		Path: []string{
+{{- range .Path}}
+			"{{.}}",
+{{- end}}
+		},
+		Discriminator: "{{.Discriminator}}",
+	},
+{{- end}}
+}
+{{- end}}
 {{- if .FreeformKeyFields}}
 
 // {{$.EntityName}}SDKOpsFreeformKeyFields lists free-form / map data-keyed
@@ -2285,7 +2317,7 @@ func (s *{{$.EntityName}}APISpec) selectedSDKOpsPayload(payload map[string]any) 
 
 	var selected any
 	var variant string
-	{{- if $.FreeformKeyFields}}
+	{{- if $.UnionFlattenFields}}
 	variantJSON := ""
 	{{- end}}
 	switch s.{{$.UnionTypeName}}.Type {
@@ -2293,7 +2325,7 @@ func (s *{{$.EntityName}}APISpec) selectedSDKOpsPayload(payload map[string]any) 
 	case {{$.UnionTypeName}}Type{{.FieldName}}:
 		selected = payload["{{.JSONName}}"]
 		variant = "{{.FieldName}}"
-		{{- if $.FreeformKeyFields}}
+		{{- if $.UnionFlattenFields}}
 		variantJSON = "{{.JSONName}}"
 		{{- end}}
 {{- end}}
@@ -2304,10 +2336,8 @@ func (s *{{$.EntityName}}APISpec) selectedSDKOpsPayload(payload map[string]any) 
 	if selected == nil {
 		return nil, "", fmt.Errorf("{{$.EntityName}} config payload missing for type %q", s.{{$.UnionTypeName}}.Type)
 	}
-	{{- if $.FreeformKeyFields}}
-	selected = flattenSDKUnionsExceptUnder(selected, {{$.EntityName}}SDKOpsFreeformKeyFields, variantJSON)
-	{{- else}}
-	selected = flattenSDKUnions(selected)
+	{{- if $.UnionFlattenFields}}
+	selected = flattenSDKUnionsUnder(selected, {{$.EntityName}}SDKOpsUnionFlattenFields, variantJSON)
 	{{- end}}
 	if selectedMap, ok := selected.(map[string]any); ok {
 {{- range $.References}}

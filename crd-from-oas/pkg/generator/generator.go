@@ -65,9 +65,6 @@ type Config struct {
 	// MutuallyExclusiveFields emits +kubebuilder:validation:AtMostOneOf on the
 	// matched generated schema struct types.
 	MutuallyExclusiveFields []config.MutuallyExclusiveFieldsConfig
-	// SDKUnionDiscriminators, when set, are the only union discriminators of
-	// the conversion to SDK requests (see config.APIGroupVersionConfig).
-	SDKUnionDiscriminators []string
 	// SkipGetForUIDEntities is the set of entity names for which getForUID
 	// generation should be skipped (e.g. because a hand-written implementation
 	// already exists in an ops_<entity>_manual.go file).
@@ -4241,7 +4238,6 @@ func (g *Generator) generateUnionType(prop *parser.Property, typeNamePrefix stri
 	typeName := generatedUnionTypeName(prop, typeNamePrefix)
 	variants := g.buildUnionVariants(prop, typeName)
 	g.applyFlattenedVariantRefTypes(typeName, variants)
-	g.checkSDKUnionDiscriminator(typeName, unionDiscriminatorJSONName(prop))
 	return emitDiscriminatedUnionCode(typeName, prop.Name, unionDiscriminatorJSONName(prop), variants, g.config.Validation)
 }
 
@@ -4944,39 +4940,6 @@ func (g *Generator) unionMemberHasRequiredFields(refName string, source *parser.
 	return false
 }
 
-// sdkUnionDiscriminatorKeys returns the discriminators along with their
-// snake_case forms: the flattening runs both before and after the keys are
-// renamed to the SDK's.
-func sdkUnionDiscriminatorKeys(discriminators []string) []string {
-	keys := make([]string, 0, 2*len(discriminators))
-	for _, d := range discriminators {
-		keys = append(keys, d)
-		if s := camelToSnakeCase(d); s != d {
-			keys = append(keys, s)
-		}
-	}
-	return keys
-}
-
-// camelToSnakeCase is the camelToSnakeCase of the generated code, which
-// renames keys to the SDK's: a test of the generated code pins them.
-func camelToSnakeCase(s string) string {
-	var buf []byte
-	for i := range len(s) {
-		c := s[i]
-		if c >= 'A' && c <= 'Z' {
-			if i > 0 && (s[i-1] >= 'a' && s[i-1] <= 'z' ||
-				(i+1 < len(s) && s[i+1] >= 'a' && s[i+1] <= 'z')) {
-				buf = append(buf, '_')
-			}
-			buf = append(buf, c+('a'-'A'))
-		} else {
-			buf = append(buf, c)
-		}
-	}
-	return string(buf)
-}
-
 // sensitiveDataSourceValueMaxLength returns the maxLength of inline sensitive
 // values, or 0 for none.
 func (g *Generator) sensitiveDataSourceValueMaxLength() int {
@@ -4984,16 +4947,6 @@ func (g *Generator) sensitiveDataSourceValueMaxLength() int {
 		return 0
 	}
 	return sensitiveDataSourceValueMaxLength
-}
-
-// checkSDKUnionDiscriminator panics when the group lists its union
-// discriminators and the union typeName uses another one: its conversion to
-// SDK requests would never flatten it.
-func (g *Generator) checkSDKUnionDiscriminator(typeName, discriminator string) {
-	if len(g.config.SDKUnionDiscriminators) == 0 || slices.Contains(g.config.SDKUnionDiscriminators, discriminator) {
-		return
-	}
-	panic(fmt.Sprintf("union %s uses the discriminator %q, which sdkUnionDiscriminators of its API group doesn't list", typeName, discriminator))
 }
 
 func shouldEmitTypeMatchCEL(typeName string) bool {
@@ -5148,7 +5101,6 @@ func anonymousUnionVariantTypeName(unionTypeName, fieldName string) string {
 // the variant list from the schema's DiscriminatorMapping.
 func (g *Generator) emitDiscriminatedUnionType(goName string, schema *parser.Schema) string {
 	variants := g.buildUnionVariants(buildRootUnionProperty(schema), goName)
-	g.checkSDKUnionDiscriminator(goName, unionDiscriminatorJSONName(buildRootUnionProperty(schema)))
 	return emitDiscriminatedUnionCode(goName, goName, unionDiscriminatorJSONName(buildRootUnionProperty(schema)), variants, g.config.Validation)
 }
 
@@ -5316,8 +5268,6 @@ func (g *Generator) generateCommonTypes(typeCursors map[string]*config.FieldConf
 		SensitiveDataSourceTypeValidations      []string
 		SensitiveDataSourceSecretRefValidations []string
 
-		SDKUnionDiscriminators []string
-
 		HasConfigMapRefEntities                    bool
 		ConfigMapDataSourceValueMaxLength          int
 		ConfigMapDataSourceTypeValidations         []string
@@ -5333,8 +5283,6 @@ func (g *Generator) generateCommonTypes(typeCursors map[string]*config.FieldConf
 		SensitiveDataSourceValueMaxLength:       g.sensitiveDataSourceValueMaxLength(),
 		SensitiveDataSourceTypeValidations:      fieldValidations(sensitiveCursor, "type"),
 		SensitiveDataSourceSecretRefValidations: fieldValidations(sensitiveCursor, "secretRef"),
-
-		SDKUnionDiscriminators: sdkUnionDiscriminatorKeys(g.config.SDKUnionDiscriminators),
 
 		HasConfigMapRefEntities:                    g.hasAnyConfigMapRefs(),
 		ConfigMapDataSourceValueMaxLength:          configMapDataSourceValueMaxLength,
@@ -6867,9 +6815,10 @@ func (g *Generator) validateReferences(parsed *parser.ParsedSpec) error {
 				// write does not unwrap.
 				// An ObjectRefLeaf is exempt from this restriction: it overwrites its
 				// own key in place with a plain object value, and flattenSDKUnions
-				// (see zz_generated_common_types.go) already collapses any number of
-				// ancestor type/value union wrappers generically, so no reconstruction
-				// is needed regardless of how many unions the path passes through.
+				// (see zz_generated_common_types.go) already collapses every ancestor
+				// union wrapper at its generated path (sdkOpsUnionFlattenField), so no
+				// reconstruction is needed regardless of how many unions the path
+				// passes through.
 				// A DISCRIMINATED property-level union (e.g. the MCP server access
 				// union's consumer/oauthAccessToken arms) is exempt for the same
 				// reason: reference injections run on the pre-flatten payload where
@@ -7718,10 +7667,11 @@ func (g *Generator) generateSDKOps(entityName string, schema *parser.Schema, ops
 	boolFields := g.collectSDKOpsBoolFields(schema)
 	constFields := g.collectSDKOpsConstFields(schema)
 	unionUnwrapFields := g.collectSDKOpsUnionUnwrapFields(schema)
+	unionFlattenFields := g.collectSDKOpsUnionFlattenFields(schema)
 	freeformKeyFields := g.collectSDKOpsFreeformKeyFields(entityName, schema)
 
 	if hasRootOneOf(schema) {
-		return g.generateRootUnionSDKOps(entityName, schema, opsConfig, imports, methods, boolFields, constFields, unionUnwrapFields, freeformKeyFields)
+		return g.generateRootUnionSDKOps(entityName, schema, opsConfig, imports, methods, boolFields, constFields, unionUnwrapFields, unionFlattenFields, freeformKeyFields)
 	}
 
 	componentsPath := "github.com/Kong/sdk-konnect-go/models/components"
@@ -7789,6 +7739,7 @@ func (g *Generator) generateSDKOps(entityName string, schema *parser.Schema, ops
 		Imports                  []*sdkOpsImport
 		BoolFields               []sdkOpsBoolField
 		ConstFields              []sdkOpsConstField
+		UnionFlattenFields       []sdkOpsUnionFlattenField
 		FreeformKeyFields        []sdkOpsFreeformKeyField
 		Methods                  []sdkOpsMethod
 		TrackCreateInputs        bool
@@ -7812,6 +7763,7 @@ func (g *Generator) generateSDKOps(entityName string, schema *parser.Schema, ops
 		Imports:                  imports,
 		BoolFields:               boolFields,
 		ConstFields:              constFields,
+		UnionFlattenFields:       unionFlattenFields,
 		FreeformKeyFields:        freeformKeyFields,
 		Methods:                  standardMethods,
 		TrackCreateInputs:        opsConfig.TrackCreateInputs,
@@ -7892,6 +7844,7 @@ func (g *Generator) generateRootUnionSDKOps(
 	boolFields []sdkOpsBoolField,
 	constFields []sdkOpsConstField,
 	unionUnwrapFields []sdkOpsUnionUnwrapField,
+	unionFlattenFields []sdkOpsUnionFlattenField,
 	freeformKeyFields []sdkOpsFreeformKeyField,
 ) (string, error) {
 	rootUnionTypeName := goFieldName(entityName + "Config")
@@ -8116,6 +8069,7 @@ func (g *Generator) generateRootUnionSDKOps(
 		BoolFields               []sdkOpsBoolField
 		ConstFields              []sdkOpsConstField
 		UnionUnwrapFields        []sdkOpsUnionUnwrapField
+		UnionFlattenFields       []sdkOpsUnionFlattenField
 		FreeformKeyFields        []sdkOpsFreeformKeyField
 		Methods                  []sdkOpsRootUnionMethod
 		Variants                 []sdkOpsRootUnionVariant
@@ -8144,6 +8098,7 @@ func (g *Generator) generateRootUnionSDKOps(
 		BoolFields:               boolFields,
 		ConstFields:              constFields,
 		UnionUnwrapFields:        unionUnwrapFields,
+		UnionFlattenFields:       unionFlattenFields,
 		FreeformKeyFields:        freeformKeyFields,
 		Methods:                  rootUnionMethods,
 		Variants:                 variants,
@@ -8659,15 +8614,159 @@ func (g *Generator) allUnionVariantsFlattened(prop *parser.Property) bool {
 	}
 }
 
+// sdkOpsUnionFlattenField records the path to a discriminated union whose CRD
+// value has the nested wrapper shape emitted by emitDiscriminatedUnionCode,
+// {"<Discriminator>": "X", "X": <member>}, which flattenSDKUnions rewrites
+// into the Konnect SDK's flat shape. Only these paths are rewritten: a plain
+// object whose string value happens to name a sibling field is user data.
+//
+// Path segments are OAS property names ("[]" descends into every array
+// element, "{}" matches any map key, including a union's member key).
+// Discriminator is the discriminator's CRD JSON name, e.g. "type".
+type sdkOpsUnionFlattenField struct {
+	Path          []string
+	Discriminator string
+}
+
+// collectSDKOpsUnionFlattenFields finds every property-level oneOf, which the
+// generator emits as a discriminated union wrapper (see generateUnionType),
+// mirroring collectSDKOpsUnionUnwrapFields' walk (including the root-oneOf
+// variant traversal). A root union itself is not listed: the root-union
+// SDK-ops pipeline selects its variant explicitly (selectedSDKOpsPayload).
+func (g *Generator) collectSDKOpsUnionFlattenFields(schema *parser.Schema) []sdkOpsUnionFlattenField {
+	if schema == nil {
+		return nil
+	}
+
+	var fields []sdkOpsUnionFlattenField
+	for _, prop := range schema.Properties {
+		g.collectSDKOpsUnionFlattenFieldsFromProperty(prop, []string{prop.Name}, &fields)
+	}
+	if len(schema.OneOf) > 0 {
+		rawVariantNames := make([]string, 0, len(schema.OneOf))
+		for _, variant := range schema.OneOf {
+			variantName := variant.Name
+			if variant.RefName != "" {
+				variantName = variant.RefName
+			}
+			rawVariantNames = append(rawVariantNames, variantName)
+		}
+		variantNames := extractVariantNames(rawVariantNames)
+		discValueForRef := make(map[string]string, len(schema.DiscriminatorMapping))
+		for discValue, refName := range schema.DiscriminatorMapping {
+			discValueForRef[refName] = discValue
+		}
+		for i, variant := range schema.OneOf {
+			variantRefName := variant.Name
+			if variant.RefName != "" {
+				variantRefName = variant.RefName
+			}
+			variantJSONName := discValueForRef[variantRefName]
+			if variantJSONName == "" {
+				variantJSONName = strings.ToLower(variantNames[i])
+			}
+			for _, nestedProp := range variant.Properties {
+				g.collectSDKOpsUnionFlattenFieldsFromProperty(nestedProp, []string{variantJSONName, nestedProp.Name}, &fields)
+			}
+		}
+	}
+
+	seen := make(map[string]struct{}, len(fields))
+	unique := fields[:0]
+	for _, f := range fields {
+		key := strings.Join(f.Path, ".") + "=" + f.Discriminator
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		unique = append(unique, f)
+	}
+	fields = unique
+	sort.Slice(fields, func(i, j int) bool {
+		pi, pj := strings.Join(fields[i].Path, "."), strings.Join(fields[j].Path, ".")
+		if pi != pj {
+			return pi < pj
+		}
+		return fields[i].Discriminator < fields[j].Discriminator
+	})
+
+	return fields
+}
+
+func (g *Generator) collectSDKOpsUnionFlattenFieldsFromProperty(prop *parser.Property, path []string, fields *[]sdkOpsUnionFlattenField) {
+	if prop == nil || skipProperty(prop) || prop.IsReference || g.isFreeformKeyProperty(prop) {
+		return
+	}
+
+	if len(prop.OneOf) > 0 {
+		*fields = append(*fields, sdkOpsUnionFlattenField{
+			Path:          slices.Clone(path),
+			Discriminator: unionDiscriminatorJSONName(prop),
+		})
+		// The member key is the discriminator value, so "{}" reaches the
+		// selected member whatever its name.
+		member := append(slices.Clone(path), "{}")
+		for _, variant := range prop.OneOf {
+			// The member value is the variant object...
+			g.collectSDKOpsUnionFlattenFieldsFromNode(variant, member, fields)
+			// ...unless the arm is flattened onto the wrapper (see
+			// unionVariant.flattened), where it is the value of the arm's only
+			// property. Listing both is harmless: a path that doesn't reach a
+			// union of the right shape is a no-op.
+			if inner := singleUnionVariantProperty(variant); inner != nil {
+				g.collectSDKOpsUnionFlattenFieldsFromProperty(inner, member, fields)
+			}
+		}
+		return
+	}
+
+	g.collectSDKOpsUnionFlattenFieldsFromNode(prop, path, fields)
+}
+
+// collectSDKOpsUnionFlattenFieldsFromNode walks the children of the value at
+// path: array items, object properties, map values and anyOf members.
+func (g *Generator) collectSDKOpsUnionFlattenFieldsFromNode(prop *parser.Property, path []string, fields *[]sdkOpsUnionFlattenField) {
+	if prop == nil {
+		return
+	}
+	if len(prop.OneOf) > 0 {
+		// A union member that is itself a union.
+		g.collectSDKOpsUnionFlattenFieldsFromProperty(prop, path, fields)
+		return
+	}
+	if prop.Items != nil {
+		g.collectSDKOpsUnionFlattenFieldsFromProperty(prop.Items, append(slices.Clone(path), "[]"), fields)
+	}
+	for _, nestedProp := range prop.Properties {
+		g.collectSDKOpsUnionFlattenFieldsFromProperty(nestedProp, append(slices.Clone(path), nestedProp.Name), fields)
+	}
+	if prop.AdditionalProperties != nil {
+		g.collectSDKOpsUnionFlattenFieldsFromProperty(prop.AdditionalProperties, append(slices.Clone(path), "{}"), fields)
+	}
+	// An anyOf (see emitAnyOfUnionType) inlines a single-property member's
+	// property and nests any other member under its own key.
+	for _, variant := range prop.AnyOf {
+		if inner := singleUnionVariantProperty(variant); inner != nil {
+			g.collectSDKOpsUnionFlattenFieldsFromProperty(inner, append(slices.Clone(path), inner.Name), fields)
+			continue
+		}
+		g.collectSDKOpsUnionFlattenFieldsFromNode(variant, append(slices.Clone(path), "{}"), fields)
+	}
+}
+
+// singleUnionVariantProperty returns the only property of a union arm, or nil.
+func singleUnionVariantProperty(variant *parser.Property) *parser.Property {
+	if variant == nil || len(variant.Properties) != 1 {
+		return nil
+	}
+	return variant.Properties[0]
+}
+
 // sdkOpsFreeformKeyField records the path to a free-form/data-keyed subtree
 // (an apiextensionsv1.JSON field, or an additionalProperties map whose values
 // aren't themselves renameable structs) whose keys are user data — e.g. an
 // HTTP header name — and must survive renameKeysToSDK's camelCase→snake_case
 // pass verbatim. See renameKeysToSDKExcept.
-//
-// The list also protects union look-alike fields (see
-// collectSDKOpsUnionLookalikeFields): the payload walks leave the object that
-// holds such a field alone.
 type sdkOpsFreeformKeyField struct {
 	Path []string
 	// Sensitive marks a free-form leaf that is itself a dataSource
@@ -8779,8 +8878,6 @@ func (g *Generator) collectSDKOpsFreeformKeyFieldsFromProperty(prop *parser.Prop
 		return
 	}
 
-	g.collectSDKOpsUnionLookalikeFields(prop, path, fields)
-
 	if prop.Items != nil {
 		g.collectSDKOpsFreeformKeyFieldsFromProperty(prop.Items, append(path, "[]"), fields)
 	}
@@ -8807,59 +8904,6 @@ func (g *Generator) collectSDKOpsFreeformKeyFieldsFromProperty(prop *parser.Prop
 	for _, variant := range prop.OneOf {
 		for _, nestedProp := range variant.Properties {
 			g.collectSDKOpsFreeformKeyFieldsFromProperty(nestedProp, append(path, nestedProp.Name), fields)
-		}
-	}
-}
-
-// defaultSDKUnionDiscriminatorKeys are the keys the generated union flattening
-// reads as discriminators when the API group doesn't list its own (see
-// nestedSDKUnionMember).
-var defaultSDKUnionDiscriminatorKeys = []string{"type", "op", "kind", "mode"}
-
-// collectSDKOpsUnionLookalikeFields records the properties of a plain (non-union)
-// object that the generated union flattening would mistake for a union member.
-//
-// flattenSDKUnionsWalk rewrites every object {"<disc>": "X", "X": <member>} as a
-// discriminated-union wrapper, and when <member> isn't an object and the object
-// has exactly two keys, it replaces the whole object with <member>. A plain
-// object whose discriminator-like property (e.g. type) has an enum value equal to
-// the name of one of its own sibling properties looks exactly like that, e.g.
-// {"type": "claim", "claim": ["a", "b"]}, and would be collapsed to ["a", "b"].
-//
-// The sibling's path is recorded like a free-form leaf: the walks never rewrite
-// the map holding such a leaf, and never descend into the leaf.
-//
-// TODO: Fix the guessing of unions on value of a field equal to a sibling property name.
-// https://github.com/Kong/kong-operator/issues/7087
-func (g *Generator) collectSDKOpsUnionLookalikeFields(prop *parser.Property, path []string, fields *[]sdkOpsFreeformKeyField) {
-	if prop == nil || len(prop.Properties) < 2 || len(prop.OneOf) > 0 || len(prop.AnyOf) > 0 {
-		return
-	}
-	discriminators := defaultSDKUnionDiscriminatorKeys
-	if len(g.config.SDKUnionDiscriminators) > 0 {
-		discriminators = g.config.SDKUnionDiscriminators
-	}
-	for _, disc := range prop.Properties {
-		if len(disc.Enum) == 0 || !slices.ContainsFunc(discriminators, func(d string) bool {
-			return camelToSnakeCase(d) == camelToSnakeCase(disc.Name)
-		}) {
-			continue
-		}
-		for _, member := range prop.Properties {
-			if member == disc || skipProperty(member) {
-				continue
-			}
-			for _, value := range disc.Enum {
-				name, ok := value.(string)
-				if !ok || camelToSnakeCase(name) != camelToSnakeCase(member.Name) {
-					continue
-				}
-				memberPath := append(append([]string(nil), path...), member.Name)
-				if !slices.ContainsFunc(*fields, func(f sdkOpsFreeformKeyField) bool { return slices.Equal(f.Path, memberPath) }) {
-					*fields = append(*fields, sdkOpsFreeformKeyField{Path: memberPath})
-				}
-				break
-			}
 		}
 	}
 }

@@ -1,0 +1,22 @@
+# A KongPluginInstallation delivered to the DataPlane as a Kubernetes image
+# volume. The kubelet mounts the plugin image directly, so the plugin can
+# contain arbitrary files and exceed the 1 MiB ConfigMap limit. Image volumes
+# need Kubernetes 1.35+ (or the ImageVolume feature gate on 1.33/1.34) and a
+# container runtime that supports them.
+#
+# Note: the KongPluginInstallation controller is disabled by default. Run the
+# operator with --enable-controller-kongplugininstallation for the resource to
+# be reconciled and get its Accepted condition.
+apiVersion: gateway-operator.konghq.com/v1alpha1
+kind: KongPluginInstallation
+metadata:
+  name: kongplugininstallation-imagevolume-example
+spec:
+  # OCI image of the packaged custom plugin.
+  image: kong/plugin-example:1.0.0
+  # Explicitly set; Always is the only supported value and the default.
+  pullPolicy: Always
+  # Mount the plugin image directly instead of extracting it into a ConfigMap.
+  # imagePullSecretRef must not be set with ImageVolume: the kubelet uses the
+  # DataPlane pod's credentials.
+  delivery: ImageVolume

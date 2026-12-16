@@ -309,4 +309,10 @@ func TestCallDescribingFields(t *testing.T) {
 		"failed to act: gw-admin returned 400 Bad Request: the object (backend_clusters.0.name): is required")
 	require.EqualError(t, CallDescribingFields("act", nil, invalid),
 		"failed to act: gw-admin returned 400 Bad Request: backend_clusters.0.name: is required", "a nil describeField leaves the fields as they are")
+
+	// The fields are also returned as gw-admin names them, whatever they are
+	// described as.
+	respErr, ok := errors.AsType[ResponseError](CallDescribingFields("act", describe, invalid))
+	require.True(t, ok)
+	assert.Equal(t, []InvalidField{{Field: "backend_clusters.0.name", Reason: "is required"}}, respErr.Invalid)
 }

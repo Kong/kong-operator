@@ -395,9 +395,10 @@ func (sc *scenarios) assertUnusable(tag, desc string, refT refType, b built) {
 const finalizerInUse = "gateway-operator.konghq.com/onprem-eventgateway-in-use"
 
 // scenarioH checks, on-prem, an entity being deleted, held while a policy
-// uses it, isn't held back by the revocation of a grant it needs, e.g. as its
-// namespace is deleted with its grants: left out, it would stop the push that
-// drops the policy, which alone releases it.
+// uses it, that loses a grant it needs: it can't be sent, so the gateway
+// doesn't push its configuration while the policy uses it. Deleting the
+// policy, as the deletion of its namespace does, leaves nothing using it: the
+// configuration without it is pushed, and releases it.
 func (sc *scenarios) scenarioH() {
 	tag := "h"
 	sc.phase("H", "the Secret of a static key being deleted")
@@ -417,11 +418,12 @@ func (sc *scenarios) scenarioH() {
 	sc.deleteNoWait("delete-"+tag+"-key", "Delete the static key, still used by the policy.", k)
 	sc.assertFinalizer("assert-"+tag+"-key-held-deleted", "Being deleted, the static key is still held by the in-use finalizer while the policy uses it.", k, finalizerInUse, true)
 	sc.revoke(g, "revoke-"+g.name, "Delete the KongReferenceGrant letting the static key read its Secret.")
-	sc.assertGatewayNotHeldBack("assert-"+tag+"-gateway-not-held-back",
-		"The static key being deleted is sent as it was last, without reading its Secret: the gateway still pushes its configuration.")
+	sc.assertGatewayHeldBack("assert-"+tag+"-gateway-held-back",
+		"The static key being deleted can't read its Secret anymore, and the policy still uses it: the gateway doesn't push its configuration.", k)
+	sc.assertFinalizer("assert-"+tag+"-key-held-not-granted", "The static key is still held by the in-use finalizer while the policy uses it.", k, finalizerInUse, true)
 	sc.deleteObject("delete-"+tag+"-policy", "Delete the policy using the static key.", p)
-	sc.assertGone("assert-"+tag+"-key-gone", "The push dropping the policy releases the static key.", k)
-	sc.assertCondition("assert-"+tag+"-gateway-programmed", "The gateway pushes its configuration.", onPremGateway, "Programmed", "True", "Programmed")
+	sc.assertGone("assert-"+tag+"-key-gone", "Nothing uses the static key anymore: the push without it releases it.", k)
+	sc.assertGatewayPushes("assert-" + tag + "-gateway-pushes")
 }
 
 // inNamespace returns a copy of o in another namespace, its references
@@ -655,9 +657,9 @@ func describe(r resource, gw gatewayType, axes []axis, wrongAxes []string) strin
 	scenario("N", "Name clash: an object of another namespace with the same name doesn't",
 		"take its name, which the gateway keeps unique.")
 	if gw == onprem && r.held {
-		scenario("H", "Held: being deleted while a policy uses it, the object doesn't stop the",
-			"push that releases it when the grant letting it read its Secret is",
-			"revoked.")
+		scenario("H", "Held: being deleted while a policy uses it, the object stops the push",
+			"when the grant letting it read its Secret is revoked, and is released",
+			"once the policy is deleted.")
 	}
 	if gw == onprem {
 		lines = append(lines, "", "After each change, the test also checks whether the gateway still pushes",

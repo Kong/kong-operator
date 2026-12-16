@@ -67,7 +67,7 @@ func CreateManager(
 	}
 
 	tf, err := forwarders.NewTLSForwarder(reportCfg.SplunkEndpoint, logger, func(c *tls.Config) {
-		c.InsecureSkipVerify = reportCfg.SplunkEndpointInsecureSkipVerify
+		c.InsecureSkipVerify = reportCfg.SplunkEndpointInsecureSkipVerify //nolint:gosec // Insecure verification is opt-in via the telemetry report configuration.
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create telemetry TLSForwarder: %w", err)
