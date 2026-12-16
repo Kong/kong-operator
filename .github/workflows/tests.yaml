@@ -147,7 +147,7 @@ jobs:
         run: ./scripts/check-docs-only-changes.sh "$BASE_SHA" "$HEAD_SHA"
 
   # Gates the expensive jobs below on a PR having either a changelog fragment
-  # (changelog/unreleased/<PR>.yml) or the changelog/not-require
+  # (changelog/unreleased/<PR>.yml) or the changelog/not-required
   # label before these jobs run. Label changes re-run this job through
   # changelog-gate-label.yaml.
   #
@@ -188,7 +188,7 @@ jobs:
       # github.event.pull_request from the (possibly stale) stored payload:
       # re-running a workflow replays the payload from the original push, so
       # a payload-based gate would keep failing after a maintainer adds the
-      # changelog/not-require label. Fetching live means a plain "Re-run all
+      # changelog/not-required label. Fetching live means a plain "Re-run all
       # jobs" is enough to pick up the new label.
       # Retried (3 attempts, linear backoff) so a transient `gh api` blip
       # doesn't fail the gate outright -- that would skip all 10 heavy jobs
@@ -265,9 +265,9 @@ jobs:
                 if [ -f "${yaml_sibling}" ]; then
                   echo "::error::Found ${yaml_sibling}, but the release generator only reads the '.yml' extension. Rename it to ${FRAGMENT_PATH}."
                 else
-                  echo "::error::Missing changelog fragment ${FRAGMENT_PATH} (${REASON}). Write the note in that file before this PR can merge, or ask a maintainer to add the 'changelog/not-require' label if this change needs no changelog entry."
+                  echo "::error::Missing changelog fragment ${FRAGMENT_PATH} (${REASON}). Write the note in that file before this PR can merge, or ask a maintainer to add the 'changelog/not-required' label if this change needs no changelog entry."
                 fi
-                echo "::notice::Push the fragment in a new commit. A change to the 'changelog/not-require' label re-runs this check automatically."
+                echo "::notice::Push the fragment in a new commit. A change to the 'changelog/not-required' label re-runs this check automatically."
                 exit 1
               fi
               ;;

@@ -279,9 +279,9 @@ If you change CRDs in `config/crd/kong-operator/`, run `make verify.crd-breaking
    make verify.crd-breaking-changes
    ```
 
-6. **Add a changelog fragment for every PR, or use the `changelog/not-require` label.**
+6. **Add a changelog fragment for every PR, or use the `changelog/not-required` label.**
    Write the note by hand in `changelog/unreleased/<PR>.yml`.
-   A maintainer adds `changelog/not-require` when the change needs no changelog entry.
+   A maintainer adds `changelog/not-required` when the change needs no changelog entry.
    Do NOT edit `CHANGELOG.md` directly: the release process assembles it from
    the fragments via `make changelog`. See `changelog/README.md`.
 
@@ -307,7 +307,7 @@ make verify.manifests           # Report manifest drift
 ## Changelog
 
 Write a changelog fragment for every PR in `changelog/unreleased/<PR>.yml`.
-If the change needs no changelog entry, a maintainer adds the `changelog/not-require` label.
+If the change needs no changelog entry, a maintainer adds the `changelog/not-required` label.
 Do not edit `CHANGELOG.md`. The release process assembles `CHANGELOG.md` from the fragments. Older entries are in `CHANGELOG_old.md`.
 See `changelog/README.md`.
 

@@ -298,9 +298,9 @@ else
   echo "ok   - verify: rejects .yaml fragments"
 fi
 
-# --- pr-fragment-status: the changelog/not-require label is the only signal ---
+# --- pr-fragment-status: the changelog/not-required label is the only signal ---
 # Changelog notes are required by default. A PR is exempt only when it
-# carries the changelog/not-require label; the title does not matter.
+# carries the changelog/not-required label; the title does not matter.
 pfs_check() { # name labels expect_status
   local name="$1" labels="$2" exp_status="$3"
   local out status fragment_path
@@ -320,11 +320,11 @@ pfs_check() { # name labels expect_status
 
 pfs_check "no labels: a fragment is required" "" required
 pfs_check "unrelated label: a fragment is required" "kind/enhancement" required
-pfs_check "changelog/not-require label exempts the PR" "changelog/not-require" exempt
-pfs_check "changelog/not-require among other labels exempts the PR" $'kind/bug\nchangelog/not-require' exempt
+pfs_check "changelog/not-required label exempts the PR" "changelog/not-required" exempt
+pfs_check "changelog/not-required among other labels exempts the PR" $'kind/bug\nchangelog/not-required' exempt
 
 # A similar-looking label must not exempt the PR.
-pfs_check "changelog/not-requires label does not match" "changelog/not-requires" required
+pfs_check "changelog/not-requireds label does not match" "changelog/not-requireds" required
 pfs_check "required/changelog label does not exempt the PR" "required/changelog" required
 
 # --- pr-fragment-status: fragment_path honours a FRAGMENT_DIR override ---
@@ -371,7 +371,7 @@ pfs_json_check() { # name json_content_or_missing expect_status
 pfs_json_check "valid PR JSON without the label requires a fragment" \
   '{"labels":[],"number":42}' required
 pfs_json_check "valid PR JSON with the label is exempt" \
-  '{"labels":[{"name":"changelog/not-require"}],"number":42}' exempt
+  '{"labels":[{"name":"changelog/not-required"}],"number":42}' exempt
 pfs_json_check "missing PR_JSON_FILE degrades to error, not a crash" \
   "__MISSING__" error
 pfs_json_check "malformed PR_JSON_FILE degrades to error, not a crash" \

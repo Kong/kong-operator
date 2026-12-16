@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   rerun-changelog-gate:
-    if: ${{ github.event.label.name == 'changelog/not-require' }}
+    if: ${{ github.event.label.name == 'changelog/not-required' }}
     runs-on: ubuntu-latest
     steps:
       - name: Harden Runner

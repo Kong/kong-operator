@@ -3,7 +3,7 @@
 # the PR author; it is never generated from the Conventional Commit title.
 #
 # Changelog notes are required by default: a PR needs a fragment unless it
-# carries the `changelog/not-require` label. Pure function: no git, no `gh`,
+# carries the `changelog/not-required` label. Pure function: no git, no `gh`,
 # no filesystem access beyond an optional PR_JSON_FILE. Always exits 0 --
 # policy (failing a check, etc.) belongs to callers.
 #
@@ -67,14 +67,14 @@ if [ -n "$number" ]; then
 fi
 
 while IFS= read -r label; do
-  if [ "$label" = "changelog/not-require" ]; then
+  if [ "$label" = "changelog/not-required" ]; then
     emit status exempt
-    emit reason "changelog/not-require label present"
+    emit reason "changelog/not-required label present"
     emit fragment_path "$fragment_path"
     exit 0
   fi
 done <<< "$labels"
 
 emit status required
-emit reason "changelog/not-require label absent: changelog fragment is required"
+emit reason "changelog/not-required label absent: changelog fragment is required"
 emit fragment_path "$fragment_path"
