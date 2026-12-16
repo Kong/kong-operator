@@ -13,7 +13,9 @@ permissions:
 # backport labels present at merge time.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event.label.name || github.event.action }}
-  cancel-in-progress: true
+  # Do not cancel a running run: re-adding a label would cancel it after the
+  # branch push and before the pull request create, leaving a branch without a PR.
+  cancel-in-progress: false
 
 jobs:
   backport:
