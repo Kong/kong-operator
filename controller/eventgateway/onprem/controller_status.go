@@ -124,6 +124,7 @@ func sameStatus(current, computed eventgatewayv1alpha1.OnPremEventGatewayStatus)
 		eventgatewayv1alpha1.OnPremEventGatewayGWAdminResolvedType,
 		eventgatewayv1alpha1.OnPremEventGatewayConfigurationPushedType,
 		eventgatewayv1alpha1.OnPremEventGatewayProgrammedType,
+		eventgatewayv1alpha1.OnPremEventGatewayServableType,
 	} {
 		have := apimeta.FindStatusCondition(current.Conditions, string(conditionType))
 		want := apimeta.FindStatusCondition(computed.Conditions, string(conditionType))
@@ -171,6 +172,35 @@ func pushConditions(gateway *eventgatewayv1alpha1.OnPremEventGateway, result pus
 		conditions = append(conditions, k8sutils.NewConditionWithGeneration(eventgatewayv1alpha1.OnPremEventGatewayGWAdminResolvedType,
 			metav1.ConditionTrue, eventgatewayv1alpha1.OnPremEventGatewayGWAdminResolvedReason,
 			fmt.Sprintf("The GWAdmin %s serves the gateway", gateway.GWAdminKey()), gateway.GetGeneration()))
+	}
+	// Servable is told when the push tells, and otherwise left as it is. A
+	// gateway no gw-admin pod serves anymore can't be given to one.
+	switch {
+	case result.stoppedServing:
+		conditions = append(conditions, k8sutils.NewConditionWithGeneration(eventgatewayv1alpha1.OnPremEventGatewayServableType,
+			metav1.ConditionFalse, eventgatewayv1alpha1.OnPremEventGatewayNotServedReason,
+			eventgatewayv1alpha1.OnPremEventGatewayNotServedMessage, gateway.GetGeneration()))
+	case result.servable == nil:
+		// Not served no longer holds once a GWAdmin serves the gateway: it
+		// is then not told yet, as for a new gateway.
+		if current := apimeta.FindStatusCondition(gateway.Status.Conditions, string(eventgatewayv1alpha1.OnPremEventGatewayServableType)); current != nil &&
+			(result.target == nil || current.Reason != string(eventgatewayv1alpha1.OnPremEventGatewayNotServedReason)) {
+			// It applies to the gateway as it is now: a change of the
+			// gateway that changes its configuration is pushed, and tells
+			// again. An older generation would tell the gateway isn't
+			// reconciled yet.
+			kept := *current
+			kept.ObservedGeneration = gateway.GetGeneration()
+			conditions = append(conditions, kept)
+		}
+	case *result.servable:
+		conditions = append(conditions, k8sutils.NewConditionWithGeneration(eventgatewayv1alpha1.OnPremEventGatewayServableType,
+			metav1.ConditionTrue, eventgatewayv1alpha1.OnPremEventGatewayServableReason,
+			"A gw-admin pod can be given the gateway whole", gateway.GetGeneration()))
+	default:
+		conditions = append(conditions, k8sutils.NewConditionWithGeneration(eventgatewayv1alpha1.OnPremEventGatewayServableType,
+			metav1.ConditionFalse, eventgatewayv1alpha1.OnPremEventGatewayNotServableReason,
+			result.notServable+": the gw-admin pods don't wait for the gateway to turn ready", gateway.GetGeneration()))
 	}
 	if pushErr != nil {
 		reason := failureReason(pushErr)
@@ -273,10 +303,22 @@ func (r *Reconciler) reportEntities(ctx context.Context, gateway *eventgatewayv1
 		certificates[cert.obj.GetUID()] = cert
 	}
 
+	// What gw-admin refuses of the revision of the gateway, by object. Not
+	// while the push is stopped, as the objects may have changed since, nor
+	// once no gw-admin pod serves the gateway.
+	var refusedObjects map[string][]string
+	refusedBy := "gw-admin refuses it: the configuration of the OnPremEventGateway %s isn't pushed until it is fixed or deleted"
+	if v, ok := r.refusals.Load(gateway.UID); ok && v.(refusal).revision == gateway.Status.ConfigRevision && !result.stopped && !result.stoppedServing {
+		refusedObjects = v.(refusal).objects
+		if v.(refusal).partial {
+			refusedBy = "A gw-admin pod refuses it, while another one accepted it: it keeps the last configuration of the OnPremEventGateway %s no pod refused until it is fixed or deleted"
+		}
+	}
+
 	var errs []error
 	for _, e := range cfg.included {
 		if cert, ok := certificates[e.obj.GetUID()]; ok && result.target != nil {
-			if result.certificates == nil {
+			if result.outcome == nil {
 				// Nothing was pushed, e.g. while the push waits for its
 				// backoff: the configuration is the one the Programmed
 				// condition tells of, a change to it skipping the backoff,
@@ -298,14 +340,20 @@ func (r *Reconciler) reportEntities(ctx context.Context, gateway *eventgatewayv1
 		}
 		held := heldMessage(cfg, e)
 		cond := entityCondition(e.obj, eventgatewayv1alpha1.OnPremEventGatewayProgrammedType, metav1.ConditionTrue, eventgatewayv1alpha1.OnPremEntityProgrammedReason,
-			fmt.Sprintf(inConfigurationOfPrefix+"%s, pushed to its gw-admin pods", gatewayKey)+keptMessage(e)+held)
+			fmt.Sprintf(inConfigurationOfPrefix+"%s, pushed to its gw-admin pods", gatewayKey)+held)
 		if programmed == nil || programmed.Status != metav1.ConditionTrue {
 			message := fmt.Sprintf("In the configuration of the OnPremEventGateway %s, which is not programmed", gatewayKey)
 			if programmed != nil {
 				message += ": " + programmed.Message
 			}
 			cond = entityCondition(e.obj, eventgatewayv1alpha1.OnPremEventGatewayProgrammedType, metav1.ConditionFalse,
-				eventgatewayv1alpha1.OnPremEntityGatewayNotProgrammedReason, message+keptMessage(e)+held)
+				eventgatewayv1alpha1.OnPremEntityGatewayNotProgrammedReason, message+held)
+		}
+		// An entity gw-admin refuses tells so, with what it refuses: it is what
+		// keeps the configuration from being pushed.
+		if problems := refusedObjects[ownerOf(reflect.TypeOf(e.obj).Elem().Name(), e.obj)]; len(problems) > 0 {
+			cond = entityCondition(e.obj, eventgatewayv1alpha1.OnPremEventGatewayProgrammedType, metav1.ConditionFalse, eventgatewayv1alpha1.OnPremEntityInvalidReason,
+				fmt.Sprintf(refusedBy+": %s", gatewayKey, strings.Join(problems, "; "))+held)
 		}
 		// An entity kept for the policies using it reports that its deletion is
 		// blocked, as with Konnect. Its status is left as it is: it is in the
@@ -334,9 +382,9 @@ func (r *Reconciler) reportEntities(ctx context.Context, gateway *eventgatewayv1
 
 // certificateCondition returns the Programmed condition of a data plane
 // certificate in the configuration of the gateway: True once every gw-admin
-// pod the push reached holds it (see certificateOutcome.held).
+// pod the push reached holds it (see pushOutcome.held).
 func certificateCondition(e entityStatus, gatewayKey client.ObjectKey, result pushResult, cert dataPlaneCertificate) metav1.Condition {
-	held, missing, unconfirmed, rejected := result.certificates.held(result.target, result.pending, cert)
+	held, missing, unconfirmed, rejected := result.outcome.held(result.target, result.pending, cert)
 	if held {
 		return entityCondition(e.obj, eventgatewayv1alpha1.OnPremEventGatewayProgrammedType, metav1.ConditionTrue, eventgatewayv1alpha1.OnPremEntityProgrammedReason,
 			fmt.Sprintf(inConfigurationOfPrefix+"%s, registered on every gw-admin pod serving it", gatewayKey))
@@ -444,7 +492,7 @@ func (r *Reconciler) reportDetached(ctx context.Context, gateway *eventgatewayv1
 // deleted: they are not pushed. The entities are those its configuration
 // would hold, or leave out.
 func (r *Reconciler) reportEntitiesNotProgrammed(ctx context.Context, gateway *eventgatewayv1alpha1.OnPremEventGateway, message string) error {
-	cfg, err := buildConfiguration(ctx, r.Client, gateway, "", nil)
+	cfg, err := buildConfiguration(ctx, r.Client, gateway, "")
 	if err != nil {
 		return err
 	}
@@ -460,15 +508,6 @@ func (r *Reconciler) reportEntitiesNotProgrammed(ctx context.Context, gateway *e
 		notProgrammed(e.obj)
 	}
 	return errors.Join(errs...)
-}
-
-// keptMessage tells, for an entity sent as it was last, that its last
-// configuration is kept, or "".
-func keptMessage(e entityStatus) string {
-	if !e.kept {
-		return ""
-	}
-	return "; a Secret it reads can't be used, its last configuration is kept"
 }
 
 // setEntityStatus sets the conditions of the entity: programmed, and its

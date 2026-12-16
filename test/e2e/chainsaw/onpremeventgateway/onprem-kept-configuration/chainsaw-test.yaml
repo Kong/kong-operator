@@ -1,0 +1,300 @@
+# An OnPremEventGateway kept on the last configuration gw-admin accepted.
+#
+# gw-admin and keg keep nothing across a restart. A gateway whose
+# configuration can't be pushed, as an object of it can't be sent or as
+# gw-admin refuses it, stays on the last configuration gw-admin accepted,
+# which Kong Operator stores: gw-admin pods and keg pods started meanwhile get
+# it, also when Kong Operator restarted too.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: eventgateway-onprem-kept-configuration
+spec:
+  description: |
+    A KegDataPlane of an OnPremEventGateway whose GWAdmin runs 2 gw-admin
+    replicas, Ready, proxying a round trip.
+    1. The gateway gets a backend cluster reading a Secret that doesn't exist:
+       the gateway tells it is kept on the last configuration gw-admin
+       accepted, which is stored, and the backend cluster tells it can't be
+       sent.
+    2. With Kong Operator stopped, every gw-admin pod is deleted. Once Kong
+       Operator runs again, the replacements turn Ready and serve the
+       configuration accepted, and keg pods started afterwards turn Ready and
+       proxy a round trip.
+    3. The backend cluster is deleted: the gateway is Programmed again.
+    4. A cluster policy gets a condition gw-admin can't compile: the gateway
+       tells gw-admin refuses the configuration and that it keeps the last one
+       accepted, and the policy tells gw-admin refuses it. With Kong Operator
+       stopped, every gw-admin pod is deleted. Once Kong Operator runs again,
+       the replacements turn Ready and serve the configuration accepted, the
+       gateway and the policy tell the same, and keg pods started afterwards
+       turn Ready and proxy a round trip.
+    5. With Kong Operator stopped, the configuration stored is deleted, and
+       one gw-admin pod. Once Kong Operator runs again, it reads the last
+       configuration gw-admin accepted back from the pod left and stores it:
+       the replacement is given it, the gateway and the policy tell the same,
+       and keg proxies a round trip.
+    6. The condition is fixed: the gateway is Programmed again.
+    7. The configuration stored is deleted while Kong Operator runs: it is
+       written again.
+    8. A gw-admin pod is made to hold a newer revision than the gateway
+       records, as after its status was restored from a backup. At the next
+       change of the configuration, Kong Operator sets the revision above it:
+       every gw-admin pod holds the revision recorded, the gateway is
+       Programmed, and keg proxies a round trip.
+  # Replaces every gw-admin pod, and stops Kong Operator.
+  concurrent: false
+  bindings:
+    - name: gwadmin_name
+      value: gw-admin
+    - name: gateway_name
+      value: gateway
+    - name: keg_dp_name
+      value: keg
+    - name: backend_cluster_name
+      value: backend
+    - name: virtual_cluster_name
+      value: vcluster
+    - name: listener_name
+      value: listener
+    - name: listener_policy_name
+      value: forward
+    - name: consume_policy_name
+      value: modify-headers
+    - name: injected_header_key
+      value: My-New-Header
+    - name: injected_header_value
+      value: header_value
+    - name: acls_condition
+      value: "{{ context.topic.name != 'none' }}"
+
+  steps:
+    - name: License-input
+      use:
+        template: ../../common/_step_templates/apply-gwadmin-license.yaml
+    - name: 0-Data-plane-ready
+      try:
+        - apply:
+            file: ../onprem-gwadmin-restart/01-gwadmin.yaml
+        - apply:
+            file: ../onprem-shared/keg-dataplane.yaml
+        - apply:
+            file: ../onprem-shared/entities.yaml
+        - apply:
+            file: 02-acls.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-dataplane-ready.yaml
+        - assert:
+            timeout: 4m
+            file: ../../gwadmin/gwadmin-shared/assert-rolled-out.yaml
+            bindings:
+              - {name: replicas, value: 2}
+        - script:
+            env: &env
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: GWADMIN
+                value: ($gwadmin_name)
+              - name: GATEWAY
+                value: ($gateway_name)
+              - name: KEG_DP
+                value: ($keg_dp_name)
+              - name: HEADER_KEY
+                value: ($injected_header_key)
+              - name: HEADER_VALUE
+                value: ($injected_header_value)
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" before hello-before
+
+    - name: 1-Invalid-object-keeps-the-configuration-accepted
+      try:
+        - apply:
+            file: 01-invalid-backend-cluster.yaml
+        - assert:
+            file: assert-gateway-kept-invalid.yaml
+        - assert:
+            file: assert-invalid-backend-cluster.yaml
+        - script:
+            env: *env
+            timeout: 2m
+            content: ../onprem-shared/onprem.sh wait-accepted-config "$GATEWAY" 90
+        - script:
+            env: *env
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" invalid hello-invalid
+
+    - name: 2-Operator-and-gw-admin-restarted-while-kept
+      try:
+        - script:
+            env: *env
+            timeout: 9m
+            content: ../onprem-shared/onprem.sh gwadmin-replace-pods-operator-stopped "$NAMESPACE" "$GWADMIN" "$KEG_DP" 150
+        # The new pods serve the configuration accepted, not an empty one.
+        - script:
+            env: *env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 150 '(.entities.listeners | length) == 1 and (.entities.virtual_clusters | length) == 1'
+        # What the gateway and the object tell once the Kong Operator started
+        # again reconciled them, not what was written before it stopped.
+        - script:
+            env: *env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh wait-operator-idle 150
+        - assert:
+            file: assert-gateway-kept-invalid.yaml
+        - assert:
+            file: assert-invalid-backend-cluster.yaml
+        # A keg pod starts with no configuration: it only turns Ready once
+        # gw-admin serves it one with a listener.
+        - script:
+            env: *env
+            timeout: 4m
+            content: ../onprem-shared/onprem.sh replace-dp-pods "$KEG_DP" 180
+        - script:
+            env: *env
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" restarted hello-restarted
+
+    - name: 3-Invalid-object-deleted
+      try:
+        - delete:
+            file: 01-invalid-backend-cluster.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+
+    - name: 4-Configuration-refused-keeps-the-configuration-accepted
+      try:
+        - apply:
+            file: 02-acls.yaml
+            bindings:
+              # A bare identifier where a string belongs: gw-admin refuses
+              # the expression, which the CRD can't check.
+              - name: acls_condition
+                value: "{{ context.topic.name == not_a_topic }}"
+        - assert:
+            file: assert-gateway-kept-refused.yaml
+        - assert:
+            file: assert-refused-policy.yaml
+        - script:
+            env: *env
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" refused-running hello-refused-running
+        # With Kong Operator stopped too: the new pods refuse the
+        # configuration as well, and are given the one accepted, with the
+        # condition gw-admin compiles.
+        - script:
+            env: *env
+            timeout: 9m
+            content: ../onprem-shared/onprem.sh gwadmin-replace-pods-operator-stopped "$NAMESPACE" "$GWADMIN" "$KEG_DP" 150
+        - script:
+            env: *env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 150 '(.entities.listeners | length) == 1 and (.entities.virtual_clusters | length) == 1 and (tostring | contains("context.topic.name != ")) and (tostring | contains("not_a_topic") | not)'
+        - script:
+            env: *env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh wait-operator-idle 150
+        - assert:
+            file: assert-gateway-kept-refused.yaml
+        - assert:
+            file: assert-refused-policy.yaml
+        - script:
+            env: *env
+            timeout: 4m
+            content: ../onprem-shared/onprem.sh replace-dp-pods "$KEG_DP" 180
+        - script:
+            env: *env
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" refused hello-refused
+
+    - name: 5-Refused-with-nothing-stored-keeps-what-a-pod-holds
+      try:
+        - script:
+            env: *env
+            timeout: 9m
+            content: ../onprem-shared/onprem.sh gwadmin-replace-pod-nothing-stored "$NAMESPACE" "$GWADMIN" "$KEG_DP" "$GATEWAY" 150
+        - script:
+            env: *env
+            timeout: 2m
+            content: ../onprem-shared/onprem.sh wait-accepted-config "$GATEWAY" 90
+        # The pod left and its replacement both serve the configuration
+        # accepted.
+        - script:
+            env: *env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh wait-gwadmin-pods-entities "$GATEWAY" 150 '(.entities.listeners | length) == 1 and (.entities.virtual_clusters | length) == 1 and (tostring | contains("context.topic.name != ")) and (tostring | contains("not_a_topic") | not)'
+        - script:
+            env: *env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh wait-operator-idle 150
+        - assert:
+            file: assert-gateway-kept-refused.yaml
+        - assert:
+            file: assert-refused-policy.yaml
+        - script:
+            env: *env
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" nothing-stored hello-nothing-stored
+
+    - name: 6-Configuration-fixed
+      try:
+        - apply:
+            file: 02-acls.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" fixed hello-fixed
+
+    - name: 7-Stored-configuration-deleted-is-written-again
+      try:
+        - script:
+            env: *env
+            timeout: 2m
+            content: ../onprem-shared/onprem.sh wait-accepted-config "$GATEWAY" 90
+        - script:
+            env: *env
+            timeout: 1m
+            content: ../onprem-shared/onprem.sh delete-accepted-config "$GATEWAY"
+        - script:
+            env: *env
+            timeout: 2m
+            content: ../onprem-shared/onprem.sh wait-accepted-config "$GATEWAY" 90
+
+    - name: 8-Revision-raised-above-a-newer-one-a-pod-holds
+      try:
+        - script:
+            env: *env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh gwadmin-serve-revision "$GATEWAY" 5 not-the-header-value
+        - apply:
+            file: 02-acls.yaml
+            bindings:
+              - name: acls_condition
+                value: "{{ context.topic.name != 'nothing' }}"
+        - script:
+            env: *env
+            timeout: 4m
+            content: ../onprem-shared/onprem.sh wait-revision-raised "$GATEWAY" 180
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" raised hello-raised
+
+  catch:
+    - description: Capture debug snapshot on test failure.
+      script:
+        env:
+          - name: TEST_NAME
+            value: ($test.metadata.name)
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: OPERATOR_NAMESPACE
+            value: kong-system
+        content: |
+          bash ../../common/scripts/debug_snapshot.sh

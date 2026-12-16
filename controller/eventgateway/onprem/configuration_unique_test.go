@@ -49,13 +49,13 @@ func newUniqueFixture(t *testing.T) uniqueFixture {
 // known to have been sent when sent is nil.
 func (f uniqueFixture) build(sent *gwadminapi.GatewayEntitySet, objs ...client.Object) configuration {
 	f.t.Helper()
-	cfg, err := buildConfigurationAfter(f.t.Context(), f.objects(objs...), f.gateway, "", nil, sent)
+	cfg, err := buildConfigurationAfter(f.t.Context(), f.objects(objs...), f.gateway, "", sent)
 	require.NoError(f.t, err)
 	return cfg
 }
 
 // sent returns the entities of the configuration of the objects, which must
-// be pushable, as the last configuration that could be sent.
+// be pushable, as the last configuration gw-admin accepted.
 func (f uniqueFixture) sent(objs ...client.Object) *gwadminapi.GatewayEntitySet {
 	f.t.Helper()
 	cfg := f.build(nil, objs...)
@@ -215,14 +215,6 @@ func TestUniqueValuesOfEachKind(t *testing.T) {
 				assert.Equal(t, map[string]bool{tc.kind + " a": false}, excludedBlocking(cfg))
 			})
 
-			t.Run("when what was sent isn't known, the newer stops the push", func(t *testing.T) {
-				f := f
-				f.gateway = f.gateway.DeepCopy()
-				f.gateway.Status.ConfigRevision = 3
-				cfg := f.build(nil, objs...)
-				assert.Equal(t, map[string]bool{tc.kind + " b": true}, excludedBlocking(cfg))
-				assert.Equal(t, eventgatewayv1alpha1.OnPremEventGatewayInvalidEntitiesReason, failureReason(cfg.blocked()))
-			})
 		})
 	}
 }
@@ -480,16 +472,16 @@ func TestUniqueValuesAllOrNothing(t *testing.T) {
 	assert.Equal(t, "name", cfg.entities.VirtualClusters[1].Name)
 }
 
-// A static key whose Secret is gone is sent as it was last: it keeps its
-// name.
-func TestUniqueValuesOfKeptEntity(t *testing.T) {
+// A static key gw-admin accepted keeps its name: a newer one taking it is
+// only left out.
+func TestUniqueValuesOfAcceptedEntity(t *testing.T) {
 	f := newUniqueFixture(t)
 	key := f.staticKey("key", 10)
 	sentCfg := f.build(nil, key, f.keySecret("key"))
 	require.NoError(t, sentCfg.blocked())
 
 	newer := f.staticKey("newer", 20)
-	cfg, err := buildConfigurationAfter(t.Context(), f.objects(key, newer, f.keySecret("newer")), f.gateway, "", sentCfg.built, &sentCfg.entities)
+	cfg, err := buildConfigurationAfter(t.Context(), f.objects(key, f.keySecret("key"), newer, f.keySecret("newer")), f.gateway, "", &sentCfg.entities)
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{
 		"EventGatewayStaticKey newer": `its spec.apiSpec.name "x" is already the one of EventGatewayStaticKey default/key`,

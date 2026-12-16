@@ -113,7 +113,7 @@ func TestBuildProducePolicyDefaultOrderKeepsGroupsContiguous(t *testing.T) {
 	parse, first, second, root, objects := producePolicyTreeObjects(t)
 	gateway := objects[0].(*eventgatewayv1alpha1.OnPremEventGateway)
 	cl := newFakeClient(t, objects...)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	require.Empty(t, cfg.invalidChains)
 
