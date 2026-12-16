@@ -167,8 +167,10 @@ func ListenerResolvedRefsFalse(listenerName gwtypes.SectionName, generation int6
 }
 
 // ListenerProgrammedFalseForSettledReason reports whether listenerName's
-// Programmed condition in lss is False for a reason other than "Pending", as of
-// generation (the Gateway's current generation).
+// Programmed condition in lss is False with reason "Invalid", as of generation
+// (the Gateway's current generation). The Gateway API defines "Invalid" as the
+// only reason for a listener that stays not Programmed until its spec changes.
+// Other reasons are transient, so that a route on such a listener is kept.
 func ListenerProgrammedFalseForSettledReason(listenerName gwtypes.SectionName, generation int64, lss []gwtypes.ListenerStatus) bool {
 	listenerStatus, ok := lo.Find(lss, func(ls gwtypes.ListenerStatus) bool {
 		return ls.Name == listenerName
@@ -186,7 +188,7 @@ func ListenerProgrammedFalseForSettledReason(listenerName gwtypes.SectionName, g
 
 	return programmed.Status == metav1.ConditionFalse &&
 		programmed.ObservedGeneration == generation &&
-		programmed.Reason != string(gwtypes.ListenerReasonPending)
+		programmed.Reason == string(gwtypes.ListenerReasonInvalid)
 }
 
 // ListenerProgrammed reports whether listenerName's Programmed condition in

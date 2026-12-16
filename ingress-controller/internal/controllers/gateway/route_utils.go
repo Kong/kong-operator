@@ -765,14 +765,22 @@ func isRouteAccepted(gateways []supportedGatewayWithCondition) bool {
 // And returns true if it's ready or permanently failed, then we should stop waiting and let
 // normal Accepted logic decide the terminal status.
 //
-// For a ListenerSet parent, the Gateway must be Programmed and the set's own listener
+// For a ListenerSet parent, the Gateway check is the same and the set's own listener
 // statuses are checked against the set's generation. A ListenerSet that is not accepted yet
 // is settled: it has no listeners to wait for and must not hold back the route's other parents.
-func isGatewayProgrammedSettledForRoute(gateway supportedGatewayWithCondition) bool {
+//
+// When operatorManaged is true, Kong Operator writes the Gateway status, and Gateway
+// Programmed includes the readiness of this controller. Only Gateway Accepted is checked
+// then: the listener status tells whether the DataPlane can carry the route.
+func isGatewayProgrammedSettledForRoute(gateway supportedGatewayWithCondition, operatorManaged bool) bool {
 	if gateway.isPendingListenerSet() {
 		return true
 	}
-	if !isGatewayProgrammed(gateway.gateway) {
+	if operatorManaged {
+		if !isGatewayAccepted(gateway.gateway) {
+			return false
+		}
+	} else if !isGatewayProgrammed(gateway.gateway) {
 		return false
 	}
 

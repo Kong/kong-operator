@@ -56,6 +56,7 @@ func TestIsGatewayProgrammedSettledForRoute(t *testing.T) {
 		attachment            gatewayapi.ParentAttachment
 		listener              string
 		attachedListenerNames []gwtypes.SectionName
+		operatorManaged       bool
 		wantReady             bool
 	}{
 		{
@@ -323,6 +324,76 @@ func TestIsGatewayProgrammedSettledForRoute(t *testing.T) {
 			wantReady:             true,
 		},
 		{
+			name: "unmanaged: matching listener not programmed with reason Programmed is transient",
+			gateway: programmedGatewayForRouteReadinessTest(
+				[]gwtypes.Listener{udpListener},
+				[]gwtypes.ListenerStatus{listenerNotProgrammedForRouteReadinessTest(gwtypes.ListenerReasonProgrammed)},
+			),
+			listener:              "udp",
+			attachedListenerNames: []gwtypes.SectionName{"udp"},
+			wantReady:             false,
+		},
+		{
+			name: "operator-managed: gateway accepted but not programmed, matching listener programmed",
+			gateway: operatorManagedGatewayForRouteReadinessTest(
+				metav1.ConditionTrue,
+				[]gwtypes.Listener{udpListener},
+				[]gwtypes.ListenerStatus{programmedListenerStatusForRouteReadinessTest("udp", metav1.ConditionTrue)},
+			),
+			listener:              "udp",
+			attachedListenerNames: []gwtypes.SectionName{"udp"},
+			operatorManaged:       true,
+			wantReady:             true,
+		},
+		{
+			name: "operator-managed: gateway not accepted, matching listener programmed",
+			gateway: operatorManagedGatewayForRouteReadinessTest(
+				metav1.ConditionFalse,
+				[]gwtypes.Listener{udpListener},
+				[]gwtypes.ListenerStatus{programmedListenerStatusForRouteReadinessTest("udp", metav1.ConditionTrue)},
+			),
+			listener:              "udp",
+			attachedListenerNames: []gwtypes.SectionName{"udp"},
+			operatorManaged:       true,
+			wantReady:             false,
+		},
+		{
+			name: "operator-managed: matching listener not programmed with reason Pending",
+			gateway: operatorManagedGatewayForRouteReadinessTest(
+				metav1.ConditionTrue,
+				[]gwtypes.Listener{udpListener},
+				[]gwtypes.ListenerStatus{listenerNotProgrammedForRouteReadinessTest(gwtypes.ListenerReasonPending)},
+			),
+			listener:              "udp",
+			attachedListenerNames: []gwtypes.SectionName{"udp"},
+			operatorManaged:       true,
+			wantReady:             false,
+		},
+		{
+			name: "operator-managed: matching listener not programmed with reason Programmed",
+			gateway: operatorManagedGatewayForRouteReadinessTest(
+				metav1.ConditionTrue,
+				[]gwtypes.Listener{udpListener},
+				[]gwtypes.ListenerStatus{listenerNotProgrammedForRouteReadinessTest(gwtypes.ListenerReasonProgrammed)},
+			),
+			listener:              "udp",
+			attachedListenerNames: []gwtypes.SectionName{"udp"},
+			operatorManaged:       true,
+			wantReady:             false,
+		},
+		{
+			name: "operator-managed: matching listener not programmed with reason Invalid is settled",
+			gateway: operatorManagedGatewayForRouteReadinessTest(
+				metav1.ConditionTrue,
+				[]gwtypes.Listener{udpListener},
+				[]gwtypes.ListenerStatus{listenerNotProgrammedForRouteReadinessTest(gwtypes.ListenerReasonInvalid)},
+			),
+			listener:              "udp",
+			attachedListenerNames: []gwtypes.SectionName{"udp"},
+			operatorManaged:       true,
+			wantReady:             true,
+		},
+		{
 			name:        "pending set is settled even when its Gateway is not programmed",
 			gateway:     &gwtypes.Gateway{Generation: 1},
 			listenerSet: listenerSetForRouteReadinessTest(),
@@ -346,7 +417,7 @@ func TestIsGatewayProgrammedSettledForRoute(t *testing.T) {
 				gateway.listeners = gatewayapipkg.ListenerSetListeners(tt.listenerSet)
 				gateway.listenerStatuses = gatewayapipkg.ListenerSetListenerStatuses(tt.listenerSet)
 			}
-			assert.Equal(t, tt.wantReady, isGatewayProgrammedSettledForRoute(gateway))
+			assert.Equal(t, tt.wantReady, isGatewayProgrammedSettledForRoute(gateway, tt.operatorManaged))
 		})
 	}
 }
@@ -386,6 +457,56 @@ func programmedGatewayForRouteReadinessTest(
 			}},
 			Listeners: listenerStatuses,
 		},
+	}
+}
+
+// operatorManagedGatewayForRouteReadinessTest returns a Gateway with the status
+// that Kong Operator writes while its ControlPlane is not ready.
+func operatorManagedGatewayForRouteReadinessTest(
+	accepted metav1.ConditionStatus,
+	listeners []gwtypes.Listener,
+	listenerStatuses []gwtypes.ListenerStatus,
+) *gwtypes.Gateway {
+	return &gwtypes.Gateway{
+		Generation: 1,
+		Spec: gwtypes.GatewaySpec{
+			Listeners: listeners,
+		},
+		Status: gwtypes.GatewayStatus{
+			Conditions: []metav1.Condition{
+				{
+					Type:               string(gwtypes.GatewayConditionAccepted),
+					Status:             accepted,
+					ObservedGeneration: 1,
+					Reason:             string(gwtypes.GatewayReasonAccepted),
+				},
+				{
+					Type:               string(gwtypes.GatewayConditionProgrammed),
+					Status:             metav1.ConditionFalse,
+					ObservedGeneration: 1,
+					Reason:             "DependenciesNotReady",
+				},
+				{
+					Type:               "ControlPlaneReady",
+					Status:             metav1.ConditionFalse,
+					ObservedGeneration: 1,
+					Reason:             "WaitingToBecomeReady",
+				},
+			},
+			Listeners: listenerStatuses,
+		},
+	}
+}
+
+func listenerNotProgrammedForRouteReadinessTest(reason gwtypes.ListenerConditionReason) gwtypes.ListenerStatus {
+	return gwtypes.ListenerStatus{
+		Name: "udp",
+		Conditions: []metav1.Condition{{
+			Type:               string(gwtypes.ListenerConditionProgrammed),
+			Status:             metav1.ConditionFalse,
+			ObservedGeneration: 1,
+			Reason:             string(reason),
+		}},
 	}
 }
 
@@ -3623,7 +3744,7 @@ func TestGetSupportedGatewayForRoute_ListenerSet(t *testing.T) {
 		assert.Equal(t, metav1.ConditionFalse, got[0].condition.Status)
 		assert.Equal(t, string(gwtypes.RouteReasonPending), got[0].condition.Reason)
 		assert.Empty(t, got[0].listeners)
-		assert.True(t, isGatewayProgrammedSettledForRoute(got[0]))
+		assert.True(t, isGatewayProgrammedSettledForRoute(got[0], false))
 	})
 
 	t.Run("set whose Gateway is not the specified Gateway is skipped", func(t *testing.T) {
