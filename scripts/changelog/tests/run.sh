@@ -206,7 +206,7 @@ else
   # .yaml fragment: must be silently skipped, never reach processing/output.
   printf 'message: Realtool yaml marker should not appear.\ntype: bugfix\n' > "$ext_dir/1.yaml"
   yaml_out="$("$real_bin" --debug generate --repo-path . --changelog-paths "$ext_dir" \
-    --title "vRealToolTest" --github-issue-repo Kong/kong-operator --github-api-repo Kong/kong-operator 2>&1)"
+    --title "vRealToolTest" --github-issue-repo Kong/kong-operator --github-api-repo Kong/kong-operator 2>&1)" || true
   if echo "$yaml_out" | grep -q "Realtool yaml marker"; then
     echo "FAIL - real-tool: .yaml fragment was processed (expected silent skip)"; fail=1
   elif echo "$yaml_out" | grep -q "Skipping file: 1.yaml"; then
@@ -221,7 +221,7 @@ else
   # proves the file got past the extension filter and into processing.
   printf 'message: Realtool yml marker should be processed.\ntype: bugfix\n' > "$ext_dir/1.yml"
   yml_out="$("$real_bin" --debug generate --repo-path . --changelog-paths "$ext_dir" \
-    --title "vRealToolTest" --github-issue-repo Kong/kong-operator --github-api-repo Kong/kong-operator 2>&1)"
+    --title "vRealToolTest" --github-issue-repo Kong/kong-operator --github-api-repo Kong/kong-operator 2>&1)" || true
   if echo "$yml_out" | grep -q "processing changelog file: 1.yml"; then
     echo "ok   - real-tool: .yml fragment reaches processing path"
   else

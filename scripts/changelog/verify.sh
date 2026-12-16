@@ -25,10 +25,7 @@ for f in "$dir"/*.yml; do
   if [ -z "$typ" ] || [ "$typ" = "null" ]; then
     echo "ERROR: $f: missing required 'type'"; rc=1
   else
-    # Intentional word-splitting over $allowed (a space-separated list),
-    # same idiom as pr-fragment-status.sh's allowed_scopes/skip_types loops:
-    # iterate the words to find an exact match rather than piping through
-    # printf/grep, which sidesteps the SC2086 quoting question entirely.
+    # Intentional word-splitting: iterate the words to match exactly.
     type_ok=""
     for a in $allowed; do
       [ "$a" = "$typ" ] && type_ok=1
