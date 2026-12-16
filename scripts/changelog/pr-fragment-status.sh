@@ -16,7 +16,7 @@
 #                  transient `gh api` hiccup must not abort the caller.
 #   PR_LABELS      Newline-separated label names (default "").
 #   PR_NUMBER      PR number (default "").
-#   FRAGMENT_DIR   Fragment directory (default changelog/unreleased/kong-operator).
+#   FRAGMENT_DIR   Fragment directory (default changelog/unreleased).
 #
 # Outputs: `key=value` lines on stdout, and appended to $GITHUB_OUTPUT when
 # that env var is set.
@@ -27,7 +27,7 @@
 #                  PR number)
 set -euo pipefail
 
-fragment_dir="${FRAGMENT_DIR:-changelog/unreleased/kong-operator}"
+fragment_dir="${FRAGMENT_DIR:-changelog/unreleased}"
 
 emit() { # key value
   local key="$1" value="$2"

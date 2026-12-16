@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Schema-lint changelog fragments in a directory.
-# Usage: verify.sh [dir]   (default: changelog/unreleased/kong-operator)
+# Usage: verify.sh [dir]   (default: changelog/unreleased)
 set -euo pipefail
 
-dir="${1:-changelog/unreleased/kong-operator}"
+dir="${1:-changelog/unreleased}"
 allowed="feature bugfix dependency deprecation breaking_change performance"
 allowed_scopes="dataplane controlplane gateway hybridgateway konnect aigateway eventgateway crd deps"
 rc=0

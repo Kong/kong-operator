@@ -182,7 +182,7 @@ changelog: changelog-tool ## Assemble CHANGELOG.md for a release from fragments.
 
 .PHONY: changelog.verify
 changelog.verify: ## Schema-lint changelog fragments in the unreleased dir.
-	YQ="$(YQ)" ./scripts/changelog/verify.sh changelog/unreleased/kong-operator
+	YQ="$(YQ)" ./scripts/changelog/verify.sh changelog/unreleased
 
 .PHONY: test.changelog
 test.changelog: ## Run the changelog script golden tests.
