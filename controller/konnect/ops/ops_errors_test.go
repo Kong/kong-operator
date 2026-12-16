@@ -1070,6 +1070,25 @@ func TestFailureStatusCode(t *testing.T) {
 		{name: "keeps the status code of the caller for a rate limit error", statusCode: 429, err: &sdkkonnecterrs.SDKError{StatusCode: 429}, want: 429},
 		{name: "RateLimited has no status code in the caller", err: &sdkkonnecterrs.RateLimited{}, want: http.StatusTooManyRequests},
 		{name: "TooManyRequestsError has no status code in the caller", err: &sdkkonnecterrs.TooManyRequestsError{}, want: http.StatusTooManyRequests},
+		{
+			name: "ForbiddenError takes the status code from the raw response",
+			err: fmt.Errorf(
+				"update failed: %w",
+				&sdkkonnecterrs.ForbiddenError{
+					Title:       "Forbidden",
+					RawResponse: &http.Response{StatusCode: http.StatusForbidden},
+				},
+			),
+			want: http.StatusForbidden,
+		},
+		{
+			name: "NotFoundError takes the status code from the raw response",
+			err: &sdkkonnecterrs.NotFoundError{
+				Title:       "Not Found",
+				RawResponse: &http.Response{StatusCode: http.StatusNotFound},
+			},
+			want: http.StatusNotFound,
+		},
 		{name: "an error that is not a rate limit error stays 0", err: errors.New("x"), want: 0},
 		{name: "a nil error stays 0", want: 0},
 	}

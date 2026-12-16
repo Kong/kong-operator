@@ -106,9 +106,12 @@ func TestCreate(t *testing.T) {
 				require.Len(t, ent.Status.Conditions, 1)
 				assert.Equal(t, metav1.ConditionFalse, ent.Status.Conditions[0].Status)
 				assert.EqualValues(t, kcfgkonnect.KonnectEntitiesFailedToCreateReason, ent.Status.Conditions[0].Reason)
+				const prefix = "failed to create KonnectGatewayControlPlane test-ns/test-cp: "
+				require.True(t, strings.HasPrefix(ent.Status.Conditions[0].Message, prefix),
+					"message must keep the operation context: %s", ent.Status.Conditions[0].Message)
 				assert.JSONEq(t,
 					`{"status":400,"title":"Invalid Request","instance":"","detail":"Invalid Parameters","invalid_parameters":[{"field":"labels","rule":"is_label","reason":"Label value exceeds maximum of 63 characters"}]}`,
-					ent.Status.Conditions[0].Message)
+					strings.TrimPrefix(ent.Status.Conditions[0].Message, prefix))
 			},
 		},
 		{
@@ -728,6 +731,7 @@ func TestClearInstanceFromError(t *testing.T) {
 				require.True(t, ok)
 				assert.Empty(t, e.Instance)
 				assert.NotContains(t, cleared.Error(), trace)
+				assert.Contains(t, cleared.Error(), "update failed: ")
 			},
 		},
 		{
@@ -891,7 +895,8 @@ func TestClearInstanceFromErrorRateLimit(t *testing.T) {
 			original := tc.first.Error()
 
 			cleared := ClearInstanceFromError(fmt.Errorf("create failed: %w", tc.first))
-			assert.Equal(t, cleared.Error(), ClearInstanceFromError(tc.second).Error())
+			assert.Equal(t, cleared.Error(), ClearInstanceFromError(fmt.Errorf("create failed: %w", tc.second)).Error())
+			assert.Contains(t, cleared.Error(), "create failed: ")
 			assert.Contains(t, cleared.Error(), "429")
 			assert.NotContains(t, cleared.Error(), "kong:trace")
 			assert.Equal(t, original, tc.first.Error(), "the original error must keep its values for the logs")
@@ -945,8 +950,9 @@ func TestClearInstanceFromErrorTypedErrorsWithTraceID(t *testing.T) {
 			originalMessage := original.Error()
 
 			cleared := ClearInstanceFromError(fmt.Errorf("update failed: %w", original))
+			assert.Contains(t, cleared.Error(), "update failed: ")
 			assert.NotContains(t, cleared.Error(), "kong:trace")
-			assert.Equal(t, cleared.Error(), ClearInstanceFromError(tc.new("kong:trace:bbb")).Error())
+			assert.Equal(t, cleared.Error(), ClearInstanceFromError(fmt.Errorf("update failed: %w", tc.new("kong:trace:bbb"))).Error())
 			assert.Equal(t, originalMessage, original.Error(), "the original error must keep the trace ID for the logs")
 		})
 	}
@@ -973,6 +979,7 @@ func TestClearInstanceFromErrorSDKError(t *testing.T) {
 		original := &sdkkonnecterrs.SDKError{Message: "API error occurred", StatusCode: 404, Body: problem}
 
 		cleared := ClearInstanceFromError(fmt.Errorf("create failed: %w", original))
+		assert.Contains(t, cleared.Error(), "create failed: ")
 		assert.NotContains(t, cleared.Error(), "eff7b05399903925fcf0608cc4e57bb8")
 		assert.Contains(t, cleared.Error(), "Status 404")
 		assert.Contains(t, cleared.Error(), "gateway not found")
