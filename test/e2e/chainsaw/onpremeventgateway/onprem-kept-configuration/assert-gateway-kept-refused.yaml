@@ -1,0 +1,12 @@
+# gw-admin refuses the configuration of the OnPremEventGateway gateway_name:
+# the gateway keeps the last one gw-admin accepted.
+apiVersion: eventgateway.konghq.com/v1alpha1
+kind: OnPremEventGateway
+metadata:
+  name: ($gateway_name)
+status:
+  (conditions[?type == 'Programmed']):
+    - status: "False"
+      reason: ConfigurationPushFailed
+      (contains(message, 'gw-admin refuses the configuration')): true
+      (contains(message, 'the last gw-admin accepted')): true

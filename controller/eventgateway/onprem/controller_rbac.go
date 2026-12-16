@@ -33,6 +33,10 @@ package onprem
 // +kubebuilder:rbac:groups=core,resources=secrets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=discovery.k8s.io,resources=endpointslices,verbs=get;list;watch
 
+// The last configuration gw-admin accepted of a gateway is stored in a Secret
+// of the operator namespace, deleted with the gateway.
+// +kubebuilder:rbac:groups=core,resources=secrets,verbs=create;update;delete
+
 // A gateway reports a failed push, and its deletion although gw-admin may
 // still serve it, as events.
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch

@@ -1,0 +1,37 @@
+apiVersion: aiconfiguration.konghq.com/v1alpha1
+kind: AIGatewayMCPServer
+metadata:
+  name: ($mcp_name)
+  namespace: ($namespace)
+spec:
+  aiGatewayRef:
+    type: namespacedRef
+    namespacedRef:
+      name: ($aigw_cp_name)
+  apiSpec:
+    type: conversion-listener
+    conversion-listener:
+      name: ($mcp_name)
+      displayName: ($mcp_name)
+      enabled: Enabled
+      config:
+        url: https://flights-api.kongair.example/openapi.json
+        route:
+          paths:
+            - /mcp/sibling-named-values
+        # session is a plain object, not a union: its strategy "client" names
+        # the sibling client block, which must reach Konnect nested.
+        server:
+          session:
+            managed: Enabled
+            strategy: client
+            sessionTtl: 3600
+            client:
+              secrets:
+                - chainsaw-session-secret-1
+                - chainsaw-session-secret-2
+      tools:
+        - name: search_flights
+          description: Search available flights by origin, destination, and date
+          method: GET
+          path: /flights

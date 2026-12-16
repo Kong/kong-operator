@@ -59,7 +59,7 @@ spec:
 		},
 	}, append(parents, gateway)...)
 
-	_, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	_, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 
 	for _, entity := range entityTypes() {

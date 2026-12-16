@@ -9,6 +9,18 @@ import (
 	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 )
 
+// EventGatewayListenerSDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var EventGatewayListenerSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"ports",
+			"[]",
+		},
+		Discriminator: "type",
+	},
+}
+
 // EventGatewayListenerSDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -29,7 +41,7 @@ func (s *EventGatewayListenerAPISpec) marshalSDKOpsPayload() ([]byte, error) {
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("failed to decode EventGatewayListenerAPISpec: %w", err)
 	}
-	payload = flattenSDKUnionsExcept(payload, EventGatewayListenerSDKOpsFreeformKeyFields)
+	payload = flattenSDKUnions(payload, EventGatewayListenerSDKOpsUnionFlattenFields)
 	// Convert camelCase CRD wire-format keys and discriminator values to
 	// snake_case for the Konnect SDK request types.
 	payload = renameKeysToSDKExcept(payload, EventGatewayListenerSDKOpsFreeformKeyFields)

@@ -25,7 +25,6 @@ import (
 	"strings"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
@@ -145,25 +144,12 @@ func noNewUserOfDeletedEntities(ctx context.Context, cl client.Client, policy en
 }
 
 // entitiesInUse returns the entities the policies of the configuration
-// reference by object, with the policies referencing each. A policy sent as it
-// was last, a Secret it reads being gone (see entityStatus.kept), also holds
-// what that configuration references, which its spec may no longer name: built
-// holds the entities sent, by the UID of their object.
-func entitiesInUse(included []entityStatus, built map[types.UID]any) map[reportedEntity][]reportedEntity {
-	byID := map[string]reportedEntity{}
-	for _, e := range included {
-		if t := reflect.TypeOf(e.obj); isHeldKind(t) {
-			byID[entityIDKey(e.obj)] = reportedEntity{typ: t, key: client.ObjectKeyFromObject(e.obj)}
-		}
-	}
+// reference by object, with the policies referencing each.
+func entitiesInUse(included []entityStatus) map[reportedEntity][]reportedEntity {
 	inUse := map[reportedEntity][]reportedEntity{}
 	for _, e := range included {
 		policy := reportedEntityOf(e.obj)
-		refs := heldReferencesOf(e.obj)
-		if e.kept {
-			refs = append(refs, sentReferences(built[e.obj.GetUID()], byID, policy)...)
-		}
-		for _, ref := range refs {
+		for _, ref := range heldReferencesOf(e.obj) {
 			if !slices.Contains(inUse[ref], policy) {
 				inUse[ref] = append(inUse[ref], policy)
 			}
