@@ -18,3 +18,5 @@ fragment workflow are included below and kept in
 
 - Something new.
   [#2](https://github.com/Kong/kong-operator/pull/2)
+
+[v2.4.0]: https://github.com/Kong/kong-operator/compare/v0.0.0..v2.4.0

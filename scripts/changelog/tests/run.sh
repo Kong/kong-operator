@@ -92,6 +92,8 @@ grep -q '^> Release date: 2026-08-01$' "$work/CHANGELOG.md" && echo "ok   - gene
 grep -q '^## \[v2.3.0\]$' "$work/CHANGELOG.md" && echo "ok   - generate: legacy section heading" || { echo "FAIL - generate: legacy heading missing"; fail=1; }
 grep -q '^\[v2.3.0\]: ' "$work/CHANGELOG.md" && echo "ok   - generate: legacy link reference" || { echo "FAIL - generate: legacy link reference missing"; fail=1; }
 awk '/^## \[v2\.4\.0\]$/{n=NR} /^<!-- BEGIN LEGACY CHANGELOG -->$/{l=NR} /^## \[v2\.3\.0\]$/{o=NR} END{exit !(n && l && o && n < l && l < o)}' "$work/CHANGELOG.md" && echo "ok   - generate: new section above legacy block" || { echo "FAIL - generate: section order wrong"; fail=1; }
+grep -q '^\[v2\.4\.0\]: https://github.com/Kong/kong-operator/compare/.*\.\.v2\.4\.0$' "$work/CHANGELOG.md" && echo "ok   - generate: new link reference" || { echo "FAIL - generate: new link reference missing"; fail=1; }
+awk '/^<!-- END LEGACY CHANGELOG -->$/{e=NR} /^\[v2\.4\.0\]: /{d=NR} END{exit !(e && d && e < d)}' "$work/CHANGELOG.md" && echo "ok   - generate: new link reference below legacy block" || { echo "FAIL - generate: new link reference not at bottom"; fail=1; }
 awk '/^## Unreleased$/{u=NR} /^## \[v2\.4\.0\]$/{n=NR} END{exit !(u && n && u < n)}' "$work/CHANGELOG.md" && echo "ok   - generate: unreleased section above new release" || { echo "FAIL - generate: unreleased section order wrong"; fail=1; }
 [ "$(grep -c '^## Unreleased$' "$work/CHANGELOG.md")" -eq 1 ] && echo "ok   - generate: unreleased section not duplicated" || { echo "FAIL - generate: unreleased section duplicated"; fail=1; }
 awk '/^- \[v2\.4\.0\]\(#v240\)$/{n=NR} /^- \[v2\.3\.0\]\(#v230\)$/{o=NR} END{exit !(n && o && n < o)}' "$work/CHANGELOG.md" && echo "ok   - generate: new toc above legacy toc" || { echo "FAIL - generate: toc order wrong"; fail=1; }
@@ -110,6 +112,8 @@ EOF
 [ "$(grep -c '^- \[v2\.3\.0\](#v230)$' "$work/CHANGELOG.md")" -eq 1 ] && echo "ok   - generate: legacy toc entry not duplicated" || { echo "FAIL - generate: legacy toc entry duplicated"; fail=1; }
 [ "$(grep -c '^## \[v2\.3\.0\]$' "$work/CHANGELOG.md")" -eq 1 ] && echo "ok   - generate: legacy section not duplicated" || { echo "FAIL - generate: legacy section duplicated"; fail=1; }
 awk '/^## \[v2\.5\.0\]$/{a=NR} /^## \[v2\.4\.0\]$/{b=NR} /^<!-- BEGIN LEGACY CHANGELOG -->$/{l=NR} /^## \[v2\.3\.0\]$/{o=NR} END{exit !(a && b && l && o && a < b && b < l && l < o)}' "$work/CHANGELOG.md" && echo "ok   - generate: subsequent release order" || { echo "FAIL - generate: subsequent release order wrong"; fail=1; }
+grep -q '^\[v2\.5\.0\]: https://github.com/Kong/kong-operator/compare/v2\.4\.0\.\.v2\.5\.0$' "$work/CHANGELOG.md" && echo "ok   - generate: subsequent link reference" || { echo "FAIL - generate: subsequent link reference missing"; fail=1; }
+grep -q '^\[v2\.4\.0\]: ' "$work/CHANGELOG.md" && echo "ok   - generate: earlier link reference kept" || { echo "FAIL - generate: earlier link reference lost"; fail=1; }
 rm -rf "$work"
 
 # --- generate: empty-section guard test (uses a stub that emits no entries,

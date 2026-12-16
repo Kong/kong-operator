@@ -89,15 +89,33 @@ awk -v tocfile="$toc_file" '
 ' "$changelog" > "$cleaned"
 
 # Append the legacy body at the end, with exactly one blank line before it.
+# Link reference definitions added by merge-changelog stay after the legacy
+# block, at the bottom of the file.
 awk -v bodyfile="$body_file" '
   { lines[NR] = $0 }
   END {
     last = NR
     while (last > 0 && lines[last] ~ /^[[:space:]]*$/) last--
-    for (i = 1; i <= last; i++) print lines[i]
-    if (last > 0) print ""
+    head = last
+    first_def = 0
+    while (head > 0) {
+      if (lines[head] ~ /^\[[^]]+\]: [^[:space:]]/) {
+        first_def = head
+        head--
+      } else if (lines[head] ~ /^[[:space:]]*$/) {
+        head--
+      } else {
+        break
+      }
+    }
+    for (i = 1; i <= head; i++) print lines[i]
+    if (head > 0) print ""
     while ((getline line < bodyfile) > 0) print line
     close(bodyfile)
+    if (first_def > 0) {
+      print ""
+      for (i = first_def; i <= last; i++) print lines[i]
+    }
   }
 ' "$cleaned" > "$out"
 

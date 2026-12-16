@@ -22,3 +22,5 @@
 
 - Something old.
   [#1](https://github.com/Kong/kong-operator/pull/1)
+
+[v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.3.0..v2.4.0
