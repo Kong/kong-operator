@@ -592,11 +592,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 
 			conditionOld, foundOld := k8sutils.GetCondition(kcfggateway.ControlPlaneReadyType, oldGwConditionsAware)
 			if !foundOld || conditionOld.Status == metav1.ConditionTrue {
-				gwConditionAware.setProgrammed(metav1.ConditionFalse)
+				keepProgrammed := keepProgrammedWhileControlPlaneStarts(oldGwConditionsAware, gwConditionAware)
+				if !keepProgrammed {
+					gwConditionAware.setProgrammed(metav1.ConditionFalse)
+				}
 				if err := r.patchStatus(ctx, gateway, oldGateway); err != nil {
 					return ctrl.Result{}, err
 				}
-				log.Debug(logger, "controlplane not ready yet")
+				log.Debug(logger, "controlplane not ready yet", "keepProgrammed", keepProgrammed)
 			}
 			return ctrl.Result{}, nil // requeue will be triggered by the update of the controlplane status
 		}

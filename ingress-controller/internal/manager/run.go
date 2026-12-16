@@ -68,6 +68,8 @@ type Manager struct {
 	clientsManager       *clients.AdminAPIClientsManager
 	licenseGetter        mo.Option[license.Getter]
 	kongValidator        admission.KongHTTPValidator
+	// leaderElection tells if the controller manager runs with leader election.
+	leaderElection bool
 }
 
 // New configures the controller manager call Start.
@@ -175,6 +177,7 @@ func New(
 	if err != nil {
 		return nil, fmt.Errorf("unable to setup manager options: %w", err)
 	}
+	m.leaderElection = managerOpts.LeaderElection
 
 	mgr, err := ctrl.NewManager(m.kubeconfig, managerOpts)
 	if err != nil {
@@ -571,8 +574,15 @@ func (m *Manager) IsReady() error {
 				return errors.New("No Konnect license available")
 			}
 		}
-	// If we're not the leader then just report as ready.
 	default:
+		// Without leader election, controller-runtime closes Elected() only after
+		// the caches sync. Until then, the synchronizer has not started, so no
+		// configuration was applied.
+		if !m.leaderElection {
+			return errors.New("controller manager not yet started")
+		}
+		// With leader election, a replica that is not the leader is a standby.
+		// Report it as ready.
 	}
 	return nil
 }

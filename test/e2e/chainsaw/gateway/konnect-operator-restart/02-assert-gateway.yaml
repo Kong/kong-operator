@@ -1,0 +1,14 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ($gateway_name)
+  namespace: ($namespace)
+status:
+  (conditions[?type == 'Accepted']):
+    - status: 'True'
+  (conditions[?type == 'Programmed']):
+    - status: 'True'
+  (conditions[?type == 'DataPlaneReady']):
+    - status: 'True'
+  (conditions[?type == 'ControlPlaneReady']):
+    - status: 'True'
