@@ -185,6 +185,37 @@ func normalizeAIGatewayDatastoreSDKOpsBoolField(value any, path []string) (any, 
 	}
 }
 
+// AIGatewayDatastoreSDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var AIGatewayDatastoreSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"redis-ce",
+			"config",
+			"cloud_authentication",
+			"auth_provider",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"redis-ee",
+			"config",
+			"cloud_authentication",
+			"auth_provider",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"redis-ee",
+			"config",
+			"port",
+		},
+		Discriminator: "type",
+	},
+}
+
 // AIGatewayDatastoreSDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -295,7 +326,7 @@ func (s *AIGatewayDatastoreAPISpec) selectedSDKOpsPayload(payload map[string]any
 	if selected == nil {
 		return nil, "", fmt.Errorf("AIGatewayDatastore config payload missing for type %q", s.AIGatewayDatastoreConfig.Type)
 	}
-	selected = flattenSDKUnionsExceptUnder(selected, AIGatewayDatastoreSDKOpsFreeformKeyFields, variantJSON)
+	selected = flattenSDKUnionsUnder(selected, AIGatewayDatastoreSDKOpsUnionFlattenFields, variantJSON)
 	if selectedMap, ok := selected.(map[string]any); ok {
 		if typeValue, ok := payload["type"]; ok {
 			if _, hasType := selectedMap["type"]; !hasType {
