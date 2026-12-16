@@ -1334,22 +1334,6 @@ func keepProgrammedWhileControlPlaneStarts(old, current gatewayConditionsAndList
 		cpReady.Reason == string(kcfgdataplane.WaitingToBecomeReadyReason)
 }
 
-// setListenersProgrammedPending resets the listeners Programmed condition to
-// False/Pending. initListenersStatus keeps listener statuses, so paths that
-// report a degraded DataPlane must reset this condition before they persist status.
-func (g *gatewayConditionsAndListenersAwareT) setListenersProgrammedPending() {
-	for i := range g.Status.Listeners {
-		lStatus := listenerConditionsAware(&g.Status.Listeners[i])
-		k8sutils.SetCondition(metav1.Condition{
-			Type:               string(gatewayv1.ListenerConditionProgrammed),
-			Status:             metav1.ConditionFalse,
-			Reason:             string(gatewayv1.ListenerReasonPending),
-			ObservedGeneration: g.Generation,
-			LastTransitionTime: metav1.Now(),
-		}, lStatus)
-	}
-}
-
 func (g *gatewayConditionsAndListenersAwareT) setListenersStatus(status metav1.ConditionStatus) {
 	for i := range g.Status.Listeners {
 		listener := &g.Status.Listeners[i]
