@@ -173,7 +173,7 @@ CHANGELOG_VERSION = $(shell $(YQ) -r '.changelog' < $(TOOLS_VERSIONS_FILE))
 CHANGELOG_BIN = $(PROJECT_DIR)/bin/installs/github-kong-gateway-changelog/$(CHANGELOG_VERSION:v%=%)/changelog
 .PHONY: changelog-tool
 changelog-tool: mise ## Download the gateway-changelog generator locally if necessary.
-	$(MAKE) mise-install DEP_VER=github:Kong/gateway-changelog@$(CHANGELOG_VERSION)
+	$(MAKE) mise-install TOOL_BIN=$(CHANGELOG_BIN) DEP_VER=github:Kong/gateway-changelog@$(CHANGELOG_VERSION)
 
 .PHONY: changelog
 changelog: changelog-tool ## Assemble CHANGELOG.md for a release from fragments. Usage: make changelog VERSION=vX.Y.Z
