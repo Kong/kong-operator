@@ -342,11 +342,67 @@ func ErrorIsRateLimited(err error) bool {
 		return true
 	}
 
+	if _, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
+		return true
+	}
+
 	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
 		return errSDK.StatusCode == http.StatusTooManyRequests
 	}
 
 	return false
+}
+
+// failureStatusCode returns the status code for the failure metric of an operation.
+// The SDK returns a 429 as a RateLimited or a TooManyRequestsError, which have no
+// StatusCode field, so the caller has no status code for them.
+func failureStatusCode(statusCode int, err error) int {
+	if statusCode == 0 && ErrorIsRateLimited(err) {
+		return http.StatusTooManyRequests
+	}
+
+	return statusCode
+}
+
+// rateLimitHeader returns the headers of the raw HTTP response of a rate limit error, or nil.
+func rateLimitHeader(err error) http.Header {
+	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok && errSDK.RawResponse != nil {
+		return errSDK.RawResponse.Header
+	}
+	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok && errRateLimited.RawResponse != nil {
+		return errRateLimited.RawResponse.Header
+	}
+	if errTooManyRequests, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok &&
+		errTooManyRequests.RawResponse != nil {
+		return errTooManyRequests.RawResponse.Header
+	}
+
+	return nil
+}
+
+// traceIDHeader is the response header with the trace ID of a request.
+const traceIDHeader = "X-Trace-Id"
+
+// traceIDOf returns the trace ID in the x-trace-id header of the response, or an empty string.
+func traceIDOf(resp *http.Response) string {
+	if resp == nil {
+		return ""
+	}
+
+	return resp.Header.Get(traceIDHeader)
+}
+
+// errorWithTraceID adds the trace ID of the response to the text of the error.
+// A user can give it to support. It returns the error as it is without a trace ID,
+// or when its text already has it. It does not change err.
+// Use it for the logs only. The trace ID differs on each response.
+func errorWithTraceID(err error) error {
+	traceID, _ := clearInstance(err)
+	if traceID == "" || strings.Contains(err.Error(), traceID) {
+		return err
+	}
+
+	return fmt.Errorf("%w (trace ID: %s)", err, traceID)
 }
 
 // ErrorIsServerError returns true if the provided error is a Konnect 5xx server error.
@@ -391,8 +447,8 @@ func GetRetryAfterFromRateLimitError(err error) (time.Duration, bool) {
 		return 0, false
 	}
 
-	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok && errSDK.RawResponse != nil {
-		if retryAfter := errSDK.RawResponse.Header.Get("Retry-After"); retryAfter != "" {
+	if header := rateLimitHeader(err); header != nil {
+		if retryAfter := header.Get("Retry-After"); retryAfter != "" {
 			// Try parsing as seconds (integer)
 			if seconds, parseErr := strconv.ParseInt(retryAfter, 10, 64); parseErr == nil && seconds > 0 {
 				return time.Duration(seconds) * time.Second, true
