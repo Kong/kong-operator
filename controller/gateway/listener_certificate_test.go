@@ -62,7 +62,7 @@ func TestListenerTLSPassthroughIgnoresCertificateRefs(t *testing.T) {
 				},
 			}).Build()
 			kinds, condition, _, err := getSupportedKindsWithResolvedRefsCondition(t.Context(), cl, referencegranthelpers.V1(),
-				gateway, gateway, gateway.Generation, gateway.Spec.Listeners[0], nil)
+				gateway, gateway, gateway.Generation, gateway.Spec.Listeners[0], nil, nil)
 			require.NoError(t, err)
 			require.Equal(t, []gatewayv1.RouteGroupKind{{Group: new(gatewayv1.Group(gatewayv1.GroupName)), Kind: "TLSRoute"}}, kinds)
 			require.Equal(t, metav1.ConditionTrue, condition.Status)
@@ -160,7 +160,7 @@ func TestListenerKongCertificateInvalidStatus(t *testing.T) {
 	_, condition, _, err := getSupportedKindsWithResolvedRefsCondition(t.Context(), cl, referencegranthelpers.V1(),
 		gateway, gateway, 3, gatewayv1.Listener{
 			Protocol: gatewayv1.HTTPSProtocolType, TLS: &gatewayv1.ListenerTLSConfig{CertificateRefs: []gatewayv1.SecretObjectReference{ref}},
-		}, nil)
+		}, nil, nil)
 	require.NoError(t, err)
 	require.Equal(t, metav1.ConditionFalse, condition.Status)
 	require.Equal(t, string(gatewayv1.ListenerReasonInvalidCertificateRef), condition.Reason)
@@ -213,6 +213,83 @@ func requireSetListenerResolvedRefs(t *testing.T, got gatewayv1.ListenerSet) met
 	cond := apimeta.FindStatusCondition(got.Status.Listeners[0].Conditions, string(gatewayv1.ListenerConditionResolvedRefs))
 	require.NotNil(t, cond)
 	return *cond
+}
+
+func TestListenerCertificateRefOutsideWatchNamespaces(t *testing.T) {
+	gateway := &gwtypes.Gateway{Namespace: "team-a", Name: "gw"}
+	from := &gatewayv1.ListenerSet{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "team-a", Name: "s"},
+		TypeMeta:   gwtypes.ListenerSetTypeMeta,
+	}
+
+	testCases := []struct {
+		name string
+		ref  gatewayv1.SecretObjectReference
+	}{
+		{
+			name: "Secret",
+			ref: gatewayv1.SecretObjectReference{
+				Name: "tls-secret", Namespace: new(gatewayv1.Namespace("team-b")),
+			},
+		},
+		{
+			name: "KongCertificate",
+			ref: gatewayv1.SecretObjectReference{
+				Group:     new(gatewayv1.Group(configurationv1alpha1.GroupVersion.Group)),
+				Kind:      new(gatewayv1.Kind("KongCertificate")),
+				Name:      "certificate",
+				Namespace: new(gatewayv1.Namespace("team-b")),
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			cl := fake.NewClientBuilder().WithScheme(scheme.Get()).WithInterceptorFuncs(interceptor.Funcs{
+				Get: func(ctx context.Context, cl client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+					t.Errorf("must not fetch a certificate in an unwatched namespace: %T %s", obj, key)
+					return cl.Get(ctx, key, obj, opts...)
+				},
+				List: func(ctx context.Context, cl client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+					t.Errorf("must not list grants in an unwatched namespace: %T", list)
+					return cl.List(ctx, list, opts...)
+				},
+			}).Build()
+			listener := gatewayv1.Listener{
+				Protocol: gatewayv1.HTTPSProtocolType,
+				TLS:      &gatewayv1.ListenerTLSConfig{CertificateRefs: []gatewayv1.SecretObjectReference{tc.ref}},
+			}
+			_, cond, resolved, err := getSupportedKindsWithResolvedRefsCondition(
+				t.Context(), cl, referencegranthelpers.V1(), from, gateway, 1, listener, nil, []string{"team-a"},
+			)
+			require.NoError(t, err)
+			assert.False(t, resolved)
+			assert.Equal(t, metav1.ConditionFalse, cond.Status)
+			assert.Equal(t, string(gatewayv1.ListenerReasonRefNotPermitted), cond.Reason)
+			assert.Contains(t, cond.Message, "outside the operator's watch namespaces")
+		})
+	}
+}
+
+func TestSetListenerCertificate_OutOfWatchScope(t *testing.T) {
+	set := testAttachedListenerSetWithCert("team-b")
+	r, cl, key := newListenerSetStatusReconciler(t, true, set, testTLSSecret(t, "team-b"))
+	r.ReferenceGrantVersion = referencegranthelpers.V1()
+	r.WatchNamespaces = []string{"team-a"}
+	reconcileGatewaySettled(t, r, cl, key)
+
+	var got gatewayv1.ListenerSet
+	require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: "team-a", Name: "s"}, &got))
+	cond := requireSetListenerResolvedRefs(t, got)
+	require.Equal(t, metav1.ConditionFalse, cond.Status)
+	require.Equal(t, string(gatewayv1.ListenerReasonRefNotPermitted), cond.Reason)
+	require.Contains(t, cond.Message, "outside the operator's watch namespaces")
+
+	var gw gwtypes.Gateway
+	require.NoError(t, cl.Get(t.Context(), key, &gw))
+	accepted := apimeta.FindStatusCondition(gw.Status.Conditions, string(gatewayv1.GatewayConditionAccepted))
+	require.NotNil(t, accepted)
+	assert.Equal(t, metav1.ConditionTrue, accepted.Status)
 }
 
 func TestSetListenerCertificate_SameNamespaceSecret(t *testing.T) {

@@ -335,7 +335,7 @@ func (r *Reconciler) countAcceptedListenerSets(
 				continue
 			}
 			_, _, certificateRefsResolved, err := getSupportedKindsWithResolvedRefsCondition(
-				ctx, r.Client, r.ReferenceGrantVersion, fromSet, gateway, set.Generation, e.Listener, r.installedRouteKinds,
+				ctx, r.Client, r.ReferenceGrantVersion, fromSet, gateway, set.Generation, e.Listener, r.installedRouteKinds, r.WatchNamespaces,
 			)
 			if err != nil {
 				return 0, err
@@ -401,7 +401,7 @@ func (r *Reconciler) buildListenerSetStatusPlan(
 		fromSet.TypeMeta = gwtypes.ListenerSetTypeMeta
 		for j := range entries {
 			supportedKinds, resolvedRefs, certificateRefsResolved, err := getSupportedKindsWithResolvedRefsCondition(
-				ctx, r.Client, r.ReferenceGrantVersion, fromSet, gateway, set.Generation, entries[j].Listener, r.installedRouteKinds,
+				ctx, r.Client, r.ReferenceGrantVersion, fromSet, gateway, set.Generation, entries[j].Listener, r.installedRouteKinds, r.WatchNamespaces,
 			)
 			if err != nil {
 				return nil, err

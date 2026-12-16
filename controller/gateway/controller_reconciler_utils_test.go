@@ -2035,6 +2035,7 @@ func runGetSupportedKindsWithResolvedRefsConditionCases(
 				generation,
 				tc.listener,
 				nil,
+				nil,
 			)
 
 			require.NoError(t, err)
@@ -5825,7 +5826,7 @@ func TestSetResolvedRefsAndSupportedKindsDemotesProgrammed(t *testing.T) {
 
 	gwAware := gatewayConditionsAndListenersAware(gw)
 	require.NoError(t, gwAware.setResolvedRefsAndSupportedKinds(
-		t.Context(), fakeClient, schema.GroupVersion{Group: "policy.networking.k8s.io", Version: "v1"}, nil,
+		t.Context(), fakeClient, schema.GroupVersion{Group: "policy.networking.k8s.io", Version: "v1"}, nil, nil,
 	))
 
 	programmed, ok := k8sutils.GetCondition(
@@ -6437,7 +6438,7 @@ func TestListenerStatusSetters_FindByName(t *testing.T) {
 			}, listenerConditionsAware(entry))
 		}
 		cl := fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get()).Build()
-		require.NoError(t, aware.setResolvedRefsAndSupportedKinds(t.Context(), cl, schema.GroupVersion{}, nil))
+		require.NoError(t, aware.setResolvedRefsAndSupportedKinds(t.Context(), cl, schema.GroupVersion{}, nil, nil))
 
 		group := gatewayv1.Group(gatewayv1.GroupVersion.Group)
 		httpEntry := findListenerStatus(gw.Status.Listeners, "http")

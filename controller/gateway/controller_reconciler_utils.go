@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net"
 	"path"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1118,11 +1119,11 @@ func (g *gatewayConditionsAndListenersAwareT) initProgrammedAndListenersStatus()
 }
 
 func (g *gatewayConditionsAndListenersAwareT) setResolvedRefsAndSupportedKinds(
-	ctx context.Context, c client.Client, referenceGrantVersion schema.GroupVersion, installedRouteKinds routeKindSet,
+	ctx context.Context, c client.Client, referenceGrantVersion schema.GroupVersion, installedRouteKinds routeKindSet, watchNamespaces []string,
 ) error {
 	for _, listener := range g.Spec.Listeners {
 		supportedKinds, resolvedRefsCondition, _, err := getSupportedKindsWithResolvedRefsCondition(
-			ctx, c, referenceGrantVersion, g.Gateway, g.Gateway, g.Generation, listener, installedRouteKinds,
+			ctx, c, referenceGrantVersion, g.Gateway, g.Gateway, g.Generation, listener, installedRouteKinds, watchNamespaces,
 		)
 		if err != nil {
 			return err
@@ -1934,6 +1935,7 @@ func getSupportedKindsWithResolvedRefsCondition(
 	generation int64,
 	listener gatewayv1.Listener,
 	installedRouteKinds routeKindSet,
+	watchNamespaces []string,
 ) (supportedKinds []gatewayv1.RouteGroupKind, resolvedRefsCondition metav1.Condition, certificateRefsResolved bool, err error) {
 	supportedKinds = make([]gatewayv1.RouteGroupKind, 0)
 	certificateRefsResolved = true
@@ -1966,7 +1968,18 @@ func getSupportedKindsWithResolvedRefsCondition(
 			message = conditionMessage(message, "Only one certificate per listener is supported")
 			certificateRefsResolved = false
 		} else if len(listener.TLS.CertificateRefs) == 1 {
-			if certificateRef := listener.TLS.CertificateRefs[0]; hybridgatewayrefs.IsKongCertificateRef(certificateRef) {
+			certificateRef := listener.TLS.CertificateRefs[0]
+			certNamespace := fromObj.GetNamespace()
+			if certificateRef.Namespace != nil && *certificateRef.Namespace != "" {
+				certNamespace = string(*certificateRef.Namespace)
+			}
+			// The cache is scoped to watchNamespaces: reading a resource in another
+			// namespace returns a generic error, which must not block the Gateway.
+			if len(watchNamespaces) > 0 && !slices.Contains(watchNamespaces, certNamespace) {
+				resolvedRefsCondition.Reason = string(gatewayv1.ListenerReasonRefNotPermitted)
+				message = conditionMessage(message, fmt.Sprintf("CertificateRef namespace %s is outside the operator's watch namespaces", certNamespace))
+				certificateRefsResolved = false
+			} else if hybridgatewayrefs.IsKongCertificateRef(certificateRef) {
 				if _, err := hybridgatewayrefs.ResolveListenerKongCertificate(ctx, c, referenceGrantVersion, fromObj, gateway, certificateRef); err != nil {
 					if invalid, ok := errors.AsType[*hybridgatewayrefs.ListenerCertificateRefError](err); ok {
 						resolvedRefsCondition.Reason = string(invalid.Reason)
@@ -1978,7 +1991,6 @@ func getSupportedKindsWithResolvedRefsCondition(
 				}
 			} else {
 				isValidGroupKind := true
-				certificateRef := listener.TLS.CertificateRefs[0]
 				gatewayNamespace := gatewayv1.Namespace(fromObj.GetNamespace())
 				ref.EnsureNamespaceInSecretRef(&certificateRef, gatewayNamespace)
 

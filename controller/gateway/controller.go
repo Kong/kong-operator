@@ -383,7 +383,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	}
 
 	gwConditionAware.initProgrammedAndListenersStatus()
-	if err := gwConditionAware.setResolvedRefsAndSupportedKinds(ctx, r.Client, r.ReferenceGrantVersion, r.installedRouteKinds); err != nil {
+	if err := gwConditionAware.setResolvedRefsAndSupportedKinds(ctx, r.Client, r.ReferenceGrantVersion, r.installedRouteKinds, r.WatchNamespaces); err != nil {
 		return ctrl.Result{}, err
 	}
 	// Validate the infrastructure.parametersRef early. If it references an
