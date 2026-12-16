@@ -327,3 +327,164 @@ func runGatewayParentRefTestCases[
 		},
 	}.RunWithConfig(t, cfg, scheme.Get())
 }
+
+// TestEventGatewayListenerInKonnect checks the gateway, the ports and the
+// addresses of a listener can't change once it is in Konnect, whatever its
+// Programmed condition: it would be orphaned in the old gateway, or could
+// move onto the port of another listener.
+func TestEventGatewayListenerInKonnect(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	cfg, ns := envtest.Setup(t, ctx, scheme.Get())
+	konnectRef := func(name string) *commonv1alpha1.GatewayRef {
+		return &commonv1alpha1.GatewayRef{Group: "konnect.konghq.com", Kind: "KonnectEventGateway", Name: name}
+	}
+	// inKonnect is a listener with the Konnect ID id, not Programmed.
+	inKonnect := func(id string) *configurationv1alpha1.EventGatewayListener {
+		obj := validListener(ns.Name, intstr.FromInt32(9092))
+		obj.SetKonnectID(id)
+		obj.SetConditions([]metav1.Condition{{
+			Type:               "Programmed",
+			Status:             metav1.ConditionFalse,
+			Reason:             "FailedToUpdate",
+			LastTransitionTime: metav1.Now(),
+		}})
+		return obj
+	}
+	withParentRef := func(obj *configurationv1alpha1.EventGatewayListener) *configurationv1alpha1.EventGatewayListener {
+		obj.Spec.ParentRef = konnectRef(obj.Spec.GatewayRef.NamespacedRef.Name)
+		obj.Spec.GatewayRef = commonv1alpha1.ObjectRef{}
+		return obj
+	}
+	common.TestCasesGroup[*configurationv1alpha1.EventGatewayListener]{
+		{
+			Name:       "changing the parentRef gateway once in Konnect fails",
+			TestObject: withParentRef(inKonnect("listener-id")),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.ParentRef.Name = "another-gateway"
+			},
+			ExpectedUpdateErrorMessage: new("spec.parentRef is immutable once the listener has been created in Konnect"),
+		},
+		{
+			Name:       "changing the gatewayRef gateway once in Konnect fails",
+			TestObject: inKonnect("listener-id"),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.GatewayRef.NamespacedRef.Name = "another-gateway"
+			},
+			ExpectedUpdateErrorMessage: new("spec.gatewayRef is immutable once the listener has been created in Konnect"),
+		},
+		{
+			Name:       "replacing gatewayRef by a parentRef to another gateway once in Konnect fails",
+			TestObject: inKonnect("listener-id"),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.GatewayRef = commonv1alpha1.ObjectRef{}
+				obj.Spec.ParentRef = konnectRef("another-gateway")
+			},
+			ExpectedUpdateErrorMessage: new("spec.gatewayRef can only be replaced by a spec.parentRef referencing the same gateway, with the same name and namespace as spec.gatewayRef, once the listener has been created in Konnect"),
+		},
+		{
+			Name: "replacing gatewayRef by a parentRef in another namespace once in Konnect fails",
+			TestObject: func() *configurationv1alpha1.EventGatewayListener {
+				obj := inKonnect("listener-id")
+				obj.Spec.GatewayRef.NamespacedRef.Namespace = new("gateways")
+				return obj
+			}(),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.GatewayRef = commonv1alpha1.ObjectRef{}
+				obj.Spec.ParentRef = konnectRef("my-event-gateway")
+				obj.Spec.ParentRef.Namespace = new("elsewhere")
+			},
+			ExpectedUpdateErrorMessage: new("spec.gatewayRef can only be replaced by a spec.parentRef referencing the same gateway, with the same name and namespace as spec.gatewayRef, once the listener has been created in Konnect"),
+		},
+		{
+			Name: "replacing gatewayRef by a parentRef without its namespace once in Konnect fails",
+			TestObject: func() *configurationv1alpha1.EventGatewayListener {
+				obj := inKonnect("listener-id")
+				obj.Spec.GatewayRef.NamespacedRef.Namespace = new("gateways")
+				return obj
+			}(),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.GatewayRef = commonv1alpha1.ObjectRef{}
+				obj.Spec.ParentRef = konnectRef("my-event-gateway")
+			},
+			ExpectedUpdateErrorMessage: new("spec.gatewayRef can only be replaced by a spec.parentRef referencing the same gateway, with the same name and namespace as spec.gatewayRef, once the listener has been created in Konnect"),
+		},
+		{
+			Name:       "replacing gatewayRef by a parentRef with a namespace gatewayRef doesn't have once in Konnect fails",
+			TestObject: inKonnect("listener-id"),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.GatewayRef = commonv1alpha1.ObjectRef{}
+				obj.Spec.ParentRef = konnectRef("my-event-gateway")
+				obj.Spec.ParentRef.Namespace = new("elsewhere")
+			},
+			ExpectedUpdateErrorMessage: new("spec.gatewayRef can only be replaced by a spec.parentRef referencing the same gateway, with the same name and namespace as spec.gatewayRef, once the listener has been created in Konnect"),
+		},
+		{
+			Name: "replacing gatewayRef by a parentRef in its namespace once in Konnect passes",
+			TestObject: func() *configurationv1alpha1.EventGatewayListener {
+				obj := inKonnect("listener-id")
+				obj.Spec.GatewayRef.NamespacedRef.Namespace = new("gateways")
+				return obj
+			}(),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.GatewayRef = commonv1alpha1.ObjectRef{}
+				obj.Spec.ParentRef = konnectRef("my-event-gateway")
+				obj.Spec.ParentRef.Namespace = new("gateways")
+			},
+		},
+		{
+			Name:       "replacing gatewayRef by a parentRef to the same gateway once in Konnect passes",
+			TestObject: inKonnect("listener-id"),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				withParentRef(obj)
+			},
+		},
+		{
+			Name:       "changing the ports once in Konnect fails",
+			TestObject: inKonnect("listener-id"),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.APISpec.Ports = []intstr.IntOrString{intstr.FromInt32(9093)}
+			},
+			ExpectedUpdateErrorMessage: new("spec.apiSpec.ports is immutable once the listener has been created in Konnect: create a new listener instead"),
+		},
+		{
+			Name:       "writing a port another way once in Konnect fails",
+			TestObject: inKonnect("listener-id"),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.APISpec.Ports = []intstr.IntOrString{intstr.FromString("9092")}
+			},
+			ExpectedUpdateErrorMessage: new("spec.apiSpec.ports is immutable once the listener has been created in Konnect: create a new listener instead"),
+		},
+		{
+			Name:       "changing the addresses once in Konnect fails",
+			TestObject: inKonnect("listener-id"),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.APISpec.Addresses = []string{"127.0.0.1"}
+			},
+			ExpectedUpdateErrorMessage: new("spec.apiSpec.addresses is immutable once the listener has been created in Konnect: create a new listener instead"),
+		},
+		{
+			Name:       "changing the description once in Konnect passes",
+			TestObject: inKonnect("listener-id"),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.APISpec.Description = "edited"
+			},
+		},
+		{
+			Name:       "changing the ports and addresses of one never sent passes",
+			TestObject: inKonnect(""),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.APISpec.Ports = []intstr.IntOrString{intstr.FromString("9093-9095")}
+				obj.Spec.APISpec.Addresses = []string{"127.0.0.1"}
+			},
+		},
+		{
+			Name:       "changing the gateway of one never sent passes",
+			TestObject: withParentRef(inKonnect("")),
+			Update: func(obj *configurationv1alpha1.EventGatewayListener) {
+				obj.Spec.ParentRef.Name = "another-gateway"
+			},
+		},
+	}.RunWithConfig(t, cfg, scheme.Get())
+}

@@ -35,6 +35,15 @@ spec:
         the oldest, its parent, and another one. The child can't be in, so
         it doesn't keep the name: the parent has it and is pushed, the other
         is only left out, and the gateway stays Programmed.
+    13. A listener never sent on localhost, on the port of the listener on
+        every address, is only left out, the gateway stays Programmed, and a
+        new consume policy is pushed.
+    14. Of two policies forwarding by port mapping on the listener, the
+        second, never sent, is only left out, also from a policy chain of
+        the listener listing it.
+    15. A listener with a range of ports that starts after it ends stops the
+        push: keg would refuse the whole configuration. Deleted, the push
+        goes on.
   # Restarts the operator.
   concurrent: false
   bindings:
@@ -344,6 +353,154 @@ spec:
               apiVersion: configuration.konghq.com/v1alpha1
               kind: EventGatewayVirtualClusterConsumePolicy
               name: loop-b-parent
+
+    - name: 13-Listener-on-a-port-taken
+      try:
+        - apply:
+            file: listener-on.yaml
+            bindings:
+              - name: listener_name
+                value: listener-clash
+              - name: listener_address
+                value: localhost
+              - name: listener_ports
+                value: ["19090-19095"]
+        - assert:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              metadata:
+                name: listener-clash
+              status:
+                (conditions[?type == 'Programmed']):
+                  - status: "False"
+                    reason: Invalid
+                    (contains(message, 'its port "19092 on 127.0.0.1" is already the one of EventGatewayListener')): true
+                    (contains(message, '/listener')): true
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        # A change made since is still pushed.
+        - apply:
+            file: policy.yaml
+            bindings:
+              - name: policy_name
+                value: after-listener-clash
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.listeners | map(.name)) == ["listener"] and ([.entities.virtual_clusters[0].consume_policies[].name] | index("after-listener-clash") != null)'
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              name: listener-clash
+
+    - name: 14-Second-port-mapping-on-the-listener
+      try:
+        - apply:
+            file: forward-policy.yaml
+            bindings:
+              - name: policy_name
+                value: forward-first
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.listeners[0].policies | map(.name)) == ["forward-first"]'
+        - apply:
+            file: forward-policy.yaml
+            bindings:
+              - name: policy_name
+                value: forward-second
+        - assert:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListenerPolicy
+              metadata:
+                name: forward-second
+              status:
+                (conditions[?type == 'Programmed']):
+                  - status: "False"
+                    reason: Invalid
+                    (contains(message, 'its port mapping forwarding on the EventGatewayListener')): true
+                    (contains(message, 'is already the one of EventGatewayListenerPolicy')): true
+                    (contains(message, '/forward-first')): true
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - apply:
+            file: policy.yaml
+            bindings:
+              - name: policy_name
+                value: after-port-mapping
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.listeners[0].policies | map(.name)) == ["forward-first"] and ([.entities.virtual_clusters[0].consume_policies[].name] | index("after-port-mapping") != null)'
+        # A policy chain of the listener listing forward-second is applied
+        # without it, and doesn't stop the push either.
+        - apply:
+            file: listener-chain.yaml
+        - apply:
+            file: policy.yaml
+            bindings:
+              - name: policy_name
+                value: after-chain
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.listeners[0].policies | map(.name)) == ["forward-first"] and ([.entities.virtual_clusters[0].consume_policies[].name] | index("after-chain") != null)'
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListenerPolicyChain
+              name: listener-chain
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListenerPolicy
+              name: forward-second
+
+    - name: 15-Listener-with-a-reversed-range
+      try:
+        - apply:
+            file: listener-on.yaml
+            bindings:
+              - name: listener_name
+                value: listener-reversed
+              - name: listener_address
+                value: 10.0.0.1
+              - name: listener_ports
+                value: ["19099-19097"]
+        - assert:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              metadata:
+                name: listener-reversed
+              status:
+                (conditions[?type == 'Programmed']):
+                  - status: "False"
+                    reason: Invalid
+                    (contains(message, 'port range "19099-19097" starts after it ends')): true
+        - assert:
+            resource:
+              apiVersion: eventgateway.konghq.com/v1alpha1
+              kind: OnPremEventGateway
+              metadata:
+                name: ($gateway_name)
+              status:
+                (conditions[?type == 'Programmed']):
+                  - status: "False"
+                    reason: InvalidEntities
+                    (contains(message, '/listener-reversed')): true
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              name: listener-reversed
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
 
   catch:
     - description: Capture debug snapshot on test failure.
