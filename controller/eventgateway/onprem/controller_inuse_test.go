@@ -21,7 +21,6 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
-	"slices"
 	"testing"
 	"time"
 
@@ -226,7 +225,7 @@ func TestBuildConfigurationSchemaRegistryObjectReferences(t *testing.T) {
 	ofAnotherGateway := f.validateWith("of-another-gateway", `{name: elsewhere}`, 10)
 
 	cl := f.objects(orders, elsewhere, validateJSON, validateConfluent, transcodeAvro, parent, transcodeJSON, ofAnotherGateway)
-	cfg, err := buildConfiguration(t.Context(), cl, f.gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, f.gateway, "")
 	require.NoError(t, err)
 
 	assert.Equal(t, map[string]string{
@@ -390,7 +389,7 @@ func TestBuildConfigurationVirtualClusterInUse(t *testing.T) {
 	}
 
 	t.Run("it is named by its object name, sent by its id, and held", func(t *testing.T) {
-		cfg, err := buildConfiguration(t.Context(), f.objects(orders, f.listener(), forward), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(orders, f.listener(), forward), f.gateway, "")
 		require.NoError(t, err)
 		assert.Empty(t, excludedMessages(cfg))
 		assert.Equal(t, map[string]any{"id": string(orders.UID)}, destinationOf(t, cfg))
@@ -401,19 +400,19 @@ func TestBuildConfigurationVirtualClusterInUse(t *testing.T) {
 		held := orders.DeepCopy()
 		held.SetFinalizers([]string{FinalizerInUse})
 		held.SetDeletionTimestamp(new(metav1.NewTime(f.at(fixtureDeletion))))
-		cfg, err := buildConfiguration(t.Context(), f.objects(held, f.listener(), forward), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(held, f.listener(), forward), f.gateway, "")
 		require.NoError(t, err)
 		assert.Empty(t, excludedMessages(cfg))
 		assert.Equal(t, map[string]any{"id": string(orders.UID)}, destinationOf(t, cfg))
 		assert.Equal(t, "; being deleted, it is kept while these policies reference it: EventGatewayListenerPolicy forward",
-			heldMessage(cfg, keptStatus(t, cfg, orders)))
+			heldMessage(cfg, includedStatus(t, cfg, orders)))
 	})
 
 	t.Run("being deleted without the finalizer, the policy is left out", func(t *testing.T) {
 		gone := orders.DeepCopy()
 		gone.SetFinalizers([]string{"example.com/hold"})
 		gone.SetDeletionTimestamp(new(metav1.NewTime(f.at(fixtureDeletion))))
-		cfg, err := buildConfiguration(t.Context(), f.objects(gone, f.listener(), forward), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(gone, f.listener(), forward), f.gateway, "")
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{
 			"EventGatewayListenerPolicy forward": "it references the EventGatewayVirtualCluster " + ns + "/orders-vc, which isn't in the configuration of the gateway",
@@ -436,7 +435,7 @@ spec:
 		elsewhere := f.namedVirtualCluster("elsewhere", "elsewhere", 2)
 		elsewhere.Spec.EventGatewayBackendClusterRef.NamespacedRef.Name = "other-bc"
 		policy := f.forward("forward", `{name: elsewhere}`, 3)
-		cfg, err := buildConfiguration(t.Context(), f.objects(otherBackend, elsewhere, f.listener(), policy), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(otherBackend, elsewhere, f.listener(), policy), f.gateway, "")
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{
 			"EventGatewayListenerPolicy forward": "it references the EventGatewayVirtualCluster " + ns + "/elsewhere, which isn't in the configuration of the gateway",
@@ -453,7 +452,7 @@ func TestBuildConfigurationStaticKeysAndTrustBundlesInUse(t *testing.T) {
 	encrypt := f.encrypt("encrypt", `{name: key}`, 5)
 	tls := f.tlsServer("tls", `[{name: bundle}]`, 6)
 
-	cfg, err := buildConfiguration(t.Context(), f.objects(f.keySecret(), f.tlsSecret(), key, unusedKey, bundle, f.listener(), encrypt, tls), f.gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), f.objects(f.keySecret(), f.tlsSecret(), key, unusedKey, bundle, f.listener(), encrypt, tls), f.gateway, "")
 	require.NoError(t, err)
 	assert.Empty(t, excludedMessages(cfg))
 	assert.Equal(t, []string{"EventGatewayVirtualClusterProducePolicy encrypt"}, policiesUsing(cfg, key))
@@ -466,7 +465,7 @@ func TestBuildConfigurationStaticKeysAndTrustBundlesInUse(t *testing.T) {
 			held.SetFinalizers([]string{FinalizerInUse})
 			held.SetDeletionTimestamp(new(metav1.NewTime(f.at(fixtureDeletion))))
 		}
-		cfg, err := buildConfiguration(t.Context(), f.objects(f.keySecret(), f.tlsSecret(), key, bundle, f.listener(), encrypt, tls), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(f.keySecret(), f.tlsSecret(), key, bundle, f.listener(), encrypt, tls), f.gateway, "")
 		require.NoError(t, err)
 		assert.Empty(t, excludedMessages(cfg))
 		assert.Len(t, cfg.entities.StaticKeys, 1)
@@ -484,7 +483,7 @@ spec:
 `)
 		certificate.SetFinalizers([]string{FinalizerInUse})
 		certificate.SetDeletionTimestamp(new(metav1.NewTime(f.at(fixtureDeletion))))
-		cfg, err := buildConfiguration(t.Context(), f.objects(certificate), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(certificate), f.gateway, "")
 		require.NoError(t, err)
 		assert.Empty(t, cfg.certificates)
 		assert.Empty(t, excludedMessages(cfg), "it is going away: it is left out without a reason")
@@ -525,7 +524,7 @@ func TestBuildConfigurationReferencesByObject(t *testing.T) {
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
-			cfg, err := buildConfiguration(t.Context(), f.objects(append(tc.policies, orders)...), f.gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), f.objects(append(tc.policies, orders)...), f.gateway, "")
 			require.NoError(t, err)
 			assert.Empty(t, excludedMessages(cfg))
 			var holders []string
@@ -548,7 +547,7 @@ func TestBuildConfigurationHeldSchemaRegistry(t *testing.T) {
 		orders.SetDeletionTimestamp(new(metav1.NewTime(f.at(fixtureDeletion))))
 		policy := f.validateWith("validate", `{name: orders}`, 3)
 
-		cfg, err := buildConfiguration(t.Context(), f.objects(orders, policy), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(orders, policy), f.gateway, "")
 		require.NoError(t, err)
 
 		require.Len(t, cfg.entities.SchemaRegistries, 1)
@@ -574,7 +573,7 @@ func TestBuildConfigurationHeldSchemaRegistry(t *testing.T) {
 		orders.SetDeletionTimestamp(new(metav1.NewTime(f.at(fixtureDeletion))))
 		policy := f.validateWith("validate", `{name: orders}`, 3)
 
-		cfg, err := buildConfiguration(t.Context(), f.objects(orders, policy), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(orders, policy), f.gateway, "")
 		require.NoError(t, err)
 
 		assert.Empty(t, cfg.entities.SchemaRegistries)
@@ -596,10 +595,10 @@ func TestBuildConfigurationHeldSchemaRegistry(t *testing.T) {
       name: same-consume
       config: {type: confluentSchemaRegistry, confluentSchemaRegistry: {schemaRegistry: {name: orders}, valueValidationAction: mark}}
 `, 4)
-		cfg, err := buildConfiguration(t.Context(), f.objects(orders, produce, consume), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(orders, produce, consume), f.gateway, "")
 		require.NoError(t, err)
 		assert.Equal(t, "; being deleted, it is kept while these policies reference it: EventGatewayVirtualClusterConsumePolicy same, EventGatewayVirtualClusterProducePolicy same",
-			heldMessage(cfg, keptStatus(t, cfg, orders)))
+			heldMessage(cfg, includedStatus(t, cfg, orders)))
 	})
 }
 
@@ -873,7 +872,7 @@ func TestNewUserOfDeletedEntity(t *testing.T) {
 			cl := f.objects(append(k.objects(), entity, k.policy(minutes))...)
 			// No previous configuration: what follows also holds after a restart
 			// of the operator, which forgets it.
-			cfg, err := buildConfiguration(t.Context(), cl, f.gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), cl, f.gateway, "")
 			require.NoError(t, err)
 			return cfg, cl, entity.(entityObject)
 		}
@@ -910,7 +909,7 @@ func TestNewUserOfDeletedEntity(t *testing.T) {
 		orders := beingDeleted(f.registry("orders", "gateway", 1)).(*configurationv1alpha1.EventGatewaySchemaRegistry)
 		edited := f.validateWith("edited", `{name: orders}`, before)
 		edited.Generation = 2
-		cfg, err := buildConfiguration(t.Context(), f.objects(orders, edited), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(orders, edited), f.gateway, "")
 		require.NoError(t, err)
 		assert.Empty(t, excludedMessages(cfg))
 		assert.Equal(t, []string{"EventGatewayVirtualClusterProducePolicy edited"}, policiesUsing(cfg, orders))
@@ -920,7 +919,7 @@ func TestNewUserOfDeletedEntity(t *testing.T) {
 		orders := beingDeleted(f.registry("orders", "gateway", 1)).(*configurationv1alpha1.EventGatewaySchemaRegistry)
 		existing := f.validateWith("existing", `{name: orders}`, before)
 		late := f.validateWith("late", `{name: orders}`, after)
-		cfg, err := buildConfiguration(t.Context(), f.objects(orders, existing, late), f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.objects(orders, existing, late), f.gateway, "")
 		require.NoError(t, err)
 		assert.Equal(t, map[string]string{
 			"EventGatewayVirtualClusterProducePolicy late": "it references the EventGatewaySchemaRegistry " + ns + "/orders, which is being deleted",
@@ -939,7 +938,7 @@ func TestNewUserOfDeletedEntity(t *testing.T) {
 				return cl.Get(ctx, key, obj, opts...)
 			},
 		}, append(f.virtualCluster(), orders, policy)...)
-		_, err := buildConfiguration(t.Context(), cl, f.gateway, "", nil)
+		_, err := buildConfiguration(t.Context(), cl, f.gateway, "")
 		require.ErrorContains(t, err, "unavailable")
 	})
 }
@@ -1049,7 +1048,7 @@ func TestDeletionBlockedStatus(t *testing.T) {
 		held.SetDeletionTimestamp(new(metav1.NewTime(s.at(fixtureDeletion))))
 		policy := s.validateWith("validate", `{name: orders}`, 3)
 		f := newPushFixture(t, interceptor.Funcs{}, objects(s, held, policy))
-		cfg, err := buildConfiguration(t.Context(), f.cl, f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.cl, f.gateway, "")
 		require.NoError(t, err)
 
 		require.NoError(t, f.r.reportEntities(t.Context(), f.gateway, cfg, pushResult{}))
@@ -1070,7 +1069,7 @@ func TestDeletionBlockedStatus(t *testing.T) {
 		other := s.registry("other", "gateway", 2)
 		policy := s.validateWith("validate", `{name: other}`, 3)
 		f := newPushFixture(t, interceptor.Funcs{}, objects(s, held, other, policy))
-		cfg, err := buildConfiguration(t.Context(), f.cl, f.gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.cl, f.gateway, "")
 		require.NoError(t, err)
 
 		require.NoError(t, f.r.reportEntities(t.Context(), f.gateway, cfg, pushResult{}))
@@ -1118,7 +1117,7 @@ func TestHeldParentPolicyKeepsItsName(t *testing.T) {
       config: {type: json, json: {valueValidationAction: reject}}
 `, fixtureDeletion+5)
 
-	cfg, err := buildConfiguration(t.Context(), f.objects(orders, parent, child, newer), f.gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), f.objects(orders, parent, child, newer), f.gateway, "")
 	require.NoError(t, err)
 	excluded := excludedMessages(cfg)
 	require.Len(t, excluded, 1, "%v", excluded)
@@ -1188,7 +1187,7 @@ func TestParentPolicyHeldByItsChildren(t *testing.T) {
 		late.SetCreationTimestamp(metav1.NewTime(held.GetDeletionTimestamp().Add(time.Minute)))
 		late.SetResourceVersion("")
 		require.NoError(t, f.cl.Create(t.Context(), late))
-		cfg, err := buildConfiguration(t.Context(), f.cl, read(t, f.cl, f.gateway), "", nil)
+		cfg, err := buildConfiguration(t.Context(), f.cl, read(t, f.cl, f.gateway), "")
 		require.NoError(t, err)
 		assert.Contains(t, excludedMessages(cfg)["EventGatewayVirtualClusterProducePolicy late"], "which is being deleted")
 		require.NoError(t, f.cl.Delete(t.Context(), late))
@@ -1201,30 +1200,6 @@ func TestParentPolicyHeldByItsChildren(t *testing.T) {
 	// Its deletion triggers the gateway again, which pushes without it.
 	reconcile(t)
 	assert.Empty(t, pushedPolicies())
-}
-
-// A policy sent as it was last, its Secret being gone, holds what it was sent
-// with, which its spec may no longer name.
-func TestKeptPolicyHoldsWhatItWasSentWith(t *testing.T) {
-	f := newSchemaRegistryFixture(t)
-	bundleA, bundleB := f.trustBundle("bundle-a", 1), f.trustBundle("bundle-b", 2)
-	policy := f.tlsServer("mtls", `[{name: bundle-a}]`, 3)
-
-	cfg, err := buildConfiguration(t.Context(), f.objects(f.listener(), f.tlsSecret(), bundleA, bundleB, policy), f.gateway, "", nil)
-	require.NoError(t, err)
-	require.Empty(t, excludedMessages(cfg))
-	assert.Equal(t, []string{"EventGatewayListenerPolicy mtls"}, policiesUsing(cfg, bundleA))
-
-	// It now names bundle B, and its Secret is gone: it is sent as it was, with
-	// bundle A.
-	moved := f.tlsServer("mtls", `[{name: bundle-b}]`, 3)
-	moved.SetUID(policy.GetUID())
-	kept, err := buildConfiguration(t.Context(), f.objects(f.listener(), bundleA, bundleB, moved), f.gateway, "", cfg.built)
-	require.NoError(t, err)
-	require.Empty(t, excludedMessages(kept))
-	require.True(t, slices.ContainsFunc(kept.included, func(e entityStatus) bool { return e.kept && e.obj.GetName() == "mtls" }), "the policy is kept")
-	assert.Equal(t, []string{"EventGatewayListenerPolicy mtls"}, policiesUsing(kept, bundleA), "the bundle it is sent with stays held")
-	assert.Equal(t, []string{"EventGatewayListenerPolicy mtls"}, policiesUsing(kept, bundleB), "and so does the one its spec names")
 }
 
 // Holding an entity patches it: its status is then patched from the version
@@ -1297,7 +1272,7 @@ spec:
 // gateway of the fixture, with why.
 func cfgExcluded(t *testing.T, f *pushFixture) map[string]string {
 	t.Helper()
-	cfg, err := buildConfiguration(t.Context(), f.cl, read(t, f.cl, f.gateway), "", nil)
+	cfg, err := buildConfiguration(t.Context(), f.cl, read(t, f.cl, f.gateway), "")
 	require.NoError(t, err)
 	return excludedMessages(cfg)
 }

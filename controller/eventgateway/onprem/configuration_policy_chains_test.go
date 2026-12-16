@@ -27,7 +27,7 @@ func TestBuildClusterPolicyChainOwnership(t *testing.T) {
 	cl := newFakeClient(t, append(objects, chain)...)
 	build := func() configuration {
 		t.Helper()
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, cfg.invalidChains)
 		return cfg
@@ -115,7 +115,7 @@ func TestBuildClusterPolicyChainExcludedParentOwnership(t *testing.T) {
 				return append(append(f.gwAdmin.Objects(), f.gateway), append(objects[1:], validParent, chain, competitor)...)
 			})
 			cl := f.cl
-			cfg, err := buildConfiguration(t.Context(), cl, f.gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), cl, f.gateway, "")
 			require.NoError(t, err)
 			require.Len(t, cfg.entities.VirtualClusters, 1)
 			require.Equal(t, string(validParent.UID), cfg.entities.VirtualClusters[0].Id.String())
@@ -197,7 +197,7 @@ func TestReconcileClusterPolicyChainParentLifecycle(t *testing.T) {
 				require.Empty(t, held.VirtualClusters)
 				require.Equal(t, "Detached", apimeta.FindStatusCondition(read(t, f.cl, chain).Status.Conditions, "Programmed").Reason)
 			} else {
-				// The pods are pushed the last configuration that could be sent,
+				// The pods are pushed the last configuration gw-admin accepted,
 				// which they may hold already.
 				f.pod().mu.Lock()
 				held := f.pod().gateways[f.gatewayID]
@@ -457,7 +457,7 @@ spec:
 func TestBuildProducePolicyChainOrder(t *testing.T) {
 	gateway, chain, policies, objects := producePolicyChainObjects(t)
 	cl := newFakeClient(t, append(objects, chain)...)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	require.Empty(t, cfg.invalidChains)
 	require.Equal(t, string(policies[1].UID), cfg.entities.VirtualClusters[0].ProducePolicies[0].Id.String())
@@ -473,7 +473,7 @@ func TestBuildProducePolicyChainOwnershipIsIndependent(t *testing.T) {
 	cl := newFakeClient(t, append(objects, chain)...)
 	build := func() configuration {
 		t.Helper()
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, cfg.invalidChains)
 		return cfg
@@ -531,7 +531,7 @@ func TestBuildProducePolicyChainOrderValidation(t *testing.T) {
 				tt.change(chain, policies)
 			}
 			cl := newFakeClient(t, append(objects, chain)...)
-			cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 			require.NoError(t, err)
 			if tt.problem == "" {
 				require.Empty(t, cfg.invalidChains)
@@ -631,7 +631,7 @@ func TestClusterPolicyOrderValidation(t *testing.T) {
 				tt.change(chain, policies)
 			}
 			cl := newFakeClient(t, objects...)
-			cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 			require.NoError(t, err)
 			ordered, problem, err := policyOrder(t.Context(), &cfg, cl, chain, clusterPolicyChains)
 			require.NoError(t, err)
@@ -696,7 +696,7 @@ spec:
 			grant(ns, other, "EventGatewayVirtualClusterPolicy", "EventGatewayVirtualCluster"),
 			grant(other, ns, "EventGatewayVirtualClusterPolicyChain", "EventGatewayVirtualClusterPolicy"),
 		)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		ordered, problem, err := policyOrder(t.Context(), &cfg, cl, chain, clusterPolicyChains)
 		require.NoError(t, err)
@@ -712,7 +712,7 @@ spec:
 		cl := newFakeClient(t, append(objects, otherPolicy(t),
 			grant(ns, other, "EventGatewayVirtualClusterPolicy", "EventGatewayVirtualCluster"),
 		)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		_, problem, err := policyOrder(t.Context(), &cfg, cl, chain, clusterPolicyChains)
 		require.NoError(t, err)
@@ -722,7 +722,7 @@ spec:
 	t.Run("a policy of another namespace not let reference the virtual cluster needn't be listed", func(t *testing.T) {
 		gateway, chain, _, objects := clusterPolicyChainObjects(t)
 		cl := newFakeClient(t, append(objects, otherPolicy(t))...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		ordered, problem, err := policyOrder(t.Context(), &cfg, cl, chain, clusterPolicyChains)
 		require.NoError(t, err)
@@ -741,7 +741,7 @@ spec:
 			grant(ns, other, "EventGatewayVirtualClusterPolicyChain", "EventGatewayVirtualCluster"),
 			grant(ns, other, "EventGatewayVirtualClusterPolicyChain", "EventGatewayVirtualClusterPolicy"),
 		)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked())
 		require.Empty(t, cfg.invalidChains)
@@ -762,7 +762,7 @@ spec:
 		cl := newFakeClient(t, append(objects, chain,
 			grant(ns, other, "EventGatewayVirtualClusterPolicyChain", "EventGatewayVirtualCluster"),
 		)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NotEmpty(t, cfg.invalidChains)
 		require.Len(t, cfg.excluded, 1)
@@ -794,7 +794,7 @@ spec:
 		cl := newFakeClient(t, append(objects, chain, older,
 			grant(ns, other, "EventGatewayVirtualClusterPolicyChain", "EventGatewayVirtualCluster"),
 		)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked())
 		require.Empty(t, cfg.invalidChains)
@@ -813,7 +813,7 @@ spec:
 		vc := objects[2].(*configurationv1alpha1.EventGatewayVirtualCluster)
 		vc.Annotations = map[string]string{policychain.OwnerAnnotation: policychain.ClaimValue(older)}
 		cl := newFakeClient(t, append(objects, chain, older)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked())
 		require.Empty(t, cfg.invalidChains)
@@ -833,7 +833,7 @@ spec:
 		cl := newFakeClient(t, append(objects, chain, owner,
 			grant(ns, other, "EventGatewayVirtualClusterPolicyChain", "EventGatewayVirtualCluster"),
 		)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, cfg.orderedPolicies)
 		require.Equal(t, []string{
@@ -855,7 +855,7 @@ spec:
 		// in the configuration.
 		foreign.Annotations = map[string]string{policychain.OwnerAnnotation: policychain.ClaimValue(foreignChain)}
 		cl := newFakeClient(t, append(objects, chain, foreign, foreignChain)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked())
 		require.Empty(t, cfg.invalidChains)
@@ -869,7 +869,7 @@ spec:
 		chain.Namespace = other
 		chain.Spec.EventGatewayVirtualClusterRef.NamespacedRef.Namespace = new(ns)
 		cl := newFakeClient(t, append(objects, chain)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked())
 		require.Empty(t, cfg.orderedPolicies)
@@ -925,7 +925,7 @@ func TestClusterPolicyChainUsesAssembledParentPolicies(t *testing.T) {
 					return nil
 				},
 			}, append(objects, chain)...)
-			cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 			require.NoError(t, err)
 			require.Len(t, cfg.invalidChains, 1)
 			require.Contains(t, cfg.invalidChains[0], "policy set changed during configuration assembly")
@@ -941,7 +941,7 @@ func TestClusterPolicyOrderEmptyAndReadErrors(t *testing.T) {
 		require.NoError(t, cl.Delete(t.Context(), p))
 	}
 	chain.Spec.APISpec.Policies = []configurationv1alpha1.EventGatewayVirtualClusterPolicyRef{}
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	ordered, problem, err := policyOrder(t.Context(), &cfg, cl, chain, clusterPolicyChains)
 	require.NoError(t, err)
@@ -975,7 +975,7 @@ func TestClusterPolicyOrderEmptyAndReadErrors(t *testing.T) {
 
 // TestInvalidChainProvisionsARestartedPod checks a gw-admin pod restarted while
 // a policy chain of the gateway can't be applied still gets the gateway, its
-// data plane certificates and the last configuration that could be sent, and
+// data plane certificates and the last configuration gw-admin accepted, and
 // is told the gateways it serves: it can turn ready, for the other gateways of
 // its GWAdmin too.
 func TestInvalidChainProvisionsARestartedPod(t *testing.T) {
@@ -1006,7 +1006,7 @@ func TestInvalidChainProvisionsARestartedPod(t *testing.T) {
 	held, registered := f.pod().gateways[f.gatewayID]
 	f.pod().mu.Unlock()
 	require.True(t, registered, "the restarted pod serves the gateway")
-	require.NotEmpty(t, held.VirtualClusters, "with the last configuration that could be sent")
+	require.NotEmpty(t, held.VirtualClusters, "with the last configuration gw-admin accepted")
 	require.Contains(t, f.pod().recorded(), callExpected+" "+f.gatewayID.String(), "and is told the gateways it serves")
 }
 

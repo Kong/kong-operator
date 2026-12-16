@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	cloud.google.com/go/container v1.56.1
 	dario.cat/mergo v1.0.2
-	github.com/Kong/ai-deck-converter v0.46.10
+	github.com/Kong/ai-deck-converter v0.49.0
 	github.com/Kong/sdk-konnect-go v0.89.0
 	github.com/avast/retry-go/v5 v5.1.1
 	github.com/blang/semver/v4 v4.0.0
@@ -22,7 +22,7 @@ require (
 	github.com/gohugoio/hashstructure v1.1.0
 	github.com/google/go-cmp v0.7.0
 	github.com/google/go-containerregistry v0.22.1
-	github.com/google/pprof v0.0.0-20261207092506-5fc685c84086
+	github.com/google/pprof v0.0.0-20261213200306-ca7c90aa472b
 	github.com/google/uuid v1.6.0
 	github.com/gruntwork-io/terratest v1.0.1
 	github.com/hashicorp/go-cleanhttp v0.5.2
@@ -54,7 +54,7 @@ require (
 	golang.org/x/sync v0.25.0
 	golang.org/x/tools v0.54.0
 	google.golang.org/api v0.304.0
-	google.golang.org/grpc v1.84.0
+	google.golang.org/grpc v1.84.1
 	gopkg.in/yaml.v3 v3.0.1
 	k8s.io/api v0.37.4
 	k8s.io/apiextensions-apiserver v0.37.4

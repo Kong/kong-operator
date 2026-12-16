@@ -1,0 +1,212 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: aigateway-auth-strategy-openid-connect-actors
+spec:
+  # Disabled: Konnect control planes support AI Gateway 2.3, and the Konnect API
+  # rejects config.principals.actors ("requires AI Gateway 2.4 or later") until
+  # they support 2.4. Remove `skip` once Konnect supports AI Gateway 2.4.
+  skip: true
+  description: |
+    DISABLED until Konnect supports AI Gateway 2.4, see `skip` above.
+
+    openid-connect AIGatewayAuthStrategy with principals.actors, against the real Konnect API.
+    The operator converts the CR's camelCase fields, Enabled/Disabled enums and union-looking
+    sources to the Konnect wire format. This test checks that Konnect accepts and returns
+    them as sent:
+
+    - an actors config with an act_chain, a claim and a client_id source is created and
+      read back with snake_case keys, a boolean `enabled` and the claim path of the
+      claim source (a {type: claim, claim: [...]} source used to fail the conversion);
+    - updating principalBy is applied to the Konnect entity.
+
+    No data plane is needed. The issuer is never contacted: the strategy is
+    only synced to the control plane.
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: konnect_token
+      value: (env('KONNECT_TOKEN'))
+    - name: konnect_url
+      value: (env('KONNECT_SERVER_URL') || 'eu.api.konghq.tech')
+    - name: auth_secret_name
+      value: (join('-', [($test_name), 'konnect-auth-secret']))
+    - name: auth_secret_namespace
+      value: ($namespace)
+    - name: konnect_auth_name
+      value: (join('-', [($test_name), 'konnect-api-auth']))
+    - name: konnect_auth_namespace
+      value: ($namespace)
+    - name: aigw_cp_name
+      value: (join('-', [($test_name), 'cp']))
+    - name: aigw_cp_namespace
+      value: ($namespace)
+    # The entity under test.
+    - name: cr_api_version
+      value: aiconfiguration.konghq.com/v1alpha1
+    - name: cr_kind
+      value: AIGatewayAuthStrategy
+    - name: cr_resource
+      value: aigatewayauthstrategies.aiconfiguration.konghq.com
+    - name: collection_path_jq
+      value: '"/v1/ai-gateways/" + .status.gatewayID.id + "/auth-strategies"'
+    - name: cr_name
+      value: auth-strategy-actors
+    - name: entity_name
+      value: auth-strategy-actors
+    - name: cr_spec
+      value:
+        aiGatewayRef:
+          namespacedRef:
+            name: ($aigw_cp_name)
+        apiSpec:
+          type: openid-connect
+          openid-connect:
+            name: ($entity_name)
+            displayName: ($entity_name)
+            config:
+              issuer: https://idp.example.com/.well-known/openid-configuration
+              cacheTokensSalt: actors-salt
+              clientID:
+                - actors-client
+              clientSecret:
+                - type: inline
+                  value: actors-client-secret
+              principals:
+                enabled: Enabled
+                actors:
+                  enabled: Enabled
+                  principalBy: initial-identity
+                  sources:
+                    - type: act_chain
+                      maxDepth: 3
+                    - type: claim
+                      claim:
+                        - act
+                        - sub
+                    - type: client_id
+    - name: cr_spec_updated
+      value:
+        aiGatewayRef:
+          namespacedRef:
+            name: ($aigw_cp_name)
+        apiSpec:
+          type: openid-connect
+          openid-connect:
+            name: ($entity_name)
+            displayName: ($entity_name)
+            config:
+              issuer: https://idp.example.com/.well-known/openid-configuration
+              cacheTokensSalt: actors-salt
+              clientID:
+                - actors-client
+              clientSecret:
+                - type: inline
+                  value: actors-client-secret
+              principals:
+                enabled: Enabled
+                actors:
+                  enabled: Enabled
+                  principalBy: updated-identity
+                  sources:
+                    - type: act_chain
+                      maxDepth: 3
+                    - type: claim
+                      claim:
+                        - act
+                        - sub
+                    - type: client_id
+  steps:
+    - name: Create-auth-secret
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAuthSecret.yaml
+    - name: Create-konnect-api-auth
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAPIAuthConfiguration-secretref.yaml
+    - name: Create-konnect-aigateway
+      bindings:
+        - name: auth_name
+          value: ($konnect_auth_name)
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAIGateway.yaml
+    - name: Create-entity
+      use:
+        template: ../../common/_step_templates/konnect-ownership-apply-assert-entity.yaml
+    - name: Assert-actors-in-Konnect
+      try:
+        - script:
+            env:
+              - name: RESOURCE_TYPE
+                value: ($cr_resource)
+              - name: RESOURCE_NAME
+                value: ($cr_name)
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: COLLECTION_PATH_JQ
+                value: ($collection_path_jq)
+            content: |
+              bash ../../common/scripts/konnect_entity_of_resource.sh
+            outputs:
+              - name: entity
+                value: (json_parse($stdout))
+        - script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: API_PATH
+                value: ($entity.entity_path)
+              - name: WANT_PRINCIPAL_BY
+                value: initial-identity
+              - name: EXPECTED_JQ
+                value: >-
+                  .config.principals.actors.enabled == true
+                  and .config.principals.actors.principal_by == $ENV.WANT_PRINCIPAL_BY
+                  and (.config.principals.actors.sources | map(.type)) == ["act_chain", "claim", "client_id"]
+                  and .config.principals.actors.sources[0].max_depth == 3
+                  and .config.principals.actors.sources[1].claim == ["act", "sub"]
+            content: |
+              bash ../../common/scripts/konnect_api_request.sh
+    - name: Update-entity
+      bindings:
+        - name: cr_spec
+          value: ($cr_spec_updated)
+      use:
+        template: ../../common/_step_templates/konnect-ownership-apply-assert-entity.yaml
+    - name: Assert-actors-in-Konnect-after-update
+      try:
+        - script:
+            env:
+              - name: RESOURCE_TYPE
+                value: ($cr_resource)
+              - name: RESOURCE_NAME
+                value: ($cr_name)
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: COLLECTION_PATH_JQ
+                value: ($collection_path_jq)
+            content: |
+              bash ../../common/scripts/konnect_entity_of_resource.sh
+            outputs:
+              - name: entity
+                value: (json_parse($stdout))
+        - script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: API_PATH
+                value: ($entity.entity_path)
+              - name: WANT_PRINCIPAL_BY
+                value: updated-identity
+              - name: EXPECTED_JQ
+                value: >-
+                  .config.principals.actors.enabled == true
+                  and .config.principals.actors.principal_by == $ENV.WANT_PRINCIPAL_BY
+                  and (.config.principals.actors.sources | map(.type)) == ["act_chain", "claim", "client_id"]
+                  and .config.principals.actors.sources[0].max_depth == 3
+                  and .config.principals.actors.sources[1].claim == ["act", "sub"]
+            content: |
+              bash ../../common/scripts/konnect_api_request.sh

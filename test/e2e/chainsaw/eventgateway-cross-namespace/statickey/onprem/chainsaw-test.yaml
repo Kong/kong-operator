@@ -29,9 +29,9 @@ spec:
       E  Delete: the object can be deleted while its grant is revoked.
       N  Name clash: an object of another namespace with the same name doesn't
          take its name, which the gateway keeps unique.
-      H  Held: being deleted while a policy uses it, the object doesn't stop the
-         push that releases it when the grant letting it read its Secret is
-         revoked.
+      H  Held: being deleted while a policy uses it, the object stops the push
+         when the grant letting it read its Secret is revoked, and is released
+         once the policy is deleted.
 
     After each change, the test also checks whether the gateway still pushes
     its configuration: a missing grant to the parent only leaves the object out,
@@ -1367,50 +1367,43 @@ spec:
           value: key-h-to-secrets
         - name: object_namespace
           value: ($target_namespace)
-    - name: 81-create-witness-5
-      description: "[H, the Secret of a static key being deleted] Create witness-5, a backend cluster of the gateway used as a witness: it is programmed only once a push including it succeeds."
-      use:
-        template: ../../_step_templates/apply-eventGatewayBackendCluster.yaml
-      bindings:
-        - name: backend_cluster_name
-          value: witness-5
-        - name: backend_cluster_namespace
-          value: ($namespace)
-        - name: gateway_ref_namespace
-          value: (`null`)
-    - name: 82-assert-h-gateway-not-held-back
-      description: "[H, the Secret of a static key being deleted] The static key being deleted is sent as it was last, without reading its Secret: the gateway still pushes its configuration. witness-5, created after it, is pushed."
+    - name: 81-assert-h-gateway-held-back
+      description: "[H, the Secret of a static key being deleted] The static key being deleted can't read its Secret anymore, and the policy still uses it: the gateway doesn't push its configuration."
       use:
         template: ../../_step_templates/assert-condition.yaml
       bindings:
         - name: object_api_version
-          value: configuration.konghq.com/v1alpha1
+          value: eventgateway.konghq.com/v1alpha1
         - name: object_kind
-          value: EventGatewayBackendCluster
+          value: OnPremEventGateway
         - name: object_name
-          value: witness-5
+          value: ($gateway_name)
         - name: object_namespace
           value: ($namespace)
         - name: condition_type
           value: Programmed
         - name: condition_status
-          value: "True"
+          value: "False"
         - name: condition_reason
-          value: Programmed
-    - name: 83-delete-witness-5
-      description: "[H, the Secret of a static key being deleted] Delete witness-5."
+          value: InvalidEntities
+    - name: 82-assert-h-key-held-not-granted
+      description: "[H, the Secret of a static key being deleted] The static key is still held by the in-use finalizer while the policy uses it."
       use:
-        template: ../../_step_templates/delete-and-wait.yaml
+        template: ../../_step_templates/assert-finalizer.yaml
       bindings:
         - name: object_api_version
           value: configuration.konghq.com/v1alpha1
         - name: object_kind
-          value: EventGatewayBackendCluster
+          value: EventGatewayStaticKey
         - name: object_name
-          value: witness-5
+          value: key-h
         - name: object_namespace
-          value: ($namespace)
-    - name: 84-delete-h-policy
+          value: ($referrer_namespace)
+        - name: finalizer
+          value: gateway-operator.konghq.com/onprem-eventgateway-in-use
+        - name: being_deleted
+          value: true
+    - name: 83-delete-h-policy
       description: "[H, the Secret of a static key being deleted] Delete the policy using the static key."
       use:
         template: ../../_step_templates/delete-and-wait.yaml
@@ -1423,8 +1416,8 @@ spec:
           value: encrypt-h
         - name: object_namespace
           value: ($referrer_namespace)
-    - name: 85-assert-h-key-gone
-      description: "[H, the Secret of a static key being deleted] The push dropping the policy releases the static key."
+    - name: 84-assert-h-key-gone
+      description: "[H, the Secret of a static key being deleted] Nothing uses the static key anymore: the push without it releases it."
       use:
         template: ../../_step_templates/assert-gone.yaml
       bindings:
@@ -1436,8 +1429,8 @@ spec:
           value: key-h
         - name: object_namespace
           value: ($referrer_namespace)
-    - name: 86-assert-h-gateway-programmed
-      description: "[H, the Secret of a static key being deleted] The gateway pushes its configuration."
+    - name: 85-assert-h-gateway-pushes
+      description: "[H, the Secret of a static key being deleted] The gateway pushes its configuration again."
       use:
         template: ../../_step_templates/assert-condition.yaml
       bindings:

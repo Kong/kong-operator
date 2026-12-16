@@ -2110,6 +2110,11 @@ spec:
                                       type: object
                                     maxItems: 5
                                     type: array
+                                    x-kubernetes-validations:
+                                    - message: claim is required when type is claim,
+                                        and not allowed for the other types
+                                      rule: 'self.all(s, s.type == ''claim'' ? (has(s.claim)
+                                        && size(s.claim) > 0) : !has(s.claim))'
                                 type: object
                               directory:
                                 description: The Kong Identity directory instance

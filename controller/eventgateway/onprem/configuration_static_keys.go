@@ -34,7 +34,6 @@ import (
 	eventgatewayv1alpha1 "github.com/kong/kong-operator/v2/api/eventgateway/v1alpha1"
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
 	"github.com/kong/kong-operator/v2/internal/gwadmin/gwadminapi"
-	"github.com/kong/kong-operator/v2/internal/gwadmin/gwadminsync"
 	"github.com/kong/kong-operator/v2/internal/utils/createinputs"
 )
 
@@ -151,9 +150,7 @@ func keyHashes(keys []gwadminapi.EventGatewayStaticKeyOnPrem) (map[uuid.UUID]str
 // created again within the same second, as its creation time tells, isn't
 // taken for the one it replaces while the operator runs. It tells whether it
 // remembered any: the configuration is then built again.
-func (r *Reconciler) recoverKeyHashes(
-	ctx context.Context, gateway *eventgatewayv1alpha1.OnPremEventGateway, gatewayID uuid.UUID, cfg configuration,
-) bool {
+func (r *Reconciler) recoverKeyHashes(gateway *eventgatewayv1alpha1.OnPremEventGateway, cfg configuration, pods func() *podsRead) bool {
 	if _, done := r.keysRecovered.Load(gateway.UID); done {
 		return false
 	}
@@ -167,32 +164,23 @@ func (r *Reconciler) recoverKeyHashes(
 		r.keysRecovered.Store(gateway.UID, struct{}{})
 		return false
 	}
-	target, err := r.resolveGWAdmin(ctx, gateway, true)
-	if err != nil {
+	read := pods()
+	if read == nil {
 		return false
 	}
-	var mu sync.Mutex
 	held := map[uuid.UUID]string{}
-	pending, err := r.GWAdminSync.ForEachPod(ctx, target, target.Pods,
-		func(ctx context.Context, _ gwadminsync.Pod, gwAdmin gwadminapi.ClientInterface) error {
-			entities, ok, err := getEntities(ctx, gwAdmin, gatewayID)
-			if err != nil || !ok {
-				return err
+	for _, entities := range read.held() {
+		for _, h := range entities.Entities.StaticKeys {
+			k, ok := unrecorded[h.Id]
+			if _, seen := held[h.Id]; seen || !ok || h.Value == "" || !h.CreatedAt.Equal(createdAt(k)) {
+				continue
 			}
-			mu.Lock()
-			defer mu.Unlock()
-			for _, h := range entities.Entities.StaticKeys {
-				k, ok := unrecorded[h.Id]
-				if _, seen := held[h.Id]; seen || !ok || h.Value == "" || !h.CreatedAt.Equal(createdAt(k)) {
-					continue
-				}
-				if hash, err := keyValueHash(h.Value); err == nil {
-					held[h.Id] = hash
-				}
+			if hash, err := keyValueHash(h.Value); err == nil {
+				held[h.Id] = hash
 			}
-			return nil
-		})
-	if err == nil && len(pending) == 0 {
+		}
+	}
+	if !read.unread && len(read.pending) == 0 {
 		r.keysRecovered.Store(gateway.UID, struct{}{})
 	}
 	for id, hash := range held {
@@ -224,9 +212,8 @@ func (c *configuration) staticKeyRequest(ctx context.Context, cl client.Client, 
 	}
 	c.keyInputs[k.UID] = keyInputs{hash: hash}
 	if !isStaticKeyValue(req.Value) {
-		// gw-admin takes it, and keg then refuses the whole configuration:
-		// one being deleted is sent as it was pushed.
-		return nil, sentAsPushedWhenDeletedError{errors.New(staticKeyValueInvalid)}
+		// gw-admin takes it, and keg then refuses the whole configuration.
+		return nil, errors.New(staticKeyValueInvalid)
 	}
 	recorded := c.recordedHash(k)
 	changed := recorded != "" && hash != recorded

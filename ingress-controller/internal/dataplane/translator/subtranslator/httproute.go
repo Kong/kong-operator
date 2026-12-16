@@ -1105,7 +1105,7 @@ func GenerateKongRoutesFromHTTPRouteMatches(
 	r.RegexPriority = regexPriority
 
 	// convert header matching from HTTPRoute to Route format
-	headers, err := convertGatewayMatchHeadersToKongRouteMatchHeaders(matches[0].Headers)
+	headers, err := convertGatewayMatchHeadersToKongRouteMatchHeaders(matches[0].Headers) //nolint:gosec // matches is checked non-empty above.
 	if err != nil {
 		return []kongstate.Route{}, err
 	}

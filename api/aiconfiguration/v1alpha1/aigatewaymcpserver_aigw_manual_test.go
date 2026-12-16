@@ -283,14 +283,13 @@ config:
     headers: {x-gateway: [kong]}
   server:
     forward_client_headers: true
-    # The session's strategy variants (client/redis) flatten into the session block by the
-    # SDK union semantics the Konnect payload follows: the strategy discriminator stays and
-    # the selected variant's fields (here client.secrets) land inline.
+    # session is a plain object, not a union: client.secrets stays nested, as the
+    # ai-mcp-proxy plugin requires for strategy: client.
     session:
       managed: true
       strategy: client
       session_ttl: 60
-      secrets: [s1]
+      client: {secrets: [s1]}
   sources: [flights-toolset]
 access:
   acl_attribute_type: consumer

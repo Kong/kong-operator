@@ -1922,6 +1922,9 @@ spec:
                                       type: object
                                     maxItems: 5
                                     type: array
+                                    x-kubernetes-validations:
+                                    - message: claim is required when type is claim, and not allowed for the other types
+                                      rule: 'self.all(s, s.type == ''claim'' ? (has(s.claim) && size(s.claim) > 0) : !has(s.claim))'
                                 type: object
                               directory:
                                 maxLength: 253
@@ -77580,6 +77583,10 @@ spec:
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
+    - description: How the plugin is delivered to the DataPlane
+      jsonPath: .spec.delivery
+      name: Delivery
+      type: string
     - description: The Resource is accepted
       jsonPath: .status.conditions[?(@.type=='Accepted')].status
       name: Accepted
@@ -77596,6 +77603,12 @@ spec:
             type: object
           spec:
             properties:
+              delivery:
+                default: ConfigMap
+                enum:
+                - ConfigMap
+                - ImageVolume
+                type: string
               image:
                 type: string
               imagePullSecretRef:
@@ -77623,9 +77636,18 @@ spec:
                 required:
                 - name
                 type: object
+              pullPolicy:
+                default: Always
+                enum:
+                - Always
+                type: string
             required:
             - image
             type: object
+            x-kubernetes-validations:
+            - fieldPath: .imagePullSecretRef
+              message: 'imagePullSecretRef must not be set when delivery is ImageVolume: the kubelet pulls the image with the DataPlane pod''s credentials (podTemplateSpec.spec.imagePullSecrets, its ServiceAccount, or the node''s credentials)'
+              rule: '!has(self.delivery) || self.delivery != ''ImageVolume'' || !has(self.imagePullSecretRef)'
           status:
             properties:
               conditions:

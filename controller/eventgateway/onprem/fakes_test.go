@@ -68,6 +68,29 @@ type fakeGWAdminClient struct {
 	gateways     map[uuid.UUID]gwadminapi.GatewayEntitySet
 	versions     map[uuid.UUID]gwadminapi.GatewayConfigVersion
 	certificates map[uuid.UUID]map[uuid.UUID]gwadminapi.EventGatewayDataPlaneCertificateOnPrem
+	// refused, when its revision is set, is the revision of the entities the
+	// pod refuses, naming the field with the reason.
+	refused struct {
+		revision      int
+		field, reason string
+	}
+	// expectedIDs are the gateways the pod was last told it serves.
+	expectedIDs []uuid.UUID
+}
+
+// refuse makes the pod refuse the entities of the revision, naming the field
+// with the reason, or none with revision 0.
+func (f *fakeGWAdminClient) refuse(revision int, field, reason string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.refused.revision, f.refused.field, f.refused.reason = revision, field, reason
+}
+
+// expected returns the gateways the pod was last told it serves.
+func (f *fakeGWAdminClient) expected() []uuid.UUID {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.expectedIDs)
 }
 
 // reply is the response of a gw-admin pod to a call.
@@ -156,7 +179,7 @@ func (f *fakeGWAdminClient) reset() {
 func (f *fakeGWAdminClient) restart() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.gateways, f.versions, f.certificates = nil, nil, nil
+	f.gateways, f.versions, f.certificates, f.expectedIDs = nil, nil, nil, nil
 }
 
 // holds returns the data plane certificates the pod holds for the gateway.
@@ -172,7 +195,8 @@ func (f *fakeGWAdminClient) GetEventGatewayEntities(_ context.Context, id uuid.U
 		if !ok {
 			return notFound
 		}
-		body, err := json.Marshal(gwadminapi.GatewayEntities{ConfigVersion: f.versions[id], Entities: entities})
+		// gw-admin returns the entities with its defaults.
+		body, err := json.Marshal(gwadminapi.GatewayEntities{ConfigVersion: f.versions[id], Entities: withGWAdminDefaults(entities)})
 		if err != nil {
 			panic(err)
 		}
@@ -202,6 +226,7 @@ func (f *fakeGWAdminClient) SetExpectedEventGateways(_ context.Context, body gwa
 		if len(slices.Compact(slices.Sorted(slices.Values(ids)))) != len(ids) {
 			return badRequest("event_gateway_ids", "duplicate items found")
 		}
+		f.expectedIDs = slices.Clone(body.EventGatewayIds)
 		return reply{status: http.StatusNoContent}
 	})
 }
@@ -223,6 +248,9 @@ func (f *fakeGWAdminClient) UpdateEventGatewayEntities(_ context.Context, id uui
 			if list {
 				return badRequest("entities."+name, "required and not nullable")
 			}
+		}
+		if f.refused.revision != 0 && body.ConfigVersion.DataVersion == f.refused.revision {
+			return badRequest(f.refused.field, f.refused.reason)
 		}
 		f.gateways[id], f.versions[id] = body.Entities, body.ConfigVersion
 		return reply{status: http.StatusOK, body: "{}"}
