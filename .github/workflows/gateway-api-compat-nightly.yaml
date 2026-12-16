@@ -201,7 +201,7 @@ jobs:
         *)
           EXCLUDED_TESTS="" ;;
         esac
-        KONNECT_TESTS="gateway-konnect-dynamic-naming gateway-konnect-static-naming-cross-namespace"
+        KONNECT_TESTS="gateway-konnect-dynamic-naming gateway-konnect-static-naming-cross-namespace gateway-konnect-operator-restart"
         if [ -n "$EXCLUDED_TESTS" ]; then
           EXCLUDED_TESTS="$EXCLUDED_TESTS $KONNECT_TESTS"
         else
