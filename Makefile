@@ -177,12 +177,12 @@ changelog-tool: mise ## Download the gateway-changelog generator locally if nece
 
 .PHONY: changelog
 changelog: changelog-tool ## Assemble CHANGELOG.md for a release from fragments. Usage: make changelog VERSION=vX.Y.Z
-	@test -n "$(VERSION)" || (echo "VERSION is required, e.g. make changelog VERSION=v2.4.0" && exit 1)
+	@[ "$(origin VERSION)" != "file" ] || (echo "VERSION is required, e.g. make changelog VERSION=v2.4.0" && exit 1)
 	CHANGELOG_BIN="$(CHANGELOG_BIN)" REPO="Kong/kong-operator" ./scripts/changelog/generate.sh "$(VERSION)"
 
 .PHONY: changelog.verify
 changelog.verify: ## Schema-lint changelog fragments in the unreleased dir.
-	YQ="$(YQ)" ./scripts/changelog/verify.sh changelog/unreleased
+	./scripts/changelog/verify.sh changelog/unreleased
 
 .PHONY: test.changelog
 test.changelog: ## Run the changelog script golden tests.
