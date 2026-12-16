@@ -1,0 +1,13 @@
+# The object of kind kind named name isn't sent for its current generation:
+# its value of the scope is already the one of owner, of its namespace.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: ($kind)
+metadata:
+  name: ($name)
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: 'False'
+        reason: Invalid
+        observedGeneration: ($obj.metadata.generation)
+        message: (join('', ['its ', $scope, ' "', $value, '" is already the one of ', $owner, ' ', $namespace, '/', $owner_name]))

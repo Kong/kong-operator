@@ -1905,6 +1905,9 @@ apiGroupVersions:
           update:
             path: github.com/Kong/sdk-konnect-go/models/operations.UpdateEventGatewaySchemaRegistryRequest
           delete: {}
+          # Read when what Konnect holds is unknown, for the unique names of
+          # a gateway (see ops.checkUnique).
+          get: {}
         reconciler:
           parentEntityGVK:
             kind: KonnectEventGateway
@@ -1943,6 +1946,9 @@ apiGroupVersions:
           update:
             path: github.com/Kong/sdk-konnect-go/models/operations.UpdateEventGatewayTLSTrustBundleRequest
           delete: {}
+          # Read when what Konnect holds is unknown, for the unique names of
+          # a gateway (see ops.checkUnique).
+          get: {}
         reconciler:
           parentEntityGVK:
             kind: KonnectEventGateway
@@ -2026,6 +2032,9 @@ apiGroupVersions:
           create:
             path: github.com/Kong/sdk-konnect-go/models/components.EventGatewayStaticKeyCreate
           delete: {}
+          # Read when what Konnect holds is unknown, for the unique names of
+          # a gateway (see ops.checkUnique).
+          get: {}
         reconciler:
           parentEntityGVK:
             kind: KonnectEventGateway
@@ -2098,6 +2107,9 @@ apiGroupVersions:
           update:
             path: github.com/Kong/sdk-konnect-go/models/components.UpdateEventGatewayListenerRequest
           delete: {}
+          # Read when what Konnect holds is unknown, for the unique names of
+          # a gateway (see ops.checkUnique).
+          get: {}
         reconciler:
           parentEntityGVK:
             kind: KonnectEventGateway
@@ -2182,6 +2194,9 @@ apiGroupVersions:
           update:
             path: github.com/Kong/sdk-konnect-go/models/operations.UpdateEventGatewayListenerPolicyRequest
           delete: {}
+          # Read when what Konnect holds is unknown, for the unique policy
+          # names of a gateway (see ops.checkUnique).
+          get: {}
         reconciler:
           parentEntityGVK:
             kind: EventGatewayListener
@@ -2269,7 +2284,8 @@ apiGroupVersions:
             path: github.com/Kong/sdk-konnect-go/models/components.UpdateBackendClusterRequest
           delete: {}
           # Read when what Konnect holds is unknown, for the anonymous
-          # virtual cluster rule (see ops.checkEventGatewayBackendCluster).
+          # virtual cluster rule (see ops.checkEventGatewayBackendCluster),
+          # and the unique names of a gateway (see ops.checkUnique).
           get: {}
         reconciler:
           parentEntityGVK:
@@ -2315,7 +2331,8 @@ apiGroupVersions:
             path: github.com/Kong/sdk-konnect-go/models/components.UpdateVirtualClusterRequest
           delete: {}
           # Read when what Konnect holds is unknown, for the anonymous
-          # virtual cluster rule (see ops.checkEventGatewayBackendCluster).
+          # virtual cluster rule (see ops.checkEventGatewayBackendCluster),
+          # and the unique names of a gateway (see ops.checkUnique).
           get: {}
         reconciler:
           parentEntityGVK:
@@ -2436,6 +2453,9 @@ apiGroupVersions:
           update:
             path: github.com/Kong/sdk-konnect-go/models/operations.UpdateEventGatewayVirtualClusterProducePolicyRequest
           delete: {}
+          # Read when what Konnect holds is unknown, for the unique policy
+          # names of a gateway (see ops.checkUnique).
+          get: {}
         reconciler:
           parentEntityGVK:
             kind: EventGatewayVirtualCluster
@@ -2574,6 +2594,9 @@ apiGroupVersions:
           update:
             path: github.com/Kong/sdk-konnect-go/models/operations.UpdateEventGatewayVirtualClusterConsumePolicyRequest
           delete: {}
+          # Read when what Konnect holds is unknown, for the unique policy
+          # names of a gateway (see ops.checkUnique).
+          get: {}
         reconciler:
           parentEntityGVK:
             kind:  EventGatewayVirtualCluster
@@ -2665,6 +2688,9 @@ apiGroupVersions:
           update:
             path: github.com/Kong/sdk-konnect-go/models/operations.UpdateEventGatewayVirtualClusterClusterLevelPolicyRequest
           delete: {}
+          # Read when what Konnect holds is unknown, for the unique policy
+          # names of a gateway (see ops.checkUnique).
+          get: {}
         reconciler:
           parentEntityGVK:
             kind: EventGatewayVirtualCluster

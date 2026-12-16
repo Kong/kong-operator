@@ -14,6 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
+	"github.com/kong/kong-operator/v2/controller/konnect/ops"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
 )
 
@@ -39,6 +40,68 @@ func eventGatewayVirtualClusterReconciliationWatchOptions(cl client.Client) []fu
 				return obj.(*configurationv1alpha1.EventGatewayVirtualClusterPolicy).GetVirtualClusterID()
 			}),
 	)
+}
+
+// The name of an entity is unique among the entities of its kind of its
+// gateway, the DNS label of a virtual cluster among the virtual clusters of
+// its gateway, and the name of a policy among every policy of its gateway,
+// whatever their kind (see ops.checkUnique). When one of them changes or
+// goes, the others of its gateway not Programmed for their generation are
+// reconciled again, so that the one not sent is sent once the value is free.
+
+// othersOfGateway are the watches of the kinds whose names the name of an
+// object of the kind of obj is compared with, for the objects of its kind of
+// their gateway (see ops.EventGatewayUniquePeers); none for another kind.
+func othersOfGateway(obj client.Object, cl client.Client) []func(*ctrl.Builder) *ctrl.Builder {
+	peers, list, field := ops.EventGatewayUniquePeers(obj)
+	newList := func() client.ObjectList { return list.DeepCopyObject().(client.ObjectList) }
+	watches := make([]func(*ctrl.Builder) *ctrl.Builder, 0, len(peers))
+	for _, peer := range peers {
+		watches = append(watches, ofKindOfGateway(peer, cl, newList, field))
+	}
+	return watches
+}
+
+// ofKindOfGateway watches the objects of the type of watched, and enqueues
+// the objects newList lists by the index field (see enqueueOfGateway).
+func ofKindOfGateway(watched client.Object, cl client.Client, newList func() client.ObjectList, field string) func(*ctrl.Builder) *ctrl.Builder {
+	return func(b *ctrl.Builder) *ctrl.Builder {
+		return b.Watches(watched,
+			handler.EnqueueRequestsFromMapFunc(enqueueOfGateway(cl, newList, field)),
+			builder.WithPredicates(referrerChangedOrGone()),
+		)
+	}
+}
+
+// enqueueOfGateway returns the requests of the objects newList lists by the
+// index field, with the Konnect ID of the gateway of the object that changed
+// or went, but itself, and those Programmed for their generation: Konnect
+// holds them as they are.
+func enqueueOfGateway(cl client.Client, newList func() client.ObjectList, field string) func(context.Context, client.Object) []reconcile.Request {
+	return func(ctx context.Context, obj client.Object) []reconcile.Request {
+		withGateway, ok := obj.(interface{ GetGatewayID() string })
+		if !ok || withGateway.GetGatewayID() == "" {
+			return nil
+		}
+		list := newList()
+		if err := cl.List(ctx, list, client.MatchingFields{field: withGateway.GetGatewayID()}); err != nil {
+			ctrllog.FromContext(ctx).Error(err, "failed to list the objects to check again", "field", field, "key", withGateway.GetGatewayID())
+			return nil
+		}
+		items, err := meta.ExtractList(list)
+		if err != nil {
+			return nil
+		}
+		var reqs []reconcile.Request
+		for _, item := range items {
+			o, ok := item.(client.Object)
+			if !ok || o.GetUID() == obj.GetUID() || ops.ProgrammedForGeneration(o) {
+				continue
+			}
+			reqs = append(reqs, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(o)})
+		}
+		return reqs
+	}
 }
 
 // watchVirtualClustersOfBackendClusters is a watch of the virtual clusters,

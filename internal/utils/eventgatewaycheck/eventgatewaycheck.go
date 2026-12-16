@@ -334,3 +334,63 @@ func ACLOnPassthrough(virtualCluster string) string {
 func PassthroughWithACL(policy string) string {
 	return "its spec.apiSpec.aclMode is passthrough, and " + policy + " is an ACL policy of it"
 }
+
+// Konnect refuses an entity with a value another entity of its gateway has:
+// its name among the entities of its kind, the DNS label of a virtual
+// cluster, or the name of a policy among every policy of the gateway, whatever
+// its kind: the operator doesn't send it, on
+// Konnect as on an OnPremEventGateway, and tells why the same way. The value
+// goes to the object Konnect or gw-admin holds with it, or else to the oldest
+// claiming it (see OlderFirst).
+
+const (
+	// NameScope is the scope of the names of the entities of a kind.
+	NameScope = "spec.apiSpec.name"
+	// DNSLabelScope is the scope of the DNS labels of the virtual clusters.
+	DNSLabelScope = "spec.apiSpec.dnsLabel"
+	// PolicyNameScope is the scope of the names of the policies.
+	PolicyNameScope = "policy name"
+)
+
+// TakenFor tells whether the message is the one AlreadyTaken gives for the
+// value of the scope, whatever its owner: the object is left out only for
+// that value, and still claims it.
+func TakenFor(message, scope, value string) bool {
+	return strings.HasPrefix(message, AlreadyTaken(scope, value, ""))
+}
+
+// ByCreation orders objects from the oldest to the newest, then by name and
+// namespace: objects of several namespaces may share a name and a creation
+// second, and come from the cache in any order.
+func ByCreation(a, b client.Object) int {
+	return cmp.Or(
+		a.GetCreationTimestamp().Compare(b.GetCreationTimestamp().Time),
+		cmp.Compare(a.GetName(), b.GetName()),
+		cmp.Compare(a.GetNamespace(), b.GetNamespace()),
+	)
+}
+
+// OlderFirst orders the objects claiming a value, of their kinds: by creation
+// (see ByCreation), then by kind.
+func OlderFirst(a client.Object, aKind string, b client.Object, bKind string) int {
+	return cmp.Or(ByCreation(a, b), cmp.Compare(aKind, bKind))
+}
+
+// AlreadyTaken tells why an object can't be sent: its value of the scope is
+// already the one of owner.
+func AlreadyTaken(scope, value, owner string) string {
+	return fmt.Sprintf("its %s %q is already the one of %s", scope, value, owner)
+}
+
+// UnionName returns the name of a policy or a schema registry, from its API
+// spec: the name of the member of the union its type names, e.g. acls.name of
+// type acls, or "" when it has none.
+func UnionName(apiSpec any) string {
+	fields := fieldsOf(apiSpec)
+	member, ok := stringAt(fields, "type")
+	if !ok {
+		return ""
+	}
+	name, _ := stringAt(fields, member, "name")
+	return name
+}

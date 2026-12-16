@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,6 +29,7 @@ import (
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
 	konnectv1alpha2 "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
 	"github.com/kong/kong-operator/v2/controller/konnect/constraints"
+	"github.com/kong/kong-operator/v2/internal/utils/index"
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/test/mocks/metricsmocks"
 	"github.com/kong/kong-operator/v2/test/mocks/sdkmocks"
@@ -349,9 +351,9 @@ func testCreate[
 ) {
 	for _, tc := range testcases {
 		t.Run(tc.name, func(t *testing.T) {
-			fakeClient := fakectrlruntimeclient.
+			fakeClient := withEventGatewayIndexes(fakectrlruntimeclient.
 				NewClientBuilder().
-				WithScheme(scheme.Get()).
+				WithScheme(scheme.Get())).
 				Build()
 
 			sdk := sdkmocks.NewMockSDKWrapperWithT(t)
@@ -647,9 +649,9 @@ func testDelete[
 ) {
 	for _, tc := range testcases {
 		t.Run(tc.name, func(t *testing.T) {
-			fakeClient := fakectrlruntimeclient.
+			fakeClient := withEventGatewayIndexes(fakectrlruntimeclient.
 				NewClientBuilder().
-				WithScheme(scheme.Get()).
+				WithScheme(scheme.Get())).
 				Build()
 
 			sdk := sdkmocks.NewMockSDKWrapperWithT(t)
@@ -1024,4 +1026,14 @@ func TestClearInstanceFromErrorSDKError(t *testing.T) {
 		assert.NotContains(t, cleared.Error(), "failed: ")
 		assert.NotContains(t, cleared.Error(), "konnect:trace:abc")
 	})
+}
+
+// withEventGatewayIndexes registers the indexes the checks of the Event
+// Gateway entities list by.
+func withEventGatewayIndexes(b *fakectrlruntimeclient.ClientBuilder) *fakectrlruntimeclient.ClientBuilder {
+	for _, opt := range slices.Concat(index.OptionsForEventGatewayVirtualClusterKonnectIDs(), index.OptionsForEventGatewayKonnectGatewayIDs(), index.OptionsForEventGatewayListenerKonnectIDs(),
+		index.OptionsForEventGatewayListener()) {
+		b = b.WithIndex(opt.Object, opt.Field, opt.ExtractValueFn)
+	}
+	return b
 }
