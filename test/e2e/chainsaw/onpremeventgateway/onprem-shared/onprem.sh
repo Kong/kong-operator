@@ -117,12 +117,29 @@ pods_deleted() {
   done
 }
 
+# accepted_config_stored gateway: Kong Operator stored the last configuration
+# gw-admin accepted of the OnPremEventGateway, in its namespace.
+accepted_config_stored() {
+  kubectl get secrets -n "$OPERATOR_NAMESPACE" -l eventgateway.konghq.com/accepted-configuration=true -o json |
+    jq -e --arg gateway "$(ns)/$1" 'any(.items[]; .metadata.annotations["eventgateway.konghq.com/onpremeventgateway"] == $gateway)' >/dev/null
+}
+
+# scale_operator deployment replicas: scales Kong Operator, trying again when
+# the API server doesn't answer: other tests share it.
+scale_operator() {
+  local MAX_RETRIES=10 RETRY_DELAY=3 attempt
+  for attempt in $(seq 1 "$MAX_RETRIES"); do
+    if kubectl scale deployment -n "$OPERATOR_NAMESPACE" "$1" --replicas="$2" >/dev/null; then
+      return 0
+    fi
+    echo "scaling Kong Operator to $2 failed, attempt $attempt of $MAX_RETRIES" >&2
+    sleep "$RETRY_DELAY"
+  done
+  return 1
+}
+
 # keg_log_since dp since: prints the log of the data plane since the time.
 keg_log_since() { kubectl logs -n "$(ns)" "deploy/$1" --since-time="$2" 2>/dev/null; }
-
-# keg_refused_since dp since: the control plane refused the data plane since
-# the time, e.g. as the gw-admin pod it reached doesn't serve its gateway.
-keg_refused_since() { keg_log_since "$1" "$2" | grep -q '401 Unauthorized'; }
 
 # keg_dropped_since dp since: the data plane removed a listener or a virtual
 # cluster since the time, as when a control plane serves it an empty
@@ -288,8 +305,8 @@ gwadmin_entities() {
   local gateway uid gw gw_ns gwadmin svc port bundle ca client
   gateway=$(kubectl get onpremeventgateway -n "$(ns)" "$1" -o json)
   uid=$(printf '%s' "$gateway" | jq -er '.metadata.uid')
-  gw=$(printf '%s' "$gateway" | jq -er '.spec.gwAdminRef.name')
-  gw_ns=$(printf '%s' "$gateway" | jq -r --arg ns "$(ns)" '.spec.gwAdminRef.namespace // $ns')
+  gw=$(gwadmin_ref_name "$gateway")
+  gw_ns=$(gwadmin_ref_namespace "$gateway")
   gwadmin=$(kubectl get gwadmin -n "$gw_ns" "$gw" -o json)
   svc=$(printf '%s' "$gwadmin" | jq -er '.status.api.serviceName')
   port=$(printf '%s' "$gwadmin" | jq -er '.status.api.port')
@@ -314,6 +331,192 @@ gwadmin_entities_match() {
   got=$(gwadmin_entities "$1") || { echo "gw-admin can't be read for $1" >&2; return 1; }
   printf '%s' "$got" | jq -se ".[0] | $2" >/dev/null || { echo "gw-admin serves $(printf '%s' "$got" | jq -sc '.[0].entities | map_values(length)'), not matching: $2" >&2; return 1; }
 }
+
+# gwadmin_ref_name gateway_json, gwadmin_ref_namespace gateway_json: print the
+# name and the namespace of the GWAdmin of the gateway given as JSON.
+gwadmin_ref_name() { printf '%s' "$1" | jq -er '.spec.gwAdminRef.name'; }
+gwadmin_ref_namespace() { printf '%s' "$1" | jq -r --arg ns "$(ns)" '.spec.gwAdminRef.namespace // $ns'; }
+
+# deployment_selector namespace name: prints the label selector of the pods of
+# the Deployment.
+deployment_selector() {
+  kubectl get deployment -n "$1" "$2" -o json | jq -r '.spec.selector.matchLabels | to_entries | map("\(.key)=\(.value)") | join(",")'
+}
+
+# gwadmin_pod_ips gateway: prints the addresses of the gw-admin pods of the
+# GWAdmin of the gateway that aren't terminating, on one line.
+gwadmin_pod_ips() {
+  local gateway gw gw_ns sel
+  gateway=$(kubectl get onpremeventgateway -n "$(ns)" "$1" -o json)
+  gw=$(gwadmin_ref_name "$gateway")
+  gw_ns=$(gwadmin_ref_namespace "$gateway")
+  sel=$(deployment_selector "$gw_ns" "$gw")
+  kubectl get pods -n "$gw_ns" -l "$sel" -o json |
+    jq -er '[.items[] | select(.metadata.deletionTimestamp == null) | .status.podIP // empty] | if length == 0 then error("no gw-admin pod") else join(" ") end'
+}
+
+# gwadmin_every_pod_matches gateway filter: the jq filter holds on the entities
+# each gw-admin pod serves for the gateway, read from each pod, not from any
+# of them as gwadmin_entities_match does. $revision is the revision the
+# gateway records.
+gwadmin_every_pod_matches() {
+  local ips revision out
+  ips=$(gwadmin_pod_ips "$1") || return 1
+  revision=$(kubectl get onpremeventgateway -n "$(ns)" "$1" -o jsonpath='{.status.configRevision}')
+  out=$(gwadmin_run "$1" "$GWADMIN_EVERY_POD" "POD_IPS=$ips" "FILTER=$2" "REVISION=${revision:-0}") || { echo "$out" >&2; return 1; }
+}
+
+# stored_config_secret gateway: prints the name of the Secret Kong Operator
+# stores the last configuration gw-admin accepted of the gateway in.
+stored_config_secret() {
+  echo "onpremeventgateway-config-$(kubectl get onpremeventgateway -n "$(ns)" "$1" -o jsonpath='{.metadata.uid}')"
+}
+
+# revision_raised gateway: Kong Operator told it set the revision of the
+# gateway above a newer one a gw-admin pod held, and every gw-admin pod holds
+# the revision the gateway records since.
+revision_raised() {
+  kubectl get events -n "$(ns)" --field-selector "reason=ConfigRevisionRaised,involvedObject.name=$1" -o json | jq -e '.items | length > 0' >/dev/null ||
+    { echo "no ConfigRevisionRaised event of $1" >&2; return 1; }
+  gwadmin_every_pod_matches "$1" '.config_version.data_version == $revision'
+}
+
+# replace_gwadmin_pods_operator_stopped gwadmin_ns gwadmin dp timeout one|all [gateway]:
+# with Kong Operator stopped, deletes one, or every, gw-admin pod of the
+# GWAdmin, and the configuration stored of the gateway when one is given, then
+# starts Kong Operator again and waits for the replacements to be Ready. Fails
+# if the data plane dp removed a listener or a virtual cluster by then.
+replace_gwadmin_pods_operator_stopped() {
+  local op replicas sel pods=() p since secret
+  op=$(kubectl get deployment -n "$OPERATOR_NAMESPACE" -l "$OPERATOR_SELECTOR" -o jsonpath='{.items[0].metadata.name}')
+  replicas=$(kubectl get deployment -n "$OPERATOR_NAMESPACE" "$op" -o jsonpath='{.spec.replicas}')
+  # One left stopped, e.g. by a run that was killed, is started all the same.
+  [ "$replicas" -gt 0 ] || replicas=1
+  # Kong Operator runs again whatever happens: other tests share it.
+  # shellcheck disable=SC2064 # expanded now: the variables are local
+  trap "scale_operator '$op' '$replicas'" EXIT
+  scale_operator "$op" 0
+  until_true "$4" "no Kong Operator pod runs" no_operator_pod
+  if [ -n "${6:-}" ]; then
+    secret=$(stored_config_secret "$6")
+    kubectl delete secret -n "$OPERATOR_NAMESPACE" "$secret" >/dev/null
+  fi
+  sel=$(deployment_selector "$1" "$2")
+  while IFS= read -r p; do pods+=("$p"); done < <(kubectl get pods -n "$1" -l "$sel" -o json | jq -r '.items[] | select(.metadata.deletionTimestamp == null) | .metadata.name')
+  [ "${#pods[@]}" -gt 0 ] || { echo "no gw-admin pod" >&2; return 1; }
+  [ "$5" = all ] || pods=("${pods[0]}")
+  kubectl delete pod -n "$1" "${pods[@]}" --wait=false >/dev/null
+  until_true "$4" "the gw-admin pods ${pods[*]} are gone" pods_deleted "$1" "${pods[@]}"
+  since=$(date -u +%FT%TZ)
+  scale_operator "$op" "$replicas"
+  trap - EXIT
+  until_true "$4" "the gw-admin pods ${pods[*]} are replaced by Ready ones" gwadmin_replaced "$1" "$2" "${pods[@]}"
+  if keg_dropped_since "$3" "$since"; then
+    echo "the data plane $3 dropped the configuration it ran: $(keg_log_since "$3" "$since" | grep -E '"removing (listener|virtual cluster)"' | head -2)" >&2
+    return 1
+  fi
+  REPLACED_PODS="${pods[*]}"
+}
+
+# gwadmin_run gateway script [NAME=value...]: runs the sh script in a pod in the
+# cluster, with curl set up to call the API of gw-admin as Kong Operator does
+# (see gwadmin_entities): api METHOD PATH [BODY_FILE] calls the path under the
+# gateway, writes the answer to /tmp/out and prints its HTTP status. The
+# script gets the variables given, and jq.
+gwadmin_run() {
+  local name=$1 gateway uid gw gw_ns gwadmin svc port bundle ca client script e envs=()
+  gateway=$(kubectl get onpremeventgateway -n "$(ns)" "$name" -o json)
+  script=$2
+  shift 2
+  for e in "$@"; do envs+=("--env=$e"); done
+  uid=$(printf '%s' "$gateway" | jq -er '.metadata.uid')
+  gw=$(gwadmin_ref_name "$gateway")
+  gw_ns=$(gwadmin_ref_namespace "$gateway")
+  gwadmin=$(kubectl get gwadmin -n "$gw_ns" "$gw" -o json)
+  svc=$(printf '%s' "$gwadmin" | jq -er '.status.api.serviceName')
+  port=$(printf '%s' "$gwadmin" | jq -er '.status.api.port')
+  bundle=$(printf '%s' "$gwadmin" | jq -er '.status.tls.apiCABundleSecretName')
+  ca=$(kubectl get secret -n "$gw_ns" "$bundle" -o json | jq -er '.data["ca.crt"]')
+  client=$(kubectl get secret -n "$OPERATOR_NAMESPACE" "gwadmin-$(printf '%s' "$gwadmin" | jq -er '.metadata.uid')-operator-client-tls" -o json)
+  printf '%s\n%s\n%s\n' "$ca" "$(printf '%s' "$client" | jq -er '.data["tls.crt"]')" "$(printf '%s' "$client" | jq -er '.data["tls.key"]')" |
+    bounded 120 env kubectl run -n "$(ns)" "gwadmin-run-$(date +%s)-$RANDOM" --image="$PROBE_IMAGE" --rm -i --restart=Never --quiet \
+      --env="BASE=https://$svc.$gw_ns.svc:$port/v1/event-gateways/$uid" \
+      --env="API_HOST=$svc.$gw_ns.svc:$port" --env="GATEWAY_NAME=$name" --env="GATEWAY_CREATED=$(printf '%s' "$gateway" | jq -er '.metadata.creationTimestamp')" ${envs[@]+"${envs[@]}"} \
+      --command -- sh -c 'set -eu
+        read -r CA; read -r CRT; read -r KEY
+        echo "$CA" | base64 -d >/tmp/ca.crt; echo "$CRT" | base64 -d >/tmp/c.crt; echo "$KEY" | base64 -d >/tmp/c.key
+        api() {
+          if [ -n "${3:-}" ]; then set -- "$1" "$2" -H "Content-Type: application/json" --data-binary "@$3"; fi
+          m=$1 path=$2; shift 2
+          # $RESOLVE, a pod address, calls that pod rather than any of them.
+          if [ -n "${RESOLVE:-}" ]; then set -- "$@" --resolve "$API_HOST:$RESOLVE"; fi
+          curl -sS --max-time 20 --cacert /tmp/ca.crt --cert /tmp/c.crt --key /tmp/c.key -o /tmp/out -w "%{http_code}" -X "$m" "$@" "$BASE$path"
+        }
+        # sendable FILE: the entities as gw-admin returns them, without what it
+        # only returns: the fields unset, and the empty condition and
+        # description of a policy.
+        sendable() { jq "walk(if type == \"object\" then with_entries(select(.value != null and ((.key != \"condition\" and .key != \"description\") or .value != \"\"))) else . end)" "$1"; }
+        '"$script" 2>&1
+}
+
+# The scripts of gwadmin_run.
+#
+# GWADMIN_REFUSES_OLDER: sends gw-admin the entities it holds of the gateway at
+# the revision before theirs. It prints the revision held once it refused it,
+# naming the revision, and still holds the one it held.
+# shellcheck disable=SC2016 # expanded in the pod
+GWADMIN_REFUSES_OLDER='
+  [ "$(api GET /entities)" = 200 ] || { echo "the entities of the gateway cannot be read: $(cat /tmp/out)"; exit 1; }
+  held=$(jq -er .config_version.data_version /tmp/out)
+  sendable /tmp/out | jq ".config_version.data_version = $held - 1" >/tmp/older.json
+  code=$(api PUT /entities /tmp/older.json)
+  [ "$code" = 400 ] || { echo "gw-admin answers $code, not 400, to revision $((held - 1)) while it holds $held: $(cat /tmp/out)"; exit 1; }
+  jq -e "any(.invalid_parameters[]?; .field == \"config_version.data_version\")" /tmp/out >/dev/null ||
+    { echo "gw-admin refuses revision $((held - 1)) for another reason than its revision: $(cat /tmp/out)"; exit 1; }
+  [ "$(api GET /entities)" = 200 ] && [ "$(jq -er .config_version.data_version /tmp/out)" = "$held" ] ||
+    { echo "gw-admin no longer holds revision $held: $(cat /tmp/out)"; exit 1; }
+  echo "$held"'
+# GWADMIN_SERVE_REVISION: makes gw-admin hold the entities it holds of the
+# gateway at their revision plus $DELTA, with $VALUE as the value of the
+# header its consume policies set. For an older revision, which gw-admin
+# refuses over the one it holds, it is first made to forget the gateway, as a
+# gw-admin pod restarted has, then given it again with its data plane
+# certificates. It prints the revision held then.
+# shellcheck disable=SC2016 # expanded in the pod
+GWADMIN_SERVE_REVISION='
+  [ "$(api GET /entities)" = 200 ] || { echo "the entities of the gateway cannot be read: $(cat /tmp/out)"; exit 1; }
+  held=$(jq -er .config_version.data_version /tmp/out)
+  sendable /tmp/out | jq --arg v "$VALUE" ".config_version.data_version = $held + $DELTA |
+    (.entities.virtual_clusters[].consume_policies[]?.config.actions[]? | select(.op == \"set\") | .value) = \$v" >/tmp/entities.json
+  if [ "$DELTA" -lt 0 ]; then
+    [ "$(api GET /data-plane-certificates)" = 200 ] || { echo "the data plane certificates cannot be read: $(cat /tmp/out)"; exit 1; }
+    cp /tmp/out /tmp/certs.json
+    code=$(api DELETE ""); [ "$code" = 204 ] || { echo "gw-admin answers $code to the deletion of the gateway: $(cat /tmp/out)"; exit 1; }
+    jq -n --arg n "$GATEWAY_NAME" --arg c "$GATEWAY_CREATED" "{name: \$n, created_at: \$c}" >/tmp/gateway.json
+    code=$(api PUT "" /tmp/gateway.json); [ "$code" = 200 ] || { echo "gw-admin answers $code to the gateway: $(cat /tmp/out)"; exit 1; }
+    for id in $(jq -r ".data[].id" /tmp/certs.json); do
+      jq --arg i "$id" ".data[] | select(.id == \$i) | del(.id) | with_entries(select(.value != null))" /tmp/certs.json >/tmp/cert.json
+      code=$(api PUT "/data-plane-certificates/$id" /tmp/cert.json)
+      [ "$code" = 200 ] || { echo "gw-admin answers $code to the data plane certificate $id: $(cat /tmp/out)"; exit 1; }
+    done
+  fi
+  code=$(api PUT /entities /tmp/entities.json)
+  [ "$code" = 200 ] || { echo "gw-admin answers $code to revision $((held + DELTA)) while it holds $held: $(cat /tmp/out)"; exit 1; }
+  echo "$((held + DELTA))"'
+
+# GWADMIN_EVERY_POD: checks the jq filter $FILTER holds on the entities each
+# gw-admin pod of $POD_IPS serves for the gateway, with $revision bound to
+# $REVISION.
+# shellcheck disable=SC2016 # expanded in the pod
+GWADMIN_EVERY_POD='
+  for ip in $POD_IPS; do
+    RESOLVE=$ip
+    code=$(api GET /entities)
+    [ "$code" = 200 ] || { echo "the gw-admin pod $ip answers $code: $(cat /tmp/out)"; exit 1; }
+    jq -e --argjson revision "$REVISION" "$FILTER" /tmp/out >/dev/null ||
+      { echo "the gw-admin pod $ip serves $(jq -c "{revision: .config_version.data_version, entities: (.entities | map_values(length))}" /tmp/out), not matching: $FILTER"; exit 1; }
+  done
+  echo ok'
 
 # kafka_headers topic: the records of the topic as Kafka holds them, encrypted,
 # with their headers, read straight from Kafka, not through a data plane.
@@ -441,29 +644,51 @@ gwadmin-replace-pods) # gwadmin_ns gwadmin one|all timeout: deletes one, or ever
   until_true "$4" "the gw-admin pods ${pods[*]} are replaced by Ready ones" gwadmin_replaced "$1" "$2" "${pods[@]}"
   until_result gwadmin "$2" replaced_pods "${pods[*]}"
   ;;
-gwadmin-replace-pods-operator-stopped) # gwadmin_ns gwadmin dp timeout: with Kong Operator stopped, so that nothing of the gateways of the GWAdmin is remembered, deletes every gw-admin pod of the GWAdmin, then starts Kong Operator again and waits for the replacements to be Ready. The data plane dp, of a gateway with no configuration to push, must then be refused by the new pods, and keep the configuration it runs: it removes no listener nor virtual cluster
-  op=$(kubectl get deployment -n "$OPERATOR_NAMESPACE" -l "$OPERATOR_SELECTOR" -o jsonpath='{.items[0].metadata.name}')
-  replicas=$(kubectl get deployment -n "$OPERATOR_NAMESPACE" "$op" -o jsonpath='{.spec.replicas}')
-  # Kong Operator runs again whatever happens: other tests share it.
-  trap 'kubectl scale deployment -n "$OPERATOR_NAMESPACE" "$op" --replicas="$replicas" >/dev/null' EXIT
-  kubectl scale deployment -n "$OPERATOR_NAMESPACE" "$op" --replicas=0 >/dev/null
-  until_true "$4" "no Kong Operator pod runs" no_operator_pod
-  sel=$(kubectl get deployment -n "$1" "$2" -o json | jq -r '.spec.selector.matchLabels | to_entries | map("\(.key)=\(.value)") | join(",")')
-  pods=()
-  while IFS= read -r p; do pods+=("$p"); done < <(kubectl get pods -n "$1" -l "$sel" -o json | jq -r '.items[] | select(.metadata.deletionTimestamp == null) | .metadata.name')
-  [ "${#pods[@]}" -gt 0 ] || { echo "no gw-admin pod" >&2; exit 1; }
-  kubectl delete pod -n "$1" "${pods[@]}" --wait=false >/dev/null
-  until_true "$4" "the gw-admin pods ${pods[*]} are gone" pods_deleted "$1" "${pods[@]}"
+gwadmin-replace-pods-operator-stopped) # gwadmin_ns gwadmin dp timeout: with Kong Operator stopped, so that it remembers nothing of the gateways of the GWAdmin, deletes every gw-admin pod of the GWAdmin, then starts Kong Operator again and waits for the replacements to be Ready, which takes every gateway they wait for, given whole from what Kong Operator stored. Fails if the data plane dp removed a listener or a virtual cluster by then; what the new pods serve is for the caller to check (see wait-gwadmin-entities)
+  replace_gwadmin_pods_operator_stopped "$1" "$2" "$3" "$4" all
+  until_result gwadmin "$2" replaced_pods "$REPLACED_PODS" data_plane "$3"
+  ;;
+gwadmin-replace-pod-nothing-stored) # gwadmin_ns gwadmin dp gateway timeout: with Kong Operator stopped, deletes the configuration stored of the gateway and one gw-admin pod of the GWAdmin, then starts Kong Operator again and waits for the replacement to be Ready: the last configuration gw-admin accepted is then only held by the gw-admin pods left. Fails if the data plane dp removed a listener or a virtual cluster by then; what the pods serve is for the caller to check (see wait-gwadmin-pods-entities)
+  replace_gwadmin_pods_operator_stopped "$1" "$2" "$3" "$5" one "$4"
+  until_result gwadmin "$2" replaced_pods "$REPLACED_PODS" data_plane "$3" gateway "$4"
+  ;;
+delete-accepted-config) # gateway: deletes the Secret Kong Operator stores the last configuration gw-admin accepted of the gateway in, which it writes again (see wait-accepted-config)
+  secret=$(stored_config_secret "$1")
+  kubectl delete secret -n "$OPERATOR_NAMESPACE" "$secret" >/dev/null
+  result gateway "$1" deleted_secret "$secret"
+  ;;
+wait-gwadmin-pods-entities) # gateway timeout filter: waits for the jq filter to hold on what each gw-admin pod serves for the gateway, with $revision the revision the gateway records, e.g. .config_version.data_version == $revision
+  until_true "$2" "every gw-admin pod serves for $1: $3" gwadmin_every_pod_matches "$1" "$3"
+  until_result gateway "$1"
+  ;;
+wait-revision-raised) # gateway timeout: waits for Kong Operator to tell it set the revision of the gateway above a newer one a gw-admin pod held, and for every gw-admin pod to hold the revision the gateway records
+  until_true "$2" "the revision of $1 is raised above the one gw-admin held, and every gw-admin pod holds it" revision_raised "$1"
+  until_result gateway "$1" revision "$(kubectl get onpremeventgateway -n "$(ns)" "$1" -o jsonpath='{.status.configRevision}')"
+  ;;
+gwadmin-refuses-older) # gateway: gw-admin refuses the entities it holds of the gateway at an older revision than theirs, and keeps the ones it holds
+  revision=$(gwadmin_run "$1" "$GWADMIN_REFUSES_OLDER") || { echo "$revision" >&2; exit 1; }
+  result gateway "$1" held_revision "$(printf '%s' "$revision" | head -n1)"
+  ;;
+gwadmin-serve-revision) # gateway delta value: makes gw-admin hold the entities of the gateway at their revision plus delta, with value as the header its consume policies set; for an older revision, as a gw-admin pod restarted and given it does (see GWADMIN_SERVE_REVISION)
+  revision=$(gwadmin_run "$1" "$GWADMIN_SERVE_REVISION" "DELTA=$2" "VALUE=$3") || { echo "$revision" >&2; exit 1; }
+  result gateway "$1" held_revision "$(printf '%s' "$revision" | head -n1)" header_value "$3"
+  ;;
+keg-keeps-revision) # dp gateway value seconds: makes gw-admin serve the gateway an older revision than the one the data plane runs, with value as the header its consume policies set (see gwadmin-serve-revision), and checks the data plane removed no listener or virtual cluster seconds later, with gw-admin still holding the older revision. What the data plane runs then is for the caller to check (see roundtrip)
   since=$(date -u +%FT%TZ)
-  kubectl scale deployment -n "$OPERATOR_NAMESPACE" "$op" --replicas="$replicas" >/dev/null
-  trap - EXIT
-  until_true "$4" "the gw-admin pods ${pods[*]} are replaced by Ready ones" gwadmin_replaced "$1" "$2" "${pods[@]}"
-  until_true "$4" "the new gw-admin pods refuse the data plane $3 its gateway" keg_refused_since "$3" "$since"
-  if keg_dropped_since "$3" "$since"; then
-    echo "the data plane $3 dropped the configuration it ran: $(keg_log_since "$3" "$since" | grep -E '"removing (listener|virtual cluster)"' | head -2)" >&2
+  revision=$(gwadmin_run "$2" "$GWADMIN_SERVE_REVISION" DELTA=-1 "VALUE=$3") || { echo "$revision" >&2; exit 1; }
+  revision=$(printf '%s' "$revision" | head -n1)
+  sleep "$4"
+  if keg_dropped_since "$1" "$since"; then
+    echo "the data plane $1 dropped the configuration it ran: $(keg_log_since "$1" "$since" | grep -E '"removing (listener|virtual cluster)"' | head -2)" >&2
     exit 1
   fi
-  until_result gwadmin "$2" replaced_pods "${pods[*]}" data_plane "$3"
+  gwadmin_entities_match "$2" ".config_version.data_version == $revision" ||
+    { echo "gw-admin no longer holds revision $revision of $2: the data plane wasn't served it for ${4}s" >&2; exit 1; }
+  result data_plane "$1" gateway "$2" older_revision "$revision"
+  ;;
+wait-accepted-config) # gateway timeout: waits for Kong Operator to store the last configuration gw-admin accepted of the gateway, which the gateway is kept on while it can't be pushed
+  until_true "$2" "the configuration gw-admin accepted of $1 is stored" accepted_config_stored "$1"
+  until_result gateway "$1" accepted_configuration stored
   ;;
 save-dp-cert) # dp dir: saves the client certificate the Deployment of the data plane mounts to dir/tls.crt and dir/tls.key, and the keg version it runs, which keg sends along, to dir/version
   d=$(kubectl get deployment -n "$(ns)" "$1" -o json)

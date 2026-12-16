@@ -289,6 +289,36 @@ const (
 )
 
 // -----------------------------------------------------------------------------
+// OnPremEventGateway - Servable Condition Constants
+// -----------------------------------------------------------------------------
+
+const (
+	// OnPremEventGatewayServableType indicates whether a gw-admin pod holding
+	// nothing of the OnPremEventGateway, e.g. one restarted, can be given it
+	// whole: registered, with its entities and a data plane certificate. A
+	// gw-admin pod turns ready only once every gateway it waits for is: one
+	// that is not Servable is not waited for, so that it doesn't keep the pod
+	// from serving the other gateways.
+	OnPremEventGatewayServableType consts.ConditionType = "Servable"
+
+	// OnPremEventGatewayServableReason indicates a gw-admin pod holds the
+	// OnPremEventGateway whole.
+	OnPremEventGatewayServableReason consts.ConditionReason = "Servable"
+	// OnPremEventGatewayNotServableReason indicates a gw-admin pod can't be
+	// given the OnPremEventGateway whole: it has no data plane certificate
+	// gw-admin trusts, or no configuration gw-admin accepted.
+	OnPremEventGatewayNotServableReason consts.ConditionReason = "NotServable"
+
+	// OnPremEventGatewayNotServedReason indicates no gw-admin pod serves the
+	// OnPremEventGateway, e.g. as it may not use its GWAdmin, or as the
+	// GWAdmin doesn't exist.
+	OnPremEventGatewayNotServedReason consts.ConditionReason = "NotServed"
+	// OnPremEventGatewayNotServedMessage tells no gw-admin pod serves the
+	// OnPremEventGateway.
+	OnPremEventGatewayNotServedMessage = "No gw-admin pod serves the gateway: the GWAdminResolved condition tells why"
+)
+
+// -----------------------------------------------------------------------------
 // OnPremEventGateway - GWAdminResolved Condition Constants
 // -----------------------------------------------------------------------------
 

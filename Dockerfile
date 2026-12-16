@@ -64,7 +64,7 @@ RUN --mount=type=bind,source=.,target=/prebuilt \
 # UBI minimal is used instead of UBI micro because it ships the RHEL CA bundle
 # needed for outbound TLS (Konnect, Kubernetes API, OIDC, etc.). Keep this image
 # at the latest UBI 9.8 digest so certification does not detect unapplied errata.
-FROM registry.access.redhat.com/ubi9/ubi-minimal:1796160851@sha256:8f9823218c47955ba8bb32eb9840a3c0ee5c95a026f301cc96d041afa9fec411 AS ubi
+FROM registry.access.redhat.com/ubi9/ubi-minimal:1797316105@sha256:1d62b1883cb801db5602de69e125bc565651709dd454556f13a722b731445820 AS ubi
 
 ARG TAG
 ARG NAME="Kong Operator"

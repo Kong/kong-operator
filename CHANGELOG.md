@@ -209,6 +209,16 @@
 - `AIGatewayAuthStrategy` supports specifying `principals.actors` in OIDC
   authentication configuration in `spec.apiSpec.openid-connect.config.principals.actors`.
   [#7066](https://github.com/Kong/kong-operator/pull/7066)
+- `OnPremEventGateway`: the last configuration gw-admin accepted of a gateway
+  is stored in a `Secret` of the operator namespace. A gateway whose
+  configuration can't be pushed stays on it across a restart of the operator
+  and of the gw-admin pods. The `Secret` is deleted with its gateway. The
+  gateway reports whether a gw-admin pod can be given it whole in its
+  `Servable` condition, which a restart of the operator keeps. Two events
+  tell of it: `StoreAcceptedConfigurationFailed` when the configuration
+  can't be stored, and `ConfigRevisionRaised` when the revision is set above
+  one a gw-admin pod holds.
+  [#7078](https://github.com/Kong/kong-operator/pull/7078)
 
 ### Changed
 
@@ -292,9 +302,30 @@
   Konnect accepts a target without it regardless of the gateway's
   `minRuntimeVersion`.
   [#6920](https://github.com/Kong/kong-operator/pull/6920)
+- `OnPremEventGateway`: an invalid object stops the push of its gateway, which
+  stays on the last configuration gw-admin accepted. An object whose `Secret`
+  is missing is no longer sent with the value it had, nor is one being
+  deleted that lost a `KongReferenceGrant` it needs: it stops the push until
+  what uses it is deleted or changed. A configuration gw-admin refuses is
+  handled like an invalid object: the objects gw-admin names report
+  `Programmed=False`. The entities the last configuration
+  accepted uses, and those a gw-admin pod still serves, stay protected from
+  deletion along with those the current objects use.
+  [#7078](https://github.com/Kong/kong-operator/pull/7078)
 
 ### Fixes
 
+- AI Gateway, Event Gateway and Konnect entities no longer lose or move fields
+  when a string value equals the name of a sibling field, both in the Konnect
+  requests and in the on-prem AI Gateway configuration. Only real union types
+  are rewritten to the Konnect shape now. Before this fix, a `name` or
+  `displayName` of `config` dropped an `AIGatewayAuthStrategy`'s `config`, and
+  an `AIGatewayMCPServer` session with `strategy: client` lost its
+  `client.secrets`, which the on-prem `ai-mcp-proxy` plugin rejects.
+  [#7089](https://github.com/Kong/kong-operator/issues/7089)
+- Fix an operator restart makes `DataPlane`s return `404` for all routes for
+  one sync period because configs without routes were pushed after the restart.
+  [#7107](https://github.com/Kong/kong-operator/pull/7107)
 - A route `parentRef` with an explicitly empty `group` keeps being served and
   is now read the same way by every component: it inherits Gateway tags, counts
   in the operator's `attachedRoutes`, and appears in BackendTLSPolicy ancestors
@@ -463,6 +494,32 @@
   finalizer from DataPlane-owned resources when the object was modified
   concurrently, instead of failing the reconcile with a conflict error.
   [#6790](https://github.com/Kong/kong-operator/pull/6790)
+- Konnect: a rate limited (`429`) create, update or delete of a Konnect entity
+  no longer makes the operator retry in a tight loop. The `Programmed`
+  condition message held the body of the response, which has the remaining wait
+  and a trace ID that change on each attempt. Each status update then started a
+  new reconcile at once, so the operator sent about 85 requests a second and
+  ignored the `Retry-After` wait. The message is now the same on each attempt.
+  A `429` that Konnect sends as `application/problem+json`, which the SDK
+  returns as a `TooManyRequestsError`, is now also treated as rate limited, so
+  the operator waits for `Retry-After` for it.
+  [#7088](https://github.com/Kong/kong-operator/pull/7088)
+- Konnect: the `Programmed` condition message no longer holds the trace ID of
+  the failed request for an `Unauthorized`, `Forbidden`, `Gone`,
+  `PreconditionFailed`, `UnsupportedMediaType`, `NotImplemented` or
+  `APISlugConflict` error from Konnect. The trace ID differs on each attempt.
+  Each status update then started a new reconcile at once, so the operator
+  sent requests in a tight loop. The message is now the same on each attempt.
+  The trace ID stays in the operator logs.
+  [#7088](https://github.com/Kong/kong-operator/pull/7088)
+- Konnect: the error in the `operation in Konnect API failed` log line now
+  ends with the trace ID of the Konnect response (its `x-trace-id` header), for
+  example `(trace ID: 0123abcd)`. A user can give it to support. The trace ID is
+  not in the `Programmed` condition message.
+  [#7088](https://github.com/Kong/kong-operator/pull/7088)
+- `OnPremEventGateway`: a gateway whose gw-admin pod holds a newer revision
+  than its status records is pushed again at a higher revision.
+  [#7078](https://github.com/Kong/kong-operator/pull/7078)
 
 ## [v2.4.0]
 

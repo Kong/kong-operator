@@ -231,7 +231,7 @@ jobs:
       run: |
         case "$SUITE" in
           gateway)
-            REGEX="chainsaw/test/e2e/chainsaw/gateway/(gateway-konnect-dynamic-naming|gateway-konnect-static-naming-cross-namespace)"
+            REGEX="chainsaw/test/e2e/chainsaw/gateway/(gateway-konnect-dynamic-naming|gateway-konnect-static-naming-cross-namespace|gateway-konnect-operator-restart)"
             ;;
           conversion-webhook)
             REGEX="chainsaw/test/e2e/chainsaw/conversion-webhook/konnect-gateway-controlplane"

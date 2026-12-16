@@ -1,7 +1,9 @@
 package controlplane
 
 import (
+	"cmp"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/go-logr/logr"
@@ -427,6 +429,11 @@ func managerConfigToStatusFeatureGates(
 			State: state,
 		})
 	}
+	// Map iteration order is random. Without a fixed order, each reconcile
+	// writes a new status and triggers the next reconcile.
+	slices.SortFunc(featureGates, func(a, b gwtypes.ControlPlaneFeatureGate) int {
+		return cmp.Compare(a.Name, b.Name)
+	})
 
 	return featureGates
 }

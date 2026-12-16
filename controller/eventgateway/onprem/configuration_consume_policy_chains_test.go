@@ -113,7 +113,7 @@ func TestBuildConsumePolicyChainOrder(t *testing.T) {
 	cl := newFakeClient(t, append(objects, chain)...)
 	build := func() configuration {
 		t.Helper()
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked())
 		return cfg
@@ -208,7 +208,7 @@ func TestBuildConsumePolicyChainValidation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			gateway, chain, policies, objects := consumePolicyChainObjects(t)
 			tt.change(chain, policies)
-			cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(objects, chain)...), gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(objects, chain)...), gateway, "")
 			require.NoError(t, err)
 			require.NotEmpty(t, cfg.invalidChains)
 			require.Contains(t, cfg.invalidChains[0], tt.problem)
@@ -223,7 +223,7 @@ func TestBuildConsumePolicyChainOwnership(t *testing.T) {
 	cl := newFakeClient(t, append(objects, chain)...)
 	build := func() configuration {
 		t.Helper()
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked())
 		return cfg
@@ -306,7 +306,7 @@ func TestConsumePolicyChainUsesAssembledSnapshots(t *testing.T) {
 					return nil
 				},
 			}, append(objects, chain)...)
-			cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 			require.NoError(t, err)
 			require.NotEmpty(t, cfg.invalidChains)
 			require.Empty(t, cfg.orderedConsumePolicies, "new reads cannot validate a different assembled payload")
@@ -316,7 +316,7 @@ func TestConsumePolicyChainUsesAssembledSnapshots(t *testing.T) {
 
 func TestConsumePolicyChainParentIdentity(t *testing.T) {
 	gateway, chain, policies, objects := consumePolicyChainObjects(t)
-	cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(objects, chain)...), gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(objects, chain)...), gateway, "")
 	require.NoError(t, err)
 	var snapshots []entityWithParent
 	for _, ref := range chain.Spec.APISpec.Policies {
@@ -339,7 +339,7 @@ func TestConsumePolicyChainEmptyScope(t *testing.T) {
 	}
 	chain.Spec.APISpec.Policies = []configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyRef{}
 	require.NoError(t, cl.Create(t.Context(), chain))
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	require.NoError(t, cfg.blocked())
 	require.Empty(t, cfg.invalidChains)
@@ -396,13 +396,13 @@ spec:
 	reconcile()
 	require.NotContains(t, f.pod().holds(f.gatewayID), certID)
 
-	// An operator restart recovers the last document from a surviving pod.
-	f.r.lastConfigs.Delete(gateway.UID)
-	cfg, err := buildConfiguration(t.Context(), f.cl, gateway, "", nil)
+	// After an operator restart, the last document accepted is the one
+	// stored.
+	f.restartOperator()
+	last, err := f.r.acceptedConfigOf(t.Context(), gateway)
 	require.NoError(t, err)
-	last, err := f.r.recoverLastConfig(t.Context(), gateway, f.gatewayID, cfg)
-	require.NoError(t, err)
-	require.Empty(t, last.orderedProducePolicies)
+	require.NotNil(t, last)
+	require.Empty(t, last.OrderedProducePolicies)
 	_, pushing, err := last.pushedAs(configuration{})
 	require.NoError(t, err)
 	same, err := sameEntitiesFor(withGWAdminDefaults(held), pushing.pushedKey, pushing.orderedPolicyLists())
@@ -413,12 +413,12 @@ spec:
 	slices.Reverse(drifted.VirtualClusters[0].ConsumePolicies)
 	same, err = sameEntitiesFor(drifted, pushing.pushedKey, pushing.orderedPolicyLists())
 	require.NoError(t, err)
-	require.False(t, same, "recovery must preserve order even when the invalid declaration supplies no marker")
+	require.False(t, same, "the document stored must preserve order even when the invalid declaration supplies no marker")
 	f.pod().restart()
 	reconcile()
 	state, registered := f.pod().gateways[f.gatewayID]
 	require.True(t, registered, "the restarted pod is still registered")
-	require.Equal(t, held.VirtualClusters, state.VirtualClusters, "the restarted pod gets the last configuration that could be sent, not a shortened one")
+	require.Equal(t, held.VirtualClusters, state.VirtualClusters, "the restarted pod gets the last configuration gw-admin accepted, not a shortened one")
 
 	chain = read(t, f.cl, chain)
 	chain.Spec.APISpec.Policies = append(chain.Spec.APISpec.Policies, configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyRef{Name: "root"})
@@ -429,7 +429,7 @@ spec:
 
 func TestConsumePolicyChainComparisonAndLastGoodScopes(t *testing.T) {
 	gateway, chain, _, objects := consumePolicyChainObjects(t)
-	cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(objects, chain)...), gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(objects, chain)...), gateway, "")
 	require.NoError(t, err)
 	ids := cfg.orderedConsumePolicies
 	require.Len(t, ids, 1)
@@ -461,7 +461,7 @@ func TestConsumePolicyChainComparisonAndLastGoodScopes(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, same, "a consume chain does not make an unchained virtual cluster's consume order significant")
 
-	last := &lastGoodConfig{config: deriveConfig(gateway, cfg), orderedConsumePolicies: slices.Clone(ids)}
+	last := &acceptedConfig{Entities: cfg.entities, OrderedConsumePolicies: slices.Clone(ids)}
 	_, pushing, err := last.pushedAs(configuration{})
 	require.NoError(t, err)
 	require.Equal(t, ids, pushing.orderedConsumePolicies)

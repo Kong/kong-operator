@@ -212,6 +212,16 @@ type ResponseError struct {
 	Status string
 	// Message is the problem gw-admin reports, or the body of the response.
 	Message string
+	// Invalid are the fields gw-admin reports invalid, as it names them.
+	Invalid []InvalidField
+}
+
+// InvalidField is a field gw-admin reports invalid.
+type InvalidField struct {
+	// Field is the path of the field in what gw-admin was sent.
+	Field string
+	// Reason is why gw-admin refuses it.
+	Reason string
 }
 
 func (e ResponseError) Error() string {
@@ -282,6 +292,7 @@ func checkResponse(action string, resp *http.Response, err error, describeField 
 				field = describeField(field)
 			}
 			reasons = append(reasons, fmt.Sprintf("%s: %s", field, param.Reason))
+			respErr.Invalid = append(respErr.Invalid, InvalidField{Field: param.Field, Reason: param.Reason})
 		}
 		respErr.Message = strings.Join(reasons, "; ")
 	}

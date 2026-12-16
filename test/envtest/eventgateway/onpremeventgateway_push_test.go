@@ -56,6 +56,8 @@ type fakeGWAdmin struct {
 	mu       sync.Mutex
 	gateways map[uuid.UUID]*fakeGateway
 	expected []uuid.UUID
+	// everExpected holds every gateway the pod was told to wait for.
+	everExpected map[uuid.UUID]struct{}
 	// writes counts the requests changing what the pod holds.
 	writes int
 	// reject, when it returns a non-empty field, rejects the entities with a 400
@@ -140,6 +142,11 @@ func newFakeGWAdmin(t *testing.T, tlsConfig *tls.Config) *fakeGWAdmin {
 				return
 			}
 		}
+		// gw-admin refuses a data version lower than the one it stores.
+		if sent.ConfigVersion.DataVersion < g.version.DataVersion {
+			badRequest(w, "", fmt.Sprintf("data version %d is lower than the stored data version %d", sent.ConfigVersion.DataVersion, g.version.DataVersion))
+			return
+		}
 		if f.reject != nil {
 			if field := f.reject(doc); field != "" {
 				badRequest(w, "entities."+field, "rejected by the test")
@@ -218,6 +225,12 @@ func newFakeGWAdmin(t *testing.T, tlsConfig *tls.Config) *fakeGWAdmin {
 			return
 		}
 		f.expected = body.EventGatewayIds
+		if f.everExpected == nil {
+			f.everExpected = map[uuid.UUID]struct{}{}
+		}
+		for _, id := range body.EventGatewayIds {
+			f.everExpected[id] = struct{}{}
+		}
 		w.WriteHeader(http.StatusNoContent)
 	})
 	f.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -375,6 +388,14 @@ func (f *fakeGWAdmin) state(id uuid.UUID) (fakeGateway, bool, []uuid.UUID) {
 	return copied, true, slices.Clone(f.expected)
 }
 
+// wasExpected tells whether the pod was ever told to wait for the gateway.
+func (f *fakeGWAdmin) wasExpected(id uuid.UUID) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, ok := f.everExpected[id]
+	return ok
+}
+
 func (f *fakeGWAdmin) setRejectCertificates(reject bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -396,6 +417,14 @@ func (f *fakeGWAdmin) setRejectCertificate(reject func(gateway uuid.UUID, body g
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.rejectCertificate = reject
+}
+
+// setDataVersion sets the data version of the entities the pod holds of the
+// gateway, as if another revision had been pushed to it.
+func (f *fakeGWAdmin) setDataVersion(id uuid.UUID, version int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.gateways[id].version.DataVersion = version
 }
 
 // writeCount returns how many requests changed what the pod holds.

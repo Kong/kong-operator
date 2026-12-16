@@ -152,7 +152,6 @@ func (s *AIGatewayPolicyAPISpec) marshalSDKOpsPayload() ([]byte, error) {
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("failed to decode AIGatewayPolicyAPISpec: %w", err)
 	}
-	payload = flattenSDKUnionsExcept(payload, AIGatewayPolicySDKOpsFreeformKeyFields)
 	payload = flattenSensitiveDataExcept(payload, AIGatewayPolicySDKOpsFreeformKeyFields)
 	// Convert camelCase CRD wire-format keys and discriminator values to
 	// snake_case for the Konnect SDK request types.

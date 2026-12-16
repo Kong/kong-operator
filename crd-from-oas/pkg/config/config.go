@@ -40,12 +40,6 @@ type APIGroupVersionConfig struct {
 	// only in prose (e.g. in a property description).
 	MutuallyExclusiveFields []MutuallyExclusiveFieldsConfig `yaml:"mutuallyExclusiveFields,omitempty"`
 
-	// SDKUnionDiscriminators, when set, are the only keys the conversion to
-	// SDK requests reads as union discriminators. Otherwise any string value
-	// naming a sibling key is, so data such as {username: password} breaks the
-	// conversion. Generation fails if a union of the group uses another one.
-	SDKUnionDiscriminators []string `yaml:"sdkUnionDiscriminators,omitempty"`
-
 	Types []*TypeConfig `yaml:"types"`
 }
 

@@ -20,7 +20,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http"
 	"reflect"
 	"slices"
 	"sync"
@@ -143,9 +142,9 @@ func encryptionKeyID(t *testing.T, cfg configuration) string {
 func TestBuildConfigurationStaticKeyRecreated(t *testing.T) {
 	gateway, key, secret, objects := staticKeyObjects(t)
 	cl := newFakeClient(t, append(objects, key, secret)...)
-	build := func(previous map[types.UID]any) configuration {
+	build := func() configuration {
 		t.Helper()
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", previous)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, cfg.excluded)
 		require.Len(t, cfg.entities.StaticKeys, 1)
@@ -156,7 +155,7 @@ func TestBuildConfigurationStaticKeyRecreated(t *testing.T) {
 	}
 	encrypt := reportedEntity{typ: producePolicyType, key: client.ObjectKey{Namespace: ns, Name: "encrypt"}}
 
-	first := build(nil)
+	first := build()
 	id := first.entities.StaticKeys[0].Id
 	assert.NotEqual(t, string(key.UID), id.String())
 	assert.Equal(t, id.String(), encryptionKeyID(t, first), "the policy references the key by its id")
@@ -167,28 +166,26 @@ func TestBuildConfigurationStaticKeyRecreated(t *testing.T) {
 	recreated := key.DeepCopy()
 	recreated.UID, recreated.ResourceVersion = types.UID(uuid.NewString()), ""
 	require.NoError(t, cl.Create(t.Context(), recreated))
-	second := build(first.built)
+	second := build()
 	assert.Equal(t, id, second.entities.StaticKeys[0].Id, "a recreated key keeps its id: the records it encrypted are still decrypted")
 	assert.Equal(t, id.String(), encryptionKeyID(t, second))
 	assert.Equal(t, []reportedEntity{encrypt}, held(second, recreated), "the policy still holds the key")
 	assert.Equal(t, []reportedEntity{encrypt}, entitiesInUseBySent(second.entities, second)[reportedEntity{typ: staticKeyType, key: client.ObjectKeyFromObject(recreated)}],
 		"the configuration sent holds the key by its id too")
 
-	// Its Secret gone, it is sent as it was last, under the same id.
+	// Its Secret gone, it stops the push.
 	require.NoError(t, cl.Delete(t.Context(), secret))
-	third, err := buildConfiguration(t.Context(), cl, gateway, "", second.built)
+	third, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
-	require.Len(t, third.entities.StaticKeys, 1)
-	assert.Equal(t, id, third.entities.StaticKeys[0].Id, "a key kept as it was keeps its id")
-	assert.Equal(t, id.String(), encryptionKeyID(t, third))
-	assert.Equal(t, []reportedEntity{encrypt}, held(third, recreated))
+	assert.Empty(t, third.entities.StaticKeys)
+	assert.Error(t, third.blocked())
 
 	// Its value changed: the id stays, as it tells nothing of the value.
 	changed := secret.DeepCopy()
 	changed.ResourceVersion = ""
 	changed.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")}
 	require.NoError(t, cl.Create(t.Context(), changed))
-	fourth := build(third.built)
+	fourth := build()
 	assert.Equal(t, id, fourth.entities.StaticKeys[0].Id)
 	assert.Equal(t, id.String(), encryptionKeyID(t, fourth))
 }
@@ -202,7 +199,7 @@ func TestBuildConfigurationStaticKeyValueChanged(t *testing.T) {
 	cl := newFakeClient(t, append(objects, key, secret)...)
 	build := func() (configuration, *configurationv1alpha1.EventGatewayStaticKey) {
 		t.Helper()
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		var k configurationv1alpha1.EventGatewayStaticKey
 		require.NoError(t, cl.Get(t.Context(), client.ObjectKey{Namespace: ns, Name: "key"}, &k))
@@ -300,7 +297,7 @@ func TestBuildConfigurationStaticKeyValueChanged(t *testing.T) {
 // never be deleted.
 func TestBuildConfigurationStaticKeyValueChangedBeingDeleted(t *testing.T) {
 	gateway, key, secret, objects := staticKeyObjects(t)
-	cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(objects, key, secret)...), gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(objects, key, secret)...), gateway, "")
 	require.NoError(t, err)
 	pushed := cfg.keyInputs[key.UID].hash
 	require.NotEmpty(t, pushed)
@@ -318,7 +315,7 @@ func TestBuildConfigurationStaticKeyValueChangedBeingDeleted(t *testing.T) {
 		"a policy still using it": append(slices.Clone(objects), deleted, changed),
 	} {
 		t.Run(name+", the push goes on", func(t *testing.T) {
-			cfg, err := buildConfiguration(t.Context(), newFakeClient(t, objs...), gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), newFakeClient(t, objs...), gateway, "")
 			require.NoError(t, err)
 			assert.Empty(t, excludedEntities(cfg))
 			require.NoError(t, cfg.blocked())
@@ -337,7 +334,7 @@ func TestBuildConfigurationStaticKeyValueChangedBeingDeleted(t *testing.T) {
 // and the fingerprint of the value pushed is kept.
 func TestBuildConfigurationStaticKeyHashNotCachedYet(t *testing.T) {
 	gateway, key, secret, objects := staticKeyObjects(t)
-	cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(objects, key, secret)...), gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(objects, key, secret)...), gateway, "")
 	require.NoError(t, err)
 	pushed := cfg.keyInputs[key.UID].hash
 	require.NotEmpty(t, pushed)
@@ -347,7 +344,7 @@ func TestBuildConfigurationStaticKeyHashNotCachedYet(t *testing.T) {
 	changed.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")}
 	var recorded sync.Map
 	recorded.Store(client.ObjectKeyFromObject(key), recordedKeyHash{uid: key.UID, hash: pushed})
-	cfg, err = buildConfigurationWith(t.Context(), newFakeClient(t, append(objects, key, changed)...), gateway, "", nil, nil, &recorded)
+	cfg, err = buildConfigurationWith(t.Context(), newFakeClient(t, append(objects, key, changed)...), gateway, "", nil, &recorded)
 	require.NoError(t, err)
 	require.Error(t, cfg.blocked(), "the value changed since it was pushed")
 	hash, cond := keyInputsStatus(key, cfg.recordedHash(key), cfg.keyInputs[key.UID], "")
@@ -476,7 +473,7 @@ func TestStaticKeyFingerprintIsOfItsValue(t *testing.T) {
 	gateway, key, secret, objects := staticKeyObjects(t)
 	fingerprint := func(k *configurationv1alpha1.EventGatewayStaticKey) string {
 		t.Helper()
-		cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(slices.Clone(objects), k, secret)...), gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), newFakeClient(t, append(slices.Clone(objects), k, secret)...), gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, cfg.excluded)
 		return cfg.keyInputs[k.UID].hash
@@ -506,19 +503,19 @@ func TestStaticKeyFingerprintIsOfItsValue(t *testing.T) {
 func TestPushResultReachedAPod(t *testing.T) {
 	ok, failing := gwadminsync.Pod{Name: "ok", UID: "ok"}, gwadminsync.Pod{Name: "failing", UID: "failing"}
 	target := &gwadminsync.Target{Pods: []gwadminsync.Pod{ok, failing}}
-	outcome := func(sent ...gwadminsync.Pod) *certificateOutcome {
-		o := newCertificateOutcome()
+	outcome := func(sent ...gwadminsync.Pod) *pushOutcome {
+		o := newPushOutcome()
 		o.fail(failing)
 		for _, pod := range sent {
 			o.sentEntities(pod)
 		}
 		return o
 	}
-	assert.True(t, pushResult{target: target, certificates: outcome(ok)}.reachedAPod(),
+	assert.True(t, pushResult{target: target, outcome: outcome(ok)}.reachedAPod(),
 		"one pod holds it, though the push to another failed")
-	assert.True(t, pushResult{target: target, certificates: outcome(failing)}.reachedAPod(),
+	assert.True(t, pushResult{target: target, outcome: outcome(failing)}.reachedAPod(),
 		"the push to the pod failed after it may have got the entities")
-	assert.False(t, pushResult{target: target, certificates: outcome()}.reachedAPod(),
+	assert.False(t, pushResult{target: target, outcome: outcome()}.reachedAPod(),
 		"no pod got the entities")
 	assert.False(t, pushResult{target: target}.reachedAPod(), "nothing pushed, e.g. waiting for the backoff")
 }
@@ -557,52 +554,10 @@ func TestWithKeyInputs(t *testing.T) {
 		"the entities pushed don't have the key: its value now wasn't pushed")
 }
 
-// TestKeptPushRecordsKeyValuePushed checks the fingerprint of a static key
-// whose Secret is gone, kept as it was last, is recorded once that entity
-// reaches a gw-admin pod: its value may then be served, so that another one
-// read once the Secret is back can't replace it under the same id.
-func TestKeptPushRecordsKeyValuePushed(t *testing.T) {
-	_, key, secret, objects := staticKeyObjects(t)
-	f := newPushFixture(t, interceptor.Funcs{}, func(f *pushFixture) []client.Object {
-		return append(append(f.gwAdmin.Objects(), f.gateway, key, secret), objects...)
-	})
-	pushed, err := keyValueHash(string(secret.Data["key"]))
-	require.NoError(t, err)
-
-	// Revision 1 reaches no pod: gw-admin rejects its entities.
-	f.pod().respond = failing(callEntities, http.StatusBadRequest)
-	_, _ = f.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
-	require.Empty(t, read(t, f.cl, key).GetCreateInputsHash(), "no pod got its value")
-
-	// Its Secret is gone: it is kept as it was last, and reaches the pods.
-	f.pod().respond = nil
-	f.r.backoff.Forget(f.gateway.UID) // Once its backoff is over.
-	require.NoError(t, f.cl.Delete(t.Context(), secret))
-	_, err = f.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
-	require.NoError(t, err)
-	require.NotEmpty(t, f.pod().gateways[f.gatewayID].StaticKeys, "the pods got the key")
-	assert.Equal(t, pushed, read(t, f.cl, key).GetCreateInputsHash(), "the value they got is recorded")
-
-	// The Secret is back with another value: it is detected as changed.
-	back := secret.DeepCopy()
-	back.ResourceVersion = ""
-	back.Data = map[string][]byte{"key": []byte("b3RoZXItc2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU=")}
-	require.NoError(t, f.cl.Create(t.Context(), back))
-	_, err = f.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
-	require.NoError(t, err)
-	held := f.pod().gateways[f.gatewayID].StaticKeys
-	require.Len(t, held, 1)
-	assert.Equal(t, string(secret.Data["key"]), held[0].Value, "the pods keep the value they got")
-	assert.Equal(t, pushed, read(t, f.cl, key).GetCreateInputsHash())
-	inputsApplied := apimeta.FindStatusCondition(read(t, f.cl, key).Status.Conditions, konnectv1alpha1.CreateInputsAppliedConditionType)
-	require.NotNil(t, inputsApplied)
-	assert.Equal(t, konnectv1alpha1.CreateInputsReasonValueChanged, inputsApplied.Reason)
-}
-
 // TestBlockedPushRecordsKeyValuePushed checks the fingerprint of a static key
-// is recorded once a blocked configuration pushes the pods the last one that
-// could be sent, holding the key: its value there may then be served, so that
-// a rotation afterwards doesn't replace it under the same id. Invalid entities
+// stays the one of the value the pods hold while a blocked configuration
+// pushes them the last one gw-admin accepted, holding the key, so that a
+// rotation meanwhile doesn't replace it under the same id. Invalid entities
 // and invalid policy chains block it alike.
 func TestBlockedPushRecordsKeyValuePushed(t *testing.T) {
 	for _, tt := range []struct {
@@ -631,16 +586,17 @@ func TestBlockedPushRecordsKeyValuePushed(t *testing.T) {
 			pushed, err := keyValueHash(string(secret.Data["key"]))
 			require.NoError(t, err)
 
-			// Revision 1 reaches no pod: gw-admin rejects its entities.
-			f.pod().respond = failing(callEntities, http.StatusBadRequest)
-			_, _ = f.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
+			// Revision 1 is accepted, with the value of the key.
+			_, err = f.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
+			require.NoError(t, err)
 			require.Equal(t, int64(1), read(t, f.cl, f.gateway).Status.ConfigRevision)
-			require.Empty(t, read(t, f.cl, key).GetCreateInputsHash(), "no pod got its value")
+			require.Equal(t, pushed, read(t, f.cl, key).GetCreateInputsHash())
 
-			// The configuration is blocked, and the Secret is rotated: the
-			// pods get revision 1, with the value of the key there.
-			f.pod().respond = nil
-			f.r.backoff.Forget(f.gateway.UID) // Once its backoff is over.
+			// The configuration is blocked, the Secret is rotated, and the
+			// operator and the pod restart: the pod gets revision 1 again, with
+			// the value of the key there.
+			f.restartOperator()
+			f.pod().restart()
 			for _, obj := range tt.blocker(t) {
 				require.NoError(t, f.cl.Create(t.Context(), obj))
 			}
@@ -882,7 +838,7 @@ func TestBuildConfigurationStaticKeyExcluded(t *testing.T) {
 	gateway, key, _, objects := staticKeyObjects(t)
 	// Without its Secret, nor a configuration sent before: left out.
 	cl := newFakeClient(t, append(objects, key)...)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 
 	excluded := map[string]string{}
@@ -939,7 +895,7 @@ spec:
 `)
 	objects = slices.DeleteFunc(objects, func(o client.Object) bool { return o.GetName() == "encrypt" })
 	cl := newFakeClient(t, append(objects, encrypt, key, secret, otherKey, otherSecret, keyToGateway, policyToKey)...)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	require.Empty(t, cfg.excluded)
 
@@ -977,8 +933,8 @@ func TestIsStaticKeyValue(t *testing.T) {
 // TestBuildConfigurationStaticKeyValueNotAKey checks a static key whose
 // Secret holds a value keg can't take as a key: it isn't sent and stops the
 // push, so that keg keeps the configuration it runs, which it would otherwise
-// refuse whole, unless it is being deleted and was pushed: it is then sent as
-// it was pushed, so that its deletion isn't held.
+// refuse whole, also while it is being deleted and a policy still references
+// it: it is never sent as it was pushed.
 func TestBuildConfigurationStaticKeyValueNotAKey(t *testing.T) {
 	const notAKey = "aGVsbG8="
 	setValue := func(t *testing.T, cl client.Client, secret *corev1.Secret, value string) {
@@ -992,7 +948,7 @@ func TestBuildConfigurationStaticKeyValueNotAKey(t *testing.T) {
 		gateway, key, secret, objects := staticKeyObjects(t)
 		secret.Data = map[string][]byte{"key": []byte(notAKey)}
 		cl := newFakeClient(t, append(objects, key, secret)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		out := excludedEntities(cfg)
 		require.Contains(t, out, "EventGatewayStaticKey key")
@@ -1006,7 +962,7 @@ func TestBuildConfigurationStaticKeyValueNotAKey(t *testing.T) {
 	t.Run("pushed with a key, then its Secret changed", func(t *testing.T) {
 		gateway, key, secret, objects := staticKeyObjects(t)
 		cl := newFakeClient(t, append(objects, key, secret)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, cfg.excluded)
 		var k configurationv1alpha1.EventGatewayStaticKey
@@ -1015,7 +971,7 @@ func TestBuildConfigurationStaticKeyValueNotAKey(t *testing.T) {
 		require.NoError(t, cl.Status().Update(t.Context(), &k))
 
 		setValue(t, cl, secret, notAKey)
-		cfg, err = buildConfiguration(t.Context(), cl, gateway, "", cfg.built)
+		cfg, err = buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		out := excludedEntities(cfg)
 		require.Contains(t, out, "EventGatewayStaticKey key")
@@ -1023,11 +979,11 @@ func TestBuildConfigurationStaticKeyValueNotAKey(t *testing.T) {
 		assert.Error(t, cfg.blocked())
 	})
 
-	t.Run("deleted once its Secret changed", func(t *testing.T) {
+	t.Run("deleted once its Secret changed, while a policy references it", func(t *testing.T) {
 		gateway, key, secret, objects := staticKeyObjects(t)
 		key.Finalizers = []string{FinalizerInUse}
 		cl := newFakeClient(t, append(objects, key, secret)...)
-		pushed, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		pushed, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, pushed.excluded)
 		require.Len(t, pushed.entities.StaticKeys, 1)
@@ -1039,55 +995,12 @@ func TestBuildConfigurationStaticKeyValueNotAKey(t *testing.T) {
 		setValue(t, cl, secret, notAKey)
 		require.NoError(t, cl.Delete(t.Context(), &k))
 
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", pushed.built)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
-		assert.Empty(t, excludedEntities(cfg))
-		require.NoError(t, cfg.blocked())
-		// Sent as it was pushed, not with the value keg can't take.
-		assert.Equal(t, pushed.entities.StaticKeys, cfg.entities.StaticKeys)
-	})
-
-	// After a restart of the operator no configuration was built: the one
-	// sent, read back from gw-admin, tells how the key was pushed.
-	deletedAfterRestart := func(t *testing.T, readBack func(*gwadminapi.GatewayEntitySet)) (pushed, cfg configuration) {
-		t.Helper()
-		gateway, key, secret, objects := staticKeyObjects(t)
-		key.Finalizers = []string{FinalizerInUse}
-		cl := newFakeClient(t, append(objects, key, secret)...)
-		pushed, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
-		require.NoError(t, err)
-		require.Empty(t, pushed.excluded)
-		require.Len(t, pushed.entities.StaticKeys, 1)
-		var k configurationv1alpha1.EventGatewayStaticKey
-		require.NoError(t, cl.Get(t.Context(), client.ObjectKeyFromObject(key), &k))
-		k.SetCreateInputsHash(pushed.keyInputs[k.UID].hash)
-		require.NoError(t, cl.Status().Update(t.Context(), &k))
-
-		setValue(t, cl, secret, notAKey)
-		require.NoError(t, cl.Delete(t.Context(), &k))
-
-		data, err := json.Marshal(pushed.entities)
-		require.NoError(t, err)
-		var sent gwadminapi.GatewayEntitySet
-		require.NoError(t, json.Unmarshal(data, &sent))
-		readBack(&sent)
-		cfg, err = buildConfigurationAfter(t.Context(), cl, gateway, "", nil, &sent)
-		require.NoError(t, err)
-		return pushed, cfg
-	}
-
-	t.Run("deleted once its Secret changed, after a restart", func(t *testing.T) {
-		pushed, cfg := deletedAfterRestart(t, func(*gwadminapi.GatewayEntitySet) {})
-		assert.Empty(t, excludedEntities(cfg))
-		require.NoError(t, cfg.blocked())
-		assert.Equal(t, pushed.entities.StaticKeys, cfg.entities.StaticKeys, "sent as it was pushed")
-	})
-
-	t.Run("deleted once its Secret changed, after a restart, read back without its value", func(t *testing.T) {
-		_, cfg := deletedAfterRestart(t, func(sent *gwadminapi.GatewayEntitySet) { sent.StaticKeys[0].Value = "" })
 		out := excludedEntities(cfg)
 		require.Contains(t, out, "EventGatewayStaticKey key")
 		assert.Equal(t, staticKeyValueInvalid, out["EventGatewayStaticKey key"].message)
+		assert.Empty(t, cfg.entities.StaticKeys)
 		assert.Error(t, cfg.blocked())
 	})
 }

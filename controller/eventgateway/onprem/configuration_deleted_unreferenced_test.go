@@ -73,7 +73,7 @@ func TestBuildConfigurationDeletedUnreferenced(t *testing.T) {
 					}
 				}
 
-				cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+				cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 				require.NoError(t, err)
 
 				out := excludedBlocking(cfg)
@@ -104,7 +104,7 @@ func TestBuildConfigurationDeletedUnreferenced(t *testing.T) {
 		}
 		cl := newFakeClient(t, append(kept, key)...)
 
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		out := excludedBlocking(cfg)
 		require.Contains(t, out, keyName)
@@ -260,7 +260,7 @@ spec:
 			cl := newFakeClient(t, append(append(own, key), tc.objects...)...)
 			require.NoError(t, cl.Delete(t.Context(), key))
 
-			cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 			require.NoError(t, err)
 			out := excludedBlocking(cfg)
 			require.Contains(t, out, keyName)

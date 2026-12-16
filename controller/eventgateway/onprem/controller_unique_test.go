@@ -43,8 +43,7 @@ func TestReconcileUniqueValues(t *testing.T) {
 	}
 	// restart forgets what the operator keeps in memory, as a restart does.
 	restart := func() {
-		f.r.lastConfigs.Delete(f.gateway.UID)
-		f.r.lastEntities.Delete(f.gateway.UID)
+		f.restartOperator()
 	}
 	programmed := func(t *testing.T, obj client.Object) *metav1.Condition {
 		t.Helper()

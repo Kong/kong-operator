@@ -200,3 +200,48 @@ func TestComparisonPreservesOnlyExplicitProducePolicyOrder(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, same, "the order of the produce list is independent of the cluster-level chain scope")
 }
+
+// TestAsSentDropsWhatGWAdminOnlyReturns checks the entities gw-admin returns
+// are turned back into what it takes: without the null fields of a policy,
+// which it refuses when sent, and comparing the same as what it returned.
+func TestAsSentDropsWhatGWAdminOnlyReturns(t *testing.T) {
+	var held gwadminapi.GatewayEntitySet
+	require.NoError(t, json.Unmarshal([]byte(`{
+		"virtual_clusters": [{
+			"id":"00000000-0000-4000-8000-000000000001",
+			"destination":{"id":"00000000-0000-4000-8000-000000000002","name":"backend"},
+			"cluster_policies":[
+				{"id":"00000000-0000-4000-8000-000000000011","type":"acls","condition":"","description":"","enabled":true}
+			],
+			"consume_policies":[
+				{"id":"00000000-0000-4000-8000-000000000012","type":"modify_headers","condition":"","description":"",
+				 "parent_policy_id":null,"config":{"actions":[{"op":"set","key":"k","value":"v"}]}},
+				{"id":"00000000-0000-4000-8000-000000000013","type":"skip_record","condition":"true","description":"kept",
+				 "parent_policy_id":null,"config":null}
+			],
+			"produce_policies":[]
+		}],
+		"listeners": [{
+			"id":"00000000-0000-4000-8000-000000000003","ports":["9092"],
+			"policies":[{"id":"00000000-0000-4000-8000-000000000014","type":"forward_to_virtual_cluster","condition":"",
+			 "config":{"destination":{"id":"00000000-0000-4000-8000-000000000001","name":"vc"}}}]
+		}]
+	}`), &held))
+
+	sent := asSent(held)
+	for _, policies := range [][]gwadminapi.EventGatewayConsumePolicyOnPrem{sent.VirtualClusters[0].ConsumePolicies} {
+		data, err := json.Marshal(policies)
+		require.NoError(t, err)
+		require.NotContains(t, string(data), "null")
+		require.Contains(t, string(data), `"description":"kept"`)
+	}
+	data, err := json.Marshal(sent.VirtualClusters[0].Destination)
+	require.NoError(t, err)
+	require.NotContains(t, string(data), "backend")
+
+	key, err := comparisonKey(withGWAdminDefaults(sent))
+	require.NoError(t, err)
+	heldKey, err := comparisonKey(held)
+	require.NoError(t, err)
+	require.JSONEq(t, string(heldKey), string(key), "a pod holding them isn't pushed them again")
+}
