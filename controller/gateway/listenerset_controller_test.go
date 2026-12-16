@@ -119,6 +119,19 @@ func TestReconcileOrphanListenerSetStatus_MissingGateway(t *testing.T) {
 	assert.Equal(t, firstTransition, acc.LastTransitionTime, "unchanged status must not rewrite the condition")
 }
 
+func TestReconcileOrphanListenerSetStatus_MissingGatewayClass(t *testing.T) {
+	gw := testGatewayWithClass("kong", true)
+	set := attachTestListenerSet("team-a", "s", "gw")
+	r, cl := newListenerSetOrphanReconciler(gw, set)
+
+	require.Error(t, r.reconcileOrphanListenerSetStatus(t.Context(), set))
+
+	var got gatewayv1.ListenerSet
+	require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: "team-a", Name: "s"}, &got))
+	assert.Empty(t, got.Status.Conditions)
+	assert.Empty(t, got.Status.Listeners)
+}
+
 func TestReconcileOrphanListenerSetStatus_KongClassNotAccepted(t *testing.T) {
 	class := testKongGatewayClass(false)
 	gw := testGatewayWithClass("kong", true)

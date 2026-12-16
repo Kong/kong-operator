@@ -87,7 +87,10 @@ func (r *Reconciler) reconcileOrphanListenerSetStatus(ctx context.Context, set *
 			// shortcut: a set moved to a foreign-class Gateway keeps its old Kong status; upgrade when Kong may reset foreign-class sets.
 			return nil
 		}
-		return r.writeListenerSetParentNotAccepted(ctx, &current)
+		if _, isNotAccepted := errors.AsType[operatorerrors.NotAcceptedGatewayClassError](err); isNotAccepted {
+			return r.writeListenerSetParentNotAccepted(ctx, &current)
+		}
+		return err
 	}
 
 	emptyGroup := current.Spec.ParentRef.Group != nil && *current.Spec.ParentRef.Group == ""
