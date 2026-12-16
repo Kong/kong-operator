@@ -1395,6 +1395,14 @@ func clearInstance(err error) error {
 // For example, "failed to create X: <inner>" stays in front of the cleared error.
 // errors.AsType still finds the cleared error in the chain of the result.
 func keepWrapperText(err, inner, cleared error) error {
+	// A wrapper that holds more than one error keeps the text of an error that
+	// this clear does not touch. That text can carry a per-request trace ID.
+	for e := err; e != nil; e = errors.Unwrap(e) {
+		if _, multi := e.(interface{ Unwrap() []error }); multi {
+			return cleared
+		}
+	}
+
 	prefix, found := strings.CutSuffix(err.Error(), inner.Error())
 	if !found || prefix == "" {
 		return cleared

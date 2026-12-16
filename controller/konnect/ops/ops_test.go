@@ -1013,4 +1013,15 @@ func TestClearInstanceFromErrorSDKError(t *testing.T) {
 		assert.Contains(t, cleared.Error(), `invalid character '<' in a & b > c`)
 		assert.NotContains(t, cleared.Error(), "konnect:trace:abc")
 	})
+
+	t.Run("multi-error wrapper drops wrapper text", func(t *testing.T) {
+		t.Parallel()
+		conflict := &sdkkonnecterrs.SDKError{Message: "conflict", StatusCode: 409}
+		other := &sdkkonnecterrs.SDKError{Message: "forbidden", StatusCode: 403, Body: `{"instance":"konnect:trace:abc"}`}
+		err := fmt.Errorf("failed: %w, %w", conflict, other)
+
+		cleared := ClearInstanceFromError(err)
+		assert.NotContains(t, cleared.Error(), "failed: ")
+		assert.NotContains(t, cleared.Error(), "konnect:trace:abc")
+	})
 }
