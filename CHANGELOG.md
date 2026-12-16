@@ -317,6 +317,9 @@
   an `AIGatewayMCPServer` session with `strategy: client` lost its
   `client.secrets`, which the on-prem `ai-mcp-proxy` plugin rejects.
   [#7089](https://github.com/Kong/kong-operator/issues/7089)
+- Fix an operator restart makes `DataPlane`s return `404` for all routes for
+  one sync period because configs without routes were pushed after the restart.
+  [#7107](https://github.com/Kong/kong-operator/pull/7107)
 - A route `parentRef` with an explicitly empty `group` keeps being served and
   is now read the same way by every component: it inherits Gateway tags, counts
   in the operator's `attachedRoutes`, and appears in BackendTLSPolicy ancestors
