@@ -367,7 +367,7 @@ func failureStatusCode(statusCode int, err error) int {
 		return errSDK.StatusCode
 	}
 
-	if resp := rawResponseOf(err); resp != nil && resp.StatusCode != 0 {
+	if resp := rawResponseOf(err); resp != nil && resp.StatusCode != 0 { //nolint:bodyclose // The SDK already closed the body.
 		return resp.StatusCode
 	}
 
@@ -441,7 +441,7 @@ func rawResponseOf(err error) *http.Response {
 
 // rateLimitHeader returns the headers of the raw HTTP response of a rate limit error, or nil.
 func rateLimitHeader(err error) http.Header {
-	resp := rawResponseOf(err)
+	resp := rawResponseOf(err) //nolint:bodyclose // The SDK already closed the body.
 	if resp == nil {
 		return nil
 	}
@@ -466,7 +466,7 @@ func traceIDOf(resp *http.Response) string {
 // or when its text already has it. It does not change err.
 // Use it for the logs only. The trace ID differs on each response.
 func errorWithTraceID(err error) error {
-	traceID := traceIDOf(rawResponseOf(err))
+	traceID := traceIDOf(rawResponseOf(err)) //nolint:bodyclose // The SDK already closed the body.
 	if traceID == "" || strings.Contains(err.Error(), traceID) {
 		return err
 	}
