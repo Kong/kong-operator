@@ -483,6 +483,7 @@
   object already in Konnect, or else with the oldest one that can be sent. The
   duplicate is sent once the value is free, for example after the other object
   is renamed or deleted.
+  [#7120](https://github.com/Kong/kong-operator/pull/7120)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that
