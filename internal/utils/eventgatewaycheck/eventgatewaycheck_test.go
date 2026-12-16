@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"sigs.k8s.io/yaml"
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 )
@@ -143,29 +142,6 @@ func TestLosers(t *testing.T) {
 	} {
 		assert.Equal(t, tc.anonymous, AnonymousLoser(tc.parentChanged, tc.childChanged), "anonymous %+v", tc)
 		assert.Equal(t, tc.acl, ACLLoser(tc.parentChanged, tc.childChanged), "ACL %+v", tc)
-	}
-}
-
-func TestUnionName(t *testing.T) {
-	var cluster configurationv1alpha1.EventGatewayVirtualClusterPolicyAPISpec
-	require.NoError(t, yaml.Unmarshal([]byte(`{type: acls, acls: {name: acls, config: {rules: []}}}`), &cluster))
-	var produce configurationv1alpha1.EventGatewayVirtualClusterProducePolicyAPISpec
-	require.NoError(t, yaml.Unmarshal([]byte(`{type: modifyHeaders, modifyHeaders: {name: headers}}`), &produce))
-	var unnamed configurationv1alpha1.EventGatewayVirtualClusterProducePolicyAPISpec
-	require.NoError(t, yaml.Unmarshal([]byte(`{type: modifyHeaders, modifyHeaders: {}}`), &unnamed))
-	for name, tc := range map[string]struct {
-		apiSpec  any
-		expected string
-	}{
-		"cluster policy": {apiSpec: cluster, expected: "acls"},
-		"produce policy": {apiSpec: produce, expected: "headers"},
-		"no name":        {apiSpec: unnamed},
-		"no type":        {apiSpec: map[string]any{"acls": map[string]any{"name": "acls"}}},
-		"not JSON":       {apiSpec: func() {}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			assert.Equal(t, tc.expected, UnionName(tc.apiSpec))
-		})
 	}
 }
 

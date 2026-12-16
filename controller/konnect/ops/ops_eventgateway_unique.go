@@ -47,6 +47,8 @@ type uniqueObject interface {
 	GetKonnectID() string
 	GetGatewayID() string
 	GetConditions() []metav1.Condition
+	// GetKonnectName returns the name sent to Konnect.
+	GetKonnectName() string
 }
 
 // uniqueClaim is an object, with the value its spec has.
@@ -240,18 +242,15 @@ type uniqueKind struct {
 	list client.ObjectList
 	// field is the index field listing those of a Konnect gateway.
 	field string
-	// name returns the name of an object of the kind.
-	name func(uniqueObject) string
 	// held returns the name Konnect holds of an object of the kind, or false
 	// when it holds none of it.
 	held func(context.Context, sdkops.SDKWrapper, uniqueObject) (string, bool, error)
 }
 
 // uniqueKindOf returns the kind of T: list is a list of it, field the index
-// field listing those of a Konnect gateway, name returns the name of one, and
-// get what Konnect holds of it.
+// field listing those of a Konnect gateway, and get what Konnect holds of one.
 func uniqueKindOf[T uniqueObject, E any](
-	list client.ObjectList, field string, name func(T) string, get func(context.Context, sdkops.SDKWrapper, T) (*E, error),
+	list client.ObjectList, field string, get func(context.Context, sdkops.SDKWrapper, T) (*E, error),
 ) uniqueKind {
 	t := reflect.TypeFor[T]().Elem()
 	return uniqueKind{
@@ -259,7 +258,6 @@ func uniqueKindOf[T uniqueObject, E any](
 		obj:   reflect.New(t).Interface().(client.Object),
 		list:  list,
 		field: field,
-		name:  func(obj uniqueObject) string { return name(obj.(T)) },
 		held: func(ctx context.Context, sdk sdkops.SDKWrapper, obj uniqueObject) (string, bool, error) {
 			return heldName(get(ctx, sdk, obj.(T)))
 		},
@@ -268,7 +266,7 @@ func uniqueKindOf[T uniqueObject, E any](
 
 // claim returns the claim of the object, of the kind, on its name.
 func (k uniqueKind) claim(obj uniqueObject) uniqueClaim {
-	return uniqueClaim{obj: obj, kind: k.kind, value: k.name(obj)}
+	return uniqueClaim{obj: obj, kind: k.kind, value: obj.GetKonnectName()}
 }
 
 // kindOf returns the kind of the object among the kinds.
@@ -285,34 +283,26 @@ func kindOf(kinds []uniqueKind, obj client.Object) (uniqueKind, bool) {
 // their kind of their gateway.
 var namedKinds = []uniqueKind{
 	uniqueKindOf(&configurationv1alpha1.EventGatewayBackendClusterList{}, index.IndexFieldEventGatewayBackendClusterOnKonnectGatewayID,
-		func(o *configurationv1alpha1.EventGatewayBackendCluster) string { return string(o.Spec.APISpec.Name) },
 		func(ctx context.Context, sdk sdkops.SDKWrapper, o *configurationv1alpha1.EventGatewayBackendCluster) (*sdkkonnectcomp.BackendCluster, error) {
 			return getEventGatewayBackendCluster(ctx, sdk.GetEventGatewayBackendClustersSDK(), o)
 		}),
 	uniqueKindOf(&configurationv1alpha1.EventGatewayVirtualClusterList{}, index.IndexFieldEventGatewayVirtualClusterOnKonnectGatewayID,
-		func(o *configurationv1alpha1.EventGatewayVirtualCluster) string { return string(o.Spec.APISpec.Name) },
 		func(ctx context.Context, sdk sdkops.SDKWrapper, o *configurationv1alpha1.EventGatewayVirtualCluster) (*sdkkonnectcomp.VirtualCluster, error) {
 			return getEventGatewayVirtualCluster(ctx, sdk.GetEventGatewayVirtualClustersSDK(), o)
 		}),
 	uniqueKindOf(&configurationv1alpha1.EventGatewayListenerList{}, index.IndexFieldEventGatewayListenerOnKonnectGatewayID,
-		func(o *configurationv1alpha1.EventGatewayListener) string { return o.Spec.APISpec.Name },
 		func(ctx context.Context, sdk sdkops.SDKWrapper, o *configurationv1alpha1.EventGatewayListener) (*sdkkonnectcomp.EventGatewayListener, error) {
 			return getEventGatewayListener(ctx, sdk.GetEventGatewayListenersSDK(), o)
 		}),
 	uniqueKindOf(&configurationv1alpha1.EventGatewayStaticKeyList{}, index.IndexFieldEventGatewayStaticKeyOnKonnectGatewayID,
-		func(o *configurationv1alpha1.EventGatewayStaticKey) string { return o.Spec.APISpec.Name },
 		func(ctx context.Context, sdk sdkops.SDKWrapper, o *configurationv1alpha1.EventGatewayStaticKey) (*sdkkonnectcomp.EventGatewayStaticKey, error) {
 			return getEventGatewayStaticKey(ctx, sdk.GetEventGatewayStaticKeysSDK(), o)
 		}),
 	uniqueKindOf(&configurationv1alpha1.EventGatewayTLSTrustBundleList{}, index.IndexFieldEventGatewayTLSTrustBundleOnKonnectGatewayID,
-		func(o *configurationv1alpha1.EventGatewayTLSTrustBundle) string { return string(o.Spec.APISpec.Name) },
 		func(ctx context.Context, sdk sdkops.SDKWrapper, o *configurationv1alpha1.EventGatewayTLSTrustBundle) (*sdkkonnectcomp.TLSTrustBundle, error) {
 			return getEventGatewayTLSTrustBundle(ctx, sdk.GetEventGatewayTLSTrustBundlesSDK(), o)
 		}),
 	uniqueKindOf(&configurationv1alpha1.EventGatewaySchemaRegistryList{}, index.IndexFieldEventGatewaySchemaRegistryOnKonnectGatewayID,
-		func(o *configurationv1alpha1.EventGatewaySchemaRegistry) string {
-			return eventgatewaycheck.UnionName(o.Spec.APISpec)
-		},
 		func(ctx context.Context, sdk sdkops.SDKWrapper, o *configurationv1alpha1.EventGatewaySchemaRegistry) (*sdkkonnectcomp.SchemaRegistry, error) {
 			return getEventGatewaySchemaRegistry(ctx, sdk.GetEventGatewaySchemaRegistriesSDK(), o)
 		}),
@@ -322,30 +312,18 @@ var namedKinds = []uniqueKind{
 // among every policy of their gateway.
 var policyKinds = []uniqueKind{
 	uniqueKindOf(&configurationv1alpha1.EventGatewayVirtualClusterPolicyList{}, index.IndexFieldEventGatewayVirtualClusterPolicyOnKonnectGatewayID,
-		func(o *configurationv1alpha1.EventGatewayVirtualClusterPolicy) string {
-			return eventgatewaycheck.UnionName(o.Spec.APISpec)
-		},
 		func(ctx context.Context, sdk sdkops.SDKWrapper, o *configurationv1alpha1.EventGatewayVirtualClusterPolicy) (*sdkkonnectcomp.EventGatewayPolicy, error) {
 			return getEventGatewayVirtualClusterPolicy(ctx, sdk.GetEventGatewayVirtualClusterPoliciesSDK(), o)
 		}),
 	uniqueKindOf(&configurationv1alpha1.EventGatewayVirtualClusterProducePolicyList{}, index.IndexFieldEventGatewayVirtualClusterProducePolicyOnKonnectGatewayID,
-		func(o *configurationv1alpha1.EventGatewayVirtualClusterProducePolicy) string {
-			return eventgatewaycheck.UnionName(o.Spec.APISpec)
-		},
 		func(ctx context.Context, sdk sdkops.SDKWrapper, o *configurationv1alpha1.EventGatewayVirtualClusterProducePolicy) (*sdkkonnectcomp.EventGatewayPolicy, error) {
 			return getEventGatewayVirtualClusterProducePolicy(ctx, sdk.GetEventGatewayVirtualClusterProducePoliciesSDK(), o)
 		}),
 	uniqueKindOf(&configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyList{}, index.IndexFieldEventGatewayVirtualClusterConsumePolicyOnKonnectGatewayID,
-		func(o *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy) string {
-			return eventgatewaycheck.UnionName(o.Spec.APISpec)
-		},
 		func(ctx context.Context, sdk sdkops.SDKWrapper, o *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy) (*sdkkonnectcomp.EventGatewayPolicy, error) {
 			return getEventGatewayVirtualClusterConsumePolicy(ctx, sdk.GetEventGatewayVirtualClusterConsumePoliciesSDK(), o)
 		}),
 	uniqueKindOf(&configurationv1alpha1.EventGatewayListenerPolicyList{}, index.IndexFieldEventGatewayListenerPolicyOnKonnectGatewayID,
-		func(o *configurationv1alpha1.EventGatewayListenerPolicy) string {
-			return eventgatewaycheck.UnionName(o.Spec.APISpec)
-		},
 		func(ctx context.Context, sdk sdkops.SDKWrapper, o *configurationv1alpha1.EventGatewayListenerPolicy) (*sdkkonnectcomp.EventGatewayListenerPolicy, error) {
 			return getEventGatewayListenerPolicy(ctx, sdk.GetEventGatewayListenerPoliciesSDK(), o)
 		}),

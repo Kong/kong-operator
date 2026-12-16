@@ -381,16 +381,3 @@ func OlderFirst(a client.Object, aKind string, b client.Object, bKind string) in
 func AlreadyTaken(scope, value, owner string) string {
 	return fmt.Sprintf("its %s %q is already the one of %s", scope, value, owner)
 }
-
-// UnionName returns the name of a policy or a schema registry, from its API
-// spec: the name of the member of the union its type names, e.g. acls.name of
-// type acls, or "" when it has none.
-func UnionName(apiSpec any) string {
-	fields := fieldsOf(apiSpec)
-	member, ok := stringAt(fields, "type")
-	if !ok {
-		return ""
-	}
-	name, _ := stringAt(fields, member, "name")
-	return name
-}
