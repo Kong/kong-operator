@@ -216,7 +216,7 @@ func Create[
 			metrics.KonnectEntityOperationCreate,
 			entityType,
 			time.Since(start),
-			statusCode,
+			failureStatusCode(statusCode, err),
 		)
 	} else if !isMirror {
 		metricRecorder.RecordKonnectEntityOperationSuccess(
@@ -512,7 +512,7 @@ func Delete[
 			metrics.KonnectEntityOperationDelete,
 			entityType,
 			time.Since(start),
-			statusCode,
+			failureStatusCode(statusCode, err),
 		)
 	} else if !isMirror {
 		metricRecorder.RecordKonnectEntityOperationSuccess(
@@ -781,7 +781,7 @@ func Update[
 			metrics.KonnectEntityOperationUpdate,
 			entityType,
 			time.Since(start),
-			statusCode,
+			failureStatusCode(statusCode, err),
 		)
 	} else if !isMirror {
 		metricRecorder.RecordKonnectEntityOperationSuccess(
@@ -918,7 +918,7 @@ func Adopt[
 			metrics.KonnectEntityOperationAdopt,
 			entityType,
 			time.Since(start),
-			statusCode,
+			failureStatusCode(statusCode, err),
 		)
 	} else {
 		metricRecorder.RecordKonnectEntityOperationSuccess(
@@ -974,7 +974,7 @@ func logOpComplete[
 	if err != nil {
 		// NOTE: We don't want to print stack trace information here so skip 99 frames
 		// just in case.
-		logger.WithCallDepth(99).Error(err, "operation in Konnect API failed")
+		logger.WithCallDepth(99).Error(errorWithTraceID(err), "operation in Konnect API failed")
 		return
 	}
 	logger.Info("operation in Konnect API complete")
@@ -1114,9 +1114,8 @@ func ClearInstanceFromError(err error) error {
 	// AIGatewayDatastoreInUseError, EventGatewayTLSTrustBundleInUseError or
 	// EventGatewayStaticKeyInUseError describes what blocks the deletion). Keep such wrappers intact so
 	// reconcilers can act on them; the instance field of the underlying typed
-	// error is still cleared in place. This check must stay ahead of the
-	// typed-error branches below, which unwrap and would otherwise silently
-	// drop the wrapper.
+	// error is still cleared in place. This check must stay ahead of clearInstance,
+	// which unwraps and would otherwise silently drop the wrapper.
 	if _, ok := errors.AsType[DeletionBlockedError](err); ok {
 		if errBadRequest, ok := errors.AsType[*sdkkonnecterrs.BadRequestError](err); ok {
 			errBadRequest.Instance = ""
@@ -1124,44 +1123,124 @@ func ClearInstanceFromError(err error) error {
 		return err
 	}
 
+	_, cleared := clearInstance(err)
+
+	return cleared
+}
+
+// clearInstance does the work of ClearInstanceFromError, for an error that is not a
+// DeletionBlockedError. It does not change err: it clears a copy. It also returns the trace
+// ID of the request, from the x-trace-id header of the raw HTTP response of the typed
+// error that it found, or an empty string.
+func clearInstance(err error) (string, error) {
+	// A 429 has no stable text. Its trace ID, detail and body differ on each response.
+	// A message that changes on each attempt makes the status update start a new
+	// reconcile at once, so the operator retries without waiting for Retry-After.
+	// Clear a copy of the error. It keeps its type and raw response, so the
+	// caller can still read the Retry-After header from it.
+	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok {
+		c := *errRateLimited
+		c.Instance, c.Detail = nil, nil
+		return "", &c
+	}
+
+	if errTooManyRequests, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
+		c := *errTooManyRequests
+		c.Instance, c.Detail = "", ""
+		return "", &c
+	}
+
+	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok && errSDK.StatusCode == http.StatusTooManyRequests {
+		c := *errSDK
+		c.Body = ""
+		return traceIDOf(c.RawResponse), &c
+	}
+
 	if errBadRequest, ok := errors.AsType[*sdkkonnecterrs.BadRequestError](err); ok {
-		errBadRequest.Instance = ""
-		return errBadRequest
+		c := *errBadRequest
+		c.Instance = ""
+		return "", &c
 	}
 
 	if errConflict, ok := errors.AsType[*sdkkonnecterrs.ConflictError](err); ok {
-		errConflict.Instance = ""
-		return errConflict
+		c := *errConflict
+		c.Instance = ""
+		return "", &c
 	}
 
 	if errNotFound, ok := errors.AsType[*sdkkonnecterrs.NotFoundError](err); ok {
-		errNotFound.Instance = ""
-		return errNotFound
+		c := *errNotFound
+		c.Instance = ""
+		return "", &c
+	}
+
+	// Clear a copy of the other typed errors that carry a trace ID, so the logs
+	// keep it. Without this, the message of each of them differs on each attempt.
+	if errUnauthorized, ok := errors.AsType[*sdkkonnecterrs.UnauthorizedError](err); ok {
+		c := *errUnauthorized
+		c.Instance = ""
+		return "", &c
+	}
+
+	if errForbidden, ok := errors.AsType[*sdkkonnecterrs.ForbiddenError](err); ok {
+		c := *errForbidden
+		c.Instance = ""
+		return "", &c
+	}
+
+	if errGone, ok := errors.AsType[*sdkkonnecterrs.GoneError](err); ok {
+		c := *errGone
+		c.Instance = ""
+		return "", &c
+	}
+
+	if errPreconditionFailed, ok := errors.AsType[*sdkkonnecterrs.PreconditionFailed](err); ok {
+		c := *errPreconditionFailed
+		c.Instance = nil
+		return "", &c
+	}
+
+	if errUnsupportedMediaType, ok := errors.AsType[*sdkkonnecterrs.UnsupportedMediaTypeError](err); ok {
+		c := *errUnsupportedMediaType
+		c.Instance = ""
+		return "", &c
+	}
+
+	if errNotImplemented, ok := errors.AsType[*sdkkonnecterrs.NotImplementedError](err); ok {
+		c := *errNotImplemented
+		c.Instance = ""
+		return "", &c
+	}
+
+	if errSlugConflict, ok := errors.AsType[*sdkkonnecterrs.APISlugConflict](err); ok {
+		c := *errSlugConflict
+		c.Instance = ""
+		return "", &c
 	}
 
 	// 5xx: clear a copy so logs and the returned error keep the trace ID.
 	if errInternal, ok := errors.AsType[*sdkkonnecterrs.InternalError](err); ok {
 		c := *errInternal
 		c.Instance = ""
-		return &c
+		return "", &c
 	}
 
 	if errInternalServer, ok := errors.AsType[*sdkkonnecterrs.InternalServerError](err); ok {
 		c := *errInternalServer
 		c.Instance = ""
-		return &c
+		return "", &c
 	}
 
 	if errServiceUnavailable, ok := errors.AsType[*sdkkonnecterrs.ServiceUnavailable](err); ok {
 		c := *errServiceUnavailable
 		c.Instance = ""
-		return &c
+		return "", &c
 	}
 
 	if errNotAvailable, ok := errors.AsType[*sdkkonnecterrs.NotAvailableError](err); ok {
 		c := *errNotAvailable
 		c.Instance = ""
-		return &c
+		return "", &c
 	}
 
 	// The SDK returns a generic SDKError for status codes that the API spec does
@@ -1176,10 +1255,10 @@ func ClearInstanceFromError(err error) error {
 			// Keep the 4xx details, as they tell the user what to fix.
 			c.Body = clearPerRequestIDsFromBody(errSDK.Body)
 		}
-		return &c
+		return traceIDOf(c.RawResponse), &c
 	}
 
-	return err
+	return "", err
 }
 
 // perRequestIDBodyFields are the error body fields whose values change with each request.
