@@ -225,9 +225,13 @@ spec:
 	})
 
 	t.Run("a change to a backend cluster is pushed", func(t *testing.T) {
-		require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(backendCluster), backendCluster))
-		backendCluster.Spec.APISpec.BootstrapServers = []string{"kafka-2:9092"}
-		require.NoError(t, cl.Update(ctx, backendCluster))
+		require.NoError(t, retry.RetryOnConflict(retry.DefaultRetry, func() error {
+			if err := cl.Get(ctx, client.ObjectKeyFromObject(backendCluster), backendCluster); err != nil {
+				return err
+			}
+			backendCluster.Spec.APISpec.BootstrapServers = []string{"kafka-2:9092"}
+			return cl.Update(ctx, backendCluster)
+		}))
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
 			for _, pod := range []*fakeGWAdmin{pod0, pod1} {
 				g, _, _ := pod.state(gatewayID(ct, gateway))
@@ -368,10 +372,20 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
 			}
 			return ""
 		})
-		other := &configurationv1alpha1.EventGatewayBackendCluster{}
-		require.NoError(t, cl.Get(ctx, client.ObjectKey{Namespace: ns.Name, Name: "other"}, other))
-		other.Spec.APISpec.BootstrapServers = []string{"kafka-3:9092"}
-		require.NoError(t, cl.Update(ctx, other))
+		t.Cleanup(func() { pod1.setReject(nil) })
+		// The controller writes the status of the backend cluster too: an
+		// update can conflict with it.
+		setBootstrapServers := func(servers ...string) {
+			require.NoError(t, retry.RetryOnConflict(retry.DefaultRetry, func() error {
+				other := &configurationv1alpha1.EventGatewayBackendCluster{}
+				if err := cl.Get(ctx, client.ObjectKey{Namespace: ns.Name, Name: "other"}, other); err != nil {
+					return err
+				}
+				other.Spec.APISpec.BootstrapServers = servers
+				return cl.Update(ctx, other)
+			}))
+		}
+		setBootstrapServers("kafka-3:9092")
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
 			if cond := pushedCondition(ct); cond != nil {
 				assert.Equal(ct, metav1.ConditionFalse, cond.Status)
@@ -385,9 +399,7 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
 		expectProgrammed(t, "other", metav1.ConditionFalse, "Invalid")
 
 		pod1.setReject(nil)
-		require.NoError(t, cl.Get(ctx, client.ObjectKey{Namespace: ns.Name, Name: "other"}, other))
-		other.Spec.APISpec.BootstrapServers = []string{"kafka-4:9092"}
-		require.NoError(t, cl.Update(ctx, other))
+		setBootstrapServers("kafka-4:9092")
 		expectBackendClusters(t, "backend-cluster", "other")
 	})
 
