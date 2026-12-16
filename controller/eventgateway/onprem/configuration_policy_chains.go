@@ -310,8 +310,10 @@ func addPolicyChains[C chainObject, E any](ctx context.Context, c *configuration
 		parent, ok := policychain.ParentKey(chain)
 		// A chain of another namespace no KongReferenceGrant lets reference its
 		// parent doesn't belong to the gateway: owning it, it keeps the default
-		// order of its policies, as a chain whose claim is taken.
-		if !ok || excluded.reason == eventgatewayv1alpha1.OnPremEntityRefNotPermittedReason {
+		// order of its policies, as a chain whose claim is taken. A chain whose
+		// parent, never sent, is only left out for a unique value never
+		// applied: it goes along with it (see leaveOutWithParent).
+		if !ok || excluded.reason == eventgatewayv1alpha1.OnPremEntityRefNotPermittedReason || excluded.conflict {
 			continue
 		}
 		if claim, ok := activeClaims[parent]; ok && claim == policychain.ClaimValue(chain) {
@@ -577,6 +579,11 @@ func policyOrder[C chainObject, E any](
 			return nil, fmt.Sprintf("%s references policy %s, which is being deleted", path, key), nil
 		}
 		entity, included := c.built[policy.GetUID()].(E)
+		if !included && c.leftOutConflict(reflect.TypeOf(policy), key) {
+			// Never sent, it is only left out, as it can't have a unique
+			// value: the chain is applied without it.
+			continue
+		}
 		if !included {
 			return nil, fmt.Sprintf("%s references policy %s, which is not in the valid configuration", path, key), nil
 		}
@@ -600,8 +607,8 @@ func policyOrder[C chainObject, E any](
 
 	// Every policy of the parent, of any namespace, in the configuration
 	// must be listed: a policy of another namespace no KongReferenceGrant
-	// lets reference the parent is left out of the configuration, and
-	// needn't be.
+	// lets reference the parent, or one never sent that can't have a unique
+	// value, is left out of the configuration, and needn't be.
 	policies, err := s.listPolicies(ctx, cl, parentKey)
 	if err != nil {
 		return nil, "", fmt.Errorf("listing the complete %s set of %s: %w", s.policyWhat, parentKey, err)
@@ -612,6 +619,10 @@ func policyOrder[C chainObject, E any](
 		}
 		key := client.ObjectKeyFromObject(policy)
 		if _, declared := seen[key]; declared {
+			continue
+		}
+		if c.leftOutConflict(reflect.TypeOf(policy), key) {
+			// Only left out, it needn't be listed either.
 			continue
 		}
 		message, err := c.parentNotGranted(ctx, cl, policy, s.policyKind)

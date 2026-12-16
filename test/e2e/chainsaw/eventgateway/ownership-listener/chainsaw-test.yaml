@@ -17,8 +17,9 @@ spec:
       second CR, is never taken over;
     - deleting a CR that lost its status.id leaves no orphan entity.
 
-    The entity created outside the operator uses another port, so the conflict
-    is on the name only.
+    The entity created outside the operator and the duplicate CR use other
+    ports, so the conflict is on the name only: the operator doesn't send a
+    listener on a port of another one of its gateway.
 
     No data plane is needed.
   bindings:
@@ -83,6 +84,32 @@ spec:
           ports:
             - '19092'
           labels: {team: chainsaw-updated, k8s-uid: not-the-real-uid, managed-by: someone-else}
+    - name: duplicate_cr_spec
+      value:
+        gatewayRef:
+          type: namespacedRef
+          namespacedRef:
+            name: ($keg_cp_name)
+        apiSpec:
+          name: ($entity_name)
+          addresses:
+            - 0.0.0.0
+          ports:
+            - '19095'
+          labels: {team: chainsaw-updated, k8s-uid: not-the-real-uid, managed-by: someone-else}
+    - name: duplicate_cr_spec_bumped
+      value:
+        gatewayRef:
+          type: namespacedRef
+          namespacedRef:
+            name: ($keg_cp_name)
+        apiSpec:
+          name: ($entity_name)
+          addresses:
+            - 0.0.0.0
+          ports:
+            - '19095'
+          labels: {team: chainsaw, k8s-uid: not-the-real-uid, managed-by: someone-else}
     - name: foreign_cr_spec
       value:
         gatewayRef:
@@ -153,9 +180,7 @@ spec:
     - name: Reject-duplicate-CR
       bindings:
         - name: cr_spec
-          value: ($cr_spec_updated)
-        - name: duplicate_cr_spec_bumped
-          value: ($cr_spec)
+          value: ($duplicate_cr_spec)
       use:
         template: ../../common/_step_templates/konnect-ownership-reject-duplicate-cr.yaml
     - name: Delete-leaves-no-orphan-after-lost-Konnect-ID
