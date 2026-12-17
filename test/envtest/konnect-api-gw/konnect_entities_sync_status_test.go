@@ -34,6 +34,8 @@ type fakeKonnectServiceConnector struct {
 	stored  sdkkonnectcomp.Service
 	gets    int
 	upserts int
+	// onUpsert, when set, is called on each upsert, before it returns.
+	onUpsert func()
 }
 
 func (f *fakeKonnectServiceConnector) expect(t *testing.T, sdk *sdkmocks.MockSDKWrapper) {
@@ -44,6 +46,9 @@ func (f *fakeKonnectServiceConnector) expect(t *testing.T, sdk *sdkmocks.MockSDK
 			f.mu.Lock()
 			defer f.mu.Unlock()
 			f.upserts++
+			if f.onUpsert != nil {
+				f.onUpsert()
+			}
 			f.stored = sdkkonnectcomp.Service{
 				ID:        new(req.ServiceID),
 				Name:      req.ServiceRequest.ServiceWithHost.Name,

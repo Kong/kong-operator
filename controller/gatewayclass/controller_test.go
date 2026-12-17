@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
 	controllerruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
@@ -15,7 +16,9 @@ import (
 
 	operatorv1alpha1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1alpha1"
 	operatorv1beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1beta1"
+	operatorv2beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v2beta1"
 	"github.com/kong/kong-operator/v2/internal/utils/gatewayclass"
+	"github.com/kong/kong-operator/v2/pkg/consts"
 	"github.com/kong/kong-operator/v2/pkg/vars"
 )
 
@@ -30,6 +33,10 @@ func init() {
 	}
 	if err := operatorv1beta1.AddToScheme(scheme.Scheme); err != nil {
 		fmt.Println("error while adding operatorv1beta1 scheme")
+		os.Exit(1)
+	}
+	if err := operatorv2beta1.AddToScheme(scheme.Scheme); err != nil {
+		fmt.Println("error while adding operatorv2beta1 scheme")
 		os.Exit(1)
 	}
 }
@@ -85,6 +92,7 @@ func TestGatewayClassReconciler_Reconcile(t *testing.T) {
 				err = reconciler.Get(ctx, gatewayClassReq.NamespacedName, gwc.GatewayClass)
 				require.NoError(t, err)
 				require.True(t, gwc.IsAccepted())
+				require.NotEmpty(t, gwc.Status.SupportedFeatures)
 			},
 		},
 	}
@@ -109,4 +117,53 @@ func TestGatewayClassReconciler_Reconcile(t *testing.T) {
 			tc.testBody(t, reconciler, tc.gatewayClassReq, tc.gatewayClass)
 		})
 	}
+}
+
+func TestGatewayClassReconciler_ReconcileUnsupportedRouterFlavor(t *testing.T) {
+	ctx := t.Context()
+	gwc := &gatewayv1.GatewayClass{
+		Name: "test-gatewayclass",
+		Spec: gatewayv1.GatewayClassSpec{
+			ControllerName: gatewayv1.GatewayController(vars.ControllerName()),
+			ParametersRef: &gatewayv1.ParametersReference{
+				Group:     gatewayv1.Group("gateway-operator.konghq.com"),
+				Kind:      "GatewayConfiguration",
+				Namespace: new(gatewayv1.Namespace("default")),
+				Name:      "test-gatewayconfig",
+			},
+		},
+	}
+	gwcConfig := &operatorv2beta1.GatewayConfiguration{
+		Name: "test-gatewayconfig", Namespace: "default",
+		Spec: operatorv2beta1.GatewayConfigurationSpec{
+			DataPlaneOptions: &operatorv2beta1.GatewayConfigDataPlaneOptions{
+				Deployment: operatorv2beta1.DataPlaneDeploymentOptions{
+					DeploymentOptions: operatorv2beta1.DeploymentOptions{
+						PodTemplateSpec: &corev1.PodTemplateSpec{
+							Spec: corev1.PodSpec{
+								Containers: []corev1.Container{{
+									Name: consts.DataPlaneProxyContainerName,
+									Env: []corev1.EnvVar{{
+										Name:  consts.RouterFlavorEnvKey,
+										Value: "unsupported-flavor",
+									}},
+								}},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+	cl := fakectrlruntimeclient.NewClientBuilder().
+		WithScheme(scheme.Scheme).
+		WithObjects(gwc, gwcConfig).
+		WithStatusSubresource(gwc).
+		Build()
+	r := Reconciler{Client: cl}
+	_, err := r.Reconcile(ctx, gwc)
+	require.NoError(t, err)
+	res := gatewayclass.NewDecorator()
+	require.NoError(t, cl.Get(ctx, types.NamespacedName{Name: gwc.Name}, res.GatewayClass))
+	require.True(t, res.IsAccepted())
 }
