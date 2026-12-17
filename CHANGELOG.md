@@ -500,6 +500,7 @@
   `managed-by`), so an object with more than 42 labels of its own was sent and
   rejected. It is now marked `Programmed=False` with reason `Invalid` and a
   message telling how many labels to remove.
+  [#7130](https://github.com/Kong/kong-operator/pull/7130)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that
