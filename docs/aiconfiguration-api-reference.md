@@ -2654,8 +2654,6 @@ Configure `allow`, `deny`, or both.
 
 _Appears in:_
 
-- [AIGatewayMCPPromptAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcppromptaccess)
-- [AIGatewayMCPResourceAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpresourceaccess)
 - [AIGatewayMCPServerListenerConsumer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconsumer)
 - [AIGatewayMCPServerListenerOauth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlisteneroauth)
 - [AIGatewayMCPToolAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcptoolaccess)
@@ -2705,73 +2703,6 @@ AIGatewayMCPPassthroughTool A tool exposed by an MCP Server in
 _Appears in:_
 
 - [AIGatewayMCPServerPassthroughListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverpassthroughlistener)
-
-#### AIGatewayMCPPrompt
-
-
-AIGatewayMCPPrompt Access-control rules for a prompt advertised by the remote
-MCP Server.
-
-
-
-| Field | Description |
-| --- | --- |
-| `access` _[AIGatewayMCPPromptAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcppromptaccess)_ | Access-control rules for a prompt. |
-| `name` _string_ | The MCP prompt name. Matches the prompt advertised by the remote MCP Server under the same name. Unique within an MCP Server. |
-
-_Appears in:_
-
-- [AIGatewayMCPServerPassthroughListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverpassthroughlistener)
-- [AIGatewayMCPServerUpstreamServer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserver)
-
-#### AIGatewayMCPPromptAccess
-
-
-AIGatewayMCPPromptAccess Access-control rules for a prompt.
-
-
-
-| Field | Description |
-| --- | --- |
-| `acls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Access control rules for allowing or denying callers access to this prompt (`prompts/get`), and whether it is listed to them (`prompts/list`). When configured, these override the MCP Server's `default_prompt_acls` for this prompt. |
-
-_Appears in:_
-
-- [AIGatewayMCPPrompt](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpprompt)
-
-#### AIGatewayMCPResource
-
-
-AIGatewayMCPResource Access-control rules for a resource or resource template
-advertised by the remote MCP Server.
-
-
-
-| Field | Description |
-| --- | --- |
-| `access` _[AIGatewayMCPResourceAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpresourceaccess)_ | Access-control rules for a resource or resource template. |
-| `uri` _string_ | The MCP resource URI. Matches the resource advertised by the remote MCP Server under the same `uri`, or the resource template advertised under the same `uriTemplate`. A URI template (RFC 6570) also matches every concrete resource URI it expands to, so one entry can govern a whole template. Unique within an MCP Server. |
-
-_Appears in:_
-
-- [AIGatewayMCPServerPassthroughListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverpassthroughlistener)
-- [AIGatewayMCPServerUpstreamServer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserver)
-
-#### AIGatewayMCPResourceAccess
-
-
-AIGatewayMCPResourceAccess Access-control rules for a resource or resource
-template.
-
-
-
-| Field | Description |
-| --- | --- |
-| `acls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Access control rules for allowing or denying callers access to this resource (`resources/read`, `resources/subscribe`), and whether it is listed to them (`resources/list`, `resources/templates/list`). When configured, these override the MCP Server's `default_resource_acls` for this resource. |
-
-_Appears in:_
-
-- [AIGatewayMCPResource](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpresource)
 
 #### AIGatewayMCPServerAPISpec
 
@@ -2995,8 +2926,6 @@ revision that defines them receive them.<br /><br />**Requires a minimum runtime
 | Field | Description |
 | --- | --- |
 | `discover` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | A cache hint Kong emits on a cacheable operation it serves. |
-| `promptsList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | Cache hint emitted on `prompts/list` results. `cache_scope: public` is rejected when `default_prompt_acls` or a prompt's own `access.acls` filters the list per subject.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `resourcesList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | Cache hint emitted on `resources/list` and `resources/templates/list` results. `cache_scope: public` is rejected when `default_resource_acls` or a resource's own `access.acls` filters either list per subject.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `toolsList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | A cache hint Kong emits on a cacheable operation it serves. |
 
 _Appears in:_
@@ -3140,8 +3069,6 @@ revision that defines them receive them.<br /><br />**Requires a minimum runtime
 | Field | Description |
 | --- | --- |
 | `discover` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | A cache hint Kong emits on a cacheable operation it serves. |
-| `promptsList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | Cache hint emitted on `prompts/list` results. `cache_scope: public` is rejected when `default_prompt_acls` or a prompt's own `access.acls` filters the list per subject.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `resourcesList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | Cache hint emitted on `resources/list` and `resources/templates/list` results. `cache_scope: public` is rejected when `default_resource_acls` or a resource's own `access.acls` filters either list per subject.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `toolsList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | A cache hint Kong emits on a cacheable operation it serves. |
 
 _Appears in:_
@@ -3177,8 +3104,6 @@ for granting access to an MCP server.
 | --- | --- |
 | `acls` _[AIGatewayMCPServerListenerConsumerAcls](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconsumeracls)_ | Server-level access control rules for allowing or denying consumer groups. This is the top-level gate: a caller's consumer group must pass this check before any MCP protocol operation (`initialize`, `tools/list`, `tools/call`) is allowed, and before any tool-level `default_tool_acls` or per-tool `access.acls` check is evaluated. |
 | `authStrategies` _[][AIGatewayAuthStrategyRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyref)_ | List of auth strategies for granting access to the MCP server. At most 1 auth strategy of each auth strategy type can be referenced. |
-| `defaultPromptAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-prompt access control rules for allowing or denying consumer groups access to prompts. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every prompt exposed by this MCP Server unless a specific prompt overrides it via that prompt's own `access.acls`. Prompts a caller is denied are omitted from `prompts/list` and rejected on `prompts/get`. When unset, prompts are governed only by the server-level `acls`.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `defaultResourceAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-resource access control rules for allowing or denying consumer groups access to resources and resource templates. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every resource exposed by this MCP Server unless a specific resource overrides it via that resource's own `access.acls`. Resources a caller is denied are omitted from `resources/list` and `resources/templates/list` and rejected on `resources/read` and `resources/subscribe`. When unset, resources are governed only by the server-level `acls`.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `defaultToolAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-tool access control rules for allowing or denying consumer groups access to tools. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every tool exposed by this MCP Server unless a specific tool overrides it via that tool's own `access.acls`. |
 | `identityProviders` _[][AIGatewayIdentityProviderReference](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayidentityproviderreference)_ | List of identity providers for granting access to the MCP server. At most 1 identity provider of each identity provider type can be referenced.<br /><br />Deprecated: use `auth_strategies` instead. The two are mutually exclusive. |
 | `metadata` _[AIGatewayMCPServerProtectedResourceMetadata](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverprotectedresourcemetadata)_ | Refer to Kubernetes API documentation for fields of `metadata`. |
@@ -3243,10 +3168,8 @@ for granting access to an MCP server.
 | Field | Description |
 | --- | --- |
 | `accessTokenClaimField` _string_ | The claim in the OAuth2 access token to use as the subject for ACL evaluation when `acl_attribute_type` is set to `oauth_access_token`. Nested claim can be fetched by using a jq filter starts with dot, e.g., “.user.email”: https://jqlang.org/manual/#object-identifier-index |
-| `acls` _[AIGatewayMCPServerListenerOauthAcls](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlisteneroauthacls)_ | Server-level access control rules for allowing or denying callers, evaluated against the value of the configured `access_token_claim_field`. This is the top-level gate: a caller must pass this check before any MCP protocol operation (`initialize`, `tools/list`, `tools/call`) is allowed, and before any tool-level `default_tool_acls` or per-tool `access.acls` check is evaluated. |
+| `acls` _[AIGatewayMCPServerListenerOauthAcls](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlisteneroauthacls)_ | Server-level access control rules for allowing or denying callers, evaluated against the authenticated groups provided by the configured AI Auth Strategy. This is the top-level gate: a caller must pass this check before any MCP protocol operation (`initialize`, `tools/list`, `tools/call`) is allowed, and before any tool-level `default_tool_acls` or per-tool `access.acls` check is evaluated. |
 | `authStrategies` _[][AIGatewayAuthStrategyRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyref)_ | List of auth strategies for granting access to the MCP server. At most 1 auth strategy of each auth strategy type can be referenced. |
-| `defaultPromptAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-prompt access control rules for allowing or denying callers access to prompts, evaluated against the value of the configured `access_token_claim_field`. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every prompt exposed by this MCP Server unless a specific prompt overrides it via that prompt's own `access.acls`. Prompts a caller is denied are omitted from `prompts/list` and rejected on `prompts/get`. When unset, prompts are governed only by the server-level `acls`.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `defaultResourceAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-resource access control rules for allowing or denying callers access to resources and resource templates, evaluated against the value of the configured `access_token_claim_field`. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every resource exposed by this MCP Server unless a specific resource overrides it via that resource's own `access.acls`. Resources a caller is denied are omitted from `resources/list` and `resources/templates/list` and rejected on `resources/read` and `resources/subscribe`. When unset, resources are governed only by the server-level `acls`.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `defaultToolAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-tool access control rules for allowing or denying callers access to tools, evaluated against the value of the configured `access_token_claim_field`. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every tool exposed by this MCP Server unless a specific tool overrides it via that tool's own `access.acls`. |
 | `identityProviders` _[][AIGatewayIdentityProviderReference](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayidentityproviderreference)_ | List of identity providers for granting access to the MCP server. At most 1 identity provider of each identity provider type can be referenced.<br /><br />Deprecated: use `auth_strategies` instead. The two are mutually exclusive. |
 | `metadata` _[AIGatewayMCPServerProtectedResourceMetadata](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverprotectedresourcemetadata)_ | Refer to Kubernetes API documentation for fields of `metadata`. |
@@ -3317,9 +3240,7 @@ AIGatewayMCPServerPassthroughListener is a type alias.
 | `managedBy` _[ManagedBy](#aiconfiguration-konghq-com-v1alpha1-types-managedby)_ | Stores information about what manages this entity, such as the tool or system responsible for its lifecycle (for example, `terraform`).<br /><br />Keys must be 1–63 characters long, start and end with an alphanumeric character, and may contain dashes (`-`), underscores (`_`), and dots (`.`). Values must be 1–127 characters long and must not be empty. Keys and values must not contain spaces or control characters. |
 | `name` _[AIGatewayEntityIdentifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayentityidentifier)_ | A user-defined unique identifier for this MCP server, used as a stable human-readable reference. This value is immutable after creation. |
 | `policies` _[][AIGatewayPolicyRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicyref)_ | List of policy references. |
-| `prompts` _[][AIGatewayMCPPrompt](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpprompt)_ | Per-prompt access-control overrides for prompts advertised by the remote MCP Server. Each entry is matched to a remote prompt by `name`; only its access-control rules are applied. Prompts without an entry are governed by `access.default_prompt_acls`. Each `name` must be unique within this MCP Server.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `rateLimiting` _[AIGatewayMCPServerRateLimiting](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverratelimiting)_ | Rate limits applied to requests to this MCP Server, matched by MCP method or tool name. Each AI Gateway node counts and enforces the limits independently.<br /><br />**Requires a minimum runtime version of `2.3`**. |
-| `resources` _[][AIGatewayMCPResource](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpresource)_ | Per-resource access-control overrides for resources and resource templates advertised by the remote MCP Server. Each entry is matched to a remote resource by `uri`; only its access-control rules are applied. Resources without an entry are governed by `access.default_resource_acls`. Each `uri` must be unique within this MCP Server.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `tokenVault` _[AIGatewayTokenVault](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaytokenvault)_ | Resolves an upstream credential per request via Kong's Token Vault instead of sending a static credential. The directory credentials live in, and the keys that encrypt them, come from the `token-vault` Datastore this entity references, and are returned read-only in `storage`.<br /><br />Callers must enroll with the configured Token Vault provider before the credential can be resolved. Until enrollment completes, an MCP Server serves virtual `authenticate` and `check_authentication_status` tools that guide the caller through the enrollment flow.<br /><br />**Requires a minimum runtime version of `2.3`**. |
 | `tools` _[][AIGatewayMCPPassthroughTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcppassthroughtool)_ | Per-tool access-control overrides for tools advertised by the remote MCP Server. Each entry is matched to a remote tool by `name`; only its access-control rules are applied. |
 
@@ -3645,8 +3566,6 @@ AIGatewayMCPServerUpstreamServer is a type alias.
 | `managedBy` _[ManagedBy](#aiconfiguration-konghq-com-v1alpha1-types-managedby)_ | Stores information about what manages this entity, such as the tool or system responsible for its lifecycle (for example, `terraform`).<br /><br />Keys must be 1–63 characters long, start and end with an alphanumeric character, and may contain dashes (`-`), underscores (`_`), and dots (`.`). Values must be 1–127 characters long and must not be empty. Keys and values must not contain spaces or control characters. |
 | `name` _[AIGatewayEntityIdentifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayentityidentifier)_ | A user-defined unique identifier for this MCP server, used as a stable human-readable reference. This value is immutable after creation. |
 | `policies` _[][AIGatewayPolicyRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicyref)_ | List of policy references. |
-| `prompts` _[][AIGatewayMCPPrompt](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpprompt)_ | List of prompts exposed by this MCP Server.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `resources` _[][AIGatewayMCPResource](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpresource)_ | List of resources exposed by this MCP Server.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `tokenVault` _[AIGatewayTokenVault](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaytokenvault)_ | Resolves an upstream credential per request via Kong's Token Vault instead of sending a static credential. The directory credentials live in, and the keys that encrypt them, come from the `token-vault` Datastore this entity references, and are returned read-only in `storage`.<br /><br />Callers must enroll with the configured Token Vault provider before the credential can be resolved. Until enrollment completes, an MCP Server serves virtual `authenticate` and `check_authentication_status` tools that guide the caller through the enrollment flow.<br /><br />**Requires a minimum runtime version of `2.3`**. |
 | `tools` _[][AIGatewayMCPUpstreamTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpupstreamtool)_ | List of tools exposed by this MCP Server. |
 
@@ -4302,7 +4221,6 @@ Only one of the fields should be set based on the Algorithm.
 | --- | --- |
 | `algorithm` _[AIGatewayModelAPIConfigBalancerType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigbalancertype)_ | Algorithm designates the type of configuration. |
 | `consistent-hashing` _[AIGatewayModelBalancerConsistentHashingConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconsistenthashingconfig)_ | ConsistentHashing configuration. |
-| `intelligent` _[AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)_ | Intelligent configuration. |
 | `least-connections` _[AIGatewayModelBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerleastconnectionsconfig)_ | LeastConnections configuration. |
 | `lowest-latency` _[AIGatewayModelBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestlatencyconfig)_ | LowestLatency configuration. |
 | `lowest-usage` _[AIGatewayModelBalancerLowestUsageConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestusageconfig)_ | LowestUsage configuration. |
@@ -4332,7 +4250,6 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `consistent-hashing` |  |
-| `intelligent` |  |
 | `least-connections` |  |
 | `lowest-latency` |  |
 | `lowest-usage` |  |
@@ -4432,7 +4349,6 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `consistent-hashing` |  |
-| `intelligent` |  |
 | `least-connections` |  |
 | `lowest-latency` |  |
 | `lowest-usage` |  |
@@ -4464,195 +4380,6 @@ _Appears in:_
 - [AIGatewayModelAPIConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigbalancer)
 - [AIGatewayModelBalancerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconfig)
 - [AIGatewayModelModelConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigbalancer)
-
-
-
-
-
-#### AIGatewayModelBalancerIntelligentClassifierAuthBasic
-
-
-AIGatewayModelBalancerIntelligentClassifierAuthBasic Sends one header, such
-as an API key, with each request to the classifier service.<br /><br />**Requires a minimum runtime version of `2.5`**.
-
-
-
-| Field | Description |
-| --- | --- |
-| `headers` _[][AIGatewayModelBalancerIntelligentClassifierAuthBasicHeaders](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifierauthbasicheaders)_ | The header sent with each request to the classifier service. |
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifierAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifierauth)
-- [AIGatewayModelBalancerIntelligentClassifierCustomAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustomauth)
-
-
-
-#### AIGatewayModelBalancerIntelligentClassifierAuthType
-
-_Underlying type:_ `string`
-
-AIGatewayModelBalancerIntelligentClassifierAuthType represents the type of AIGatewayModelBalancerIntelligentClassifierAuth.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifierAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifierauth)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `basic` |  |
-
-#### AIGatewayModelBalancerIntelligentClassifierCustom
-
-
-AIGatewayModelBalancerIntelligentClassifierCustom A classifier service
-configured by hand, by its address, model name and credentials.<br /><br />**Requires a minimum runtime version of `2.5`**.
-
-
-
-| Field | Description |
-| --- | --- |
-| `auth` _[AIGatewayModelBalancerIntelligentClassifierCustomAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustomauth)_ | The credentials sent to the classifier service with each request.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `contextWindow` _int_ | The number of tokens the classifier model can read, from the model provider's documentation. The request text sent to the classifier is cut to fit. |
-| `format` _string_ | The endpoint path appended to `url`: the path of the System One decisions API. Some hosts serve it at another path. |
-| `name` _string_ | The name of the classifier model, sent in each request. |
-| `timeout` _int_ | The time in milliseconds to wait for the classifier's answer. |
-| `url` _string_ | The classifier service's base URL. The `format` path is appended to it. It has no query string, fragment or user info. |
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifier)
-- [AIGatewayModelBalancerIntelligentConfigClassifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfigclassifier)
-
-#### AIGatewayModelBalancerIntelligentClassifierCustomAuth
-
-
-AIGatewayModelBalancerIntelligentClassifierCustomAuth represents a union type for auth.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayModelBalancerIntelligentClassifierCustomAuthType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustomauthtype)_ | Type designates the type of configuration. |
-| `basic` _[AIGatewayModelBalancerIntelligentClassifierAuthBasic](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifierauthbasic)_ | AIGatewayModelBalancerIntelligentClassifierAuthBasic configuration. |
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifierCustom](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustom)
-
-#### AIGatewayModelBalancerIntelligentClassifierCustomAuthType
-
-_Underlying type:_ `string`
-
-AIGatewayModelBalancerIntelligentClassifierCustomAuthType represents the type of auth.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifierCustomAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustomauth)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `basic` |  |
-
-#### AIGatewayModelBalancerIntelligentClassifierType
-
-_Underlying type:_ `string`
-
-AIGatewayModelBalancerIntelligentClassifierType represents the type of AIGatewayModelBalancerIntelligentClassifier.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifier)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `custom` |  |
-
-#### AIGatewayModelBalancerIntelligentConfig
-
-
-AIGatewayModelBalancerIntelligentConfig On the first request of a
-conversation, asks a classifier model what kind of work it is, then
-selects a target by the cost and quality tradeoff.
-Later requests in the conversation go to the
-same target through session affinity, which is always on for this algorithm:
-`ttl` and `storage`
-can be set, and `session_affinity.enabled: false` is rejected.<br /><br />**Requires a minimum runtime version of `2.5`**.
-
-
-
-| Field | Description |
-| --- | --- |
-| `classifier` _[AIGatewayModelBalancerIntelligentConfigClassifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfigclassifier)_ | The classifier model the intelligent balancer asks what kind of work a conversation is, before it selects a target. If the classifier does not answer in time or its answer cannot be used, the balancer selects a target for general work.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `connectTimeout` _int_ |  |
-| `costQualityTradeoff` _string_ | How the balancer weighs cost versus quality when selecting a target. `cost` favors the cheapest available target, `quality` favors the highest-quality target, and `balanced` weighs both. |
-| `failTimeout` _int_ | The period of time (in milliseconds) the target will be considered unavailable after the number of unsuccessful attempts reaches `max_fails`. |
-| `failoverCriteria` _[AIGatewayModelFailoverCriteria](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelfailovercriteria)_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
-| `maxFails` _int_ | Number of unsuccessful attempts to communicate with a target that should occur in the duration defined by `fail_timeout` before the target is considered unavailable. The zero value disables the circuit breaker. What is considered an unsuccessful attempt is defined by `failover_criteria`. Note the cases of `error`, `timeout` and `invalid_header` are always considered unsuccessful attempts, while the cases of `http_403` and `http_404` are never considered unsuccessful attempts. |
-| `readTimeout` _int_ |  |
-| `retries` _int_ | The number of retries to execute upon failure to proxy. |
-| `sessionAffinity` _[AIGatewayModelBalancerSessionAffinity](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinity)_ | Sends later requests in a conversation to the target that served the earlier turn, if that target can still take the request. This improves reuse of the provider's prompt cache. Requests are matched by conversation content and provider response IDs, not by a session header. Requests with the same conversation content can go to the same target. If the preferred target is not available, the balancer algorithm picks the target. |
-| `slots` _int_ | The number of slots in the load balancer algorithm. |
-| `version` _string_ | The version of the intelligent balancing algorithm. |
-| `writeTimeout` _int_ |  |
-
-_Appears in:_
-
-- [AIGatewayModelAPIConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigbalancer)
-- [AIGatewayModelBalancerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconfig)
-- [AIGatewayModelModelConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigbalancer)
-
-#### AIGatewayModelBalancerIntelligentConfigClassifier
-
-
-AIGatewayModelBalancerIntelligentConfigClassifier represents a union type for classifier.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayModelBalancerIntelligentConfigClassifierType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfigclassifiertype)_ | Type designates the type of configuration. |
-| `custom` _[AIGatewayModelBalancerIntelligentClassifierCustom](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustom)_ | AIGatewayModelBalancerIntelligentClassifierCustom configuration. |
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)
-
-#### AIGatewayModelBalancerIntelligentConfigClassifierType
-
-_Underlying type:_ `string`
-
-AIGatewayModelBalancerIntelligentConfigClassifierType represents the type of classifier.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentConfigClassifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfigclassifier)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `custom` |  |
 
 #### AIGatewayModelBalancerLeastConnectionsConfig
 
@@ -4937,7 +4664,6 @@ preferred target is not available, the balancer algorithm picks the target.
 
 _Appears in:_
 
-- [AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)
 - [AIGatewayModelBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerleastconnectionsconfig)
 - [AIGatewayModelBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestlatencyconfig)
 - [AIGatewayModelBalancerLowestUsageConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestusageconfig)
@@ -5056,7 +4782,6 @@ https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 _Appears in:_
 
 - [AIGatewayModelBalancerConsistentHashingConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconsistenthashingconfig)
-- [AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)
 - [AIGatewayModelBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerleastconnectionsconfig)
 - [AIGatewayModelBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestlatencyconfig)
 - [AIGatewayModelBalancerLowestUsageConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestusageconfig)
@@ -5118,6 +4843,7 @@ for the model.
 | Field | Description |
 | --- | --- |
 | `balancer` _[AIGatewayModelModelConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigbalancer)_ | Configuration for a model's load balancer when multiple target models are configured. |
+| `listed` _string_ | Whether the model is included when listing the models available through the gateway. Set to `false` to hide the model from the list while still serving requests for it.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `logging` _[AIGatewayLoggingConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayloggingconfig)_ | Configuration for AI Gateway logging. |
 | `maxRequestBodySize` _*int_ | The maximum size, in bytes, of a request body that the gateway reads and sends to the model. A request with a larger body fails. Set to 0 for no limit. If you do not set a value, the gateway uses the request size limit that the model's providers publish, with defaults to 8 MB. If the targets use more than one provider, the gateway uses the highest of these limits. |
 | `model` _[AIGatewayModelModelConfigModel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigmodel)_ |  |
@@ -5141,7 +4867,6 @@ Only one of the fields should be set based on the Algorithm.
 | --- | --- |
 | `algorithm` _[AIGatewayModelModelConfigBalancerType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigbalancertype)_ | Algorithm designates the type of configuration. |
 | `consistent-hashing` _[AIGatewayModelBalancerConsistentHashingConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconsistenthashingconfig)_ | ConsistentHashing configuration. |
-| `intelligent` _[AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)_ | Intelligent configuration. |
 | `least-connections` _[AIGatewayModelBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerleastconnectionsconfig)_ | LeastConnections configuration. |
 | `lowest-latency` _[AIGatewayModelBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestlatencyconfig)_ | LowestLatency configuration. |
 | `lowest-usage` _[AIGatewayModelBalancerLowestUsageConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestusageconfig)_ | LowestUsage configuration. |
@@ -5171,7 +4896,6 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `consistent-hashing` |  |
-| `intelligent` |  |
 | `least-connections` |  |
 | `lowest-latency` |  |
 | `lowest-usage` |  |

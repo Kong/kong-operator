@@ -354,21 +354,16 @@ func ErrorIsRateLimited(err error) bool {
 }
 
 // failureStatusCode returns the status code for the failure metric of an operation.
-// It uses the status code from the caller when it is set. The typed SDK errors have
-// no common status code accessor, so it reads the status code from the raw HTTP
-// response that the SDK sets on each of them. For a rate limit error without a raw
-// response, it returns 429.
+// It uses the status code from the caller when it is set. Otherwise it reads the
+// status code from the SDK error. For a rate limit error without a status code, it
+// returns 429.
 func failureStatusCode(statusCode int, err error) int {
 	if statusCode != 0 {
 		return statusCode
 	}
 
-	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok && errSDK.StatusCode != 0 {
-		return errSDK.StatusCode
-	}
-
-	if resp := rawResponseOf(err); resp != nil && resp.StatusCode != 0 { //nolint:bodyclose // The SDK already closed the body.
-		return resp.StatusCode
+	if statusCode := sdkErrorStatusCode(err); statusCode != 0 {
+		return statusCode
 	}
 
 	if ErrorIsRateLimited(err) {
@@ -378,62 +373,79 @@ func failureStatusCode(statusCode int, err error) int {
 	return 0
 }
 
+// sdkErrorStatusCode returns the HTTP status code of the SDK error in err's chain,
+// or 0 when the error has no status code.
+func sdkErrorStatusCode(err error) int {
+	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
+		return errSDK.StatusCode
+	}
+	if errValidation, ok := errors.AsType[*sdkkonnecterrs.ResponseValidationError](err); ok {
+		return errValidation.StatusCode
+	}
+	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok && errRateLimited.Status != nil {
+		return int(*errRateLimited.Status)
+	}
+	if errTooManyRequests, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
+		return int(errTooManyRequests.Status)
+	}
+	if errBadRequest, ok := errors.AsType[*sdkkonnecterrs.BadRequestError](err); ok {
+		return int(errBadRequest.Status)
+	}
+	if errConflict, ok := errors.AsType[*sdkkonnecterrs.ConflictError](err); ok {
+		return int(errConflict.Status)
+	}
+	if errNotFound, ok := errors.AsType[*sdkkonnecterrs.NotFoundError](err); ok {
+		return int(errNotFound.Status)
+	}
+	if errUnauthorized, ok := errors.AsType[*sdkkonnecterrs.UnauthorizedError](err); ok {
+		return int(errUnauthorized.Status)
+	}
+	if errForbidden, ok := errors.AsType[*sdkkonnecterrs.ForbiddenError](err); ok {
+		return int(errForbidden.Status)
+	}
+	if errGone, ok := errors.AsType[*sdkkonnecterrs.GoneError](err); ok {
+		return int(errGone.Status)
+	}
+	if errPreconditionFailed, ok := errors.AsType[*sdkkonnecterrs.PreconditionFailed](err); ok && errPreconditionFailed.Status != nil {
+		return int(*errPreconditionFailed.Status)
+	}
+	if errUnsupportedMediaType, ok := errors.AsType[*sdkkonnecterrs.UnsupportedMediaTypeError](err); ok {
+		return int(errUnsupportedMediaType.Status)
+	}
+	if errNotImplemented, ok := errors.AsType[*sdkkonnecterrs.NotImplementedError](err); ok {
+		return int(errNotImplemented.Status)
+	}
+	if errSlugConflict, ok := errors.AsType[*sdkkonnecterrs.APISlugConflict](err); ok {
+		return int(errSlugConflict.Status)
+	}
+	if errInternal, ok := errors.AsType[*sdkkonnecterrs.InternalError](err); ok {
+		return int(errInternal.Status)
+	}
+	if errInternalServer, ok := errors.AsType[*sdkkonnecterrs.InternalServerError](err); ok {
+		return int(errInternalServer.Status)
+	}
+	if errServiceUnavailable, ok := errors.AsType[*sdkkonnecterrs.ServiceUnavailable](err); ok {
+		return int(errServiceUnavailable.Status)
+	}
+	if errNotAvailable, ok := errors.AsType[*sdkkonnecterrs.NotAvailableError](err); ok {
+		return int(errNotAvailable.Status)
+	}
+	if _, ok := errors.AsType[*sdkkonnecterrs.KonnectCPLegacyNotFoundError](err); ok {
+		return http.StatusNotFound
+	}
+
+	return 0
+}
+
 // rawResponseOf returns the raw HTTP response of the Konnect API error in err's chain,
-// or nil when err has no raw response.
+// or nil when err has no raw response. Only SDKError and ResponseValidationError keep
+// the raw response. The typed SDK errors do not carry it.
 func rawResponseOf(err error) *http.Response {
 	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
 		return errSDK.RawResponse
 	}
-	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok {
-		return errRateLimited.RawResponse
-	}
-	if errTooManyRequests, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
-		return errTooManyRequests.RawResponse
-	}
-	if errBadRequest, ok := errors.AsType[*sdkkonnecterrs.BadRequestError](err); ok {
-		return errBadRequest.RawResponse
-	}
-	if errConflict, ok := errors.AsType[*sdkkonnecterrs.ConflictError](err); ok {
-		return errConflict.RawResponse
-	}
-	if errNotFound, ok := errors.AsType[*sdkkonnecterrs.NotFoundError](err); ok {
-		return errNotFound.RawResponse
-	}
-	if errUnauthorized, ok := errors.AsType[*sdkkonnecterrs.UnauthorizedError](err); ok {
-		return errUnauthorized.RawResponse
-	}
-	if errForbidden, ok := errors.AsType[*sdkkonnecterrs.ForbiddenError](err); ok {
-		return errForbidden.RawResponse
-	}
-	if errGone, ok := errors.AsType[*sdkkonnecterrs.GoneError](err); ok {
-		return errGone.RawResponse
-	}
-	if errPreconditionFailed, ok := errors.AsType[*sdkkonnecterrs.PreconditionFailed](err); ok {
-		return errPreconditionFailed.RawResponse
-	}
-	if errUnsupportedMediaType, ok := errors.AsType[*sdkkonnecterrs.UnsupportedMediaTypeError](err); ok {
-		return errUnsupportedMediaType.RawResponse
-	}
-	if errNotImplemented, ok := errors.AsType[*sdkkonnecterrs.NotImplementedError](err); ok {
-		return errNotImplemented.RawResponse
-	}
-	if errSlugConflict, ok := errors.AsType[*sdkkonnecterrs.APISlugConflict](err); ok {
-		return errSlugConflict.RawResponse
-	}
-	if errInternal, ok := errors.AsType[*sdkkonnecterrs.InternalError](err); ok {
-		return errInternal.RawResponse
-	}
-	if errInternalServer, ok := errors.AsType[*sdkkonnecterrs.InternalServerError](err); ok {
-		return errInternalServer.RawResponse
-	}
-	if errServiceUnavailable, ok := errors.AsType[*sdkkonnecterrs.ServiceUnavailable](err); ok {
-		return errServiceUnavailable.RawResponse
-	}
-	if errNotAvailable, ok := errors.AsType[*sdkkonnecterrs.NotAvailableError](err); ok {
-		return errNotAvailable.RawResponse
-	}
-	if errLegacyNotFound, ok := errors.AsType[*sdkkonnecterrs.KonnectCPLegacyNotFoundError](err); ok {
-		return errLegacyNotFound.RawResponse
+	if errValidation, ok := errors.AsType[*sdkkonnecterrs.ResponseValidationError](err); ok {
+		return errValidation.RawResponse
 	}
 
 	return nil

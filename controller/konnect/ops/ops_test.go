@@ -789,9 +789,12 @@ func TestLogOpCompleteHasTheTraceIDInTheError(t *testing.T) {
 		},
 		{
 			name: "trace ID in the response header and in the instance of the error",
-			err: &sdkkonnecterrs.ForbiddenError{
-				Title: "Forbidden", Instance: "kong:trace:1234567890", Detail: "no access",
+			err: &sdkkonnecterrs.ResponseValidationError{
+				Message:     "response did not match the declared error schema",
 				RawResponse: &http.Response{Header: header},
+				Cause: &sdkkonnecterrs.ForbiddenError{
+					Title: "Forbidden", Instance: "kong:trace:1234567890", Detail: "no access",
+				},
 			},
 			text: "kong:trace:1234567890",
 		},
@@ -829,9 +832,10 @@ func TestClearInstanceFromErrorRateLimit(t *testing.T) {
 	}
 
 	tests := []struct {
-		name   string
-		first  error
-		second error
+		name           string
+		first          error
+		second         error
+		wantRetryAfter time.Duration
 	}{
 		{
 			name: "generic 429 with a body that changes",
@@ -869,24 +873,26 @@ func TestClearInstanceFromErrorRateLimit(t *testing.T) {
 		{
 			name: "RateLimited",
 			first: &sdkkonnecterrs.RateLimited{
-				Status: new(int64(429)), Title: new("Too Many Requests"), RawResponse: &http.Response{Header: retryAfterHeader("12")},
+				Status: new(int64(429)), Title: new("Too Many Requests"),
 				Instance: new("kong:trace:aaa"), Detail: new("Slow down [org-1]"),
 			},
 			second: &sdkkonnecterrs.RateLimited{
-				Status: new(int64(429)), Title: new("Too Many Requests"), RawResponse: &http.Response{Header: retryAfterHeader("12")},
+				Status: new(int64(429)), Title: new("Too Many Requests"),
 				Instance: new("kong:trace:bbb"), Detail: new("Slow down [org-2]"),
 			},
+			wantRetryAfter: DefaultRateLimitRetryAfter,
 		},
 		{
 			name: "TooManyRequestsError",
 			first: &sdkkonnecterrs.TooManyRequestsError{
-				Status: 429, Title: "Too Many Requests", RawResponse: &http.Response{Header: retryAfterHeader("12")},
+				Status: 429, Title: "Too Many Requests",
 				Instance: "kong:trace:aaa", Detail: "Slow down [org-1]",
 			},
 			second: &sdkkonnecterrs.TooManyRequestsError{
-				Status: 429, Title: "Too Many Requests", RawResponse: &http.Response{Header: retryAfterHeader("12")},
+				Status: 429, Title: "Too Many Requests",
 				Instance: "kong:trace:bbb", Detail: "Slow down [org-2]",
 			},
+			wantRetryAfter: DefaultRateLimitRetryAfter,
 		},
 	}
 	for _, tc := range tests {
@@ -906,7 +912,11 @@ func TestClearInstanceFromErrorRateLimit(t *testing.T) {
 			assert.True(t, ErrorIsRateLimited(cleared))
 			retryAfter, ok := GetRetryAfterFromRateLimitError(cleared)
 			assert.True(t, ok)
-			assert.Equal(t, 12*time.Second, retryAfter)
+			if tc.wantRetryAfter == 0 {
+				assert.Equal(t, 12*time.Second, retryAfter)
+			} else {
+				assert.Equal(t, tc.wantRetryAfter, retryAfter)
+			}
 		})
 	}
 }

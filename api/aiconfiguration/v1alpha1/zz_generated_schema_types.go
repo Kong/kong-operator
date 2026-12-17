@@ -3891,75 +3891,6 @@ type AIGatewayMCPPassthroughTool struct {
 	Name string `json:"name,omitzero"`
 }
 
-// AIGatewayMCPPrompt Access-control rules for a prompt advertised by the remote
-// MCP Server.
-type AIGatewayMCPPrompt struct {
-	// Access-control rules for a prompt.
-	//
-	// +required
-	Access AIGatewayMCPPromptAccess `json:"access,omitzero"`
-	// The MCP prompt name.
-	// Matches the prompt advertised by the remote MCP Server under the same
-	// name. Unique within an MCP Server.
-	//
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=128
-	// +kubebuilder:validation:Pattern=`^[A-Za-z0-9._-]+$`
-	Name string `json:"name,omitzero"`
-}
-
-// AIGatewayMCPPromptAccess Access-control rules for a prompt.
-type AIGatewayMCPPromptAccess struct {
-	// Access control rules for allowing or denying callers access to this prompt
-	// (`prompts/get`),
-	// and whether it is listed to them (`prompts/list`).
-	// When configured, these override the
-	// MCP Server's `default_prompt_acls` for this prompt.
-	//
-	//
-	// +optional
-	Acls AIGatewayMCPACLs `json:"acls,omitzero"`
-}
-
-// AIGatewayMCPResource Access-control rules for a resource or resource template
-// advertised by the remote MCP Server.
-type AIGatewayMCPResource struct {
-	// Access-control rules for a resource or resource template.
-	//
-	// +required
-	Access AIGatewayMCPResourceAccess `json:"access,omitzero"`
-	// The MCP resource URI.
-	// Matches the resource advertised by the remote MCP Server under the
-	// same `uri`, or the resource template advertised under the same
-	// `uriTemplate`.
-	// A URI
-	// template (RFC 6570) also matches every concrete resource URI it expands to,
-	// so one entry
-	// can govern a whole template. Unique within an MCP Server.
-	//
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=2048
-	URI string `json:"uri,omitzero"`
-}
-
-// AIGatewayMCPResourceAccess Access-control rules for a resource or resource
-// template.
-type AIGatewayMCPResourceAccess struct {
-	// Access control rules for allowing or denying callers access to this resource
-	// (`resources/read`, `resources/subscribe`), and whether it is listed to them
-	// (`resources/list`, `resources/templates/list`).
-	// When configured, these override the
-	// MCP Server's `default_resource_acls` for this resource.
-	//
-	//
-	// +optional
-	Acls AIGatewayMCPACLs `json:"acls,omitzero"`
-}
-
 // AIGatewayMCPServerCacheHint A cache hint Kong emits on a cacheable operation
 // it serves.
 type AIGatewayMCPServerCacheHint struct {
@@ -4222,25 +4153,6 @@ type AIGatewayMCPServerConversionListenerConfigCache struct {
 	//
 	// +optional
 	Discover AIGatewayMCPServerCacheHint `json:"discover,omitzero"`
-	// Cache hint emitted on `prompts/list` results.
-	// `cache_scope: public` is rejected when
-	// `default_prompt_acls` or a prompt's own `access.acls` filters the list per
-	// subject.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	PromptsList AIGatewayMCPServerCacheHint `json:"promptsList,omitzero"`
-	// Cache hint emitted on `resources/list` and `resources/templates/list`
-	// results.
-	// `cache_scope: public` is rejected when `default_resource_acls` or a
-	// resource's own
-	// `access.acls` filters either list per subject.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	ResourcesList AIGatewayMCPServerCacheHint `json:"resourcesList,omitzero"`
 	// A cache hint Kong emits on a cacheable operation it serves.
 	//
 	// +optional
@@ -4794,25 +4706,6 @@ type AIGatewayMCPServerListenerConfigCache struct {
 	//
 	// +optional
 	Discover AIGatewayMCPServerCacheHint `json:"discover,omitzero"`
-	// Cache hint emitted on `prompts/list` results.
-	// `cache_scope: public` is rejected when
-	// `default_prompt_acls` or a prompt's own `access.acls` filters the list per
-	// subject.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	PromptsList AIGatewayMCPServerCacheHint `json:"promptsList,omitzero"`
-	// Cache hint emitted on `resources/list` and `resources/templates/list`
-	// results.
-	// `cache_scope: public` is rejected when `default_resource_acls` or a
-	// resource's own
-	// `access.acls` filters either list per subject.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	ResourcesList AIGatewayMCPServerCacheHint `json:"resourcesList,omitzero"`
 	// A cache hint Kong emits on a cacheable operation it serves.
 	//
 	// +optional
@@ -4974,41 +4867,6 @@ type AIGatewayMCPServerListenerConsumer struct {
 	// +optional
 	// +kubebuilder:validation:MaxItems=1
 	AuthStrategies []AIGatewayAuthStrategyRef `json:"authStrategies,omitempty"`
-	// Default per-prompt access control rules for allowing or denying consumer
-	// groups access to
-	// prompts.
-	// Evaluated only for callers that already passed the server-level `acls` check
-	// above.
-	// Applies to every prompt exposed by this MCP Server unless a specific prompt
-	// overrides it via that prompt's own `access.acls`.
-	// Prompts a caller is denied are omitted
-	// from `prompts/list` and rejected on `prompts/get`.
-	// When unset, prompts are governed only
-	// by the server-level `acls`.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	DefaultPromptAcls AIGatewayMCPACLs `json:"defaultPromptAcls,omitzero"`
-	// Default per-resource access control rules for allowing or denying consumer
-	// groups access
-	// to resources and resource templates.
-	// Evaluated only for callers that already passed the
-	// server-level `acls` check above.
-	// Applies to every resource exposed by this MCP Server
-	// unless a specific resource overrides it via that resource's own
-	// `access.acls`.
-	// Resources a
-	// caller is denied are omitted from `resources/list` and
-	// `resources/templates/list` and
-	// rejected on `resources/read` and `resources/subscribe`.
-	// When unset, resources are governed
-	// only by the server-level `acls`.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	DefaultResourceAcls AIGatewayMCPACLs `json:"defaultResourceAcls,omitzero"`
 	// Default per-tool access control rules for allowing or denying consumer
 	// groups access to
 	// tools.
@@ -5265,7 +5123,7 @@ type AIGatewayMCPServerListenerOauth struct {
 	AccessTokenClaimField string `json:"accessTokenClaimField,omitzero"`
 	// Server-level access control rules for allowing or denying callers, evaluated
 	// against the
-	// value of the configured `access_token_claim_field`.
+	// authenticated groups provided by the configured AI Auth Strategy.
 	// This is the top-level gate: a caller
 	// must pass this check before any MCP protocol operation (`initialize`,
 	// `tools/list`,
@@ -5283,44 +5141,6 @@ type AIGatewayMCPServerListenerOauth struct {
 	// +optional
 	// +kubebuilder:validation:MaxItems=1
 	AuthStrategies []AIGatewayAuthStrategyRef `json:"authStrategies,omitempty"`
-	// Default per-prompt access control rules for allowing or denying callers
-	// access to prompts,
-	// evaluated against the value of the configured `access_token_claim_field`.
-	// Evaluated only
-	// for callers that already passed the server-level `acls` check above.
-	// Applies to every
-	// prompt exposed by this MCP Server unless a specific prompt overrides it via
-	// that prompt's
-	// own `access.acls`.
-	// Prompts a caller is denied are omitted from `prompts/list` and rejected
-	// on `prompts/get`.
-	// When unset, prompts are governed only by the server-level `acls`.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	DefaultPromptAcls AIGatewayMCPACLs `json:"defaultPromptAcls,omitzero"`
-	// Default per-resource access control rules for allowing or denying callers
-	// access to
-	// resources and resource templates, evaluated against the value of the
-	// configured
-	// `access_token_claim_field`.
-	// Evaluated only for callers that already passed the
-	// server-level `acls` check above.
-	// Applies to every resource exposed by this MCP Server
-	// unless a specific resource overrides it via that resource's own
-	// `access.acls`.
-	// Resources a
-	// caller is denied are omitted from `resources/list` and
-	// `resources/templates/list` and
-	// rejected on `resources/read` and `resources/subscribe`.
-	// When unset, resources are governed
-	// only by the server-level `acls`.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	DefaultResourceAcls AIGatewayMCPACLs `json:"defaultResourceAcls,omitzero"`
 	// Default per-tool access control rules for allowing or denying callers access
 	// to tools,
 	// evaluated against the value of the configured `access_token_claim_field`.
@@ -5634,19 +5454,6 @@ type AIGatewayMCPServerPassthroughListener struct {
 	//
 	// +optional
 	Policies []AIGatewayPolicyRef `json:"policies,omitempty"`
-	// Per-prompt access-control overrides for prompts advertised by the remote MCP
-	// Server.
-	// Each entry is matched to a remote prompt by `name`; only its access-control
-	// rules are
-	// applied.
-	// Prompts without an entry are governed by `access.default_prompt_acls`.
-	// Each
-	// `name` must be unique within this MCP Server.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	Prompts []AIGatewayMCPPrompt `json:"prompts,omitempty"`
 	// Rate limits applied to requests to this MCP Server, matched by MCP method or
 	// tool name.
 	// Each AI Gateway node counts and enforces the limits independently.
@@ -5655,18 +5462,6 @@ type AIGatewayMCPServerPassthroughListener struct {
 	//
 	// +optional
 	RateLimiting AIGatewayMCPServerRateLimiting `json:"rateLimiting,omitzero"`
-	// Per-resource access-control overrides for resources and resource templates
-	// advertised
-	// by the remote MCP Server.
-	// Each entry is matched to a remote resource by `uri`; only its
-	// access-control rules are applied. Resources without an entry are governed by
-	// `access.default_resource_acls`.
-	// Each `uri` must be unique within this MCP Server.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	Resources []AIGatewayMCPResource `json:"resources,omitempty"`
 	// Resolves an upstream credential per request via Kong's Token Vault instead
 	// of sending a static
 	// credential.
@@ -6238,18 +6033,6 @@ type AIGatewayMCPServerUpstreamServer struct {
 	//
 	// +optional
 	Policies []AIGatewayPolicyRef `json:"policies,omitempty"`
-	// List of prompts exposed by this MCP Server.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	Prompts []AIGatewayMCPPrompt `json:"prompts,omitempty"`
-	// List of resources exposed by this MCP Server.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	Resources []AIGatewayMCPResource `json:"resources,omitempty"`
 	// Resolves an upstream credential per request via Kong's Token Vault instead
 	// of sending a static
 	// credential.
@@ -7917,17 +7700,13 @@ type AIGatewayModelAPIConfigBalancer struct {
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=consistent-hashing;intelligent;least-connections;lowest-latency;lowest-usage;priority;round-robin;semantic
+	// +kubebuilder:validation:Enum=consistent-hashing;least-connections;lowest-latency;lowest-usage;priority;round-robin;semantic
 	Algorithm AIGatewayModelAPIConfigBalancerType `json:"algorithm,omitempty"`
 
 	// ConsistentHashing configuration.
 	//
 	// +optional
 	ConsistentHashing *AIGatewayModelBalancerConsistentHashingConfig `json:"consistent-hashing,omitempty"`
-	// Intelligent configuration.
-	//
-	// +optional
-	Intelligent *AIGatewayModelBalancerIntelligentConfig `json:"intelligent,omitempty"`
 	// LeastConnections configuration.
 	//
 	// +optional
@@ -7960,7 +7739,6 @@ type AIGatewayModelAPIConfigBalancerType string
 // AIGatewayModelAPIConfigBalancerType values.
 const (
 	AIGatewayModelAPIConfigBalancerTypeConsistentHashing AIGatewayModelAPIConfigBalancerType = "consistent-hashing"
-	AIGatewayModelAPIConfigBalancerTypeIntelligent       AIGatewayModelAPIConfigBalancerType = "intelligent"
 	AIGatewayModelAPIConfigBalancerTypeLeastConnections  AIGatewayModelAPIConfigBalancerType = "least-connections"
 	AIGatewayModelAPIConfigBalancerTypeLowestLatency     AIGatewayModelAPIConfigBalancerType = "lowest-latency"
 	AIGatewayModelAPIConfigBalancerTypeLowestUsage       AIGatewayModelAPIConfigBalancerType = "lowest-usage"
@@ -7980,14 +7758,6 @@ func (u AIGatewayModelAPIConfigBalancer) MarshalJSON() ([]byte, error) {
 				return nil, fmt.Errorf("marshaling AIGatewayModelAPIConfigBalancer consistent-hashing: %w", err)
 			}
 			m["consistent-hashing"] = raw
-		}
-	case AIGatewayModelAPIConfigBalancerTypeIntelligent:
-		if u.Intelligent != nil {
-			raw, err := json.Marshal(u.Intelligent)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayModelAPIConfigBalancer intelligent: %w", err)
-			}
-			m["intelligent"] = raw
 		}
 	case AIGatewayModelAPIConfigBalancerTypeLeastConnections:
 		if u.LeastConnections != nil {
@@ -8075,16 +7845,6 @@ func (u *AIGatewayModelAPIConfigBalancer) UnmarshalJSON(data []byte) error {
 			return fmt.Errorf("unmarshaling AIGatewayModelAPIConfigBalancer consistent-hashing: %w", err)
 		}
 		u.ConsistentHashing = &val
-	case "intelligent":
-		payload, ok := raw["intelligent"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayModelBalancerIntelligentConfig
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayModelAPIConfigBalancer intelligent: %w", err)
-		}
-		u.Intelligent = &val
 	case "least-connections":
 		payload, ok := raw["least-connections"]
 		if !ok || len(payload) == 0 {
@@ -8160,7 +7920,7 @@ func (s *AIGatewayModelAPIConfig) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling AIGatewayModelAPIConfig: %w", err)
 	}
-	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.Intelligent == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.LowestUsage == nil && aux.Balancer.Priority == nil && aux.Balancer.RoundRobin == nil && aux.Balancer.Semantic == nil {
+	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.LowestUsage == nil && aux.Balancer.Priority == nil && aux.Balancer.RoundRobin == nil && aux.Balancer.Semantic == nil {
 		aux.Balancer = nil
 	}
 	*s = AIGatewayModelAPIConfig(aux)
@@ -8363,17 +8123,13 @@ type AIGatewayModelBalancerConfig struct {
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=consistent-hashing;intelligent;least-connections;lowest-latency;lowest-usage;priority;round-robin;semantic
+	// +kubebuilder:validation:Enum=consistent-hashing;least-connections;lowest-latency;lowest-usage;priority;round-robin;semantic
 	Algorithm AIGatewayModelBalancerConfigType `json:"algorithm,omitempty"`
 
 	// ConsistentHashing configuration.
 	//
 	// +optional
 	ConsistentHashing *AIGatewayModelBalancerConsistentHashingConfig `json:"consistent-hashing,omitempty"`
-	// Intelligent configuration.
-	//
-	// +optional
-	Intelligent *AIGatewayModelBalancerIntelligentConfig `json:"intelligent,omitempty"`
 	// LeastConnections configuration.
 	//
 	// +optional
@@ -8406,7 +8162,6 @@ type AIGatewayModelBalancerConfigType string
 // AIGatewayModelBalancerConfigType values.
 const (
 	AIGatewayModelBalancerConfigTypeConsistentHashing AIGatewayModelBalancerConfigType = "consistent-hashing"
-	AIGatewayModelBalancerConfigTypeIntelligent       AIGatewayModelBalancerConfigType = "intelligent"
 	AIGatewayModelBalancerConfigTypeLeastConnections  AIGatewayModelBalancerConfigType = "least-connections"
 	AIGatewayModelBalancerConfigTypeLowestLatency     AIGatewayModelBalancerConfigType = "lowest-latency"
 	AIGatewayModelBalancerConfigTypeLowestUsage       AIGatewayModelBalancerConfigType = "lowest-usage"
@@ -8426,14 +8181,6 @@ func (u AIGatewayModelBalancerConfig) MarshalJSON() ([]byte, error) {
 				return nil, fmt.Errorf("marshaling AIGatewayModelBalancerConfig consistent-hashing: %w", err)
 			}
 			m["consistent-hashing"] = raw
-		}
-	case AIGatewayModelBalancerConfigTypeIntelligent:
-		if u.Intelligent != nil {
-			raw, err := json.Marshal(u.Intelligent)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayModelBalancerConfig intelligent: %w", err)
-			}
-			m["intelligent"] = raw
 		}
 	case AIGatewayModelBalancerConfigTypeLeastConnections:
 		if u.LeastConnections != nil {
@@ -8521,16 +8268,6 @@ func (u *AIGatewayModelBalancerConfig) UnmarshalJSON(data []byte) error {
 			return fmt.Errorf("unmarshaling AIGatewayModelBalancerConfig consistent-hashing: %w", err)
 		}
 		u.ConsistentHashing = &val
-	case "intelligent":
-		payload, ok := raw["intelligent"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayModelBalancerIntelligentConfig
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayModelBalancerConfig intelligent: %w", err)
-		}
-		u.Intelligent = &val
 	case "least-connections":
 		payload, ok := raw["least-connections"]
 		if !ok || len(payload) == 0 {
@@ -8660,551 +8397,6 @@ type AIGatewayModelBalancerConsistentHashingConfig struct {
 	// +kubebuilder:validation:Minimum=1
 	// +kubebuilder:validation:Maximum=2147483646
 	WriteTimeout int `json:"writeTimeout,omitzero"`
-}
-
-// AIGatewayModelBalancerIntelligentClassifier represents a union type for AIGatewayModelBalancerIntelligentClassifier.
-// Only one of the fields should be set based on the Type.
-type AIGatewayModelBalancerIntelligentClassifier struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=custom
-	Type AIGatewayModelBalancerIntelligentClassifierType `json:"type,omitempty"`
-
-	// AIGatewayModelBalancerIntelligentClassifierCustom configuration.
-	//
-	// +optional
-	AIGatewayModelBalancerIntelligentClassifierCustom *AIGatewayModelBalancerIntelligentClassifierCustom `json:"custom,omitempty"`
-}
-
-// AIGatewayModelBalancerIntelligentClassifierType represents the type of AIGatewayModelBalancerIntelligentClassifier.
-type AIGatewayModelBalancerIntelligentClassifierType string
-
-// AIGatewayModelBalancerIntelligentClassifierType values.
-const (
-	AIGatewayModelBalancerIntelligentClassifierTypeAIGatewayModelBalancerIntelligentClassifierCustom AIGatewayModelBalancerIntelligentClassifierType = "custom"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayModelBalancerIntelligentClassifier) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayModelBalancerIntelligentClassifierTypeAIGatewayModelBalancerIntelligentClassifierCustom:
-		if u.AIGatewayModelBalancerIntelligentClassifierCustom != nil {
-			raw, err := json.Marshal(u.AIGatewayModelBalancerIntelligentClassifierCustom)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayModelBalancerIntelligentClassifier custom: %w", err)
-			}
-			m["custom"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayModelBalancerIntelligentClassifier type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayModelBalancerIntelligentClassifier) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentClassifier: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayModelBalancerIntelligentClassifierType(probe.Type)
-	switch probe.Type {
-	case "custom":
-		payload, ok := raw["custom"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayModelBalancerIntelligentClassifierCustom
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentClassifier custom: %w", err)
-		}
-		u.AIGatewayModelBalancerIntelligentClassifierCustom = &val
-	}
-	return nil
-}
-
-// AIGatewayModelBalancerIntelligentClassifierAuth represents a union type for AIGatewayModelBalancerIntelligentClassifierAuth.
-// Only one of the fields should be set based on the Type.
-type AIGatewayModelBalancerIntelligentClassifierAuth struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=basic
-	Type AIGatewayModelBalancerIntelligentClassifierAuthType `json:"type,omitempty"`
-
-	// AIGatewayModelBalancerIntelligentClassifierAuthBasic configuration.
-	//
-	// +optional
-	AIGatewayModelBalancerIntelligentClassifierAuthBasic *AIGatewayModelBalancerIntelligentClassifierAuthBasic `json:"basic,omitempty"`
-}
-
-// AIGatewayModelBalancerIntelligentClassifierAuthType represents the type of AIGatewayModelBalancerIntelligentClassifierAuth.
-type AIGatewayModelBalancerIntelligentClassifierAuthType string
-
-// AIGatewayModelBalancerIntelligentClassifierAuthType values.
-const (
-	AIGatewayModelBalancerIntelligentClassifierAuthTypeAIGatewayModelBalancerIntelligentClassifierAuthBasic AIGatewayModelBalancerIntelligentClassifierAuthType = "basic"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayModelBalancerIntelligentClassifierAuth) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayModelBalancerIntelligentClassifierAuthTypeAIGatewayModelBalancerIntelligentClassifierAuthBasic:
-		if u.AIGatewayModelBalancerIntelligentClassifierAuthBasic != nil {
-			raw, err := json.Marshal(u.AIGatewayModelBalancerIntelligentClassifierAuthBasic)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayModelBalancerIntelligentClassifierAuth basic: %w", err)
-			}
-			m["basic"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayModelBalancerIntelligentClassifierAuth type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayModelBalancerIntelligentClassifierAuth) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentClassifierAuth: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayModelBalancerIntelligentClassifierAuthType(probe.Type)
-	switch probe.Type {
-	case "basic":
-		payload, ok := raw["basic"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayModelBalancerIntelligentClassifierAuthBasic
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentClassifierAuth basic: %w", err)
-		}
-		u.AIGatewayModelBalancerIntelligentClassifierAuthBasic = &val
-	}
-	return nil
-}
-
-// AIGatewayModelBalancerIntelligentClassifierAuthBasic Sends one header, such
-// as an API key, with each request to the classifier service.
-//
-// **Requires a minimum runtime version of `2.5`**.
-type AIGatewayModelBalancerIntelligentClassifierAuthBasic struct {
-	// The header sent with each request to the classifier service.
-	//
-	// +optional
-	// +kubebuilder:validation:MaxItems=1
-	Headers []AIGatewayModelBalancerIntelligentClassifierAuthBasicHeaders `json:"headers,omitempty"`
-}
-
-// AIGatewayModelBalancerIntelligentClassifierAuthBasicHeaders The header sent
-// with each request to the classifier service.
-type AIGatewayModelBalancerIntelligentClassifierAuthBasicHeaders struct {
-	// The name of the header used for authentication.
-	// This field is
-	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-	//
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=253
-	Name string `json:"name,omitzero"`
-	// The value of the header, for example `Bearer key...`.
-	// This field is
-	// [referenceable](https://developer.konghq.com/gateway/entities/vault/#how-do-i-reference-secrets-stored-in-a-vault).
-	//
-	//
-	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	Value string `json:"value,omitzero"`
-}
-
-// AIGatewayModelBalancerIntelligentClassifierCustom A classifier service
-// configured by hand, by its address, model name and credentials.
-//
-// **Requires a minimum runtime version of `2.5`**.
-type AIGatewayModelBalancerIntelligentClassifierCustom struct {
-	// The credentials sent to the classifier service with each request.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +optional
-	Auth *AIGatewayModelBalancerIntelligentClassifierCustomAuth `json:"auth,omitempty"`
-	// The number of tokens the classifier model can read, from the model
-	// provider's documentation.
-	// The request text sent to the classifier is cut to fit.
-	//
-	//
-	// +required
-	// +kubebuilder:validation:Minimum=4096
-	// +kubebuilder:validation:Maximum=1048576
-	ContextWindow int `json:"contextWindow,omitzero"`
-	// The endpoint path appended to `url`: the path of the System One decisions
-	// API.
-	// Some hosts serve
-	// it at another path.
-	//
-	//
-	// +optional
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=253
-	Format string `json:"format,omitzero"`
-	// The name of the classifier model, sent in each request.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=253
-	Name string `json:"name,omitzero"`
-	// The time in milliseconds to wait for the classifier's answer.
-	//
-	// +optional
-	// +kubebuilder:validation:Minimum=100
-	// +kubebuilder:validation:Maximum=60000
-	Timeout int `json:"timeout,omitzero"`
-	// The classifier service's base URL.
-	// The `format` path is appended to it.
-	// It has no query string,
-	// fragment or user info.
-	//
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Pattern=`^https?://[^?#@]*$`
-	URL string `json:"url,omitzero"`
-}
-
-// AIGatewayModelBalancerIntelligentClassifierCustomAuth represents a union type for auth.
-// Only one of the fields should be set based on the Type.
-type AIGatewayModelBalancerIntelligentClassifierCustomAuth struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=basic
-	Type AIGatewayModelBalancerIntelligentClassifierCustomAuthType `json:"type,omitempty"`
-
-	// AIGatewayModelBalancerIntelligentClassifierAuthBasic configuration.
-	//
-	// +optional
-	AIGatewayModelBalancerIntelligentClassifierAuthBasic *AIGatewayModelBalancerIntelligentClassifierAuthBasic `json:"basic,omitempty"`
-}
-
-// AIGatewayModelBalancerIntelligentClassifierCustomAuthType represents the type of auth.
-type AIGatewayModelBalancerIntelligentClassifierCustomAuthType string
-
-// AIGatewayModelBalancerIntelligentClassifierCustomAuthType values.
-const (
-	AIGatewayModelBalancerIntelligentClassifierCustomAuthTypeAIGatewayModelBalancerIntelligentClassifierAuthBasic AIGatewayModelBalancerIntelligentClassifierCustomAuthType = "basic"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayModelBalancerIntelligentClassifierCustomAuth) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayModelBalancerIntelligentClassifierCustomAuthTypeAIGatewayModelBalancerIntelligentClassifierAuthBasic:
-		if u.AIGatewayModelBalancerIntelligentClassifierAuthBasic != nil {
-			raw, err := json.Marshal(u.AIGatewayModelBalancerIntelligentClassifierAuthBasic)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayModelBalancerIntelligentClassifierCustomAuth basic: %w", err)
-			}
-			m["basic"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayModelBalancerIntelligentClassifierCustomAuth type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayModelBalancerIntelligentClassifierCustomAuth) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentClassifierCustomAuth: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayModelBalancerIntelligentClassifierCustomAuthType(probe.Type)
-	switch probe.Type {
-	case "basic":
-		payload, ok := raw["basic"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayModelBalancerIntelligentClassifierAuthBasic
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentClassifierCustomAuth basic: %w", err)
-		}
-		u.AIGatewayModelBalancerIntelligentClassifierAuthBasic = &val
-	}
-	return nil
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (s *AIGatewayModelBalancerIntelligentClassifierCustom) UnmarshalJSON(data []byte) error {
-	if s == nil {
-		return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentClassifierCustom: nil receiver")
-	}
-	type alias AIGatewayModelBalancerIntelligentClassifierCustom
-	aux := alias{}
-	aux.Auth = &AIGatewayModelBalancerIntelligentClassifierCustomAuth{}
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentClassifierCustom: %w", err)
-	}
-	if aux.Auth != nil && aux.Auth.Type == "" && aux.Auth.AIGatewayModelBalancerIntelligentClassifierAuthBasic == nil {
-		aux.Auth = nil
-	}
-	*s = AIGatewayModelBalancerIntelligentClassifierCustom(aux)
-	return nil
-}
-
-// AIGatewayModelBalancerIntelligentConfig On the first request of a
-// conversation, asks a classifier model what kind of work it is, then
-// selects a target by the cost and quality tradeoff.
-// Later requests in the conversation go to the
-// same target through session affinity, which is always on for this algorithm:
-// `ttl` and `storage`
-// can be set, and `session_affinity.enabled: false` is rejected.
-//
-// **Requires a minimum runtime version of `2.5`**.
-type AIGatewayModelBalancerIntelligentConfig struct {
-	// The classifier model the intelligent balancer asks what kind of work a
-	// conversation is, before it
-	// selects a target.
-	// If the classifier does not answer in time or its answer cannot be used, the
-	// balancer selects a target for general work.
-	//
-	// **Requires a minimum runtime version of `2.5`**.
-	//
-	// +required
-	Classifier *AIGatewayModelBalancerIntelligentConfigClassifier `json:"classifier,omitempty"`
-	//
-	//
-	// +optional
-	// +kubebuilder:validation:Minimum=1
-	// +kubebuilder:validation:Maximum=2147483646
-	ConnectTimeout int `json:"connectTimeout,omitzero"`
-	// How the balancer weighs cost versus quality when selecting a target.
-	// `cost` favors the cheapest available target, `quality` favors the
-	// highest-quality target, and `balanced` weighs both.
-	//
-	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Enum=balanced;cost;quality
-	CostQualityTradeoff string `json:"costQualityTradeoff,omitzero"`
-	// The period of time (in milliseconds) the target will be considered
-	// unavailable after the number of unsuccessful attempts reaches `max_fails`.
-	//
-	// +optional
-	// +kubebuilder:validation:Minimum=1
-	// +kubebuilder:validation:Maximum=2147483646
-	FailTimeout int `json:"failTimeout,omitzero"`
-	// Specifies in which cases an upstream response should be failover to the next
-	// target.
-	// Each option in the array is equivalent to the function of
-	// https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
-	//
-	// +optional
-	FailoverCriteria AIGatewayModelFailoverCriteria `json:"failoverCriteria,omitzero"`
-	// Number of unsuccessful attempts to communicate with a target that should
-	// occur in the duration defined by `fail_timeout` before the target is
-	// considered unavailable.
-	// The zero value disables the circuit breaker.
-	// What is considered an unsuccessful attempt is defined by
-	// `failover_criteria`.
-	// Note the cases of `error`, `timeout` and `invalid_header` are always
-	// considered unsuccessful attempts, while the cases of `http_403` and
-	// `http_404` are never considered unsuccessful attempts.
-	//
-	// +optional
-	// +kubebuilder:validation:Minimum=0
-	// +kubebuilder:validation:Maximum=32767
-	MaxFails int `json:"maxFails,omitzero"`
-	//
-	//
-	// +optional
-	// +kubebuilder:validation:Minimum=1
-	// +kubebuilder:validation:Maximum=2147483646
-	ReadTimeout int `json:"readTimeout,omitzero"`
-	// The number of retries to execute upon failure to proxy.
-	//
-	// +optional
-	// +kubebuilder:validation:Minimum=0
-	// +kubebuilder:validation:Maximum=32767
-	Retries int `json:"retries,omitzero"`
-	// Sends later requests in a conversation to the target that served the earlier
-	// turn, if that
-	// target can still take the request.
-	// This improves reuse of the provider's prompt cache.
-	// Requests are matched by conversation content and provider response IDs, not
-	// by a session
-	// header.
-	// Requests with the same conversation content can go to the same target.
-	// If the
-	// preferred target is not available, the balancer algorithm picks the target.
-	//
-	//
-	// +optional
-	SessionAffinity AIGatewayModelBalancerSessionAffinity `json:"sessionAffinity,omitzero"`
-	// The number of slots in the load balancer algorithm.
-	//
-	// +optional
-	// +kubebuilder:validation:Minimum=10
-	// +kubebuilder:validation:Maximum=65536
-	Slots int `json:"slots,omitzero"`
-	// The version of the intelligent balancing algorithm.
-	//
-	// +optional
-	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Enum=v1
-	Version string `json:"version,omitzero"`
-	//
-	//
-	// +optional
-	// +kubebuilder:validation:Minimum=1
-	// +kubebuilder:validation:Maximum=2147483646
-	WriteTimeout int `json:"writeTimeout,omitzero"`
-}
-
-// AIGatewayModelBalancerIntelligentConfigClassifier represents a union type for classifier.
-// Only one of the fields should be set based on the Type.
-type AIGatewayModelBalancerIntelligentConfigClassifier struct {
-	// Type designates the type of configuration.
-	//
-	// +required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=custom
-	Type AIGatewayModelBalancerIntelligentConfigClassifierType `json:"type,omitempty"`
-
-	// AIGatewayModelBalancerIntelligentClassifierCustom configuration.
-	//
-	// +optional
-	AIGatewayModelBalancerIntelligentClassifierCustom *AIGatewayModelBalancerIntelligentClassifierCustom `json:"custom,omitempty"`
-}
-
-// AIGatewayModelBalancerIntelligentConfigClassifierType represents the type of classifier.
-type AIGatewayModelBalancerIntelligentConfigClassifierType string
-
-// AIGatewayModelBalancerIntelligentConfigClassifierType values.
-const (
-	AIGatewayModelBalancerIntelligentConfigClassifierTypeAIGatewayModelBalancerIntelligentClassifierCustom AIGatewayModelBalancerIntelligentConfigClassifierType = "custom"
-)
-
-// MarshalJSON implements json.Marshaler.
-func (u AIGatewayModelBalancerIntelligentConfigClassifier) MarshalJSON() ([]byte, error) {
-	m := map[string]json.RawMessage{}
-	switch u.Type {
-	case AIGatewayModelBalancerIntelligentConfigClassifierTypeAIGatewayModelBalancerIntelligentClassifierCustom:
-		if u.AIGatewayModelBalancerIntelligentClassifierCustom != nil {
-			raw, err := json.Marshal(u.AIGatewayModelBalancerIntelligentClassifierCustom)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayModelBalancerIntelligentConfigClassifier custom: %w", err)
-			}
-			m["custom"] = raw
-		}
-	}
-	if u.Type != "" {
-		typeBytes, err := json.Marshal(string(u.Type))
-		if err != nil {
-			return nil, fmt.Errorf("marshaling AIGatewayModelBalancerIntelligentConfigClassifier type: %w", err)
-		}
-		m["type"] = typeBytes
-	}
-	return json.Marshal(m)
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (u *AIGatewayModelBalancerIntelligentConfigClassifier) UnmarshalJSON(data []byte) error {
-	if u == nil {
-		return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentConfigClassifier: nil receiver")
-	}
-	var probe struct {
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return err
-	}
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	u.Type = AIGatewayModelBalancerIntelligentConfigClassifierType(probe.Type)
-	switch probe.Type {
-	case "custom":
-		payload, ok := raw["custom"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayModelBalancerIntelligentClassifierCustom
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentConfigClassifier custom: %w", err)
-		}
-		u.AIGatewayModelBalancerIntelligentClassifierCustom = &val
-	}
-	return nil
-}
-
-// UnmarshalJSON implements json.Unmarshaler.
-func (s *AIGatewayModelBalancerIntelligentConfig) UnmarshalJSON(data []byte) error {
-	if s == nil {
-		return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentConfig: nil receiver")
-	}
-	type alias AIGatewayModelBalancerIntelligentConfig
-	aux := alias{}
-	aux.Classifier = &AIGatewayModelBalancerIntelligentConfigClassifier{}
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return fmt.Errorf("unmarshaling AIGatewayModelBalancerIntelligentConfig: %w", err)
-	}
-	if aux.Classifier != nil && aux.Classifier.Type == "" && aux.Classifier.AIGatewayModelBalancerIntelligentClassifierCustom == nil {
-		aux.Classifier = nil
-	}
-	*s = AIGatewayModelBalancerIntelligentConfig(aux)
-	return nil
 }
 
 // AIGatewayModelBalancerLeastConnectionsConfig is a type alias.
@@ -10328,6 +9520,16 @@ type AIGatewayModelModelConfig struct {
 	//
 	// +optional
 	Balancer *AIGatewayModelModelConfigBalancer `json:"balancer,omitempty"`
+	// Whether the model is included when listing the models available through the
+	// gateway.
+	// Set to `false` to hide the model from the list while still serving requests
+	// for it.
+	//
+	// **Requires a minimum runtime version of `2.4`**.
+	//
+	// +optional
+	// +kubebuilder:validation:Enum=Enabled;Disabled
+	Listed string `json:"listed,omitzero"`
 	// Configuration for AI Gateway logging.
 	//
 	// +optional
@@ -10382,17 +9584,13 @@ type AIGatewayModelModelConfigBalancer struct {
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:Enum=consistent-hashing;intelligent;least-connections;lowest-latency;lowest-usage;priority;round-robin;semantic
+	// +kubebuilder:validation:Enum=consistent-hashing;least-connections;lowest-latency;lowest-usage;priority;round-robin;semantic
 	Algorithm AIGatewayModelModelConfigBalancerType `json:"algorithm,omitempty"`
 
 	// ConsistentHashing configuration.
 	//
 	// +optional
 	ConsistentHashing *AIGatewayModelBalancerConsistentHashingConfig `json:"consistent-hashing,omitempty"`
-	// Intelligent configuration.
-	//
-	// +optional
-	Intelligent *AIGatewayModelBalancerIntelligentConfig `json:"intelligent,omitempty"`
 	// LeastConnections configuration.
 	//
 	// +optional
@@ -10425,7 +9623,6 @@ type AIGatewayModelModelConfigBalancerType string
 // AIGatewayModelModelConfigBalancerType values.
 const (
 	AIGatewayModelModelConfigBalancerTypeConsistentHashing AIGatewayModelModelConfigBalancerType = "consistent-hashing"
-	AIGatewayModelModelConfigBalancerTypeIntelligent       AIGatewayModelModelConfigBalancerType = "intelligent"
 	AIGatewayModelModelConfigBalancerTypeLeastConnections  AIGatewayModelModelConfigBalancerType = "least-connections"
 	AIGatewayModelModelConfigBalancerTypeLowestLatency     AIGatewayModelModelConfigBalancerType = "lowest-latency"
 	AIGatewayModelModelConfigBalancerTypeLowestUsage       AIGatewayModelModelConfigBalancerType = "lowest-usage"
@@ -10445,14 +9642,6 @@ func (u AIGatewayModelModelConfigBalancer) MarshalJSON() ([]byte, error) {
 				return nil, fmt.Errorf("marshaling AIGatewayModelModelConfigBalancer consistent-hashing: %w", err)
 			}
 			m["consistent-hashing"] = raw
-		}
-	case AIGatewayModelModelConfigBalancerTypeIntelligent:
-		if u.Intelligent != nil {
-			raw, err := json.Marshal(u.Intelligent)
-			if err != nil {
-				return nil, fmt.Errorf("marshaling AIGatewayModelModelConfigBalancer intelligent: %w", err)
-			}
-			m["intelligent"] = raw
 		}
 	case AIGatewayModelModelConfigBalancerTypeLeastConnections:
 		if u.LeastConnections != nil {
@@ -10540,16 +9729,6 @@ func (u *AIGatewayModelModelConfigBalancer) UnmarshalJSON(data []byte) error {
 			return fmt.Errorf("unmarshaling AIGatewayModelModelConfigBalancer consistent-hashing: %w", err)
 		}
 		u.ConsistentHashing = &val
-	case "intelligent":
-		payload, ok := raw["intelligent"]
-		if !ok || len(payload) == 0 {
-			return nil
-		}
-		var val AIGatewayModelBalancerIntelligentConfig
-		if err := json.Unmarshal(payload, &val); err != nil {
-			return fmt.Errorf("unmarshaling AIGatewayModelModelConfigBalancer intelligent: %w", err)
-		}
-		u.Intelligent = &val
 	case "least-connections":
 		payload, ok := raw["least-connections"]
 		if !ok || len(payload) == 0 {
@@ -10625,7 +9804,7 @@ func (s *AIGatewayModelModelConfig) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return fmt.Errorf("unmarshaling AIGatewayModelModelConfig: %w", err)
 	}
-	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.Intelligent == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.LowestUsage == nil && aux.Balancer.Priority == nil && aux.Balancer.RoundRobin == nil && aux.Balancer.Semantic == nil {
+	if aux.Balancer != nil && aux.Balancer.Algorithm == "" && aux.Balancer.ConsistentHashing == nil && aux.Balancer.LeastConnections == nil && aux.Balancer.LowestLatency == nil && aux.Balancer.LowestUsage == nil && aux.Balancer.Priority == nil && aux.Balancer.RoundRobin == nil && aux.Balancer.Semantic == nil {
 		aux.Balancer = nil
 	}
 	*s = AIGatewayModelModelConfig(aux)

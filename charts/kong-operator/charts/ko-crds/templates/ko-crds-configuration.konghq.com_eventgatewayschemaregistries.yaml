@@ -127,7 +127,6 @@ spec:
                             - avro
                             - json
                             - any
-                            - protobuf
                             maxLength: 253
                             minLength: 1
                             type: string

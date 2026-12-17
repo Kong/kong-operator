@@ -2667,8 +2667,6 @@ Configure `allow`, `deny`, or both.
 
 _Appears in:_
 
-- [AIGatewayMCPPromptAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcppromptaccess)
-- [AIGatewayMCPResourceAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpresourceaccess)
 - [AIGatewayMCPServerListenerConsumer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconsumer)
 - [AIGatewayMCPServerListenerOauth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlisteneroauth)
 - [AIGatewayMCPToolAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcptoolaccess)
@@ -2718,73 +2716,6 @@ AIGatewayMCPPassthroughTool A tool exposed by an MCP Server in
 _Appears in:_
 
 - [AIGatewayMCPServerPassthroughListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverpassthroughlistener)
-
-#### AIGatewayMCPPrompt
-
-
-AIGatewayMCPPrompt Access-control rules for a prompt advertised by the remote
-MCP Server.
-
-
-
-| Field | Description |
-| --- | --- |
-| `access` _[AIGatewayMCPPromptAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcppromptaccess)_ | Access-control rules for a prompt. |
-| `name` _string_ | The MCP prompt name. Matches the prompt advertised by the remote MCP Server under the same name. Unique within an MCP Server. |
-
-_Appears in:_
-
-- [AIGatewayMCPServerPassthroughListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverpassthroughlistener)
-- [AIGatewayMCPServerUpstreamServer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserver)
-
-#### AIGatewayMCPPromptAccess
-
-
-AIGatewayMCPPromptAccess Access-control rules for a prompt.
-
-
-
-| Field | Description |
-| --- | --- |
-| `acls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Access control rules for allowing or denying callers access to this prompt (`prompts/get`), and whether it is listed to them (`prompts/list`). When configured, these override the MCP Server's `default_prompt_acls` for this prompt. |
-
-_Appears in:_
-
-- [AIGatewayMCPPrompt](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpprompt)
-
-#### AIGatewayMCPResource
-
-
-AIGatewayMCPResource Access-control rules for a resource or resource template
-advertised by the remote MCP Server.
-
-
-
-| Field | Description |
-| --- | --- |
-| `access` _[AIGatewayMCPResourceAccess](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpresourceaccess)_ | Access-control rules for a resource or resource template. |
-| `uri` _string_ | The MCP resource URI. Matches the resource advertised by the remote MCP Server under the same `uri`, or the resource template advertised under the same `uriTemplate`. A URI template (RFC 6570) also matches every concrete resource URI it expands to, so one entry can govern a whole template. Unique within an MCP Server. |
-
-_Appears in:_
-
-- [AIGatewayMCPServerPassthroughListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverpassthroughlistener)
-- [AIGatewayMCPServerUpstreamServer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserver)
-
-#### AIGatewayMCPResourceAccess
-
-
-AIGatewayMCPResourceAccess Access-control rules for a resource or resource
-template.
-
-
-
-| Field | Description |
-| --- | --- |
-| `acls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Access control rules for allowing or denying callers access to this resource (`resources/read`, `resources/subscribe`), and whether it is listed to them (`resources/list`, `resources/templates/list`). When configured, these override the MCP Server's `default_resource_acls` for this resource. |
-
-_Appears in:_
-
-- [AIGatewayMCPResource](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpresource)
 
 #### AIGatewayMCPServerAPISpec
 
@@ -3008,8 +2939,6 @@ revision that defines them receive them.<br /><br />**Requires a minimum runtime
 | Field | Description |
 | --- | --- |
 | `discover` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | A cache hint Kong emits on a cacheable operation it serves. |
-| `promptsList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | Cache hint emitted on `prompts/list` results. `cache_scope: public` is rejected when `default_prompt_acls` or a prompt's own `access.acls` filters the list per subject.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `resourcesList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | Cache hint emitted on `resources/list` and `resources/templates/list` results. `cache_scope: public` is rejected when `default_resource_acls` or a resource's own `access.acls` filters either list per subject.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `toolsList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | A cache hint Kong emits on a cacheable operation it serves. |
 
 _Appears in:_
@@ -3153,8 +3082,6 @@ revision that defines them receive them.<br /><br />**Requires a minimum runtime
 | Field | Description |
 | --- | --- |
 | `discover` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | A cache hint Kong emits on a cacheable operation it serves. |
-| `promptsList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | Cache hint emitted on `prompts/list` results. `cache_scope: public` is rejected when `default_prompt_acls` or a prompt's own `access.acls` filters the list per subject.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `resourcesList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | Cache hint emitted on `resources/list` and `resources/templates/list` results. `cache_scope: public` is rejected when `default_resource_acls` or a resource's own `access.acls` filters either list per subject.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `toolsList` _[AIGatewayMCPServerCacheHint](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpservercachehint)_ | A cache hint Kong emits on a cacheable operation it serves. |
 
 _Appears in:_
@@ -3190,8 +3117,6 @@ for granting access to an MCP server.
 | --- | --- |
 | `acls` _[AIGatewayMCPServerListenerConsumerAcls](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistenerconsumeracls)_ | Server-level access control rules for allowing or denying consumer groups. This is the top-level gate: a caller's consumer group must pass this check before any MCP protocol operation (`initialize`, `tools/list`, `tools/call`) is allowed, and before any tool-level `default_tool_acls` or per-tool `access.acls` check is evaluated. |
 | `authStrategies` _[][AIGatewayAuthStrategyRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyref)_ | List of auth strategies for granting access to the MCP server. At most 1 auth strategy of each auth strategy type can be referenced. |
-| `defaultPromptAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-prompt access control rules for allowing or denying consumer groups access to prompts. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every prompt exposed by this MCP Server unless a specific prompt overrides it via that prompt's own `access.acls`. Prompts a caller is denied are omitted from `prompts/list` and rejected on `prompts/get`. When unset, prompts are governed only by the server-level `acls`.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `defaultResourceAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-resource access control rules for allowing or denying consumer groups access to resources and resource templates. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every resource exposed by this MCP Server unless a specific resource overrides it via that resource's own `access.acls`. Resources a caller is denied are omitted from `resources/list` and `resources/templates/list` and rejected on `resources/read` and `resources/subscribe`. When unset, resources are governed only by the server-level `acls`.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `defaultToolAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-tool access control rules for allowing or denying consumer groups access to tools. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every tool exposed by this MCP Server unless a specific tool overrides it via that tool's own `access.acls`. |
 | `identityProviders` _[][AIGatewayIdentityProviderReference](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayidentityproviderreference)_ | List of identity providers for granting access to the MCP server. At most 1 identity provider of each identity provider type can be referenced.<br /><br />Deprecated: use `auth_strategies` instead. The two are mutually exclusive. |
 | `metadata` _[AIGatewayMCPServerProtectedResourceMetadata](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverprotectedresourcemetadata)_ | Refer to Kubernetes API documentation for fields of `metadata`. |
@@ -3256,10 +3181,8 @@ for granting access to an MCP server.
 | Field | Description |
 | --- | --- |
 | `accessTokenClaimField` _string_ | The claim in the OAuth2 access token to use as the subject for ACL evaluation when `acl_attribute_type` is set to `oauth_access_token`. Nested claim can be fetched by using a jq filter starts with dot, e.g., “.user.email”: https://jqlang.org/manual/#object-identifier-index |
-| `acls` _[AIGatewayMCPServerListenerOauthAcls](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlisteneroauthacls)_ | Server-level access control rules for allowing or denying callers, evaluated against the value of the configured `access_token_claim_field`. This is the top-level gate: a caller must pass this check before any MCP protocol operation (`initialize`, `tools/list`, `tools/call`) is allowed, and before any tool-level `default_tool_acls` or per-tool `access.acls` check is evaluated. |
+| `acls` _[AIGatewayMCPServerListenerOauthAcls](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlisteneroauthacls)_ | Server-level access control rules for allowing or denying callers, evaluated against the authenticated groups provided by the configured AI Auth Strategy. This is the top-level gate: a caller must pass this check before any MCP protocol operation (`initialize`, `tools/list`, `tools/call`) is allowed, and before any tool-level `default_tool_acls` or per-tool `access.acls` check is evaluated. |
 | `authStrategies` _[][AIGatewayAuthStrategyRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyref)_ | List of auth strategies for granting access to the MCP server. At most 1 auth strategy of each auth strategy type can be referenced. |
-| `defaultPromptAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-prompt access control rules for allowing or denying callers access to prompts, evaluated against the value of the configured `access_token_claim_field`. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every prompt exposed by this MCP Server unless a specific prompt overrides it via that prompt's own `access.acls`. Prompts a caller is denied are omitted from `prompts/list` and rejected on `prompts/get`. When unset, prompts are governed only by the server-level `acls`.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `defaultResourceAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-resource access control rules for allowing or denying callers access to resources and resource templates, evaluated against the value of the configured `access_token_claim_field`. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every resource exposed by this MCP Server unless a specific resource overrides it via that resource's own `access.acls`. Resources a caller is denied are omitted from `resources/list` and `resources/templates/list` and rejected on `resources/read` and `resources/subscribe`. When unset, resources are governed only by the server-level `acls`.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `defaultToolAcls` _[AIGatewayMCPACLs](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpacls)_ | Default per-tool access control rules for allowing or denying callers access to tools, evaluated against the value of the configured `access_token_claim_field`. Evaluated only for callers that already passed the server-level `acls` check above. Applies to every tool exposed by this MCP Server unless a specific tool overrides it via that tool's own `access.acls`. |
 | `identityProviders` _[][AIGatewayIdentityProviderReference](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayidentityproviderreference)_ | List of identity providers for granting access to the MCP server. At most 1 identity provider of each identity provider type can be referenced.<br /><br />Deprecated: use `auth_strategies` instead. The two are mutually exclusive. |
 | `metadata` _[AIGatewayMCPServerProtectedResourceMetadata](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverprotectedresourcemetadata)_ | Refer to Kubernetes API documentation for fields of `metadata`. |
@@ -3330,9 +3253,7 @@ AIGatewayMCPServerPassthroughListener is a type alias.
 | `managedBy` _[ManagedBy](#aiconfiguration-konghq-com-v1alpha1-types-managedby)_ | Stores information about what manages this entity, such as the tool or system responsible for its lifecycle (for example, `terraform`).<br /><br />Keys must be 1–63 characters long, start and end with an alphanumeric character, and may contain dashes (`-`), underscores (`_`), and dots (`.`). Values must be 1–127 characters long and must not be empty. Keys and values must not contain spaces or control characters. |
 | `name` _[AIGatewayEntityIdentifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayentityidentifier)_ | A user-defined unique identifier for this MCP server, used as a stable human-readable reference. This value is immutable after creation. |
 | `policies` _[][AIGatewayPolicyRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicyref)_ | List of policy references. |
-| `prompts` _[][AIGatewayMCPPrompt](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpprompt)_ | Per-prompt access-control overrides for prompts advertised by the remote MCP Server. Each entry is matched to a remote prompt by `name`; only its access-control rules are applied. Prompts without an entry are governed by `access.default_prompt_acls`. Each `name` must be unique within this MCP Server.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `rateLimiting` _[AIGatewayMCPServerRateLimiting](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverratelimiting)_ | Rate limits applied to requests to this MCP Server, matched by MCP method or tool name. Each AI Gateway node counts and enforces the limits independently.<br /><br />**Requires a minimum runtime version of `2.3`**. |
-| `resources` _[][AIGatewayMCPResource](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpresource)_ | Per-resource access-control overrides for resources and resource templates advertised by the remote MCP Server. Each entry is matched to a remote resource by `uri`; only its access-control rules are applied. Resources without an entry are governed by `access.default_resource_acls`. Each `uri` must be unique within this MCP Server.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `tokenVault` _[AIGatewayTokenVault](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaytokenvault)_ | Resolves an upstream credential per request via Kong's Token Vault instead of sending a static credential. The directory credentials live in, and the keys that encrypt them, come from the `token-vault` Datastore this entity references, and are returned read-only in `storage`.<br /><br />Callers must enroll with the configured Token Vault provider before the credential can be resolved. Until enrollment completes, an MCP Server serves virtual `authenticate` and `check_authentication_status` tools that guide the caller through the enrollment flow.<br /><br />**Requires a minimum runtime version of `2.3`**. |
 | `tools` _[][AIGatewayMCPPassthroughTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcppassthroughtool)_ | Per-tool access-control overrides for tools advertised by the remote MCP Server. Each entry is matched to a remote tool by `name`; only its access-control rules are applied. |
 
@@ -3658,8 +3579,6 @@ AIGatewayMCPServerUpstreamServer is a type alias.
 | `managedBy` _[ManagedBy](#aiconfiguration-konghq-com-v1alpha1-types-managedby)_ | Stores information about what manages this entity, such as the tool or system responsible for its lifecycle (for example, `terraform`).<br /><br />Keys must be 1–63 characters long, start and end with an alphanumeric character, and may contain dashes (`-`), underscores (`_`), and dots (`.`). Values must be 1–127 characters long and must not be empty. Keys and values must not contain spaces or control characters. |
 | `name` _[AIGatewayEntityIdentifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayentityidentifier)_ | A user-defined unique identifier for this MCP server, used as a stable human-readable reference. This value is immutable after creation. |
 | `policies` _[][AIGatewayPolicyRef](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicyref)_ | List of policy references. |
-| `prompts` _[][AIGatewayMCPPrompt](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpprompt)_ | List of prompts exposed by this MCP Server.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `resources` _[][AIGatewayMCPResource](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpresource)_ | List of resources exposed by this MCP Server.<br /><br />**Requires a minimum runtime version of `2.5`**. |
 | `tokenVault` _[AIGatewayTokenVault](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaytokenvault)_ | Resolves an upstream credential per request via Kong's Token Vault instead of sending a static credential. The directory credentials live in, and the keys that encrypt them, come from the `token-vault` Datastore this entity references, and are returned read-only in `storage`.<br /><br />Callers must enroll with the configured Token Vault provider before the credential can be resolved. Until enrollment completes, an MCP Server serves virtual `authenticate` and `check_authentication_status` tools that guide the caller through the enrollment flow.<br /><br />**Requires a minimum runtime version of `2.3`**. |
 | `tools` _[][AIGatewayMCPUpstreamTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpupstreamtool)_ | List of tools exposed by this MCP Server. |
 
@@ -4315,7 +4234,6 @@ Only one of the fields should be set based on the Algorithm.
 | --- | --- |
 | `algorithm` _[AIGatewayModelAPIConfigBalancerType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigbalancertype)_ | Algorithm designates the type of configuration. |
 | `consistent-hashing` _[AIGatewayModelBalancerConsistentHashingConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconsistenthashingconfig)_ | ConsistentHashing configuration. |
-| `intelligent` _[AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)_ | Intelligent configuration. |
 | `least-connections` _[AIGatewayModelBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerleastconnectionsconfig)_ | LeastConnections configuration. |
 | `lowest-latency` _[AIGatewayModelBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestlatencyconfig)_ | LowestLatency configuration. |
 | `lowest-usage` _[AIGatewayModelBalancerLowestUsageConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestusageconfig)_ | LowestUsage configuration. |
@@ -4345,7 +4263,6 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `consistent-hashing` |  |
-| `intelligent` |  |
 | `least-connections` |  |
 | `lowest-latency` |  |
 | `lowest-usage` |  |
@@ -4445,7 +4362,6 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `consistent-hashing` |  |
-| `intelligent` |  |
 | `least-connections` |  |
 | `lowest-latency` |  |
 | `lowest-usage` |  |
@@ -4477,195 +4393,6 @@ _Appears in:_
 - [AIGatewayModelAPIConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigbalancer)
 - [AIGatewayModelBalancerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconfig)
 - [AIGatewayModelModelConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigbalancer)
-
-
-
-
-
-#### AIGatewayModelBalancerIntelligentClassifierAuthBasic
-
-
-AIGatewayModelBalancerIntelligentClassifierAuthBasic Sends one header, such
-as an API key, with each request to the classifier service.<br /><br />**Requires a minimum runtime version of `2.5`**.
-
-
-
-| Field | Description |
-| --- | --- |
-| `headers` _[][AIGatewayModelBalancerIntelligentClassifierAuthBasicHeaders](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifierauthbasicheaders)_ | The header sent with each request to the classifier service. |
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifierAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifierauth)
-- [AIGatewayModelBalancerIntelligentClassifierCustomAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustomauth)
-
-
-
-#### AIGatewayModelBalancerIntelligentClassifierAuthType
-
-_Underlying type:_ `string`
-
-AIGatewayModelBalancerIntelligentClassifierAuthType represents the type of AIGatewayModelBalancerIntelligentClassifierAuth.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifierAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifierauth)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `basic` |  |
-
-#### AIGatewayModelBalancerIntelligentClassifierCustom
-
-
-AIGatewayModelBalancerIntelligentClassifierCustom A classifier service
-configured by hand, by its address, model name and credentials.<br /><br />**Requires a minimum runtime version of `2.5`**.
-
-
-
-| Field | Description |
-| --- | --- |
-| `auth` _[AIGatewayModelBalancerIntelligentClassifierCustomAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustomauth)_ | The credentials sent to the classifier service with each request.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `contextWindow` _int_ | The number of tokens the classifier model can read, from the model provider's documentation. The request text sent to the classifier is cut to fit. |
-| `format` _string_ | The endpoint path appended to `url`: the path of the System One decisions API. Some hosts serve it at another path. |
-| `name` _string_ | The name of the classifier model, sent in each request. |
-| `timeout` _int_ | The time in milliseconds to wait for the classifier's answer. |
-| `url` _string_ | The classifier service's base URL. The `format` path is appended to it. It has no query string, fragment or user info. |
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifier)
-- [AIGatewayModelBalancerIntelligentConfigClassifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfigclassifier)
-
-#### AIGatewayModelBalancerIntelligentClassifierCustomAuth
-
-
-AIGatewayModelBalancerIntelligentClassifierCustomAuth represents a union type for auth.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayModelBalancerIntelligentClassifierCustomAuthType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustomauthtype)_ | Type designates the type of configuration. |
-| `basic` _[AIGatewayModelBalancerIntelligentClassifierAuthBasic](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifierauthbasic)_ | AIGatewayModelBalancerIntelligentClassifierAuthBasic configuration. |
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifierCustom](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustom)
-
-#### AIGatewayModelBalancerIntelligentClassifierCustomAuthType
-
-_Underlying type:_ `string`
-
-AIGatewayModelBalancerIntelligentClassifierCustomAuthType represents the type of auth.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifierCustomAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustomauth)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `basic` |  |
-
-#### AIGatewayModelBalancerIntelligentClassifierType
-
-_Underlying type:_ `string`
-
-AIGatewayModelBalancerIntelligentClassifierType represents the type of AIGatewayModelBalancerIntelligentClassifier.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentClassifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifier)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `custom` |  |
-
-#### AIGatewayModelBalancerIntelligentConfig
-
-
-AIGatewayModelBalancerIntelligentConfig On the first request of a
-conversation, asks a classifier model what kind of work it is, then
-selects a target by the cost and quality tradeoff.
-Later requests in the conversation go to the
-same target through session affinity, which is always on for this algorithm:
-`ttl` and `storage`
-can be set, and `session_affinity.enabled: false` is rejected.<br /><br />**Requires a minimum runtime version of `2.5`**.
-
-
-
-| Field | Description |
-| --- | --- |
-| `classifier` _[AIGatewayModelBalancerIntelligentConfigClassifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfigclassifier)_ | The classifier model the intelligent balancer asks what kind of work a conversation is, before it selects a target. If the classifier does not answer in time or its answer cannot be used, the balancer selects a target for general work.<br /><br />**Requires a minimum runtime version of `2.5`**. |
-| `connectTimeout` _int_ |  |
-| `costQualityTradeoff` _string_ | How the balancer weighs cost versus quality when selecting a target. `cost` favors the cheapest available target, `quality` favors the highest-quality target, and `balanced` weighs both. |
-| `failTimeout` _int_ | The period of time (in milliseconds) the target will be considered unavailable after the number of unsuccessful attempts reaches `max_fails`. |
-| `failoverCriteria` _[AIGatewayModelFailoverCriteria](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelfailovercriteria)_ | Specifies in which cases an upstream response should be failover to the next target. Each option in the array is equivalent to the function of https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream |
-| `maxFails` _int_ | Number of unsuccessful attempts to communicate with a target that should occur in the duration defined by `fail_timeout` before the target is considered unavailable. The zero value disables the circuit breaker. What is considered an unsuccessful attempt is defined by `failover_criteria`. Note the cases of `error`, `timeout` and `invalid_header` are always considered unsuccessful attempts, while the cases of `http_403` and `http_404` are never considered unsuccessful attempts. |
-| `readTimeout` _int_ |  |
-| `retries` _int_ | The number of retries to execute upon failure to proxy. |
-| `sessionAffinity` _[AIGatewayModelBalancerSessionAffinity](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancersessionaffinity)_ | Sends later requests in a conversation to the target that served the earlier turn, if that target can still take the request. This improves reuse of the provider's prompt cache. Requests are matched by conversation content and provider response IDs, not by a session header. Requests with the same conversation content can go to the same target. If the preferred target is not available, the balancer algorithm picks the target. |
-| `slots` _int_ | The number of slots in the load balancer algorithm. |
-| `version` _string_ | The version of the intelligent balancing algorithm. |
-| `writeTimeout` _int_ |  |
-
-_Appears in:_
-
-- [AIGatewayModelAPIConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapiconfigbalancer)
-- [AIGatewayModelBalancerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconfig)
-- [AIGatewayModelModelConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigbalancer)
-
-#### AIGatewayModelBalancerIntelligentConfigClassifier
-
-
-AIGatewayModelBalancerIntelligentConfigClassifier represents a union type for classifier.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[AIGatewayModelBalancerIntelligentConfigClassifierType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfigclassifiertype)_ | Type designates the type of configuration. |
-| `custom` _[AIGatewayModelBalancerIntelligentClassifierCustom](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentclassifiercustom)_ | AIGatewayModelBalancerIntelligentClassifierCustom configuration. |
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)
-
-#### AIGatewayModelBalancerIntelligentConfigClassifierType
-
-_Underlying type:_ `string`
-
-AIGatewayModelBalancerIntelligentConfigClassifierType represents the type of classifier.
-
-
-
-
-_Appears in:_
-
-- [AIGatewayModelBalancerIntelligentConfigClassifier](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfigclassifier)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `custom` |  |
 
 #### AIGatewayModelBalancerLeastConnectionsConfig
 
@@ -4950,7 +4677,6 @@ preferred target is not available, the balancer algorithm picks the target.
 
 _Appears in:_
 
-- [AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)
 - [AIGatewayModelBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerleastconnectionsconfig)
 - [AIGatewayModelBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestlatencyconfig)
 - [AIGatewayModelBalancerLowestUsageConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestusageconfig)
@@ -5069,7 +4795,6 @@ https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_next_upstream
 _Appears in:_
 
 - [AIGatewayModelBalancerConsistentHashingConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconsistenthashingconfig)
-- [AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)
 - [AIGatewayModelBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerleastconnectionsconfig)
 - [AIGatewayModelBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestlatencyconfig)
 - [AIGatewayModelBalancerLowestUsageConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestusageconfig)
@@ -5131,6 +4856,7 @@ for the model.
 | Field | Description |
 | --- | --- |
 | `balancer` _[AIGatewayModelModelConfigBalancer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigbalancer)_ | Configuration for a model's load balancer when multiple target models are configured. |
+| `listed` _string_ | Whether the model is included when listing the models available through the gateway. Set to `false` to hide the model from the list while still serving requests for it.<br /><br />**Requires a minimum runtime version of `2.4`**. |
 | `logging` _[AIGatewayLoggingConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayloggingconfig)_ | Configuration for AI Gateway logging. |
 | `maxRequestBodySize` _*int_ | The maximum size, in bytes, of a request body that the gateway reads and sends to the model. A request with a larger body fails. Set to 0 for no limit. If you do not set a value, the gateway uses the request size limit that the model's providers publish, with defaults to 8 MB. If the targets use more than one provider, the gateway uses the highest of these limits. |
 | `model` _[AIGatewayModelModelConfigModel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigmodel)_ |  |
@@ -5154,7 +4880,6 @@ Only one of the fields should be set based on the Algorithm.
 | --- | --- |
 | `algorithm` _[AIGatewayModelModelConfigBalancerType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodelconfigbalancertype)_ | Algorithm designates the type of configuration. |
 | `consistent-hashing` _[AIGatewayModelBalancerConsistentHashingConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerconsistenthashingconfig)_ | ConsistentHashing configuration. |
-| `intelligent` _[AIGatewayModelBalancerIntelligentConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerintelligentconfig)_ | Intelligent configuration. |
 | `least-connections` _[AIGatewayModelBalancerLeastConnectionsConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerleastconnectionsconfig)_ | LeastConnections configuration. |
 | `lowest-latency` _[AIGatewayModelBalancerLowestLatencyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestlatencyconfig)_ | LowestLatency configuration. |
 | `lowest-usage` _[AIGatewayModelBalancerLowestUsageConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelbalancerlowestusageconfig)_ | LowestUsage configuration. |
@@ -5184,7 +4909,6 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `consistent-hashing` |  |
-| `intelligent` |  |
 | `least-connections` |  |
 | `lowest-latency` |  |
 | `lowest-usage` |  |
@@ -15392,50 +15116,11 @@ must be set.<br /><br />**Requires a minimum runtime version of `1.4`**.
 | --- | --- |
 | `failureMode` _[ConsumeFailureMode](#configuration-konghq-com-v1alpha1-types-consumefailuremode)_ | Describes how to handle a failure in a policy applied to consumed records. * `error` - the batch is not delivered to the client. Use sparingly: erroring on a batch causes clients to get stuck on the problematic offset and requires manual intervention to skip it. A single record that always fails the policy, for example one written by a producer with access to the topic, pins every consumer group on that offset. The error the client receives contains the policy failure reason, which can include runtime-specific configuration details. * `skip` - the record is not delivered to the client. * `passthrough` - passes the record to the client even though policy execution failed. * `mark` - passes the record to the client but marks it with a `kong/policy-failure-<id>` header whose value is the reason for the policy failure (truncated to 512 characters). The failure reason can contain runtime-specific configuration details, such as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error text, JWT issuer and audience data, or expression snippets. If you don't want to share this information with clients, remove the header with a Modify Headers consume policy.<br /><br />**Requires a minimum runtime version of `1.2`**. |
 | `onUnknownField` _[TranscodeOnUnknownField](#configuration-konghq-com-v1alpha1-types-transcodeonunknownfield)_ | Describes how to handle JSON fields that are not defined in the target schema. * `fail` - the transcoding fails. The policy `failure_mode` determines how the failure is handled. * `drop` - the unknown fields are removed from the transcoded value.<br /><br />**Requires a minimum runtime version of `1.3`**. |
-| `schemaSource` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)_ | Determines how to look up the Protobuf schema to use for the transcoded output data. A schema source is required for Protobuf output.<br /><br />**Requires a minimum runtime version of `1.4`**. |
 
 _Appears in:_
 
 - [EventGatewayParsedRecordTranscodeConsumeConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfig)
 - [EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumepolicycreateconfig)
-
-#### EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource
-
-
-EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource represents a union type for schema_source.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasourcetype)_ | Type designates the type of configuration. |
-| `inline` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourceinline)_ | Inlin configuration. |
-| `reference` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)_ | Referenc configuration. |
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeConsumeConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobuf)
-
-#### EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType
-
-_Underlying type:_ `string`
-
-EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceType represents the type of schema_source.
-
-
-
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `inline` |  |
-| `reference` |  |
 
 #### EventGatewayParsedRecordTranscodeConsumeConfigType
 
@@ -15597,50 +15282,11 @@ must be set.<br /><br />**Requires a minimum runtime version of `1.4`**.
 | --- | --- |
 | `failureMode` _[ProduceFailureMode](#configuration-konghq-com-v1alpha1-types-producefailuremode)_ | Describes how to handle a failure in a policy applied to produced records. * `reject` - rejects the record batch. * `passthrough` - passes the record silently to the backend cluster even though policy execution failed. * `mark` - passes the record to the backend cluster but marks it with a `kong/policy-failure-<id>` header whose value is the reason for the policy failure (truncated to 512 characters). The header is stored with the record in the backend cluster, so every consumer of the topic sees it, including systems that never pass through the Event Gateway. The failure reason can contain runtime-specific configuration details, such as schema IDs, registry URLs, field paths, KMS ARNs and key IDs, KMS error text, JWT issuer and audience data, or expression snippets, and a producer with access to the topic can trigger policy failures on purpose to expose it. If you don't want to share this information, remove the header with a Modify Headers produce policy, or use a different failure mode.<br /><br />**Requires a minimum runtime version of `1.2`**. |
 | `onUnknownField` _[TranscodeOnUnknownField](#configuration-konghq-com-v1alpha1-types-transcodeonunknownfield)_ | Describes how to handle JSON fields that are not defined in the target schema. * `fail` - the transcoding fails. The policy `failure_mode` determines how the failure is handled. * `drop` - the unknown fields are removed from the transcoded value.<br /><br />**Requires a minimum runtime version of `1.3`**. |
-| `schemaSource` _[EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)_ | Determines how to look up the Protobuf schema to use for the transcoded output data. A schema source is required for Protobuf output.<br /><br />**Requires a minimum runtime version of `1.4`**. |
 
 _Appears in:_
 
 - [EventGatewayParsedRecordTranscodeProduceConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfig)
 - [EventGatewayParsedRecordTranscodeProducePolicyCreateConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproducepolicycreateconfig)
-
-#### EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource
-
-
-EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource represents a union type for schema_source.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasourcetype)_ | Type designates the type of configuration. |
-| `inline` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourceinline)_ | Inlin configuration. |
-| `reference` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)_ | Referenc configuration. |
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeProduceConfigProtobuf](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobuf)
-
-#### EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType
-
-_Underlying type:_ `string`
-
-EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceType represents the type of schema_source.
-
-
-
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `inline` |  |
-| `reference` |  |
 
 #### EventGatewayParsedRecordTranscodeProduceConfigType
 
@@ -15725,148 +15371,6 @@ Allowed values:
 
 
 
-#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline
-
-
-EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline A Protobuf schema
-embedded directly in the policy configuration.<br /><br />**Requires a minimum runtime version of `1.4`**.
-
-
-
-| Field | Description |
-| --- | --- |
-| `inline` _string_ | The raw schema text to use for the transcoded output data. |
-| `messageName` _string_ | Fully-qualified protobuf message name. |
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
-- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
-
-#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference
-
-
-EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference Looks up an
-existing Protobuf schema in a schema registry using a computed subject and
-version.<br /><br />**Requires a minimum runtime version of `1.4`**.
-
-
-
-| Field | Description |
-| --- | --- |
-| `messageName` _string_ | Fully-qualified protobuf message name. |
-| `schemaRefDestination` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)_ | Defines how to record the schema id for the transcoded output data. See the [Confluent docs](https://docs.confluent.io/platform/current/schema-registry/fundamentals/serdes-develop/index.html#wire-format) for more about the wire format. |
-| `schemaRegistry` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)_ | A reference to a schema Registry. |
-| `subject` _string_ | An expression that computes the schema registry subject of the output data's schema. |
-| `version` _string_ | An expression that computes the schema registry version of the output data's schema. |
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeconsumeconfigprotobufschemasource)
-- [EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeproduceconfigprotobufschemasource)
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
-
-#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination
-
-
-EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination represents a union type for schema_ref_destination.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestinationtype)_ | Type designates the type of configuration. |
-| `confluentFormat` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationConfluentFormat](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationconfluentformat)_ | ConfluentFormat configuration. |
-| `none` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationNone](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationnone)_ | None configuration. |
-| `recordHeader` _[EventGatewayParsedRecordTranscodeSchemaRefDestinationRecordHeader](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestinationrecordheader)_ | RecordHeader configuration. |
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)
-
-#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType
-
-_Underlying type:_ `string`
-
-EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationType represents the type of schema_ref_destination.
-
-
-
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `confluentFormat` |  |
-| `none` |  |
-| `recordHeader` |  |
-
-#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry
-
-
-EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry represents a union type for schema_registry.
-Only one of the fields should be set based on the Type.
-
-
-
-| Field | Description |
-| --- | --- |
-| `type` _[EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistrytype)_ | Type designates the type of configuration. |
-| `id` _[SchemaRegistryReferenceByID](#configuration-konghq-com-v1alpha1-types-schemaregistryreferencebyid)_ | ID configuration. |
-| `name` _[SchemaRegistryReferenceByName](#configuration-konghq-com-v1alpha1-types-schemaregistryreferencebyname)_ | Name configuration. |
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereference)
-
-#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType
-
-_Underlying type:_ `string`
-
-EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryType represents the type of schema_registry.
-
-
-
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `id` |  |
-| `name` |  |
-
-#### EventGatewayParsedRecordTranscodeProtobufSchemaSourceType
-
-_Underlying type:_ `string`
-
-EventGatewayParsedRecordTranscodeProtobufSchemaSourceType represents the type of EventGatewayParsedRecordTranscodeProtobufSchemaSource.
-
-
-
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSource](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasource)
-
-Allowed values:
-
-| Value | Description |
-| --- | --- |
-| `inline` |  |
-| `reference` |  |
-
-
-
 #### EventGatewayParsedRecordTranscodeSchemaRefDestinationConfluentFormat
 
 
@@ -15878,7 +15382,6 @@ the structured data bytes with a reference to the schema.
 
 _Appears in:_
 
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -15893,7 +15396,6 @@ schema anywhere.
 
 _Appears in:_
 
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -15911,7 +15413,6 @@ schema reference in a record header.
 
 _Appears in:_
 
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemarefdestination)
 - [EventGatewayParsedRecordTranscodeSchemaSourceReferenceSchemaRefDestination](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeschemasourcereferenceschemarefdestination)
 
@@ -16647,7 +16148,7 @@ EventGatewayTLSListenerPolicyConfig is a type alias.
 
 | Field | Description |
 | --- | --- |
-| `allowPlaintext` _string_ | If false, only TLS connections are allowed. If true, both TLS and plaintext connections are allowed. |
+| `allowPlaintext` _string_ | Deprecated. This property has no effect and will be removed in a future version. Setting it does not change which connections the listener accepts. |
 | `certificates` _[][TLSCertificate](#configuration-konghq-com-v1alpha1-types-tlscertificate)_ |  |
 | `clientAuthentication` _[EventGatewayTLSListenerPolicyConfigClientAuthentication](#configuration-konghq-com-v1alpha1-types-eventgatewaytlslistenerpolicyconfigclientauthentication)_ | Configures mutual TLS (mTLS) client certificate verification. When set, the gateway requests or requires clients to present a certificate during the TLS handshake.<br /><br />**Requires a minimum runtime version of `1.1`**. |
 | `versions` _[TLSVersionRange](#configuration-konghq-com-v1alpha1-types-tlsversionrange)_ | A range of TLS versions. |
@@ -19179,7 +18680,7 @@ Registry](https://github.com/confluentinc/schema-registry)
 | --- | --- |
 | `authentication` _[SchemaRegistryConfluentConfigAuthentication](#configuration-konghq-com-v1alpha1-types-schemaregistryconfluentconfigauthentication)_ | The authentication configuration for the schema registry. The Event Gateway only requires read-only access to the schema registry to fetch schemas for validation, so we recommend using credentials with read-only scope. |
 | `endpoint` _string_ | The endpoint of the Confluent schema registry. |
-| `schemaType` _string_ | The format of the message.<br /><br />**`any` requires a minimum runtime version of `1.3`**.<br /><br />**`protobuf` requires a minimum runtime version of `1.4`**. |
+| `schemaType` _string_ | The format of the message.<br /><br />**`any` requires a minimum runtime version of `1.3`**. |
 | `timeoutSeconds` _int_ | Total time in seconds from establishing connection to receive a response from schema registry. |
 
 _Appears in:_
@@ -19221,35 +18722,6 @@ Allowed values:
 | Value | Description |
 | --- | --- |
 | `basic` |  |
-
-
-
-#### SchemaRegistryReferenceByID
-
-
-SchemaRegistryReferenceByID is a type alias.
-
-
-
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
-
-#### SchemaRegistryReferenceByName
-
-
-SchemaRegistryReferenceByName Reference a schema registry by its unique name.
-
-
-
-| Field | Description |
-| --- | --- |
-| `name` _string_ | The unique name of the schema registry. |
-
-_Appears in:_
-
-- [EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry](#configuration-konghq-com-v1alpha1-types-eventgatewayparsedrecordtranscodeprotobufschemasourcereferenceschemaregistry)
 
 
 
@@ -26014,7 +25486,7 @@ PortalAPISpec defines the API spec fields for Portal.
 | `notificationsDeveloperPiiVisibilityEnabled` _string_ | When enabled, portal registration notifications include the registering developer's identifying information (such as name and email). |
 | `rbacEnabled` _string_ | Whether the portal resources are protected by Role Based Access Control (RBAC). If enabled, developers view or register for APIs until unless assigned to teams with access to view and consume specific APIs. Authentication must be enabled to use RBAC. |
 | `siprEnabled` _string_ | Whether ip allow list is enabled for the portal. |
-| `themeName` _string_ | Name of the theme to use for the default content created upon creation of this portal. Must match an available theme name; if omitted or unrecognized, the default theme is used. Only applies when `create_default_content` is true. |
+| `themeName` _string_ | Name of the theme to use for the default content created upon creation of this portal. Must match an available theme name; if omitted or unrecognized, the default theme is used. |
 
 _Appears in:_
 
