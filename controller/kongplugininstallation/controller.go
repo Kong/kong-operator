@@ -212,7 +212,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPl
 		return ctrl.Result{}, setStatusConditionFailedForKongPluginInstallation(ctx, r.Client, kpi, fmt.Sprintf("problem with the image: %q error: %s", kpi.Spec.Image, err))
 	}
 
-	cms, err := k8sutils.ListConfigMapsForOwner(ctx, r.Client, kpi.GetUID())
+	cms, err := k8sutils.ListConfigMapsForOwner(ctx, r.Client, kpi.GetUID(), client.InNamespace(kpi.Namespace))
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -335,7 +335,7 @@ func setStatusConditionForKongPluginInstallation(
 // deletePluginConfigMaps removes the ConfigMaps this installation created. An installation that
 // switches to ImageVolume doesn't use them any more.
 func (r *Reconciler) deletePluginConfigMaps(ctx context.Context, kpi *operatorv1alpha1.KongPluginInstallation) error {
-	cms, err := k8sutils.ListConfigMapsForOwner(ctx, r.Client, kpi.GetUID())
+	cms, err := k8sutils.ListConfigMapsForOwner(ctx, r.Client, kpi.GetUID(), client.InNamespace(kpi.Namespace))
 	if err != nil {
 		return err
 	}
