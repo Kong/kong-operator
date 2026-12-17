@@ -7,7 +7,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes/scheme"
 	controllerruntimeclient "sigs.k8s.io/controller-runtime/pkg/client"
@@ -123,7 +122,7 @@ func TestGatewayClassReconciler_Reconcile(t *testing.T) {
 func TestGatewayClassReconciler_ReconcileUnsupportedRouterFlavor(t *testing.T) {
 	ctx := t.Context()
 	gwc := &gatewayv1.GatewayClass{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-gatewayclass"},
+		Name: "test-gatewayclass",
 		Spec: gatewayv1.GatewayClassSpec{
 			ControllerName: gatewayv1.GatewayController(vars.ControllerName()),
 			ParametersRef: &gatewayv1.ParametersReference{
@@ -135,7 +134,7 @@ func TestGatewayClassReconciler_ReconcileUnsupportedRouterFlavor(t *testing.T) {
 		},
 	}
 	gwcConfig := &operatorv2beta1.GatewayConfiguration{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-gatewayconfig", Namespace: "default"},
+		Name: "test-gatewayconfig", Namespace: "default",
 		Spec: operatorv2beta1.GatewayConfigurationSpec{
 			DataPlaneOptions: &operatorv2beta1.GatewayConfigDataPlaneOptions{
 				Deployment: operatorv2beta1.DataPlaneDeploymentOptions{
