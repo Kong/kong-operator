@@ -107,6 +107,78 @@ func TestEnsureDataPlaneReadyStatus(t *testing.T) {
 			},
 		},
 		{
+			name: "not all replicas are ready and a container is stuck",
+			dataPlane: &operatorv1beta1.DataPlane{
+				UID:        "test-uid",
+				Name:       "test",
+				Namespace:  "default",
+				Generation: 102,
+			},
+			objectLists: []client.ObjectList{
+				&appsv1.DeploymentList{
+					Items: []appsv1.Deployment{
+						{
+							Name:      "dataplane-deployment-1",
+							Namespace: "default",
+							Labels: map[string]string{
+								"app":                                "test",
+								consts.DataPlaneDeploymentStateLabel: consts.DataPlaneStateLabelValueLive,
+							},
+							OwnerReferences: []metav1.OwnerReference{
+								{
+									APIVersion: "gateway-operator.konghq.com/v1beta1",
+									Kind:       "DataPlane",
+									UID:        "test-uid",
+								},
+							},
+							Spec: appsv1.DeploymentSpec{
+								Selector: &metav1.LabelSelector{MatchLabels: map[string]string{"app": "test"}},
+							},
+							Status: appsv1.DeploymentStatus{
+								Replicas: 1,
+							},
+						},
+					},
+				},
+				&corev1.PodList{
+					Items: []corev1.Pod{
+						{
+							Name:      "dataplane-deployment-1-7d9f",
+							Namespace: "default",
+							Labels:    map[string]string{"app": "test"},
+							Status: corev1.PodStatus{
+								ContainerStatuses: []corev1.ContainerStatus{
+									{
+										Name: consts.DataPlaneProxyContainerName,
+										State: corev1.ContainerState{
+											Waiting: &corev1.ContainerStateWaiting{
+												Reason:  "ImagePullBackOff",
+												Message: `Back-off pulling image "ghcr.io/acme/auth:1.2": ErrImagePull: 401 Unauthorized`,
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			expectedResult: ctrl.Result{},
+			expectedDataPlaneStatus: operatorv1beta1.DataPlaneStatus{
+				Conditions: []metav1.Condition{
+					k8sutils.NewConditionWithGeneration(
+						kcfgdataplane.ReadyType,
+						metav1.ConditionFalse,
+						kcfgdataplane.WaitingToBecomeReadyReason,
+						kcfgdataplane.WaitingToBecomeReadyMessage+": Deployment dataplane-deployment-1 is not ready yet: "+
+							`pod dataplane-deployment-1-7d9f: container proxy: ImagePullBackOff: Back-off pulling image "ghcr.io/acme/auth:1.2": ErrImagePull: 401 Unauthorized`,
+						102,
+					),
+				},
+				Replicas: 1,
+			},
+		},
+		{
 			name: "all replicas are ready but ingress service of type LoadBalancer doesn't have an IP",
 			dataPlane: &operatorv1beta1.DataPlane{
 				UID:        "test-uid",
@@ -349,7 +421,7 @@ func TestEnsureDataPlaneReadyStatus(t *testing.T) {
 				WithLists(tc.objectLists...).
 				Build()
 
-			res, err := ensureDataPlaneReadyStatus(t.Context(), fakeClient, logr.Discard(), tc.dataPlane, tc.dataPlane.Generation)
+			res, err := ensureDataPlaneReadyStatus(t.Context(), fakeClient, fakeClient, logr.Discard(), tc.dataPlane, tc.dataPlane.Generation)
 			if tc.expectedError {
 				assert.Error(t, err)
 				return

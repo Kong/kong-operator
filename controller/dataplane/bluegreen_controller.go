@@ -52,6 +52,10 @@ type BlueGreenReconciler struct {
 
 	ControllerOptions controller.Options
 
+	// apiReader reads Pods straight from the API server. SetupWithManager shares it with
+	// the delegate.
+	apiReader client.Reader
+
 	// DataPlaneController contains the DataPlaneReconciler to which we delegate
 	// the DataPlane reconciliation when it's not yet ready to accept BlueGreen
 	// rollout changes or BlueGreen rollout has not been configured.
@@ -89,6 +93,8 @@ func (r *BlueGreenReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Man
 		return fmt.Errorf("incorrect delegate controller type: %T", r.DataPlaneController)
 	}
 	delegate.eventRecorder = mgr.GetEventRecorder("dataplane")
+	r.apiReader = mgr.GetAPIReader()
+	delegate.apiReader = r.apiReader
 	// This controller runs instead of the delegate, so it needs the watches the delegate relies on.
 	return DataPlaneWatchBuilder(mgr, r.KonnectEnabled, delegate.KongPluginInstallationEnabled).
 		WithOptions(r.ControllerOptions).
@@ -132,7 +138,7 @@ func (r *BlueGreenReconciler) Reconcile(ctx context.Context, dataplane *operator
 	if ok && c.ObservedGeneration == dataplane.Generation && c.Reason == string(kcfgdataplane.DataPlaneConditionReasonRolloutPromotionDone) {
 		// If we've just completed the promotion and the RolledOut condition is up to date then we
 		// can update the Ready status condition of the DataPlane.
-		if res, err := ensureDataPlaneReadyStatus(ctx, r.Client, logger, dataplane, dataplane.Generation); err != nil {
+		if res, err := ensureDataPlaneReadyStatus(ctx, r.Client, r.apiReader, logger, dataplane, dataplane.Generation); err != nil {
 			return ctrl.Result{}, err
 		} else if !res.IsZero() {
 			return res, nil
@@ -274,8 +280,15 @@ func (r *BlueGreenReconciler) Reconcile(ctx context.Context, dataplane *operator
 		deployment.Status.AvailableReplicas != deployment.Status.Replicas ||
 		deployment.Status.ReadyReplicas != deployment.Status.Replicas {
 		log.Trace(logger, "preview deployment for DataPlane not ready yet")
-		err := r.ensureRolledOutCondition(ctx, logger, dataplane, metav1.ConditionFalse, kcfgdataplane.DataPlaneConditionReasonRolloutProgressing, kcfgdataplane.DataPlaneConditionMessageRolledOutPreviewDeploymentNotYetReady)
-		return ctrl.Result{}, err
+		message := kcfgdataplane.DataPlaneConditionMessageRolledOutPreviewDeploymentNotYetReady
+		if stuck := stuckContainer(ctx, logger, r.apiReader, deployment); stuck != "" {
+			message += ": " + stuck
+		}
+		if err := r.ensureRolledOutCondition(ctx, logger, dataplane, metav1.ConditionFalse, kcfgdataplane.DataPlaneConditionReasonRolloutProgressing, message); err != nil {
+			return ctrl.Result{}, err
+		}
+		// Pods aren't watched: check again so the RolledOut message keeps up with them.
+		return ctrl.Result{RequeueAfter: notReadyRecheckInterval}, nil
 	}
 
 	// TODO: Perform promotion condition checks to verify we can proceed
@@ -395,7 +408,7 @@ func (r *BlueGreenReconciler) ensureDataPlaneLiveReadyStatus(
 	// We use the Ready status condition ObservedGeneration to prevent advancing
 	// the DataPlane in BlueGreen rollout.
 
-	return ensureDataPlaneReadyStatus(ctx, r.Client, logger, dataplane, c.ObservedGeneration)
+	return ensureDataPlaneReadyStatus(ctx, r.Client, r.apiReader, logger, dataplane, c.ObservedGeneration)
 }
 
 // shouldDelegateToDataPlaneController determines if the dataplane needs to have the

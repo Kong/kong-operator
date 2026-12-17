@@ -184,10 +184,12 @@ func extractOutdatedDataPlaneDeploymentAnnotations(
 // ensureDataPlaneReadyStatus ensures that the provided DataPlane gets an up to
 // date Ready status condition.
 // It sets the condition based on the readiness of DataPlane's Deployment and
-// its ingress Service receiving an address.
+// its ingress Service receiving an address. When the Deployment isn't ready, the
+// message names the first stuck container of its pods, read through podReader.
 func ensureDataPlaneReadyStatus(
 	ctx context.Context,
 	cl client.Client,
+	podReader client.Reader,
 	logger logr.Logger,
 	dataplane *operatorv1beta1.DataPlane,
 	generation int64,
@@ -241,13 +243,19 @@ func ensureDataPlaneReadyStatus(
 	if _, ready := isDeploymentReady(deployment.Status); !ready {
 		log.Debug(logger, "Deployment for DataPlane not ready yet")
 
+		message := fmt.Sprintf("%s: Deployment %s is not ready yet", kcfgdataplane.WaitingToBecomeReadyMessage, deployment.Name)
+		// Only the pod says why it can't start: an image the kubelet can't pull, a crash loop.
+		if stuck := stuckContainer(ctx, logger, podReader, &deployment); stuck != "" {
+			message += ": " + stuck
+		}
+
 		// Set Ready to false for dataplane as the underlying deployment is not ready.
 		k8sutils.SetCondition(
 			k8sutils.NewConditionWithGeneration(
 				kcfgdataplane.ReadyType,
 				metav1.ConditionFalse,
 				kcfgdataplane.WaitingToBecomeReadyReason,
-				fmt.Sprintf("%s: Deployment %s is not ready yet", kcfgdataplane.WaitingToBecomeReadyMessage, deployment.Name),
+				message,
 				generation,
 			),
 			dataplane,

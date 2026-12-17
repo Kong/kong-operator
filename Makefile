@@ -1457,6 +1457,7 @@ install.rbacs: kustomize
 # Install standard and experimental CRDs into the K8s cluster specified in ~/.kube/config.
 .PHONY: install.all
 install.all: install.helm.cert-manager manifests kustomize install.gateway-api-crds
+	$(MAKE) install.crds
 	kubectl get crd -ojsonpath='{.items[*].metadata.name}' | xargs -n1 kubectl wait --for condition=established crd
 
 # Uninstall CRDs from the K8s cluster specified in ~/.kube/config.
@@ -1473,6 +1474,7 @@ uninstall.crds: kustomize
 # Call with ignore-not-found=true to ignore resource not found errors during deletion.
 .PHONY: uninstall.all
 uninstall.all: manifests kustomize uninstall.gateway-api-crds uninstall.helm.cert-manager
+	$(MAKE) uninstall.crds
 
 # Deploy controller to the K8s cluster specified in ~/.kube/config.
 # This will wait for operator's Deployment to get Available.
