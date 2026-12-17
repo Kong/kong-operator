@@ -1,5 +1,5 @@
-# A KonnectEventGateway with 43 labels: with the 8 the operator adds, one
-# more than the 50 Konnect takes.
+# A KonnectEventGateway with 43 labels, test and l-02 to l-43: with the 8 the
+# operator adds, one more than the 50 Konnect takes.
 apiVersion: konnect.konghq.com/v1alpha1
 kind: KonnectEventGateway
 metadata:
@@ -8,7 +8,8 @@ spec:
   apiSpec:
     name: (join('-', [$test_name, 'labeled']))
     labels:
-      l-01: v
+      # The cleanup of orphaned Konnect entities looks for this label.
+      test: ($test_name)
       l-02: v
       l-03: v
       l-04: v
