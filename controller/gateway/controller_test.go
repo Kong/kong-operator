@@ -351,6 +351,36 @@ func TestGatewayReconciler_Reconcile(t *testing.T) {
 					currentGateway.Status.Addresses,
 				)
 
+				t.Log("controlplane waits to become ready: the gateway stays programmed")
+				controlplane := new(gwtypes.ControlPlane)
+				require.NoError(t, reconciler.Get(ctx, types.NamespacedName{Namespace: "test-namespace", Name: "test-controlplane"}, controlplane))
+				k8sutils.SetCondition(
+					k8sutils.NewCondition(
+						kcfgdataplane.ReadyType,
+						metav1.ConditionFalse,
+						kcfgdataplane.WaitingToBecomeReadyReason,
+						kcfgdataplane.WaitingToBecomeReadyMessage,
+					),
+					controlplane,
+				)
+				require.NoError(t, reconciler.Status().Update(ctx, controlplane))
+				require.NoError(t, reconcileGateway(gatewayReq))
+				require.NoError(t, reconciler.Get(ctx, gatewayReq.NamespacedName, &currentGateway))
+				require.True(t, k8sutils.IsProgrammed(gatewayConditionsAndListenersAware(&currentGateway)))
+				condition, found = k8sutils.GetCondition(kcfggateway.ControlPlaneReadyType, gatewayConditionsAndListenersAware(&currentGateway))
+				require.True(t, found)
+				require.Equal(t, metav1.ConditionFalse, condition.Status)
+				require.Equal(t, string(kcfgdataplane.WaitingToBecomeReadyReason), condition.Reason)
+
+				t.Log("controlplane ready again: the gateway stays programmed")
+				require.NoError(t, reconciler.Get(ctx, types.NamespacedName{Namespace: "test-namespace", Name: "test-controlplane"}, controlplane))
+				k8sutils.SetReady(controlplane)
+				require.NoError(t, reconciler.Status().Update(ctx, controlplane))
+				require.NoError(t, reconcileGateway(gatewayReq))
+				require.NoError(t, reconciler.Get(ctx, gatewayReq.NamespacedName, &currentGateway))
+				require.True(t, k8sutils.IsProgrammed(gatewayConditionsAndListenersAware(&currentGateway)))
+				require.True(t, k8sutils.HasConditionTrue(kcfggateway.ControlPlaneReadyType, gatewayConditionsAndListenersAware(&currentGateway)))
+
 				t.Log("replacing LoadBalancer IP with hostname")
 				dataplaneService.Status = corev1.ServiceStatus{
 					LoadBalancer: corev1.LoadBalancerStatus{
