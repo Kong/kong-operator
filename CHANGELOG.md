@@ -313,6 +313,8 @@
   accepted uses, and those a gw-admin pod still serves, stay protected from
   deletion along with those the current objects use.
   [#7078](https://github.com/Kong/kong-operator/pull/7078)
+- `GWAdmin`: update the default gw-admin image to `kong/kong-gw-admin-cp:1.0.1`.
+  [#7126](https://github.com/Kong/kong-operator/pull/7126)
 
 ### Fixes
 
