@@ -31,9 +31,8 @@ import (
 type Reconciler struct {
 	client.Client
 
-	ControllerOptions             controller.Options
-	GatewayAPIExperimentalEnabled bool
-	LoggingMode                   logging.Mode
+	ControllerOptions controller.Options
+	LoggingMode       logging.Mode
 }
 
 // SetupWithManager sets up the controller with the Manager.
@@ -70,18 +69,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, gatewayClass *gatewayv1.Gate
 	}
 	k8sutils.SetCondition(*condition, gwc)
 
-	// SupportedFeatures is a Gateway API experimental feature, hence it is enforced only
-	// when the Gateway API experimental flag is enabled.
-	if r.GatewayAPIExperimentalEnabled {
-		if condition.Status == metav1.ConditionTrue {
-			gatewayConfig, err := getGatewayConfiguration(ctx, r.Client, gwc.GatewayClass)
-			// The error here should never be NotFound, as the GatewayClass is accepted (which means the parametersRef has been properly resolved).
-			if err != nil {
-				return ctrl.Result{}, fmt.Errorf("failed to get GatewayConfiguration: %w", err)
-			}
-			if err = setSupportedFeatures(ctx, r.Client, gwc.GatewayClass, gatewayConfig); err != nil {
-				return ctrl.Result{}, fmt.Errorf("failed to set supported features: %w", err)
-			}
+	if condition.Status == metav1.ConditionTrue {
+		gatewayConfig, err := getGatewayConfiguration(ctx, r.Client, gwc.GatewayClass)
+		// The error here should never be NotFound, as the GatewayClass is accepted (which means the parametersRef has been properly resolved).
+		if err != nil {
+			return ctrl.Result{}, fmt.Errorf("failed to get GatewayConfiguration: %w", err)
+		}
+		if err = setSupportedFeatures(ctx, r.Client, gwc.GatewayClass, gatewayConfig); err != nil {
+			return ctrl.Result{}, fmt.Errorf("failed to set supported features: %w", err)
 		}
 	}
 

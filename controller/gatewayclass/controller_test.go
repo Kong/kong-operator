@@ -85,6 +85,7 @@ func TestGatewayClassReconciler_Reconcile(t *testing.T) {
 				err = reconciler.Get(ctx, gatewayClassReq.NamespacedName, gwc.GatewayClass)
 				require.NoError(t, err)
 				require.True(t, gwc.IsAccepted())
+				require.NotEmpty(t, gwc.Status.SupportedFeatures)
 			},
 		},
 	}
