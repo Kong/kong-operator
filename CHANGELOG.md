@@ -83,6 +83,9 @@
   it GETs each entity and sends a PUT only if the entity drifted.
   [#6741](https://github.com/Kong/kong-operator/pull/6741)
   [#6809](https://github.com/Kong/kong-operator/pull/6809)
+- `GWAdmin`: update the default gw-admin image to `kong/kong-gw-admin-cp:1.0.1`.
+  [#7126](https://github.com/Kong/kong-operator/pull/7126)
+  [#7142](https://github.com/Kong/kong-operator/pull/7142)
 
 ### Fixes
 
