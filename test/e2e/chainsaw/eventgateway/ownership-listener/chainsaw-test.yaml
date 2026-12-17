@@ -181,6 +181,8 @@ spec:
       bindings:
         - name: cr_spec
           value: ($duplicate_cr_spec)
+        - name: duplicate_reason
+          value: Invalid
       use:
         template: ../../common/_step_templates/konnect-ownership-reject-duplicate-cr.yaml
     - name: Delete-leaves-no-orphan-after-lost-Konnect-ID
