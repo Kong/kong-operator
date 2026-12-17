@@ -704,7 +704,7 @@ func TestKubebuilderTags_OASMaxLengthOnly(t *testing.T) {
 }
 
 func TestKubebuilderTags_HTTPURLs(t *testing.T) {
-	want := []string{"+kubebuilder:validation:Format=uri", "+kubebuilder:validation:Pattern=`^[Hh][Tt][Tt][Pp][Ss]?://[^/?#:]`"}
+	want := []string{"+kubebuilder:validation:Format=uri", "+kubebuilder:validation:Pattern=`" + httpURLPattern + "`"}
 	on := config.ValidationConfig{HTTPURLs: true}
 	endpoint := &parser.Property{Name: "endpoint", Type: "string", Format: "uri"}
 	assert.Subset(t, kubebuilderTagsWith(endpoint, nil, on), want)

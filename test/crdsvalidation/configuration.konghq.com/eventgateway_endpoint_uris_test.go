@@ -1,6 +1,7 @@
 package configuration_test
 
 import (
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -37,6 +38,9 @@ func TestEventGatewayEndpointURIs(t *testing.T) {
 		// wantErr is a regexp the error must match.
 		wantErr string
 	}
+	// httpURLPattern is the pattern of the CRDs: an http or https URL with a
+	// host, after the user info if any.
+	const httpURLPattern = `^[Hh][Tt][Tt][Pp][Ss]?://([^/?#@]+@)?[^/?#@:\s][^/?#@\s]*([/?#].*)?$`
 	var tests []testCase
 	for _, e := range []struct {
 		endpoint string
@@ -46,6 +50,9 @@ func TestEventGatewayEndpointURIs(t *testing.T) {
 		{endpoint: "https://registry.example.com", valid: true},
 		{endpoint: "HTTPS://registry.example.com:8443/", valid: true},
 		{endpoint: "https://10.0.0.1:8081", valid: true},
+		{endpoint: "https://[::1]:8081/jwks", valid: true},
+		{endpoint: "https://user:password@registry.example.com:8081/apis", valid: true},
+		{endpoint: "https://registry.example.com/apis?version=1#top", valid: true},
 		{endpoint: "registry.example.com/apis"},
 		{endpoint: "registry.example.com:8081"},
 		{endpoint: "localhost:8081"},
@@ -54,12 +61,15 @@ func TestEventGatewayEndpointURIs(t *testing.T) {
 		{endpoint: "http://"},
 		{endpoint: "http://:8081/apis"},
 		{endpoint: "ftp://registry.example.com"},
+		{endpoint: "https://@"},
+		{endpoint: "https://user@"},
+		{endpoint: "https://user@:8081"},
 	} {
 		srErr, jwksErr := "", ""
 		if !e.valid {
 			// A pattern refuses another scheme or a missing host, the uri
 			// format the rest.
-			refused := ` in body (should match '\^\[Hh\]\[Tt\]\[Tt\]\[Pp\]\[Ss\]\?://\[\^/\?#:\]'|must be of type uri)`
+			refused := ` in body (should match '` + regexp.QuoteMeta(httpURLPattern) + `'|must be of type uri)`
 			srErr = `spec\.apiSpec\.confluent\.config\.endpoint` + refused
 			jwksErr = `spec\.apiSpec\.authentication\[0\]\.oauthBearer\.jwks\.endpoint` + refused
 		}

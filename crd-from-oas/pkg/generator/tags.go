@@ -11,9 +11,9 @@ import (
 )
 
 // httpURLPattern holds a string of format uri to the http or https scheme,
-// followed by a host. A pattern, unlike a CEL rule, has no cost: these
-// strings have no maxLength, and may sit in lists.
-const httpURLPattern = `^[Hh][Tt][Tt][Pp][Ss]?://[^/?#:]`
+// followed by a host, after the user info if any. A pattern, unlike a CEL
+// rule, has no cost: these strings have no maxLength, and may sit in lists.
+const httpURLPattern = `^[Hh][Tt][Tt][Pp][Ss]?://([^/?#@]+@)?[^/?#@:\s][^/?#@\s]*([/?#].*)?$`
 
 // defaultMaxLength is the fallback MaxLength applied to string fields when
 // the OpenAPI spec does not declare an explicit maxLength constraint.

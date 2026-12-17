@@ -206,7 +206,7 @@ spec:
                                   description: URL for JWKS endpoint.
                                   format: uri
                                   minLength: 1
-                                  pattern: ^[Hh][Tt][Tt][Pp][Ss]?://[^/?#:]
+                                  pattern: ^[Hh][Tt][Tt][Pp][Ss]?://([^/?#@]+@)?[^/?#@:\s][^/?#@\s]*([/?#].*)?$
                                   type: string
                                 timeout:
                                   description: |-

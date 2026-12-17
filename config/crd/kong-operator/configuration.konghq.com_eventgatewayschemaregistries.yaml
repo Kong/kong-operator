@@ -176,7 +176,7 @@ spec:
                             description: The endpoint of the Confluent schema registry.
                             format: uri
                             minLength: 1
-                            pattern: ^[Hh][Tt][Tt][Pp][Ss]?://[^/?#:]
+                            pattern: ^[Hh][Tt][Tt][Pp][Ss]?://([^/?#@]+@)?[^/?#@:\s][^/?#@\s]*([/?#].*)?$
                             type: string
                           schemaType:
                             description: |-
