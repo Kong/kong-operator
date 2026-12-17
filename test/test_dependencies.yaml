@@ -45,4 +45,4 @@ chainsaw:
   gw-admin:
     image: kong/kong-gw-admin-cp
     # renovate: datasource=docker depName=kong/kong-gw-admin-cp versioning=docker
-    tag: '1.0.0'
+    tag: '1.0.1'
