@@ -87,8 +87,14 @@ func TestKongServiceSyncStatusWithoutCRDField(t *testing.T) {
 		assert.Nil(c, probe.Status.Sync, "the API server must prune status.sync")
 	}, consts.WaitTime, consts.TickTime)
 
+	// Count the status writes of the operator for this KongService, and how
+	// many there were when the entity was last sent to Konnect.
+	var statusWrites, statusWritesAtUpsert atomic.Int64
+
 	factory := sdkmocks.NewMockSDKFactory(t)
-	connector := &fakeKonnectServiceConnector{}
+	connector := &fakeKonnectServiceConnector{
+		onUpsert: func() { statusWritesAtUpsert.Store(statusWrites.Load()) },
+	}
 	connector.expect(t, factory.SDK)
 	var versionReads atomic.Int64
 	factory.SDK.DPNodesSDK.EXPECT().
@@ -103,8 +109,6 @@ func TestKongServiceSyncStatusWithoutCRDField(t *testing.T) {
 		}).
 		Maybe()
 
-	// Count the status writes of the operator for this KongService.
-	var statusWrites atomic.Int64
 	statusPath := "/apis/" + configurationv1alpha1.GroupVersion.String() +
 		"/namespaces/" + ns.Name + "/kongservices/" + svc.Name + "/status"
 	mgrCfg := rest.CopyConfig(cfg)
@@ -137,13 +141,15 @@ func TestKongServiceSyncStatusWithoutCRDField(t *testing.T) {
 	}
 
 	// waitForSentOnce waits until the operator sent the entity to Konnect once
-	// more than upsertsBefore and wrote the status that follows the PUT.
-	waitForSentOnce := func(t *testing.T, upsertsBefore int, statusWritesBefore int64) {
+	// more than upsertsBefore and wrote the status that follows the PUT. The
+	// operator may write the status before the PUT too, e.g. its conditions:
+	// only a write after the PUT counts.
+	waitForSentOnce := func(t *testing.T, upsertsBefore int) {
 		t.Helper()
 		require.EventuallyWithT(t, func(c *assert.CollectT) {
 			_, upserts := connector.calls()
 			assert.Equal(c, upsertsBefore+1, upserts, "the entity must be sent to Konnect once")
-			assert.Greater(c, statusWrites.Load(), statusWritesBefore, "the status that follows the PUT must be written")
+			assert.Greater(c, statusWrites.Load(), statusWritesAtUpsert.Load(), "the status that follows the PUT must be written")
 		}, consts.WaitTime, consts.TickTime)
 
 		var got configurationv1alpha1.KongService
@@ -173,16 +179,15 @@ func TestKongServiceSyncStatusWithoutCRDField(t *testing.T) {
 
 	t.Run("first reconcile sends the entity once and keeps the sync state in memory", func(t *testing.T) {
 		startManager(t)
-		waitForSentOnce(t, 0, 0)
+		waitForSentOnce(t, 0)
 		assertSkipsWithoutWrites(t)
 	})
 
 	t.Run("restart sends the entity once more, then skips it again", func(t *testing.T) {
 		_, upsertsBefore := connector.calls()
-		statusWritesBefore := statusWrites.Load()
 
 		startManager(t)
-		waitForSentOnce(t, upsertsBefore, statusWritesBefore)
+		waitForSentOnce(t, upsertsBefore)
 		assertSkipsWithoutWrites(t)
 	})
 }
