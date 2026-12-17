@@ -76,7 +76,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gatewayClass *gatewayv1.Gate
 			return ctrl.Result{}, fmt.Errorf("failed to get GatewayConfiguration: %w", err)
 		}
 		if err = setSupportedFeatures(ctx, r.Client, gwc.GatewayClass, gatewayConfig); err != nil {
-			return ctrl.Result{}, fmt.Errorf("failed to set supported features: %w", err)
+			log.Error(logger, err, "failed to set supported features")
 		}
 	}
 
