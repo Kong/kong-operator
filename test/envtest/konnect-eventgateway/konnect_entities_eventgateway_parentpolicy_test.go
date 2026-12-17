@@ -101,8 +101,8 @@ func TestEventGatewayParentPolicyLifecycle(t *testing.T) {
 			require.NoError(t, json.Unmarshal([]byte(`{"spec":{"apiSpec":{"type":"schemaValidation","schemaValidation":{"config":{"type":"json","json":{}}}}}}`), parent))
 			for _, obj := range []eventGatewayTestPolicy{child, parent} {
 				obj.SetNamespace(ns.Name)
-				ref := commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				ref := configurationv1alpha1.EventGatewayObjectRef{
+					Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name},
 				}
 				if p, ok := obj.(*configurationv1alpha1.EventGatewayVirtualClusterProducePolicy); ok {

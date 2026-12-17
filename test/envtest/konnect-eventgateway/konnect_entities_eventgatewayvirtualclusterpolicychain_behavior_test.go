@@ -359,8 +359,8 @@ func programChainPolicy(t *testing.T, ctx context.Context, cl client.Client, pol
 func newPolicyChain(vc *configurationv1alpha1.EventGatewayVirtualCluster, name string, policies ...string) *configurationv1alpha1.EventGatewayVirtualClusterPolicyChain {
 	chain := &configurationv1alpha1.EventGatewayVirtualClusterPolicyChain{}
 	chain.Name, chain.Namespace = name, vc.Namespace
-	chain.Spec.EventGatewayVirtualClusterRef = commonv1alpha1.ObjectRef{
-		Type: commonv1alpha1.ObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name},
+	chain.Spec.EventGatewayVirtualClusterRef = configurationv1alpha1.EventGatewayObjectRef{
+		Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name},
 	}
 	for _, policy := range policies {
 		chain.Spec.APISpec.Policies = append(chain.Spec.APISpec.Policies, configurationv1alpha1.EventGatewayVirtualClusterPolicyRef{Name: policy})

@@ -37,7 +37,7 @@ func testListenerPolicyChain(name string) *configurationv1alpha1.EventGatewayLis
 	return &configurationv1alpha1.EventGatewayListenerPolicyChain{
 		Name: name, Namespace: "default", UID: types.UID(name + "-uid"), Generation: 1,
 		Spec: configurationv1alpha1.EventGatewayListenerPolicyChainSpec{
-			EventGatewayListenerRef: testNamespacedObjectRef("listener"),
+			EventGatewayListenerRef: testEventGatewayObjectRef("listener"),
 			APISpec: configurationv1alpha1.EventGatewayListenerPolicyChainAPISpec{
 				Policies: []configurationv1alpha1.EventGatewayListenerPolicyRef{},
 			},
@@ -56,7 +56,7 @@ func TestListenerPolicyChainReconcileSnapshots(t *testing.T) {
 		policy := &configurationv1alpha1.EventGatewayListenerPolicy{
 			Name: name, Namespace: chain.Namespace, Generation: 1,
 			Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-				EventGatewayListenerRef: testNamespacedObjectRef("listener"),
+				EventGatewayListenerRef: testEventGatewayObjectRef("listener"),
 			},
 		}
 		policy.SetKonnectID(name + "-id")
@@ -234,7 +234,7 @@ func TestListenerPolicyChainStaleOwnership(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			chain, other := testListenerPolicyChain("chain"), testListenerPolicyChain("other")
 			if tt.wrongParent {
-				other.Spec.EventGatewayListenerRef = testNamespacedObjectRef("other-listener")
+				other.Spec.EventGatewayListenerRef = testEventGatewayObjectRef("other-listener")
 			}
 			parent := &configurationv1alpha1.EventGatewayListener{
 				Name: "listener", Namespace: chain.Namespace,
@@ -294,7 +294,7 @@ func TestListenerPolicyChainInvalidReferencesBlockProgramming(t *testing.T) {
 			c.Spec.APISpec.Policies[0].Name = "missing"
 		}, wantErr: "not found"},
 		{name: "different listener", change: func(_ *configurationv1alpha1.EventGatewayListenerPolicyChain, p *configurationv1alpha1.EventGatewayListenerPolicy) {
-			p.Spec.EventGatewayListenerRef = testNamespacedObjectRef("other")
+			p.Spec.EventGatewayListenerRef = testEventGatewayObjectRef("other")
 		}, wantErr: "different EventGatewayListener"},
 		{name: "different listener ID", change: func(_ *configurationv1alpha1.EventGatewayListenerPolicyChain, p *configurationv1alpha1.EventGatewayListenerPolicy) {
 			p.SetEventGatewayListenerID("other")
@@ -320,7 +320,7 @@ func TestListenerPolicyChainInvalidReferencesBlockProgramming(t *testing.T) {
 			chain.Spec.APISpec.Policies = []configurationv1alpha1.EventGatewayListenerPolicyRef{{Name: "policy"}}
 			policy := &configurationv1alpha1.EventGatewayListenerPolicy{
 				Name: "policy", Namespace: chain.Namespace, Generation: 1,
-				Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{EventGatewayListenerRef: testNamespacedObjectRef("listener")},
+				Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{EventGatewayListenerRef: testEventGatewayObjectRef("listener")},
 			}
 			policy.SetKonnectID("policy-id")
 			policy.SetGatewayID("gateway-id")
@@ -410,8 +410,8 @@ func TestListenerPolicyChainCrossNamespaceGrantedLifecycle(t *testing.T) {
 	policy := &configurationv1alpha1.EventGatewayListenerPolicy{
 		Name: "policy", Namespace: "policies", Generation: 1,
 		Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-			EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-				Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+			EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "listener", Namespace: new("parent")},
 			},
 		},
@@ -560,8 +560,8 @@ func TestListenerPolicyChainPoliciesOfTheSameNameInTwoNamespaces(t *testing.T) {
 	for _, ns := range []string{chain.Namespace, "other"} {
 		policy := &configurationv1alpha1.EventGatewayListenerPolicy{
 			Name: "policy", Namespace: ns, Generation: 1,
-			Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-				Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+			Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "listener", Namespace: new(chain.Namespace)},
 			}},
 		}

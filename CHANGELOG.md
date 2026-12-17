@@ -228,6 +228,13 @@
   The `--enable-gateway-api-experimental` flag is kept for future experimental
   features, but currently has no effect.
   [#7134](https://github.com/Kong/kong-operator/pull/7134)
+- The `eventGatewayBackendClusterRef`, `eventGatewayListenerRef` and
+  `eventGatewayVirtualClusterRef` parent references of Event Gateway entities
+  accept `namespacedRef` only: `konnectID`, which was already rejected, is
+  removed from their schema, and `type` is optional with `namespacedRef` as
+  its default. A stored object keeping a `konnectID` reference can still be
+  updated, e.g. to remove its finalizer.
+  [#7099](https://github.com/Kong/kong-operator/pull/7099)
 - The operator now uses the internal Konnect SDK (`sdk-konnect-go-internal`),
   so later releases can support Konnect APIs before they are public.
   `AIGatewayAgent` and `AIGatewayMCPServer` no longer require

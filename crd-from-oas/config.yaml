@@ -2116,10 +2116,6 @@ apiGroupVersions:
         cel:
           # Rules on the resource root, spanning spec and status.
           _validations:
-            # A Konnect ID never worked: the parent is resolved from the cluster only.
-            # A stored object keeping its reference can still be updated, e.g. its
-            # finalizer removed.
-            - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayListenerRef) || self.spec.eventGatewayListenerRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayListenerRef) && oldSelf.value().spec.eventGatewayListenerRef == self.spec.eventGatewayListenerRef)",message="spec.eventGatewayListenerRef must use namespacedRef",fieldPath=".spec.eventGatewayListenerRef",optionalOldSelf=true'
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayListenerRef == oldSelf.spec.eventGatewayListenerRef\",message=\"spec.eventGatewayListenerRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayListenerRef\""
             # Konnect refuses a change of the type of a policy it holds.
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)\",message=\"spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead\",fieldPath=\".spec.apiSpec.type\""
@@ -2179,6 +2175,10 @@ apiGroupVersions:
         reconciler:
           parentEntityGVK:
             kind: EventGatewayListener
+          parentRef:
+            fieldName: eventGatewayListenerRef
+            typeName: EventGatewayObjectRef
+            accessorName: EventGatewayListenerRef
           ancestorEntityGVKs:
             - kind: KonnectEventGateway
               group: konnect.konghq.com
@@ -2198,7 +2198,6 @@ apiGroupVersions:
         cel:
           _validations:
             - '+kubebuilder:validation:XValidation:rule="self.spec.eventGatewayListenerRef == oldSelf.spec.eventGatewayListenerRef",message="spec.eventGatewayListenerRef is immutable",fieldPath=".spec.eventGatewayListenerRef"'
-            - '+kubebuilder:validation:XValidation:rule="self.spec.eventGatewayListenerRef.type == ''namespacedRef''",message="spec.eventGatewayListenerRef must use namespacedRef",fieldPath=".spec.eventGatewayListenerRef"'
             - '+kubebuilder:validation:XValidation:rule="!has(self.status) || !has(self.status.id) || size(self.status.id) == 0",message="status.id must be unset because policy chains have no independent Konnect ID",fieldPath=".status.id"'
           spec:
             _validations:
@@ -2231,6 +2230,8 @@ apiGroupVersions:
             kind: EventGatewayListener
           parentRef:
             fieldName: eventGatewayListenerRef
+            typeName: EventGatewayObjectRef
+            accessorName: EventGatewayListenerRef
           ancestorEntityGVKs:
             - kind: KonnectEventGateway
               group: konnect.konghq.com
@@ -2285,10 +2286,6 @@ apiGroupVersions:
         cel:
           # Rules on the resource root, spanning spec and status.
           _validations:
-            # A Konnect ID never worked: the parent is resolved from the cluster only.
-            # A stored object keeping its reference can still be updated, e.g. its
-            # finalizer removed.
-            - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayBackendClusterRef) || self.spec.eventGatewayBackendClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayBackendClusterRef) && oldSelf.value().spec.eventGatewayBackendClusterRef == self.spec.eventGatewayBackendClusterRef)",message="spec.eventGatewayBackendClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayBackendClusterRef",optionalOldSelf=true'
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayBackendClusterRef == oldSelf.spec.eventGatewayBackendClusterRef\",message=\"spec.eventGatewayBackendClusterRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayBackendClusterRef\""
         ops:
           # Skip periodic updates of unchanged entities, see
@@ -2310,6 +2307,8 @@ apiGroupVersions:
               group: konnect.konghq.com
           parentRef:
             fieldName: eventGatewayBackendClusterRef
+            typeName: EventGatewayObjectRef
+            accessorName: EventGatewayBackendClusterRef
             replacesAPISpecField: destination
       - path: /v1/event-gateways/{gatewayId}/virtual-clusters/{virtualClusterId}/produce-policies
         name: EventGatewayVirtualClusterProducePolicy
@@ -2376,10 +2375,6 @@ apiGroupVersions:
             - parentPolicyID
         cel:
           _validations:
-            # A Konnect ID never worked: the parent is resolved from the cluster only.
-            # A stored object keeping its reference can still be updated, e.g. its
-            # finalizer removed.
-            - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayVirtualClusterRef) || self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayVirtualClusterRef) && oldSelf.value().spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef)",message="spec.eventGatewayVirtualClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayVirtualClusterRef",optionalOldSelf=true'
             # The parent reference is immutable once the entity has been created
             # in Konnect (status.id set), not only while it is Programmed: Konnect
             # scopes the entity under its parent, so it can't move to another one,
@@ -2426,6 +2421,8 @@ apiGroupVersions:
             kind: EventGatewayVirtualCluster
           parentRef:
             fieldName: eventGatewayVirtualClusterRef
+            typeName: EventGatewayObjectRef
+            accessorName: EventGatewayVirtualClusterRef
           ancestorEntityGVKs:
             - kind: KonnectEventGateway
               group: konnect.konghq.com
@@ -2441,7 +2438,6 @@ apiGroupVersions:
         cel:
           _validations:
             - '+kubebuilder:validation:XValidation:rule="self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef",message="spec.eventGatewayVirtualClusterRef is immutable",fieldPath=".spec.eventGatewayVirtualClusterRef"'
-            - '+kubebuilder:validation:XValidation:rule="self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef''",message="spec.eventGatewayVirtualClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayVirtualClusterRef"'
             - '+kubebuilder:validation:XValidation:rule="!has(self.status) || !has(self.status.id) || size(self.status.id) == 0",message="status.id must be unset because policy chains have no independent Konnect ID",fieldPath=".status.id"'
           spec:
             _validations:
@@ -2480,6 +2476,8 @@ apiGroupVersions:
             kind: EventGatewayVirtualCluster
           parentRef:
             fieldName: eventGatewayVirtualClusterRef
+            typeName: EventGatewayObjectRef
+            accessorName: EventGatewayVirtualClusterRef
           ancestorEntityGVKs:
             - kind: KonnectEventGateway
               group: konnect.konghq.com
@@ -2533,10 +2531,6 @@ apiGroupVersions:
             - parentPolicyID
         cel:
           _validations:
-            # A Konnect ID never worked: the parent is resolved from the cluster only.
-            # A stored object keeping its reference can still be updated, e.g. its
-            # finalizer removed.
-            - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayVirtualClusterRef) || self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayVirtualClusterRef) && oldSelf.value().spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef)",message="spec.eventGatewayVirtualClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayVirtualClusterRef",optionalOldSelf=true'
             # The parent reference is immutable once the entity has been created
             # in Konnect (status.id set), not only while it is Programmed: Konnect
             # scopes the entity under its parent, so it can't move to another one,
@@ -2567,6 +2561,8 @@ apiGroupVersions:
               group: konnect.konghq.com
           parentRef:
             fieldName: eventGatewayVirtualClusterRef
+            typeName: EventGatewayObjectRef
+            accessorName: EventGatewayVirtualClusterRef
       - path: /v1/event-gateways/{gatewayId}/virtual-clusters/{virtualClusterId}/consume-policy-chain
         name: EventGatewayVirtualClusterConsumePolicyChain
         references:
@@ -2579,7 +2575,6 @@ apiGroupVersions:
         cel:
           _validations:
             - '+kubebuilder:validation:XValidation:rule="self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef",message="spec.eventGatewayVirtualClusterRef is immutable",fieldPath=".spec.eventGatewayVirtualClusterRef"'
-            - '+kubebuilder:validation:XValidation:rule="self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef''",message="spec.eventGatewayVirtualClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayVirtualClusterRef"'
             - '+kubebuilder:validation:XValidation:rule="!has(self.status) || !has(self.status.id) || size(self.status.id) == 0",message="status.id must be unset because policy chains have no independent Konnect ID",fieldPath=".status.id"'
           spec:
             _validations:
@@ -2620,6 +2615,8 @@ apiGroupVersions:
             kind: EventGatewayVirtualCluster
           parentRef:
             fieldName: eventGatewayVirtualClusterRef
+            typeName: EventGatewayObjectRef
+            accessorName: EventGatewayVirtualClusterRef
           ancestorEntityGVKs:
             - kind: KonnectEventGateway
               group: konnect.konghq.com
@@ -2632,10 +2629,6 @@ apiGroupVersions:
         cel:
           # Rules on the resource root, spanning spec and status.
           _validations:
-            # A Konnect ID never worked: the parent is resolved from the cluster only.
-            # A stored object keeping its reference can still be updated, e.g. its
-            # finalizer removed.
-            - '+kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayVirtualClusterRef) || self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayVirtualClusterRef) && oldSelf.value().spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef)",message="spec.eventGatewayVirtualClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayVirtualClusterRef",optionalOldSelf=true'
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef\",message=\"spec.eventGatewayVirtualClusterRef is immutable once the entity has been created in Konnect\",fieldPath=\".spec.eventGatewayVirtualClusterRef\""
             # Konnect refuses a change of the type of a policy it holds.
             - "+kubebuilder:validation:XValidation:rule=\"!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)\",message=\"spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead\",fieldPath=\".spec.apiSpec.type\""
@@ -2658,6 +2651,8 @@ apiGroupVersions:
               group: konnect.konghq.com
           parentRef:
             fieldName: eventGatewayVirtualClusterRef
+            typeName: EventGatewayObjectRef
+            accessorName: EventGatewayVirtualClusterRef
 
       - path: /v1/event-gateways/{gatewayId}/virtual-clusters/{virtualClusterId}/cluster-policy-chain
         name: EventGatewayVirtualClusterPolicyChain
@@ -2670,7 +2665,6 @@ apiGroupVersions:
         cel:
           _validations:
             - '+kubebuilder:validation:XValidation:rule="self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef",message="spec.eventGatewayVirtualClusterRef is immutable",fieldPath=".spec.eventGatewayVirtualClusterRef"'
-            - '+kubebuilder:validation:XValidation:rule="self.spec.eventGatewayVirtualClusterRef.type == ''namespacedRef''",message="spec.eventGatewayVirtualClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayVirtualClusterRef"'
             - '+kubebuilder:validation:XValidation:rule="!has(self.status) || !has(self.status.id) || size(self.status.id) == 0",message="status.id must be unset because policy chains have no independent Konnect ID",fieldPath=".status.id"'
           spec:
             _validations:
@@ -2706,6 +2700,8 @@ apiGroupVersions:
               group: konnect.konghq.com
           parentRef:
             fieldName: eventGatewayVirtualClusterRef
+            typeName: EventGatewayObjectRef
+            accessorName: EventGatewayVirtualClusterRef
 
   konnect.konghq.com/v1alpha1:
     # Only the KonnectEventGateway name has an x-unicode-pattern in this group.

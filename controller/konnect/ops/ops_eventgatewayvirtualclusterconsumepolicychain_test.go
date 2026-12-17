@@ -210,8 +210,8 @@ func TestConsumePolicyChainRejectsForeignOrganizationBeforeSDK(t *testing.T) {
 		t.Run(string(op), func(t *testing.T) {
 			chain := &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain{Name: "chain", Namespace: "default", Generation: 1,
 				Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainSpec{
-					EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-						Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+					EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+						Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 						NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "vc"},
 					},
 					APISpec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainAPISpec{
@@ -224,7 +224,7 @@ func TestConsumePolicyChainRejectsForeignOrganizationBeforeSDK(t *testing.T) {
 			chain.GetKonnectStatus().SetOrgID("chain-org")
 			policy := &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy{Name: "policy", Namespace: chain.Namespace, Generation: 1,
 				Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicySpec{
-					EventGatewayVirtualClusterRef: chain.GetParentRef(),
+					EventGatewayVirtualClusterRef: chain.GetEventGatewayVirtualClusterRef(),
 					APISpec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyAPISpec{
 						EventGatewayVirtualClusterConsumePolicyConfig: &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyConfig{
 							Type:                   configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyConfigTypeSkipRecordPolicyCreate,

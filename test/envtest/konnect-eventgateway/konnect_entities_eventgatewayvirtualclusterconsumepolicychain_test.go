@@ -123,7 +123,7 @@ func TestEventGatewayVirtualClusterConsumePolicyChainNestedRecovery(t *testing.T
 		t.Helper()
 		p := &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy{Name: name, Namespace: ns.Name,
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicySpec{
-				EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name}},
+				EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name}},
 			},
 		}
 		require.NoError(t, yaml.UnmarshalStrict([]byte(spec), &p.Spec.APISpec))
@@ -181,7 +181,7 @@ skipRecord: {name: root}`)
 	require.NoError(t, transcode.ResolveKonnectReferences(ctx, cl))
 	chain := &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain{Name: "chain", Namespace: ns.Name,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainSpec{
-			EventGatewayVirtualClusterRef: parent.GetParentRef(),
+			EventGatewayVirtualClusterRef: parent.GetEventGatewayVirtualClusterRef(),
 			APISpec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainAPISpec{
 				Policies: []configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyRef{{Name: "parent"}, {Name: "transcode"}, {Name: "skip"}, {Name: "mask"}, {Name: "root"}},
 			},

@@ -123,8 +123,8 @@ func TestListenerPolicyCrossNamespaceParentGrant(t *testing.T) {
 	policy := &configurationv1alpha1.EventGatewayListenerPolicy{
 		Name: "policy", Namespace: "default",
 		Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-			EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-				Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+			EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{
 					Name: "listener", Namespace: new("other"),
 				},
@@ -510,7 +510,7 @@ func TestHandleParentRef_EventGatewayVirtualCluster(t *testing.T) {
 	child := &configurationv1alpha1.EventGatewayVirtualCluster{
 		Name: "vc", Namespace: childNS,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-			EventGatewayBackendClusterRef: gatewayRef(parentName),
+			EventGatewayBackendClusterRef: testEventGatewayObjectRef(parentName),
 		},
 	}
 
@@ -936,8 +936,8 @@ func TestHandleParentRef_EntityBeingDeletedWithParentNotProgrammed(t *testing.T)
 				Finalizers:        []string{KonnectCleanupFinalizer},
 				DeletionTimestamp: new(metav1.Now()),
 				Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-					EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-						Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+					EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+						Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 						NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "listener"},
 					},
 				},

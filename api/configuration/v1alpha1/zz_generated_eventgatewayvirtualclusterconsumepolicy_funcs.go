@@ -121,18 +121,20 @@ func (obj *EventGatewayVirtualClusterConsumePolicy) SetVirtualClusterID(id strin
 }
 
 // GetEventGatewayVirtualClusterRef returns the reference to the parent EventGatewayVirtualCluster.
-func (obj *EventGatewayVirtualClusterConsumePolicy) GetEventGatewayVirtualClusterRef() commonv1alpha1.ObjectRef {
+func (obj *EventGatewayVirtualClusterConsumePolicy) GetEventGatewayVirtualClusterRef() EventGatewayObjectRef {
 	return obj.Spec.EventGatewayVirtualClusterRef
 }
 
-// GetParentRef returns the reference to the parent entity.
+// GetParentRef returns the reference to the parent entity as a generic
+// ObjectRef.
 func (obj *EventGatewayVirtualClusterConsumePolicy) GetParentRef() commonv1alpha1.ObjectRef {
-	return obj.GetEventGatewayVirtualClusterRef()
+	return obj.GetEventGatewayVirtualClusterRef().ToObjectRef()
 }
 
-// SetParentRef sets the reference to the parent entity.
+// SetParentRef sets the reference to the parent entity from a generic
+// ObjectRef.
 func (obj *EventGatewayVirtualClusterConsumePolicy) SetParentRef(ref commonv1alpha1.ObjectRef) {
-	obj.Spec.EventGatewayVirtualClusterRef = ref
+	obj.Spec.EventGatewayVirtualClusterRef = EventGatewayObjectRefFromObjectRef(ref)
 }
 
 // SetParentID sets the Konnect ID of the immediate parent entity.

@@ -128,7 +128,7 @@ spec:
 	}
 	chain := &configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain{Name: "chain", Namespace: ns.Name,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChainSpec{
-			EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name}},
+			EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name}},
 			APISpec: configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChainAPISpec{
 				Policies: []configurationv1alpha1.EventGatewayVirtualClusterProducePolicyRef{{Name: "parent"}, {Name: "second"}, {Name: "first"}, {Name: "root"}},
 			},

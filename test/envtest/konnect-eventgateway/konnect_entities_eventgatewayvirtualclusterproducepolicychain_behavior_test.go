@@ -313,7 +313,7 @@ func newProduceChain(vc *configurationv1alpha1.EventGatewayVirtualCluster, name 
 	chain := &configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChain{
 		Name: name, Namespace: vc.Namespace,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChainSpec{
-			EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name}},
+			EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name}},
 			APISpec:                       configurationv1alpha1.EventGatewayVirtualClusterProducePolicyChainAPISpec{Policies: []configurationv1alpha1.EventGatewayVirtualClusterProducePolicyRef{}},
 		},
 	}

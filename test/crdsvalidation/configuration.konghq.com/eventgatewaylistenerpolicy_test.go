@@ -18,8 +18,8 @@ func validListenerPolicy(ns string) *configurationv1alpha1.EventGatewayListenerP
 	return &configurationv1alpha1.EventGatewayListenerPolicy{
 		ObjectMeta: common.CommonObjectMeta(ns),
 		Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-			EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-				Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+			EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{
 					Name: "my-event-gateway-listener",
 				},

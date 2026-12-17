@@ -29,8 +29,8 @@ func TestEventGatewayVirtualClusterPolicyChain(t *testing.T) {
 		return &configurationv1alpha1.EventGatewayVirtualClusterPolicyChain{
 			ObjectMeta: common.CommonObjectMeta(ns.Name),
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterPolicyChainSpec{
-				EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "virtual-cluster"},
 				},
 				APISpec: configurationv1alpha1.EventGatewayVirtualClusterPolicyChainAPISpec{
@@ -168,7 +168,7 @@ func TestEventGatewayVirtualClusterPolicyChainRequiredFields(t *testing.T) {
 					"konnectID": "00000000-0000-4000-8000-000000000000",
 				}, "spec", "eventGatewayVirtualClusterRef"))
 			},
-			field: "spec.eventGatewayVirtualClusterRef must use namespacedRef",
+			field: `spec.eventGatewayVirtualClusterRef.type: Unsupported value: "konnectID"`,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

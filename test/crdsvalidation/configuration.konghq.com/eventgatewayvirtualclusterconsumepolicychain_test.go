@@ -30,8 +30,8 @@ func TestEventGatewayVirtualClusterConsumePolicyChain(t *testing.T) {
 		return &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain{
 			ObjectMeta: common.CommonObjectMeta(ns.Name),
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainSpec{
-				EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "virtual-cluster"},
 				},
 				APISpec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainAPISpec{Policies: policies},
@@ -117,10 +117,8 @@ func TestEventGatewayVirtualClusterConsumePolicyChain(t *testing.T) {
 		}
 	}
 	obj := chain([]configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyRef{}...)
-	obj.Spec.EventGatewayVirtualClusterRef = commonv1alpha1.ObjectRef{
-		Type: commonv1alpha1.ObjectRefTypeKonnectID, KonnectID: new("00000000-0000-4000-8000-000000000000"),
-	}
-	require.ErrorContains(t, cl.Create(t.Context(), obj), "spec.eventGatewayVirtualClusterRef must use namespacedRef")
+	obj.Spec.EventGatewayVirtualClusterRef = configurationv1alpha1.EventGatewayObjectRef{Type: "konnectID"}
+	require.ErrorContains(t, cl.Create(t.Context(), obj), `spec.eventGatewayVirtualClusterRef.type: Unsupported value: "konnectID"`)
 }
 
 func TestEventGatewayVirtualClusterConsumePolicyChainSample(t *testing.T) {

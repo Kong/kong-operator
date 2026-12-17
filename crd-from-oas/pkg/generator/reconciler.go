@@ -1287,12 +1287,12 @@ func (g *Generator) generateWatch(metadata reconcilerEntityMetadata, rc *config.
 		}
 		target := g.config.ReconcilerConfig[ref.Kinds[0]]
 		if rc == nil || target == nil || rc.GetIsRoot() || target.GetIsRoot() ||
-			rc.ParentRef == nil || target.ParentRef == nil || rc.ParentRef.TypeName != "" || target.ParentRef.TypeName != "" ||
+			rc.ParentRef == nil || target.ParentRef == nil || rc.ParentRef.SupportsOnPremAIGateway || target.ParentRef.SupportsOnPremAIGateway ||
 			rc.GatewayRef != nil || target.GatewayRef != nil || rc.ParentEntityKind() == "" ||
 			rc.ParentEntityKind() != target.ParentEntityKind() ||
 			rc.ParentEntityGroup(g.config.APIGroup) != target.ParentEntityGroup(g.config.APIGroup) ||
 			rc.ParentEntityVersion(g.config.APIVersion) != target.ParentEntityVersion(g.config.APIVersion) {
-			return "", fmt.Errorf("reference %q: watchSameParent requires matching configured parent GVKs and ObjectRef parents", ref.Path)
+			return "", fmt.Errorf("reference %q: watchSameParent requires matching configured parent GVKs and parent refs resolving to a single parent kind", ref.Path)
 		}
 		for i := range crossRefs {
 			if crossRefs[i].RefKind == ref.Kinds[0] {

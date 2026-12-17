@@ -29,14 +29,15 @@ func eventGatewayVirtualClusterOnEventGatewayBackendClusterRef(object client.Obj
 	if !ok {
 		return nil
 	}
-	if ent.Spec.EventGatewayBackendClusterRef.NamespacedRef == nil {
+	ref := ent.GetParentRef()
+	if ref.NamespacedRef == nil {
 		return nil
 	}
 
 	refNamespace := ent.GetNamespace()
-	if ent.Spec.EventGatewayBackendClusterRef.NamespacedRef.Namespace != nil && *ent.Spec.EventGatewayBackendClusterRef.NamespacedRef.Namespace != "" {
-		refNamespace = *ent.Spec.EventGatewayBackendClusterRef.NamespacedRef.Namespace
+	if ref.NamespacedRef.Namespace != nil && *ref.NamespacedRef.Namespace != "" {
+		refNamespace = *ref.NamespacedRef.Namespace
 	}
 
-	return []string{refNamespace + "/" + ent.Spec.EventGatewayBackendClusterRef.NamespacedRef.Name}
+	return []string{refNamespace + "/" + ref.NamespacedRef.Name}
 }

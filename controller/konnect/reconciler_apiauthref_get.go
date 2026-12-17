@@ -26,17 +26,17 @@ type eventGatewayRefAccessor interface {
 
 type eventGatewayBackendClusterRefAccessor interface {
 	objectWithParentRef
-	GetEventGatewayBackendClusterRef() commonv1alpha1.ObjectRef
+	GetEventGatewayBackendClusterRef() configurationv1alpha1.EventGatewayObjectRef
 }
 
 type eventGatewayVirtualClusterRefAccessor interface {
 	objectWithParentRef
-	GetEventGatewayVirtualClusterRef() commonv1alpha1.ObjectRef
+	GetEventGatewayVirtualClusterRef() configurationv1alpha1.EventGatewayObjectRef
 }
 
 type eventGatewayListenerRefAccessor interface {
 	objectWithParentRef
-	GetEventGatewayListenerRef() commonv1alpha1.ObjectRef
+	GetEventGatewayListenerRef() configurationv1alpha1.EventGatewayObjectRef
 }
 
 // konnectGatewayControlPlaneRefAccessor is implemented by generated entities whose
@@ -151,7 +151,7 @@ func getAPIAuthRefViaVirtualCluster(
 	cl client.Client,
 	obj eventGatewayVirtualClusterRefAccessor,
 ) (types.NamespacedName, error) {
-	vcRef := obj.GetEventGatewayVirtualClusterRef()
+	vcRef := obj.GetEventGatewayVirtualClusterRef().ToObjectRef()
 	if vcRef.Type != commonv1alpha1.ObjectRefTypeNamespacedRef ||
 		vcRef.NamespacedRef == nil {
 		return types.NamespacedName{},

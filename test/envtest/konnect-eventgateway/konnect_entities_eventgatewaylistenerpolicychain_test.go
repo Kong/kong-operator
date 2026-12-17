@@ -501,8 +501,8 @@ func newListenerChain(listener *configurationv1alpha1.EventGatewayListener, name
 	chain := &configurationv1alpha1.EventGatewayListenerPolicyChain{
 		Name: name, Namespace: listener.Namespace,
 		Spec: configurationv1alpha1.EventGatewayListenerPolicyChainSpec{
-			EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-				Type: commonv1alpha1.ObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: listener.Name},
+			EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: listener.Name},
 			},
 			APISpec: configurationv1alpha1.EventGatewayListenerPolicyChainAPISpec{Policies: []configurationv1alpha1.EventGatewayListenerPolicyRef{}},
 		},

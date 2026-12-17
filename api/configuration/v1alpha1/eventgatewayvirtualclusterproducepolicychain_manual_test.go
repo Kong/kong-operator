@@ -79,13 +79,13 @@ func TestEventGatewayVirtualClusterProducePolicyChainMetadata(t *testing.T) {
 		require.NoError(t, err)
 	}
 	chain := &EventGatewayVirtualClusterProducePolicyChain{}
-	parent := commonv1alpha1.ObjectRef{
-		Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+	parent := EventGatewayObjectRef{
+		Type:          EventGatewayObjectRefTypeNamespacedRef,
 		NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "virtual-cluster"},
 	}
-	chain.SetParentRef(parent)
+	chain.SetParentRef(parent.ToObjectRef())
 	require.Equal(t, parent, chain.Spec.EventGatewayVirtualClusterRef)
-	require.Equal(t, parent, chain.GetParentRef())
+	require.Equal(t, parent.ToObjectRef(), chain.GetParentRef())
 	require.Equal(t, parent, chain.GetEventGatewayVirtualClusterRef())
 	require.Equal(t, GroupVersion.WithKind("EventGatewayVirtualCluster"), chain.GetParentGVK())
 	chain.SetParentID("virtual-cluster-id")
@@ -94,7 +94,7 @@ func TestEventGatewayVirtualClusterProducePolicyChainMetadata(t *testing.T) {
 	require.Equal(t, "gateway-id", chain.GetGatewayID())
 	require.Empty(t, chain.GetKonnectID(), "a chain has no independent ID")
 	require.False(t, chain.PersistsKonnectID())
-	require.Equal(t, parent, chain.GetVirtualClusterRef())
+	require.Equal(t, parent.ToObjectRef(), chain.GetVirtualClusterRef())
 	require.Equal(t, map[string]string{"KonnectEventGateway": "gateway-id"}, chain.GetAncestorIDs())
 }
 
@@ -173,7 +173,7 @@ func TestEventGatewayVirtualClusterProducePolicyChainReferences(t *testing.T) {
 			c.Spec.EventGatewayVirtualClusterRef.NamespacedRef.Namespace = new("other")
 		}, err: "different EventGatewayVirtualCluster"},
 		{name: "parent by ID", change: func(c *EventGatewayVirtualClusterProducePolicyChain, _ map[string]*EventGatewayVirtualClusterProducePolicy) {
-			c.Spec.EventGatewayVirtualClusterRef.Type = commonv1alpha1.ObjectRefTypeKonnectID
+			c.Spec.EventGatewayVirtualClusterRef.Type = "konnectID"
 		}, err: "must reference an EventGatewayVirtualCluster"},
 		{name: "missing name", change: func(c *EventGatewayVirtualClusterProducePolicyChain, _ map[string]*EventGatewayVirtualClusterProducePolicy) {
 			c.Spec.APISpec.Policies[0].Name = ""
@@ -287,7 +287,7 @@ func TestEventGatewayVirtualClusterProducePolicyChainReferences(t *testing.T) {
 		{name: "read error", fail: true, err: readErr.Error()},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			parent := commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "vc"}}
+			parent := EventGatewayObjectRef{Type: EventGatewayObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "vc"}}
 			chain := &EventGatewayVirtualClusterProducePolicyChain{Namespace: "default",
 				Spec: EventGatewayVirtualClusterProducePolicyChainSpec{EventGatewayVirtualClusterRef: parent},
 			}

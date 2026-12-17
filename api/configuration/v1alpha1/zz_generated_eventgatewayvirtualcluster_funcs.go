@@ -118,18 +118,20 @@ func (obj *EventGatewayVirtualCluster) SetGatewayID(id string) {
 }
 
 // GetEventGatewayBackendClusterRef returns the reference to the parent EventGatewayBackendCluster.
-func (obj *EventGatewayVirtualCluster) GetEventGatewayBackendClusterRef() commonv1alpha1.ObjectRef {
+func (obj *EventGatewayVirtualCluster) GetEventGatewayBackendClusterRef() EventGatewayObjectRef {
 	return obj.Spec.EventGatewayBackendClusterRef
 }
 
-// GetParentRef returns the reference to the parent entity.
+// GetParentRef returns the reference to the parent entity as a generic
+// ObjectRef.
 func (obj *EventGatewayVirtualCluster) GetParentRef() commonv1alpha1.ObjectRef {
-	return obj.GetEventGatewayBackendClusterRef()
+	return obj.GetEventGatewayBackendClusterRef().ToObjectRef()
 }
 
-// SetParentRef sets the reference to the parent entity.
+// SetParentRef sets the reference to the parent entity from a generic
+// ObjectRef.
 func (obj *EventGatewayVirtualCluster) SetParentRef(ref commonv1alpha1.ObjectRef) {
-	obj.Spec.EventGatewayBackendClusterRef = ref
+	obj.Spec.EventGatewayBackendClusterRef = EventGatewayObjectRefFromObjectRef(ref)
 }
 
 // SetParentID sets the Konnect ID of the immediate parent entity.

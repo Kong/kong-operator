@@ -2325,7 +2325,7 @@ EventGatewayListenerPolicyChainSpec defines the desired state of EventGatewayLis
 
 | Field | Description |
 | --- | --- |
-| `eventGatewayListenerRef` _[ObjectRef](#common-konghq-com-v1alpha1-types-objectref)_ | EventGatewayListenerRef is the reference to the parent EventGatewayListener object. |
+| `eventGatewayListenerRef` _[EventGatewayObjectRef](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectref)_ | EventGatewayListenerRef is the reference to the parent EventGatewayListener object. |
 | `apiSpec` _[EventGatewayListenerPolicyChainAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicychainapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
 
 _Appears in:_
@@ -2417,7 +2417,7 @@ EventGatewayListenerPolicySpec defines the desired state of EventGatewayListener
 
 | Field | Description |
 | --- | --- |
-| `eventGatewayListenerRef` _[ObjectRef](#common-konghq-com-v1alpha1-types-objectref)_ | EventGatewayListenerRef is the reference to the parent EventGatewayListener object. |
+| `eventGatewayListenerRef` _[EventGatewayObjectRef](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectref)_ | EventGatewayListenerRef is the reference to the parent EventGatewayListener object. |
 | `apiSpec` _[EventGatewayListenerPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
 
 _Appears in:_
@@ -2814,6 +2814,53 @@ headers policy.
 _Appears in:_
 
 - [EventGatewayModifyHeadersPolicyCreate](#configuration-konghq-com-v1alpha1-types-eventgatewaymodifyheaderspolicycreate)
+
+#### EventGatewayObjectRef
+
+
+EventGatewayObjectRef is the reference to the parent Event Gateway entity
+(an EventGatewayListener, EventGatewayVirtualCluster or
+EventGatewayBackendCluster) of an Event Gateway configuration entity.
+The parent is referenced by its namespaced name only.
+
+
+
+| Field | Description |
+| --- | --- |
+| `type` _[EventGatewayObjectRefType](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectreftype)_ | Type is the type of the reference. Only namespacedRef is supported. |
+| `namespacedRef` _[NamespacedRef](#common-konghq-com-v1alpha1-types-namespacedref)_ | NamespacedRef references the parent entity by namespaced name. When Namespace is unset, the namespace of the referencing entity is used. |
+
+_Appears in:_
+
+- [EventGatewayListenerPolicyChainSpec](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicychainspec)
+- [EventGatewayListenerPolicySpec](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyspec)
+- [EventGatewayVirtualClusterConsumePolicyChainSpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicychainspec)
+- [EventGatewayVirtualClusterConsumePolicySpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyspec)
+- [EventGatewayVirtualClusterPolicyChainSpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicychainspec)
+- [EventGatewayVirtualClusterPolicySpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyspec)
+- [EventGatewayVirtualClusterProducePolicyChainSpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicychainspec)
+- [EventGatewayVirtualClusterProducePolicySpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyspec)
+- [EventGatewayVirtualClusterSpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterspec)
+
+#### EventGatewayObjectRefType
+
+_Underlying type:_ `string`
+
+EventGatewayObjectRefType is the type of the reference held by an
+EventGatewayObjectRef.
+
+
+
+
+_Appears in:_
+
+- [EventGatewayObjectRef](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectref)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `namespacedRef` | EventGatewayObjectRefTypeNamespacedRef references an entity by its<br />namespaced name.<br /> |
 
 #### EventGatewayOffsetCommitRequestRules
 
@@ -4930,7 +4977,7 @@ EventGatewayVirtualClusterConsumePolicyChainSpec defines the desired state of Ev
 
 | Field | Description |
 | --- | --- |
-| `eventGatewayVirtualClusterRef` _[ObjectRef](#common-konghq-com-v1alpha1-types-objectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
+| `eventGatewayVirtualClusterRef` _[EventGatewayObjectRef](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
 | `apiSpec` _[EventGatewayVirtualClusterConsumePolicyChainAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicychainapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
 
 _Appears in:_
@@ -5033,7 +5080,7 @@ EventGatewayVirtualClusterConsumePolicySpec defines the desired state of EventGa
 
 | Field | Description |
 | --- | --- |
-| `eventGatewayVirtualClusterRef` _[ObjectRef](#common-konghq-com-v1alpha1-types-objectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
+| `eventGatewayVirtualClusterRef` _[EventGatewayObjectRef](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
 | `apiSpec` _[EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
 
 _Appears in:_
@@ -5094,7 +5141,7 @@ EventGatewayVirtualClusterPolicyChainSpec defines the desired state of EventGate
 
 | Field | Description |
 | --- | --- |
-| `eventGatewayVirtualClusterRef` _[ObjectRef](#common-konghq-com-v1alpha1-types-objectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
+| `eventGatewayVirtualClusterRef` _[EventGatewayObjectRef](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
 | `apiSpec` _[EventGatewayVirtualClusterPolicyChainAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicychainapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
 
 _Appears in:_
@@ -5186,7 +5233,7 @@ EventGatewayVirtualClusterPolicySpec defines the desired state of EventGatewayVi
 
 | Field | Description |
 | --- | --- |
-| `eventGatewayVirtualClusterRef` _[ObjectRef](#common-konghq-com-v1alpha1-types-objectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
+| `eventGatewayVirtualClusterRef` _[EventGatewayObjectRef](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
 | `apiSpec` _[EventGatewayVirtualClusterPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
 
 _Appears in:_
@@ -5250,7 +5297,7 @@ EventGatewayVirtualClusterProducePolicyChainSpec defines the desired state of Ev
 
 | Field | Description |
 | --- | --- |
-| `eventGatewayVirtualClusterRef` _[ObjectRef](#common-konghq-com-v1alpha1-types-objectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
+| `eventGatewayVirtualClusterRef` _[EventGatewayObjectRef](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
 | `apiSpec` _[EventGatewayVirtualClusterProducePolicyChainAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicychainapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
 
 _Appears in:_
@@ -5351,7 +5398,7 @@ EventGatewayVirtualClusterProducePolicySpec defines the desired state of EventGa
 
 | Field | Description |
 | --- | --- |
-| `eventGatewayVirtualClusterRef` _[ObjectRef](#common-konghq-com-v1alpha1-types-objectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
+| `eventGatewayVirtualClusterRef` _[EventGatewayObjectRef](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectref)_ | EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object. |
 | `apiSpec` _[EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
 
 _Appears in:_
@@ -5403,7 +5450,7 @@ EventGatewayVirtualClusterSpec defines the desired state of EventGatewayVirtualC
 
 | Field | Description |
 | --- | --- |
-| `eventGatewayBackendClusterRef` _[ObjectRef](#common-konghq-com-v1alpha1-types-objectref)_ | EventGatewayBackendClusterRef is the reference to the parent EventGatewayBackendCluster object. |
+| `eventGatewayBackendClusterRef` _[EventGatewayObjectRef](#configuration-konghq-com-v1alpha1-types-eventgatewayobjectref)_ | EventGatewayBackendClusterRef is the reference to the parent EventGatewayBackendCluster object. |
 | `apiSpec` _[EventGatewayVirtualClusterAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterapispec)_ | APISpec defines the desired state of the resource's API spec fields. |
 
 _Appears in:_

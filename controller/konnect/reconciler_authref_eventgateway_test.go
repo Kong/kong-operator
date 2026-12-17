@@ -102,7 +102,7 @@ func TestGetAPIAuthRef(t *testing.T) {
 					Name:      "listener-policy",
 					Namespace: namespace,
 					Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-						EventGatewayListenerRef: testNamespacedObjectRef(listenerName),
+						EventGatewayListenerRef: testEventGatewayObjectRef(listenerName),
 					},
 				})
 			},
@@ -158,7 +158,7 @@ func TestGetAPIAuthRef(t *testing.T) {
 					Name:      virtualClusterName,
 					Namespace: namespace,
 					Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-						EventGatewayBackendClusterRef: testNamespacedObjectRef(backendClusterName),
+						EventGatewayBackendClusterRef: testEventGatewayObjectRef(backendClusterName),
 					},
 				})
 			},
@@ -177,7 +177,7 @@ func TestGetAPIAuthRef(t *testing.T) {
 					Name:      "consume-policy",
 					Namespace: namespace,
 					Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicySpec{
-						EventGatewayVirtualClusterRef: testNamespacedObjectRef(virtualClusterName),
+						EventGatewayVirtualClusterRef: testEventGatewayObjectRef(virtualClusterName),
 					},
 				})
 			},
@@ -195,7 +195,7 @@ func TestGetAPIAuthRef(t *testing.T) {
 					Name:      "listener-policy",
 					Namespace: namespace,
 					Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-						EventGatewayListenerRef: testNamespacedObjectRef(listenerName),
+						EventGatewayListenerRef: testEventGatewayObjectRef(listenerName),
 					},
 				})
 			},
@@ -226,10 +226,8 @@ func TestGetAPIAuthRef(t *testing.T) {
 					Name:      "listener-policy",
 					Namespace: namespace,
 					Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-						EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-							Type:      commonv1alpha1.ObjectRefTypeKonnectID,
-							KonnectID: new("listener-konnect-id"),
-						},
+						// Stored before konnectID was dropped from the field.
+						EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{Type: "konnectID"},
 					},
 				})
 			},
@@ -304,7 +302,7 @@ func TestGetAPIAuthRefViaParent(t *testing.T) {
 					Name:      "listener-policy",
 					Namespace: namespace,
 					Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-						EventGatewayListenerRef: testNamespacedObjectRef(listenerName),
+						EventGatewayListenerRef: testEventGatewayObjectRef(listenerName),
 					},
 				})
 			},
@@ -325,7 +323,7 @@ func TestGetAPIAuthRefViaParent(t *testing.T) {
 					Name:      "virtual-cluster",
 					Namespace: namespace,
 					Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-						EventGatewayBackendClusterRef: testNamespacedObjectRef(backendName),
+						EventGatewayBackendClusterRef: testEventGatewayObjectRef(backendName),
 					},
 				})
 			},
@@ -341,10 +339,8 @@ func TestGetAPIAuthRefViaParent(t *testing.T) {
 					Name:      "listener-policy",
 					Namespace: namespace,
 					Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-						EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-							Type:      commonv1alpha1.ObjectRefTypeKonnectID,
-							KonnectID: new("listener-konnect-id"),
-						},
+						// Stored before konnectID was dropped from the field.
+						EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{Type: "konnectID"},
 					},
 				})
 			},
@@ -364,7 +360,7 @@ func TestGetAPIAuthRefViaParent(t *testing.T) {
 					Name:      "virtual-cluster",
 					Namespace: namespace,
 					Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-						EventGatewayBackendClusterRef: testNamespacedObjectRef(backendName),
+						EventGatewayBackendClusterRef: testEventGatewayObjectRef(backendName),
 					},
 				})
 			},
@@ -451,7 +447,7 @@ func newTestEventGatewayVirtualCluster(namespace, name, backendClusterName strin
 		Name:      name,
 		Namespace: namespace,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterSpec{
-			EventGatewayBackendClusterRef: testNamespacedObjectRef(backendClusterName),
+			EventGatewayBackendClusterRef: testEventGatewayObjectRef(backendClusterName),
 		},
 	}
 }
@@ -491,6 +487,13 @@ func newTestAIGatewayConsumer(namespace, name, gatewayName string) *aiconfigurat
 				},
 			},
 		},
+	}
+}
+
+func testEventGatewayObjectRef(name string) configurationv1alpha1.EventGatewayObjectRef {
+	return configurationv1alpha1.EventGatewayObjectRef{
+		Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
+		NamespacedRef: &commonv1alpha1.NamespacedRef{Name: name},
 	}
 }
 

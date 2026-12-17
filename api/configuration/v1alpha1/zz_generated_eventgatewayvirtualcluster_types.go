@@ -3,7 +3,6 @@
 package v1alpha1
 
 import (
-	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -20,7 +19,6 @@ import (
 // +apireference:kgo:include
 // +kong:channels=kong-operator
 // +kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayBackendClusterRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == 'Programmed' && c.status == 'True') || oldSelf.spec.eventGatewayBackendClusterRef == self.spec.eventGatewayBackendClusterRef", message="spec.eventGatewayBackendClusterRef is immutable when an entity is already Programmed"
-// +kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayBackendClusterRef) || self.spec.eventGatewayBackendClusterRef.type == 'namespacedRef' || (oldSelf.hasValue() && has(oldSelf.value().spec.eventGatewayBackendClusterRef) && oldSelf.value().spec.eventGatewayBackendClusterRef == self.spec.eventGatewayBackendClusterRef)",message="spec.eventGatewayBackendClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayBackendClusterRef",optionalOldSelf=true
 // +kubebuilder:validation:XValidation:rule="!has(oldSelf.status) || !has(oldSelf.status.id) || self.spec.eventGatewayBackendClusterRef == oldSelf.spec.eventGatewayBackendClusterRef",message="spec.eventGatewayBackendClusterRef is immutable once the entity has been created in Konnect",fieldPath=".spec.eventGatewayBackendClusterRef"
 type EventGatewayVirtualCluster struct {
 	metav1.TypeMeta   `json:",inline"`
@@ -47,7 +45,7 @@ type EventGatewayVirtualClusterSpec struct {
 	// EventGatewayBackendClusterRef is the reference to the parent EventGatewayBackendCluster object.
 	//
 	// +required
-	EventGatewayBackendClusterRef commonv1alpha1.ObjectRef `json:"eventGatewayBackendClusterRef,omitzero"`
+	EventGatewayBackendClusterRef EventGatewayObjectRef `json:"eventGatewayBackendClusterRef,omitzero"`
 
 	// APISpec defines the desired state of the resource's API spec fields.
 	//

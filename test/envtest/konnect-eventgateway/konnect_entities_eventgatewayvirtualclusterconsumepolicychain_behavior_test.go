@@ -349,7 +349,7 @@ func newConsumeChain(vc *configurationv1alpha1.EventGatewayVirtualCluster, name 
 	chain := &configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChain{
 		Name: name, Namespace: vc.Namespace,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainSpec{
-			EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name}},
+			EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef, NamespacedRef: &commonv1alpha1.NamespacedRef{Name: vc.Name}},
 			APISpec:                       configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyChainAPISpec{Policies: []configurationv1alpha1.EventGatewayVirtualClusterConsumePolicyRef{}},
 		},
 	}

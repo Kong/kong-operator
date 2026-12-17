@@ -129,8 +129,8 @@ func testEventGatewayVirtualClusterConsumePolicy() *configurationv1alpha1.EventG
 		UID:        "consume-policy-uid",
 		Generation: 2,
 		Spec: configurationv1alpha1.EventGatewayVirtualClusterConsumePolicySpec{
-			EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-				Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+			EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+				Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 				NamespacedRef: &commonv1alpha1.NamespacedRef{
 					Name: "event-virtual-cluster",
 				},

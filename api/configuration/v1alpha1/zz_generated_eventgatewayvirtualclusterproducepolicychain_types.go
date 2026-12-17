@@ -3,7 +3,6 @@
 package v1alpha1
 
 import (
-	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -20,7 +19,6 @@ import (
 // +kong:channels=kong-operator
 // +kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayVirtualClusterRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == 'Programmed' && c.status == 'True') || oldSelf.spec.eventGatewayVirtualClusterRef == self.spec.eventGatewayVirtualClusterRef", message="spec.eventGatewayVirtualClusterRef is immutable when an entity is already Programmed"
 // +kubebuilder:validation:XValidation:rule="self.spec.eventGatewayVirtualClusterRef == oldSelf.spec.eventGatewayVirtualClusterRef",message="spec.eventGatewayVirtualClusterRef is immutable",fieldPath=".spec.eventGatewayVirtualClusterRef"
-// +kubebuilder:validation:XValidation:rule="self.spec.eventGatewayVirtualClusterRef.type == 'namespacedRef'",message="spec.eventGatewayVirtualClusterRef must use namespacedRef",fieldPath=".spec.eventGatewayVirtualClusterRef"
 // +kubebuilder:validation:XValidation:rule="!has(self.status) || !has(self.status.id) || size(self.status.id) == 0",message="status.id must be unset because policy chains have no independent Konnect ID",fieldPath=".status.id"
 type EventGatewayVirtualClusterProducePolicyChain struct {
 	metav1.TypeMeta   `json:",inline"`
@@ -47,7 +45,7 @@ type EventGatewayVirtualClusterProducePolicyChainSpec struct {
 	// EventGatewayVirtualClusterRef is the reference to the parent EventGatewayVirtualCluster object.
 	//
 	// +required
-	EventGatewayVirtualClusterRef commonv1alpha1.ObjectRef `json:"eventGatewayVirtualClusterRef,omitzero"`
+	EventGatewayVirtualClusterRef EventGatewayObjectRef `json:"eventGatewayVirtualClusterRef,omitzero"`
 
 	// APISpec defines the desired state of the resource's API spec fields.
 	//

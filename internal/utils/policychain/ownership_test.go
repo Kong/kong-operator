@@ -18,8 +18,8 @@ func TestClaimValue(t *testing.T) {
 		return &configurationv1alpha1.EventGatewayVirtualClusterPolicyChain{
 			Namespace: "chains", Name: "chain", UID: "uid",
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterPolicyChainSpec{
-				EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "vc", Namespace: namespace},
 				},
 			},
@@ -93,8 +93,8 @@ func TestHolder(t *testing.T) {
 		return &configurationv1alpha1.EventGatewayVirtualClusterPolicyChain{
 			Namespace: namespace, Name: "chain", UID: "uid",
 			Spec: configurationv1alpha1.EventGatewayVirtualClusterPolicyChainSpec{
-				EventGatewayVirtualClusterRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayVirtualClusterRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: parent.Name, Namespace: new(parent.Namespace)},
 				},
 			},
@@ -109,8 +109,8 @@ func TestHolder(t *testing.T) {
 		return &configurationv1alpha1.EventGatewayListenerPolicyChain{
 			Namespace: namespace, Name: "chain", UID: "uid",
 			Spec: configurationv1alpha1.EventGatewayListenerPolicyChainSpec{
-				EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-					Type:          commonv1alpha1.ObjectRefTypeNamespacedRef,
+				EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+					Type:          configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: parent.Name, Namespace: new(parent.Namespace)},
 				},
 			},

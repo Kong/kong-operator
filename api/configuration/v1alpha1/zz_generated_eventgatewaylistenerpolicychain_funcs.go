@@ -82,18 +82,20 @@ func (obj *EventGatewayListenerPolicyChain) SetEventGatewayListenerID(id string)
 }
 
 // GetEventGatewayListenerRef returns the reference to the parent EventGatewayListener.
-func (obj *EventGatewayListenerPolicyChain) GetEventGatewayListenerRef() commonv1alpha1.ObjectRef {
+func (obj *EventGatewayListenerPolicyChain) GetEventGatewayListenerRef() EventGatewayObjectRef {
 	return obj.Spec.EventGatewayListenerRef
 }
 
-// GetParentRef returns the reference to the parent entity.
+// GetParentRef returns the reference to the parent entity as a generic
+// ObjectRef.
 func (obj *EventGatewayListenerPolicyChain) GetParentRef() commonv1alpha1.ObjectRef {
-	return obj.GetEventGatewayListenerRef()
+	return obj.GetEventGatewayListenerRef().ToObjectRef()
 }
 
-// SetParentRef sets the reference to the parent entity.
+// SetParentRef sets the reference to the parent entity from a generic
+// ObjectRef.
 func (obj *EventGatewayListenerPolicyChain) SetParentRef(ref commonv1alpha1.ObjectRef) {
-	obj.Spec.EventGatewayListenerRef = ref
+	obj.Spec.EventGatewayListenerRef = EventGatewayObjectRefFromObjectRef(ref)
 }
 
 // SetParentID sets the Konnect ID of the immediate parent entity.

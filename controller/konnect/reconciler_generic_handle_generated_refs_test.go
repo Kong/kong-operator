@@ -53,8 +53,8 @@ func TestHandleGeneratedTypeReferences(t *testing.T) {
 					Namespace:  "default",
 					Generation: 1,
 					Spec: configurationv1alpha1.EventGatewayListenerPolicySpec{
-						EventGatewayListenerRef: commonv1alpha1.ObjectRef{
-							Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+						EventGatewayListenerRef: configurationv1alpha1.EventGatewayObjectRef{
+							Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 							NamespacedRef: &commonv1alpha1.NamespacedRef{
 								Name: "listener",
 							},

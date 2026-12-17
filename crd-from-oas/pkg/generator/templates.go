@@ -524,8 +524,8 @@ func (obj *{{$.EntityName}}) Set{{.EntityName}}ID(id string) {
 {{- if .RootRefDependency}}
 {{- if .ParentRef}}
 
-// Get{{if .ParentRefCustomTypeName}}{{.ParentRefCustomTypeName}}{{else}}{{.SetParentIDEntityName}}Ref{{end}} returns the reference to the parent {{if and .ParentRef .ParentRef.SupportsOnPremAIGateway}}AI Gateway (control plane){{else}}{{.SetParentIDEntityName}}{{end}}.
-func (obj *{{.EntityName}}) Get{{if .ParentRefCustomTypeName}}{{.ParentRefCustomTypeName}}{{else}}{{.SetParentIDEntityName}}Ref{{end}}() {{if .ParentRefCustomTypeName}}{{.ParentRefCustomTypeName}}{{else}}{{.RootRefTypeName}}{{end}} {
+// Get{{if .ParentRefCustomTypeName}}{{.ParentRefAccessorName}}{{else}}{{.SetParentIDEntityName}}Ref{{end}} returns the reference to the parent {{if and .ParentRef .ParentRef.SupportsOnPremAIGateway}}AI Gateway (control plane){{else}}{{.SetParentIDEntityName}}{{end}}.
+func (obj *{{.EntityName}}) Get{{if .ParentRefCustomTypeName}}{{.ParentRefAccessorName}}{{else}}{{.SetParentIDEntityName}}Ref{{end}}() {{if .ParentRefCustomTypeName}}{{.ParentRefCustomTypeName}}{{else}}{{.RootRefTypeName}}{{end}} {
 	return obj.Spec.{{.ParentRefGoFieldName}}
 }
 {{- if .ParentRefCustomTypeName}}
@@ -535,7 +535,7 @@ func (obj *{{.EntityName}}) Get{{if .ParentRefCustomTypeName}}{{.ParentRefCustom
 // ObjectRef representation, so only the namespaced reference is carried over.
 {{- end}}
 func (obj *{{.EntityName}}) GetParentRef() {{.ObjectRefTypeName}} {
-	return obj.Get{{.ParentRefCustomTypeName}}().ToObjectRef()
+	return obj.Get{{.ParentRefAccessorName}}().ToObjectRef()
 }
 
 // SetParentRef sets the reference to the parent entity from a generic
@@ -1491,7 +1491,7 @@ func resolve{{$.EntityName}}{{.GoResolverName}}(ctx context.Context, cl client.C
 		// Same-type references embed the referenced object's Konnect ID in a
 		// request scoped to the referrer's parent, so both objects must belong
 		// to the same parent.
-		if {{$.ObjectRefTypePrefix}}ObjectRefsDiffer(obj.Spec.{{.SameParentRefField}}, referenced.Spec.{{.SameParentRefField}}, obj.GetNamespace(), ns) {
+		if {{$.ObjectRefTypePrefix}}ObjectRefsDiffer(obj.Spec.{{.SameParentRefField}}{{if .SameParentRefCustomType}}.ToObjectRef(){{end}}, referenced.Spec.{{.SameParentRefField}}{{if .SameParentRefCustomType}}.ToObjectRef(){{end}}, obj.GetNamespace(), ns) {
 			return nil, ReferenceDifferentParentError{Kind: "{{.DefaultKind}}", Namespace: ns, Name: name, ParentKind: "{{.SameParentRefKind}}"}
 		}
 {{- end}}
@@ -1704,7 +1704,7 @@ func resolve{{$.EntityName}}{{.GoResolverName}}(ctx context.Context, cl client.C
 			continue
 		}
 {{- if .SameParentRefField}}
-		if {{$.ObjectRefTypePrefix}}ObjectRefsDiffer(obj.Spec.{{.SameParentRefField}}, referenced.Spec.{{.SameParentRefField}}, obj.GetNamespace(), ns) {
+		if {{$.ObjectRefTypePrefix}}ObjectRefsDiffer(obj.Spec.{{.SameParentRefField}}{{if .SameParentRefCustomType}}.ToObjectRef(){{end}}, referenced.Spec.{{.SameParentRefField}}{{if .SameParentRefCustomType}}.ToObjectRef(){{end}}, obj.GetNamespace(), ns) {
 			errs = append(errs, ReferenceDifferentParentError{Kind: "{{.DefaultKind}}", Namespace: ns, Name: ref.Name, ParentKind: "{{.SameParentRefKind}}"})
 			continue
 		}

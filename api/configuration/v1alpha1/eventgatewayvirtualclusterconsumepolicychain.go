@@ -13,7 +13,7 @@ import (
 
 // GetVirtualClusterRef returns the reference to the parent virtual cluster.
 func (obj *EventGatewayVirtualClusterConsumePolicyChain) GetVirtualClusterRef() commonv1alpha1.ObjectRef {
-	return obj.GetEventGatewayVirtualClusterRef()
+	return obj.GetParentRef()
 }
 
 // ResolveValidatedPolicyIDs validates the complete root/child order using one
@@ -22,7 +22,7 @@ func (obj *EventGatewayVirtualClusterConsumePolicyChain) ResolveValidatedPolicyI
 	if obj.Spec.APISpec.Policies == nil {
 		return nil, PolicyChainInvalidError{Message: "spec.apiSpec.policies must be supplied explicitly"}
 	}
-	parent := obj.Spec.EventGatewayVirtualClusterRef
+	parent := obj.GetParentRef()
 	// The virtual cluster and the policies may be in other namespaces: the
 	// KongReferenceGrants allowing it are checked before this is called.
 	if parent.Type != commonv1alpha1.ObjectRefTypeNamespacedRef || parent.NamespacedRef == nil ||

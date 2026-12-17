@@ -33,7 +33,7 @@ func (obj *EventGatewayVirtualClusterPolicyChain) ValidatePolicyReferences(ctx c
 // ResolveValidatedPolicyIDs validates policy references and resolves IDs from the
 // same snapshots, preserving their declared order.
 func (obj *EventGatewayVirtualClusterPolicyChain) ResolveValidatedPolicyIDs(ctx context.Context, cl client.Client) ([]string, error) {
-	return resolveChainPolicyIDs(ctx, cl, obj.Namespace, obj.Spec.EventGatewayVirtualClusterRef, "spec.eventGatewayVirtualClusterRef",
+	return resolveChainPolicyIDs(ctx, cl, obj.Namespace, obj.GetParentRef(), "spec.eventGatewayVirtualClusterRef",
 		"EventGatewayVirtualCluster", obj.GetVirtualClusterID(), "EventGatewayVirtualClusterPolicy", obj.GetGatewayID(),
 		chainPolicyRefs(obj.Spec.APISpec.Policies, func(r EventGatewayVirtualClusterPolicyRef) chainPolicyRef { return chainPolicyRef(r) }),
 		func(p *EventGatewayVirtualClusterPolicy) string { return p.GetVirtualClusterID() })

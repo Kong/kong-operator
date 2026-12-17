@@ -3,7 +3,6 @@
 package v1alpha1
 
 import (
-	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -20,7 +19,6 @@ import (
 // +kong:channels=kong-operator
 // +kubebuilder:validation:XValidation:rule="!has(self.spec.eventGatewayListenerRef) || !has(self.status) || !has(self.status.conditions) || !self.status.conditions.exists(c, c.type == 'Programmed' && c.status == 'True') || oldSelf.spec.eventGatewayListenerRef == self.spec.eventGatewayListenerRef", message="spec.eventGatewayListenerRef is immutable when an entity is already Programmed"
 // +kubebuilder:validation:XValidation:rule="self.spec.eventGatewayListenerRef == oldSelf.spec.eventGatewayListenerRef",message="spec.eventGatewayListenerRef is immutable",fieldPath=".spec.eventGatewayListenerRef"
-// +kubebuilder:validation:XValidation:rule="self.spec.eventGatewayListenerRef.type == 'namespacedRef'",message="spec.eventGatewayListenerRef must use namespacedRef",fieldPath=".spec.eventGatewayListenerRef"
 // +kubebuilder:validation:XValidation:rule="!has(self.status) || !has(self.status.id) || size(self.status.id) == 0",message="status.id must be unset because policy chains have no independent Konnect ID",fieldPath=".status.id"
 type EventGatewayListenerPolicyChain struct {
 	metav1.TypeMeta   `json:",inline"`
@@ -47,7 +45,7 @@ type EventGatewayListenerPolicyChainSpec struct {
 	// EventGatewayListenerRef is the reference to the parent EventGatewayListener object.
 	//
 	// +required
-	EventGatewayListenerRef commonv1alpha1.ObjectRef `json:"eventGatewayListenerRef,omitzero"`
+	EventGatewayListenerRef EventGatewayObjectRef `json:"eventGatewayListenerRef,omitzero"`
 
 	// APISpec defines the desired state of the resource's API spec fields.
 	//

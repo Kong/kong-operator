@@ -81,7 +81,7 @@ func TestListenerPolicyChainGuardedOperations(t *testing.T) {
 			{name: "PUT duplicate policy", desired: []string{"second", "first"}, remote: []string{"first", "second"}, response: []string{"first", "second", "second"}, wantPUT: true, wantErr: "does not match"},
 		} {
 			t.Run(string(op)+"/"+tt.name, func(t *testing.T) {
-				parent := commonv1alpha1.ObjectRef{Type: commonv1alpha1.ObjectRefTypeNamespacedRef,
+				parent := configurationv1alpha1.EventGatewayObjectRef{Type: configurationv1alpha1.EventGatewayObjectRefTypeNamespacedRef,
 					NamespacedRef: &commonv1alpha1.NamespacedRef{Name: "listener"}}
 				chain := &configurationv1alpha1.EventGatewayListenerPolicyChain{
 					Name: "chain", Namespace: "default", UID: "chain-uid", Generation: 1,
