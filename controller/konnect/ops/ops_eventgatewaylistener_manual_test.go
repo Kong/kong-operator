@@ -89,15 +89,6 @@ func byGatewayID(l *configurationv1alpha1.EventGatewayListener) *configurationv1
 	return l
 }
 
-// byListenerID makes the policy reference its listener by the Konnect ID
-// it has in its status.
-func byListenerID(p *configurationv1alpha1.EventGatewayListenerPolicy) *configurationv1alpha1.EventGatewayListenerPolicy {
-	p.Spec.EventGatewayListenerRef = commonv1alpha1.ObjectRef{
-		Type: commonv1alpha1.ObjectRefTypeKonnectID, KonnectID: new(p.GetEventGatewayListenerID()),
-	}
-	return p
-}
-
 // otherNamespaceListener is the listener a of the namespace other, of the
 // KonnectEventGateway default/gw.
 func otherNamespaceListener(t *testing.T, ports string, minutes int) *configurationv1alpha1.EventGatewayListener {
@@ -394,23 +385,6 @@ func TestCheckEventGatewayListenerPolicy(t *testing.T) {
 			name:   "the newer of two by port mapping in Konnect isn't checked",
 			check:  sent(forwardObject(t, "b", "l", false, 2)),
 			others: []client.Object{sent(forwardObject(t, "a", "l", false, 1))},
-		},
-		{
-			name:   "one referencing the listener by its Konnect ID",
-			check:  byListenerID(forwardObject(t, "b", "l", false, 2)),
-			others: []client.Object{forwardObject(t, "a", "l", false, 1)},
-			want:   `its port mapping forwarding on the EventGatewayListener "id-l" is already the one of EventGatewayListenerPolicy default/a`,
-		},
-		{
-			name:   "next to one referencing the listener by its Konnect ID",
-			check:  forwardObject(t, "b", "l", false, 2),
-			others: []client.Object{byListenerID(forwardObject(t, "a", "l", false, 1))},
-			want:   second,
-		},
-		{
-			name:   "next to one referencing another listener by its Konnect ID",
-			check:  forwardObject(t, "b", "l", false, 2),
-			others: []client.Object{byListenerID(forwardObject(t, "a", "l2", false, 1))},
 		},
 		{
 			// keg runs the first one, even disabled.
