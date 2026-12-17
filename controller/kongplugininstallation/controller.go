@@ -77,10 +77,11 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 				},
 				// Ignore every update, not only resyncs. Updates also come from this
 				// controller's own writes, and each one would trigger a reconcile that
-				// pulls the image again and marks the KPI Pending. Manual edits are
-				// reverted by the next reconcile instead, and a deleted ConfigMap is
-				// re-created through DeleteFunc. Keep this func: a nil UpdateFunc
-				// allows updates.
+				// pulls the image again and marks the KPI Pending. The cost: an edit
+				// made outside this controller stays, and the DataPlane copies it, until
+				// something else reconciles the KPI (a spec or pull Secret change, or a
+				// restart). A deleted ConfigMap is re-created through DeleteFunc. Keep
+				// this func: a nil UpdateFunc allows updates.
 				UpdateFunc: func(e event.UpdateEvent) bool {
 					return false
 				},
