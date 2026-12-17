@@ -1,6 +1,7 @@
 package envtest
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/kongplugininstallation"
 	"github.com/kong/kong-operator/v2/modules/manager/logging"
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
+	"github.com/kong/kong-operator/v2/test/helpers/asserts"
 )
 
 // TestKongPluginInstallationSecretUpdateTriggersReconcile verifies that updating
@@ -165,7 +167,7 @@ func TestKongPluginInstallationIgnoresResyncs(t *testing.T) {
 	require.NoError(t, cl.Create(ctx, cm))
 
 	t.Log("checking that resyncs of the Secret and the ConfigMap leave the KPI alone")
-	require.Never(t, func() bool {
+	asserts.Never(t, func(ctx context.Context) bool {
 		var got operatorv1alpha1.KongPluginInstallation
 		if err := cl.Get(ctx, client.ObjectKeyFromObject(kpi), &got); err != nil {
 			return false
