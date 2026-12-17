@@ -1467,6 +1467,25 @@ func (g *gatewayConditionsAndListenersAwareT) setProgrammed(listenersStatus meta
 	g.setListenersStatus(listenersStatus)
 }
 
+// keepProgrammedWhileControlPlaneStarts reports whether the Gateway keeps
+// Programmed=True while its ControlPlane waits to become ready, for example
+// after an operator restart. The DataPlanes still serve the last configuration.
+// The ControlPlane does not admit routes for a Gateway that is not Programmed,
+// so a change to Programmed=False makes it push a configuration without routes.
+func keepProgrammedWhileControlPlaneStarts(old, current gatewayConditionsAndListenersAwareT) bool {
+	programmed, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.GatewayConditionProgrammed), old)
+	if !ok || programmed.Status != metav1.ConditionTrue || programmed.ObservedGeneration != current.Generation {
+		return false
+	}
+	if !k8sutils.HasConditionTrue(kcfggateway.DataPlaneReadyType, current) {
+		return false
+	}
+	cpReady, ok := k8sutils.GetCondition(kcfggateway.ControlPlaneReadyType, current)
+	return ok &&
+		cpReady.Status != metav1.ConditionTrue &&
+		cpReady.Reason == string(kcfgdataplane.WaitingToBecomeReadyReason)
+}
+
 // setListenersProgrammedPending resets the listeners Programmed condition to
 // False/Pending. initListenersStatus keeps listener statuses, so paths that
 // report a degraded DataPlane must reset this condition before they persist status.

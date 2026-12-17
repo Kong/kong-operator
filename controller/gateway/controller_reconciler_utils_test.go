@@ -23,6 +23,7 @@ import (
 
 	kcfgconsts "github.com/kong/kong-operator/v2/api/common/consts"
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
+	kcfgdataplane "github.com/kong/kong-operator/v2/api/gateway-operator/dataplane"
 	kcfggateway "github.com/kong/kong-operator/v2/api/gateway-operator/gateway"
 	operatorv1beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1beta1"
 	operatorv2beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v2beta1"
@@ -6062,4 +6063,116 @@ func TestEnforceKonnectExtensionSpec(t *testing.T) {
 		require.NotNil(t, got.Spec.Konnect.DataPlane)
 		assert.Equal(t, map[string]konnectv1alpha2.DataPlaneLabelValue{"team": "platform"}, got.Spec.Konnect.DataPlane.Labels)
 	})
+}
+
+func TestKeepProgrammedWhileControlPlaneStarts(t *testing.T) {
+	const generation = int64(2)
+
+	programmed := func(status metav1.ConditionStatus, observedGeneration int64) metav1.Condition {
+		return metav1.Condition{
+			Type:               string(gatewayv1.GatewayConditionProgrammed),
+			Status:             status,
+			Reason:             string(gatewayv1.GatewayReasonProgrammed),
+			ObservedGeneration: observedGeneration,
+		}
+	}
+	dataPlaneReady := func(status metav1.ConditionStatus) metav1.Condition {
+		return metav1.Condition{
+			Type:               string(kcfggateway.DataPlaneReadyType),
+			Status:             status,
+			Reason:             string(kcfgdataplane.ResourceReadyReason),
+			ObservedGeneration: generation,
+		}
+	}
+	controlPlaneReady := func(status metav1.ConditionStatus, reason string) metav1.Condition {
+		return metav1.Condition{
+			Type:               string(kcfggateway.ControlPlaneReadyType),
+			Status:             status,
+			Reason:             reason,
+			ObservedGeneration: generation,
+		}
+	}
+	gatewayWith := func(conditions ...metav1.Condition) gatewayConditionsAndListenersAwareT {
+		return gatewayConditionsAndListenersAware(&gwtypes.Gateway{
+			Name:       "gw",
+			Namespace:  "ns",
+			Generation: generation,
+			Status:     gatewayv1.GatewayStatus{Conditions: conditions},
+		})
+	}
+	waiting := string(kcfgdataplane.WaitingToBecomeReadyReason)
+
+	testCases := []struct {
+		name     string
+		old      gatewayConditionsAndListenersAwareT
+		current  gatewayConditionsAndListenersAwareT
+		expected bool
+	}{
+		{
+			name: "programmed for current generation, dataplane ready, controlplane waiting: keep",
+			old:  gatewayWith(programmed(metav1.ConditionTrue, generation)),
+			current: gatewayWith(
+				dataPlaneReady(metav1.ConditionTrue),
+				controlPlaneReady(metav1.ConditionFalse, waiting),
+			),
+			expected: true,
+		},
+		{
+			name: "programmed for previous generation: do not keep",
+			old:  gatewayWith(programmed(metav1.ConditionTrue, generation-1)),
+			current: gatewayWith(
+				dataPlaneReady(metav1.ConditionTrue),
+				controlPlaneReady(metav1.ConditionFalse, waiting),
+			),
+			expected: false,
+		},
+		{
+			name: "not programmed: do not keep",
+			old:  gatewayWith(programmed(metav1.ConditionFalse, generation)),
+			current: gatewayWith(
+				dataPlaneReady(metav1.ConditionTrue),
+				controlPlaneReady(metav1.ConditionFalse, waiting),
+			),
+			expected: false,
+		},
+		{
+			name: "no programmed condition: do not keep",
+			old:  gatewayWith(),
+			current: gatewayWith(
+				dataPlaneReady(metav1.ConditionTrue),
+				controlPlaneReady(metav1.ConditionFalse, waiting),
+			),
+			expected: false,
+		},
+		{
+			name: "dataplane not ready: do not keep",
+			old:  gatewayWith(programmed(metav1.ConditionTrue, generation)),
+			current: gatewayWith(
+				dataPlaneReady(metav1.ConditionFalse),
+				controlPlaneReady(metav1.ConditionFalse, waiting),
+			),
+			expected: false,
+		},
+		{
+			name: "controlplane unable to provision: do not keep",
+			old:  gatewayWith(programmed(metav1.ConditionTrue, generation)),
+			current: gatewayWith(
+				dataPlaneReady(metav1.ConditionTrue),
+				controlPlaneReady(metav1.ConditionFalse, string(kcfgdataplane.UnableToProvisionReason)),
+			),
+			expected: false,
+		},
+		{
+			name:     "no controlplane ready condition: do not keep",
+			old:      gatewayWith(programmed(metav1.ConditionTrue, generation)),
+			current:  gatewayWith(dataPlaneReady(metav1.ConditionTrue)),
+			expected: false,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, keepProgrammedWhileControlPlaneStarts(tc.old, tc.current))
+		})
+	}
 }
