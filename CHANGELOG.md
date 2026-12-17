@@ -125,6 +125,7 @@
   updated, as long as its endpoint isn't changed to another value that isn't
   such a URL; this relies on CRD validation ratcheting, on by default since
   Kubernetes 1.30.**
+  [#7128](https://github.com/Kong/kong-operator/pull/7128)
 
 ### Added
 
