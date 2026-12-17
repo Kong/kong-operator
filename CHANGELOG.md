@@ -78,6 +78,11 @@
 
 ### Fixes
 
+- `KongPluginInstallation` retries a failed plugin image fetch with backoff,
+  logs the error, and emits an event on the resource. Updating the referenced
+  pull Secret now triggers a reconcile, so rotated credentials recover the
+  installation without a restart.
+  [#7131](https://github.com/Kong/kong-operator/issues/7131)
 - Konnect: fix hot retry loop when Konnect returns 5xx on entity update
   (e.g. Event Gateway update returning 500). The Konnect trace ID is now
   cleared from Konnect 5xx API errors in the `Programmed` condition

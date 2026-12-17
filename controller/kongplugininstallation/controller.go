@@ -12,6 +12,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/tools/events"
 	orascreds "oras.land/oras-go/v2/registry/remote/credentials"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -34,7 +35,10 @@ import (
 	k8sresources "github.com/kong/kong-operator/v2/pkg/utils/kubernetes/resources"
 )
 
-const kindKongPluginInstallation = gatewayv1.Kind("KongPluginInstallation")
+const (
+	kindKongPluginInstallation = gatewayv1.Kind("KongPluginInstallation")
+	controllerName             = "kongplugininstallation"
+)
 
 // Reconciler reconciles a KongPluginInstallation object.
 type Reconciler struct {
@@ -50,14 +54,17 @@ type Reconciler struct {
 	// ReferenceGrantVersion is the ReferenceGrant API GroupVersion (v1 or v1beta1)
 	// served by the cluster. It's done this way to be able to support GWAPI < v1.5.
 	ReferenceGrantVersion schema.GroupVersion
+
+	// eventRecorder records Kubernetes events on KongPluginInstallation objects.
+	eventRecorder events.EventRecorder
 }
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
+	r.eventRecorder = mgr.GetEventRecorder(controllerName)
 	return ctrl.NewControllerManagedBy(mgr).
 		WithOptions(r.ControllerOptions).
-		For(&operatorv1alpha1.KongPluginInstallation{}).
-		WithEventFilter(predicate.GenerationChangedPredicate{}).
+		For(&operatorv1alpha1.KongPluginInstallation{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Owns(&corev1.ConfigMap{}, builder.WithPredicates(
 			predicate.Funcs{
 				DeleteFunc: func(e event.DeleteEvent) bool {
@@ -98,7 +105,7 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 
 // Reconcile moves the current state of an object to the intended state.
 func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPluginInstallation) (ctrl.Result, error) {
-	logger := log.GetLogger(ctx, "kongplugininstallation", r.LoggingMode)
+	logger := log.GetLogger(ctx, controllerName, r.LoggingMode)
 
 	log.Trace(logger, "reconciling KongPluginInstallation resource")
 	if err := setStatusConditionForKongPluginInstallation(
@@ -160,7 +167,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPl
 	log.Trace(logger, "fetch plugin for KongPluginInstallation resource")
 	plugin, err := image.FetchPlugin(ctx, kpi.Spec.Image, credentialsStore)
 	if err != nil {
-		return ctrl.Result{}, setStatusConditionFailedForKongPluginInstallation(ctx, r.Client, kpi, fmt.Sprintf("problem with the image: %q error: %s", kpi.Spec.Image, err))
+		msg := fmt.Sprintf("problem with the image: %q error: %s", kpi.Spec.Image, err)
+		log.Error(logger, err, "failed to fetch plugin", "image", kpi.Spec.Image)
+		r.eventRecorder.Eventf(kpi, nil, corev1.EventTypeWarning, "PluginFetchFailed", "FetchPlugin", "%s", msg)
+		if statusErr := setStatusConditionFailedForKongPluginInstallation(ctx, r.Client, kpi, msg); statusErr != nil {
+			return ctrl.Result{}, errors.Join(err, statusErr)
+		}
+		// Returning the error makes controller-runtime requeue the request with backoff.
+		return ctrl.Result{}, fmt.Errorf("failed to fetch plugin from image %q: %w", kpi.Spec.Image, err)
 	}
 
 	cms, err := k8sutils.ListConfigMapsForOwner(ctx, r.Client, kpi.GetUID())
