@@ -241,58 +241,6 @@ func TestAIGatewayMCPPassthroughTool_MarshalEmpty(t *testing.T) {
 	}
 }
 
-func TestAIGatewayMCPPrompt_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec AIGatewayMCPPrompt
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
-func TestAIGatewayMCPPromptAccess_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec AIGatewayMCPPromptAccess
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
-func TestAIGatewayMCPResource_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec AIGatewayMCPResource
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
-func TestAIGatewayMCPResourceAccess_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec AIGatewayMCPResourceAccess
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
 func TestAIGatewayMCPServerCacheHint_MarshalEmpty(t *testing.T) {
 	t.Parallel()
 
@@ -674,45 +622,6 @@ func TestAIGatewayModelBalancerConsistentHashingConfig_MarshalEmpty(t *testing.T
 	t.Parallel()
 
 	var spec AIGatewayModelBalancerConsistentHashingConfig
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
-func TestAIGatewayModelBalancerIntelligentClassifierAuthBasic_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec AIGatewayModelBalancerIntelligentClassifierAuthBasic
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
-func TestAIGatewayModelBalancerIntelligentClassifierCustom_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec AIGatewayModelBalancerIntelligentClassifierCustom
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
-func TestAIGatewayModelBalancerIntelligentConfig_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec AIGatewayModelBalancerIntelligentConfig
 	out, err := json.Marshal(spec)
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
@@ -2748,7 +2657,6 @@ func TestAIGatewayModelAPIConfigBalancerUnmarshalJSON_NilReceiver(t *testing.T) 
 		payload []byte
 	}{
 		{name: "consistent-hashing", payload: []byte("{\"algorithm\":\"consistent-hashing\",\"consistent-hashing\":{}}")},
-		{name: "intelligent", payload: []byte("{\"algorithm\":\"intelligent\",\"intelligent\":{}}")},
 		{name: "least-connections", payload: []byte("{\"algorithm\":\"least-connections\",\"least-connections\":{}}")},
 		{name: "lowest-latency", payload: []byte("{\"algorithm\":\"lowest-latency\",\"lowest-latency\":{}}")},
 		{name: "lowest-usage", payload: []byte("{\"algorithm\":\"lowest-usage\",\"lowest-usage\":{}}")},
@@ -2812,7 +2720,6 @@ func TestAIGatewayModelBalancerConfigUnmarshalJSON_NilReceiver(t *testing.T) {
 		payload []byte
 	}{
 		{name: "consistent-hashing", payload: []byte("{\"algorithm\":\"consistent-hashing\",\"consistent-hashing\":{}}")},
-		{name: "intelligent", payload: []byte("{\"algorithm\":\"intelligent\",\"intelligent\":{}}")},
 		{name: "least-connections", payload: []byte("{\"algorithm\":\"least-connections\",\"least-connections\":{}}")},
 		{name: "lowest-latency", payload: []byte("{\"algorithm\":\"lowest-latency\",\"lowest-latency\":{}}")},
 		{name: "lowest-usage", payload: []byte("{\"algorithm\":\"lowest-usage\",\"lowest-usage\":{}}")},
@@ -2832,114 +2739,6 @@ func TestAIGatewayModelBalancerConfigUnmarshalJSON_NilReceiver(t *testing.T) {
 				t.Fatal("expected error for nil receiver")
 			}
 			if got, want := err.Error(), "unmarshaling AIGatewayModelBalancerConfig: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestAIGatewayModelBalancerIntelligentClassifierUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "custom", payload: []byte("{\"type\":\"custom\",\"custom\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *AIGatewayModelBalancerIntelligentClassifier
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling AIGatewayModelBalancerIntelligentClassifier: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestAIGatewayModelBalancerIntelligentClassifierAuthUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "basic", payload: []byte("{\"type\":\"basic\",\"basic\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *AIGatewayModelBalancerIntelligentClassifierAuth
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling AIGatewayModelBalancerIntelligentClassifierAuth: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestAIGatewayModelBalancerIntelligentClassifierCustomAuthUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "basic", payload: []byte("{\"type\":\"basic\",\"basic\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *AIGatewayModelBalancerIntelligentClassifierCustomAuth
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling AIGatewayModelBalancerIntelligentClassifierCustomAuth: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestAIGatewayModelBalancerIntelligentConfigClassifierUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "custom", payload: []byte("{\"type\":\"custom\",\"custom\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *AIGatewayModelBalancerIntelligentConfigClassifier
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling AIGatewayModelBalancerIntelligentConfigClassifier: nil receiver"; got != want {
 				t.Fatalf("unexpected error: got %q want %q", got, want)
 			}
 		})
@@ -3010,7 +2809,6 @@ func TestAIGatewayModelModelConfigBalancerUnmarshalJSON_NilReceiver(t *testing.T
 		payload []byte
 	}{
 		{name: "consistent-hashing", payload: []byte("{\"algorithm\":\"consistent-hashing\",\"consistent-hashing\":{}}")},
-		{name: "intelligent", payload: []byte("{\"algorithm\":\"intelligent\",\"intelligent\":{}}")},
 		{name: "least-connections", payload: []byte("{\"algorithm\":\"least-connections\",\"least-connections\":{}}")},
 		{name: "lowest-latency", payload: []byte("{\"algorithm\":\"lowest-latency\",\"lowest-latency\":{}}")},
 		{name: "lowest-usage", payload: []byte("{\"algorithm\":\"lowest-usage\",\"lowest-usage\":{}}")},
@@ -4333,22 +4131,6 @@ func TestAIGatewayModelAPIConfigUnmarshalJSON_DecodesUnionFields(t *testing.T) {
 			},
 		},
 		{
-			name:    "Balancer/intelligent",
-			payload: []byte("{\"balancer\":{\"algorithm\":\"intelligent\",\"intelligent\":{}}}"),
-			assert: func(t *testing.T, target AIGatewayModelAPIConfig) {
-				t.Helper()
-				if target.Balancer == nil {
-					t.Fatalf("Balancer should be allocated")
-				}
-				if got, want := target.Balancer.Algorithm, AIGatewayModelAPIConfigBalancerTypeIntelligent; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.Balancer.Intelligent == nil {
-					t.Fatalf("Balancer.Intelligent should be allocated")
-				}
-			},
-		},
-		{
 			name:    "Balancer/least-connections",
 			payload: []byte("{\"balancer\":{\"algorithm\":\"least-connections\",\"least-connections\":{}}}"),
 			assert: func(t *testing.T, target AIGatewayModelAPIConfig) {
@@ -4548,86 +4330,6 @@ func TestAIGatewayModelAccessUnmarshalJSON_DecodesUnionFields(t *testing.T) {
 	}
 }
 
-func TestAIGatewayModelBalancerIntelligentClassifierCustomUnmarshalJSON_DecodesUnionFields(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-		assert  func(*testing.T, AIGatewayModelBalancerIntelligentClassifierCustom)
-	}{
-		{
-			name:    "Auth/basic",
-			payload: []byte("{\"auth\":{\"type\":\"basic\",\"basic\":{}}}"),
-			assert: func(t *testing.T, target AIGatewayModelBalancerIntelligentClassifierCustom) {
-				t.Helper()
-				if target.Auth == nil {
-					t.Fatalf("Auth should be allocated")
-				}
-				if got, want := target.Auth.Type, AIGatewayModelBalancerIntelligentClassifierCustomAuthTypeAIGatewayModelBalancerIntelligentClassifierAuthBasic; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.Auth.AIGatewayModelBalancerIntelligentClassifierAuthBasic == nil {
-					t.Fatalf("Auth.AIGatewayModelBalancerIntelligentClassifierAuthBasic should be allocated")
-				}
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target AIGatewayModelBalancerIntelligentClassifierCustom
-			if err := json.Unmarshal(tt.payload, &target); err != nil {
-				t.Fatalf("json.Unmarshal() error = %v", err)
-			}
-			tt.assert(t, target)
-		})
-	}
-}
-
-func TestAIGatewayModelBalancerIntelligentConfigUnmarshalJSON_DecodesUnionFields(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-		assert  func(*testing.T, AIGatewayModelBalancerIntelligentConfig)
-	}{
-		{
-			name:    "Classifier/custom",
-			payload: []byte("{\"classifier\":{\"type\":\"custom\",\"custom\":{}}}"),
-			assert: func(t *testing.T, target AIGatewayModelBalancerIntelligentConfig) {
-				t.Helper()
-				if target.Classifier == nil {
-					t.Fatalf("Classifier should be allocated")
-				}
-				if got, want := target.Classifier.Type, AIGatewayModelBalancerIntelligentConfigClassifierTypeAIGatewayModelBalancerIntelligentClassifierCustom; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.Classifier.AIGatewayModelBalancerIntelligentClassifierCustom == nil {
-					t.Fatalf("Classifier.AIGatewayModelBalancerIntelligentClassifierCustom should be allocated")
-				}
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target AIGatewayModelBalancerIntelligentConfig
-			if err := json.Unmarshal(tt.payload, &target); err != nil {
-				t.Fatalf("json.Unmarshal() error = %v", err)
-			}
-			tt.assert(t, target)
-		})
-	}
-}
-
 func TestAIGatewayModelBalancerSemanticConfigUnmarshalJSON_DecodesUnionFields(t *testing.T) {
 	t.Parallel()
 
@@ -4761,22 +4463,6 @@ func TestAIGatewayModelModelConfigUnmarshalJSON_DecodesUnionFields(t *testing.T)
 				}
 				if target.Balancer.ConsistentHashing == nil {
 					t.Fatalf("Balancer.ConsistentHashing should be allocated")
-				}
-			},
-		},
-		{
-			name:    "Balancer/intelligent",
-			payload: []byte("{\"balancer\":{\"algorithm\":\"intelligent\",\"intelligent\":{}}}"),
-			assert: func(t *testing.T, target AIGatewayModelModelConfig) {
-				t.Helper()
-				if target.Balancer == nil {
-					t.Fatalf("Balancer should be allocated")
-				}
-				if got, want := target.Balancer.Algorithm, AIGatewayModelModelConfigBalancerTypeIntelligent; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.Balancer.Intelligent == nil {
-					t.Fatalf("Balancer.Intelligent should be allocated")
 				}
 			},
 		},

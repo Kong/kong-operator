@@ -650,25 +650,7 @@ func TestGetRetryAfterFromRateLimitError(t *testing.T) {
 			wantIsRateLimited: true,
 		},
 		{
-			name: "RateLimited with Retry-After header in seconds",
-			err: &sdkkonnecterrs.RateLimited{
-				Status:      new(int64(429)),
-				RawResponse: &http.Response{Header: http.Header{"Retry-After": []string{"7"}}},
-			},
-			wantDuration:      7 * time.Second,
-			wantIsRateLimited: true,
-		},
-		{
-			name: "TooManyRequestsError with Retry-After header in seconds",
-			err: &sdkkonnecterrs.TooManyRequestsError{
-				Status:      429,
-				RawResponse: &http.Response{Header: http.Header{"Retry-After": []string{"7"}}},
-			},
-			wantDuration:      7 * time.Second,
-			wantIsRateLimited: true,
-		},
-		{
-			name:              "TooManyRequestsError with nil RawResponse returns default",
+			name:              "TooManyRequestsError returns default",
 			err:               &sdkkonnecterrs.TooManyRequestsError{Status: 429},
 			wantDuration:      DefaultRateLimitRetryAfter,
 			wantIsRateLimited: true,
@@ -741,8 +723,7 @@ func TestGetRetryAfterFromRateLimitError(t *testing.T) {
 			err:               &sdkkonnecterrs.RateLimited{Status: new(int64(429)), Title: new("Too Many Requests")},
 			wantDuration:      DefaultRateLimitRetryAfter,
 			wantIsRateLimited: true,
-		},
-		{
+		}, {
 			name: "SDKError with Retry-After header as HTTP date in the past returns default",
 			err: &sdkkonnecterrs.SDKError{
 				StatusCode: http.StatusTooManyRequests,
@@ -951,11 +932,19 @@ func TestErrorWithTraceID(t *testing.T) {
 			want: sdkErr.Error() + " (trace ID: 0123abcd)",
 		},
 		{
-			name: "typed error",
-			err: &sdkkonnecterrs.ForbiddenError{
-				Title: "Forbidden", Instance: "kong:trace:1", RawResponse: &http.Response{Header: traceHeader("0123abcd")},
+			name: "typed error has no raw response",
+			err:  &sdkkonnecterrs.ForbiddenError{Title: "Forbidden", Instance: "kong:trace:1"},
+			want: (&sdkkonnecterrs.ForbiddenError{Title: "Forbidden", Instance: "kong:trace:1"}).Error(),
+		},
+		{
+			name: "response validation error",
+			err: &sdkkonnecterrs.ResponseValidationError{
+				Message:     "response did not match the declared error schema",
+				RawResponse: &http.Response{Header: traceHeader("0123abcd")},
 			},
-			want: (&sdkkonnecterrs.ForbiddenError{Title: "Forbidden", Instance: "kong:trace:1"}).Error() + " (trace ID: 0123abcd)",
+			want: (&sdkkonnecterrs.ResponseValidationError{
+				Message: "response did not match the declared error schema",
+			}).Error() + " (trace ID: 0123abcd)",
 		},
 		{
 			name: "wrapped error",
@@ -1008,7 +997,14 @@ func TestErrorWithTraceIDDoesNotChangeTheError(t *testing.T) {
 	newHeader := func() http.Header {
 		return http.Header{"X-Trace-Id": []string{"0123abcd"}}
 	}
-	badRequest := &sdkkonnecterrs.BadRequestError{Title: "Bad Request", Instance: "kong:trace:1", RawResponse: &http.Response{Header: newHeader()}}
+	withTraceHeader := func(cause error) error {
+		return &sdkkonnecterrs.ResponseValidationError{
+			Message:     "response did not match the declared error schema",
+			RawResponse: &http.Response{Header: newHeader()},
+			Cause:       cause,
+		}
+	}
+	badRequest := withTraceHeader(&sdkkonnecterrs.BadRequestError{Title: "Bad Request", Instance: "kong:trace:1"})
 
 	tests := []struct {
 		name         string
@@ -1017,17 +1013,17 @@ func TestErrorWithTraceIDDoesNotChangeTheError(t *testing.T) {
 	}{
 		{
 			name:         "BadRequestError",
-			err:          &sdkkonnecterrs.BadRequestError{Title: "Bad Request", Instance: "kong:trace:1", RawResponse: &http.Response{Header: newHeader()}},
+			err:          withTraceHeader(&sdkkonnecterrs.BadRequestError{Title: "Bad Request", Instance: "kong:trace:1"}),
 			wantInstance: "kong:trace:1",
 		},
 		{
 			name:         "ConflictError",
-			err:          &sdkkonnecterrs.ConflictError{Title: "Conflict", Instance: "kong:trace:2", RawResponse: &http.Response{Header: newHeader()}},
+			err:          withTraceHeader(&sdkkonnecterrs.ConflictError{Title: "Conflict", Instance: "kong:trace:2"}),
 			wantInstance: "kong:trace:2",
 		},
 		{
 			name:         "NotFoundError",
-			err:          &sdkkonnecterrs.NotFoundError{Title: "Not Found", Instance: "kong:trace:3", RawResponse: &http.Response{Header: newHeader()}},
+			err:          withTraceHeader(&sdkkonnecterrs.NotFoundError{Title: "Not Found", Instance: "kong:trace:3"}),
 			wantInstance: "kong:trace:3",
 		},
 		{
@@ -1071,24 +1067,33 @@ func TestFailureStatusCode(t *testing.T) {
 		{name: "RateLimited has no status code in the caller", err: &sdkkonnecterrs.RateLimited{}, want: http.StatusTooManyRequests},
 		{name: "TooManyRequestsError has no status code in the caller", err: &sdkkonnecterrs.TooManyRequestsError{}, want: http.StatusTooManyRequests},
 		{
-			name: "ForbiddenError takes the status code from the raw response",
+			name: "ForbiddenError takes the status code from the error",
 			err: fmt.Errorf(
 				"update failed: %w",
 				&sdkkonnecterrs.ForbiddenError{
-					Title:       "Forbidden",
-					RawResponse: &http.Response{StatusCode: http.StatusForbidden},
+					Title:  "Forbidden",
+					Status: http.StatusForbidden,
 				},
 			),
 			want: http.StatusForbidden,
 		},
 		{
-			name: "NotFoundError takes the status code from the raw response",
+			name: "NotFoundError takes the status code from the error",
 			err: &sdkkonnecterrs.NotFoundError{
-				Title:       "Not Found",
-				RawResponse: &http.Response{StatusCode: http.StatusNotFound},
+				Title:  "Not Found",
+				Status: http.StatusNotFound,
 			},
 			want: http.StatusNotFound,
 		},
+		{
+			name: "ResponseValidationError takes the status code from the error",
+			err: &sdkkonnecterrs.ResponseValidationError{
+				Message:    "response did not match the declared error schema",
+				StatusCode: http.StatusBadGateway,
+			},
+			want: http.StatusBadGateway,
+		},
+		{name: "KonnectCPLegacyNotFoundError returns 404", err: &sdkkonnecterrs.KonnectCPLegacyNotFoundError{}, want: http.StatusNotFound},
 		{name: "an error that is not a rate limit error stays 0", err: errors.New("x"), want: 0},
 		{name: "a nil error stays 0", want: 0},
 	}

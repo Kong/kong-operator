@@ -228,12 +228,11 @@
   The `--enable-gateway-api-experimental` flag is kept for future experimental
   features, but currently has no effect.
   [#7134](https://github.com/Kong/kong-operator/pull/7134)
-- The operator now uses the internal Konnect SDK (`sdk-konnect-go-internal`),
-  so later releases can support Konnect APIs before they are public.
+- The operator now uses the public Konnect SDK (`sdk-konnect-go` v0.96.0).
   `AIGatewayAgent` and `AIGatewayMCPServer` no longer require
   `spec.apiSpec.config.url`, and `PortalCustomization` gains
   `spec.apiSpec.theme.borderRadius`.
-  [#6787](https://github.com/Kong/kong-operator/pull/6787)
+  [#7138](https://github.com/Kong/kong-operator/pull/7138)
 - Hybrid Gateway route controllers now reconcile routes affected by an
   `EndpointSlice` change before other queued routes. Backend endpoint changes
   thus reach Konnect targets without waiting for the queue to drain. To
@@ -357,12 +356,6 @@
   it does not watch: that parent is treated as absent. A KIC instance also no
   longer removes another instance's route status for such a parent.
   [#6850](https://github.com/Kong/kong-operator/issues/6850)
-- `AIGatewayMCPServer` prompt and resource ACLs (`defaultPromptAcls`,
-  `defaultResourceAcls`, and each prompt's or resource's `access.acls`) are now
-  resolved to the referenced consumer groups' names before being sent to
-  Konnect, and return an explicit unsupported error on `OnPremAIGateway` until
-  `ai-deck-converter` supports them.
-  [#6866](https://github.com/Kong/kong-operator/pull/6866)
 - `HTTPRoute` and `Ingress` paths with the `Exact` or `PathPrefix` match type
   now match literally when they contain regex metacharacters such as `.`, `(`,
   `)`, `*`, `+` or `$`.

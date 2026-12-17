@@ -251,8 +251,9 @@ spec:
                         properties:
                           allowPlaintext:
                             description: |-
-                              If false, only TLS connections are allowed.
-                              If true, both TLS and plaintext connections are allowed.
+                              Deprecated.
+                              This property has no effect and will be removed in a future version.
+                              Setting it does not change which connections the listener accepts.
                             enum:
                             - Enabled
                             - Disabled
