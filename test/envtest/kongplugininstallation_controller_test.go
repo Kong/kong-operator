@@ -176,6 +176,68 @@ func TestKongPluginInstallationIgnoresResyncs(t *testing.T) {
 	}, 5*syncPeriod, tickTime, "a resync must not trigger a reconcile, which would write the KPI status")
 }
 
+// TestKongPluginInstallationConfigMapDataEditTriggersReconcile verifies that an
+// edit to the plugin files in the owned ConfigMap triggers a reconcile, which
+// writes them back, while a label change doesn't.
+func TestKongPluginInstallationConfigMapDataEditTriggersReconcile(t *testing.T) {
+	ctx := t.Context()
+	s := scheme.Get()
+	cfg, ns := Setup(t, ctx, s, WithInstallGatewayCRDs(true))
+	mgr, logs := NewManager(t, ctx, cfg, s)
+
+	StartReconcilers(ctx, t, mgr, logs, &kongplugininstallation.Reconciler{
+		Client:                mgr.GetClient(),
+		Scheme:                s,
+		LoggingMode:           logging.ProductionMode,
+		ReferenceGrantVersion: ReferenceGrantVersion,
+	})
+
+	cl := mgr.GetClient()
+
+	t.Log("creating a KPI referencing a missing pull Secret, which fails without requeueing")
+	kpi := &operatorv1alpha1.KongPluginInstallation{
+		Name:      "test-kpi",
+		Namespace: ns.Name,
+		Spec: operatorv1alpha1.KongPluginInstallationSpec{
+			Image: "invalid image",
+			ImagePullSecretRef: &gatewayv1.SecretObjectReference{
+				Name: "missing-pull-secret",
+			},
+		},
+	}
+	require.NoError(t, cl.Create(ctx, kpi))
+	requireKPIConditionMessage(t, cl, kpi, "not found")
+
+	t.Log("creating a ConfigMap owned by the KPI")
+	require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(kpi), kpi))
+	cm := &corev1.ConfigMap{
+		Name:      "test-kpi-plugin",
+		Namespace: ns.Name,
+		Data:      map[string]string{"handler.lua": "-- original"},
+	}
+	require.NoError(t, controllerutil.SetControllerReference(kpi, cm, s))
+	require.NoError(t, cl.Create(ctx, cm))
+
+	kpiReconciled := func(ctx context.Context) bool {
+		var got operatorv1alpha1.KongPluginInstallation
+		if err := cl.Get(ctx, client.ObjectKeyFromObject(kpi), &got); err != nil {
+			return false
+		}
+		return got.ResourceVersion != kpi.ResourceVersion
+	}
+
+	t.Log("changing a label of the ConfigMap")
+	cm.Labels = map[string]string{"edited": "true"}
+	require.NoError(t, cl.Update(ctx, cm))
+	asserts.Never(t, kpiReconciled, 3*time.Second, tickTime, "a label change must not trigger a reconcile")
+
+	t.Log("editing the plugin files in the ConfigMap")
+	cm.Data = map[string]string{"handler.lua": "-- edited"}
+	require.NoError(t, cl.Update(ctx, cm))
+	require.Eventually(t, func() bool { return kpiReconciled(ctx) }, waitTime, tickTime,
+		"an edit to the plugin files must trigger a reconcile")
+}
+
 func requireKPIConditionMessage(
 	t *testing.T, cl client.Client, kpi *operatorv1alpha1.KongPluginInstallation, msg string,
 ) {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 
@@ -75,15 +76,13 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 				CreateFunc: func(e event.CreateEvent) bool {
 					return false
 				},
-				// Ignore every update, not only resyncs. Updates also come from this
-				// controller's own writes, and each one would trigger a reconcile that
-				// pulls the image again and marks the KPI Pending. The cost: an edit
-				// made outside this controller stays, and the DataPlane copies it, until
-				// something else reconciles the KPI (a spec or pull Secret change, or a
-				// restart). A deleted ConfigMap is re-created through DeleteFunc. Keep
-				// this func: a nil UpdateFunc allows updates.
+				// Only an edit to the plugin files needs a reconcile, which pulls the
+				// image again and overwrites them. Resyncs and label or annotation
+				// changes leave Data alone and are dropped.
 				UpdateFunc: func(e event.UpdateEvent) bool {
-					return false
+					oldCM, okOld := e.ObjectOld.(*corev1.ConfigMap)
+					newCM, okNew := e.ObjectNew.(*corev1.ConfigMap)
+					return okOld && okNew && !maps.Equal(oldCM.Data, newCM.Data)
 				},
 			},
 		)).
