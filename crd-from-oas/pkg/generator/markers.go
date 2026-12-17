@@ -13,6 +13,7 @@ const (
 	kbValidationMaxLengthFmt     = "+kubebuilder:validation:MaxLength=%d"
 	kbValidationMinLengthFmt     = "+kubebuilder:validation:MinLength=%d"
 	kbValidationPatternFmt       = "+kubebuilder:validation:Pattern=`%s`"
+	kbValidationFormatFmt        = "+kubebuilder:validation:Format=%s"
 	kbValidationMinimumFmt       = "+kubebuilder:validation:Minimum=%s"
 	kbValidationMaximumFmt       = "+kubebuilder:validation:Maximum=%s"
 	kbValidationEnumFmt          = "+kubebuilder:validation:Enum=%s"
@@ -29,6 +30,7 @@ func markerRequired() string { return kbRequired }
 func markerValidationMaxLength(v int) string     { return fmt.Sprintf(kbValidationMaxLengthFmt, v) }
 func markerValidationMinLength(v int) string     { return fmt.Sprintf(kbValidationMinLengthFmt, v) }
 func markerValidationPattern(v string) string    { return fmt.Sprintf(kbValidationPatternFmt, v) }
+func markerValidationFormat(v string) string     { return fmt.Sprintf(kbValidationFormatFmt, v) }
 func markerValidationEnum(v string) string       { return fmt.Sprintf(kbValidationEnumFmt, v) }
 func markerValidationMaxProperties(v int) string { return fmt.Sprintf(kbValidationMaxPropertiesFmt, v) }
 func markerValidationMaxItems(v int) string      { return fmt.Sprintf(kbValidationMaxItemsFmt, v) }

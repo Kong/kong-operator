@@ -174,7 +174,9 @@ spec:
                               rule: 'self.type == ''basic'' ? has(self.basic) : !has(self.basic)'
                           endpoint:
                             description: The endpoint of the Confluent schema registry.
+                            format: uri
                             minLength: 1
+                            pattern: ^[Hh][Tt][Tt][Pp][Ss]?://[^/?#:]
                             type: string
                           schemaType:
                             description: |-

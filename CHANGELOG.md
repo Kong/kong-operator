@@ -116,6 +116,15 @@
   `PortUnavailable` and stops receiving traffic.
   Move one of the two listeners to another port before upgrading.
   [#6847](https://github.com/Kong/kong-operator/issues/6847)
+- Event Gateway: the `EventGatewaySchemaRegistry` `endpoint` and the
+  `EventGatewayVirtualCluster` OAuth bearer `jwks.endpoint` must be an `http`
+  or `https` URL with a host, such as `http://schema-registry:8081`. Konnect
+  and gw-admin accepted any value, such as `schema-registry:8081` without a
+  scheme.
+  **Give such an endpoint a scheme. A stored object holding one can still be
+  updated, as long as its endpoint isn't changed to another value that isn't
+  such a URL; this relies on CRD validation ratcheting, on by default since
+  Kubernetes 1.30.**
 
 ### Added
 

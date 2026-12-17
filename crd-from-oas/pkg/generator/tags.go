@@ -10,6 +10,11 @@ import (
 	"github.com/kong/kong-operator/v2/crd-from-oas/pkg/parser"
 )
 
+// httpURLPattern holds a string of format uri to the http or https scheme,
+// followed by a host. A pattern, unlike a CEL rule, has no cost: these
+// strings have no maxLength, and may sit in lists.
+const httpURLPattern = `^[Hh][Tt][Tt][Pp][Ss]?://[^/?#:]`
+
 // defaultMaxLength is the fallback MaxLength applied to string fields when
 // the OpenAPI spec does not declare an explicit maxLength constraint.
 const defaultMaxLength = 253
@@ -71,6 +76,9 @@ func kubebuilderTagsWith(prop *parser.Property, fieldCursor *config.FieldConfig,
 			tags = append(tags, markerValidationPattern(prop.Pattern))
 		} else if prop.UnicodePattern != "" && validation.UnicodePatterns {
 			tags = append(tags, markerValidationPattern(prop.UnicodePattern))
+		}
+		if prop.Format == "uri" && validation.HTTPURLs && prop.Pattern == "" {
+			tags = append(tags, markerValidationFormat("uri"), markerValidationPattern(httpURLPattern))
 		}
 	}
 
