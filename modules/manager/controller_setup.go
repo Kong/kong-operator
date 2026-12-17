@@ -819,10 +819,9 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 		{
 			Enabled: c.GatewayControllerEnabled,
 			Controller: &gatewayclass.Reconciler{
-				ControllerOptions:             ctrlOpts,
-				Client:                        mgr.GetClient(),
-				LoggingMode:                   c.LoggingMode,
-				GatewayAPIExperimentalEnabled: c.GatewayAPIExperimentalEnabled,
+				ControllerOptions: ctrlOpts,
+				Client:            mgr.GetClient(),
+				LoggingMode:       c.LoggingMode,
 			},
 		},
 		// Gateway controller

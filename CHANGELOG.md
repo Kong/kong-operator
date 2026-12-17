@@ -223,6 +223,11 @@
 
 ### Changed
 
+- `GatewayClass` `status.supportedFeatures` is now always populated, since
+  the field is standard in Gateway API since v1.4 and no longer experimental.
+  The `--enable-gateway-api-experimental` flag is kept for future experimental
+  features, but currently has no effect.
+  [#7134](https://github.com/Kong/kong-operator/pull/7134)
 - The operator now uses the internal Konnect SDK (`sdk-konnect-go-internal`),
   so later releases can support Konnect APIs before they are public.
   `AIGatewayAgent` and `AIGatewayMCPServer` no longer require
@@ -313,9 +318,16 @@
   accepted uses, and those a gw-admin pod still serves, stay protected from
   deletion along with those the current objects use.
   [#7078](https://github.com/Kong/kong-operator/pull/7078)
+- `GWAdmin`: update the default gw-admin image to `kong/kong-gw-admin-cp:1.0.1`.
+  [#7126](https://github.com/Kong/kong-operator/pull/7126)
 
 ### Fixes
 
+- `KongPluginInstallation` retries a failed plugin image fetch with backoff,
+  logs the error, and emits an event on the resource. Updating the referenced
+  pull Secret now triggers a reconcile, so rotated credentials recover the
+  installation without a restart.
+  [#7131](https://github.com/Kong/kong-operator/issues/7131)
 - AI Gateway, Event Gateway and Konnect entities no longer lose or move fields
   when a string value equals the name of a sibling field, both in the Konnect
   requests and in the on-prem AI Gateway configuration. Only real union types
