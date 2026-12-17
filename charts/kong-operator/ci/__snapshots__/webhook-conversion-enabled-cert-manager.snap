@@ -51705,7 +51705,9 @@ spec:
                             - message: basic must be set when type is basic, and only then
                               rule: 'self.type == ''basic'' ? has(self.basic) : !has(self.basic)'
                           endpoint:
+                            format: uri
                             minLength: 1
+                            pattern: ^[Hh][Tt][Tt][Pp][Ss]?://[^/?#:]
                             type: string
                           schemaType:
                             enum:
@@ -56556,7 +56558,9 @@ spec:
                                 cacheExpiration:
                                   type: string
                                 endpoint:
+                                  format: uri
                                   minLength: 1
+                                  pattern: ^[Hh][Tt][Tt][Pp][Ss]?://[^/?#:]
                                   type: string
                                 timeout:
                                   type: string
