@@ -117,6 +117,12 @@ type configuration struct {
 	// a rule across two objects (see checkAcrossObjects): they claim no
 	// unique value.
 	leftOutAcross map[string]bool
+	// checkedAcross holds, by object (see ownerOf), the resource version of
+	// the objects checkAcrossObjects judged, and changedAcross the first
+	// object added that it didn't judge as it is, e.g. created in the cache
+	// since: the configuration isn't pushed (see unchecked).
+	checkedAcross map[string]string
+	changedAcross string
 	// sent holds, by id, the entities of the last configuration of the
 	// gateway gw-admin accepted (see acceptedConfig), or nil when it accepted
 	// none.
@@ -583,6 +589,18 @@ func buildConfigurationWith(
 	return cfg, nil
 }
 
+// unchecked returns a conflict when an object the checks across objects
+// didn't judge as it is was added, e.g. one the cache showed only after them:
+// it would be sent unchecked, and the configuration is built again instead.
+func (c configuration) unchecked(gateway *eventgatewayv1alpha1.OnPremEventGateway) error {
+	if c.changedAcross == "" {
+		return nil
+	}
+	return apierrors.NewConflict(
+		eventgatewayv1alpha1.GroupVersion.WithResource("onpremeventgateways").GroupResource(), gateway.Name,
+		fmt.Errorf("%s changed while the configuration was built", c.changedAcross))
+}
+
 // orderedPolicyLists returns the parents whose policy lists a chain orders, by
 // kind of policy: cluster-level and listener policies together, as their ids
 // are those of the parents, and produce and consume policies apart.
@@ -775,9 +793,14 @@ func addPending[PT entityObject, E any](c *configuration, pending []pendingEntit
 		if !p.ok {
 			continue
 		}
-		if message := c.conflicts[ownerOf(k.kind, p.obj)]; message != "" {
+		key := ownerOf(k.kind, p.obj)
+		if message := c.conflicts[key]; message != "" {
 			c.excludeConflict(p.conv.status, message)
 			continue
+		}
+		if c.checkedAcross != nil && checkedAcrossKinds[k.kind] && c.changedAcross == "" &&
+			c.checkedAcross[key] != p.obj.GetResourceVersion() {
+			c.changedAcross = key
 		}
 		path, entities := k.list(p.obj)
 		index[client.ObjectKeyFromObject(p.obj)] = len(*entities)
