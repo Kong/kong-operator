@@ -1778,6 +1778,23 @@ apiGroupVersions:
       # GET/PUT/PATCH, so the resource is created and updated with PUT.
       - path: /v1/ai-gateways/{gatewayId}/settings
         name: AIGatewaySetting
+        ops:
+          # Every settings write bumps the AI Gateway expected config version,
+          # even when nothing changed, so skip periodic updates of unchanged
+          # settings. See docs/internal/konnect-sync-hashing.md.
+          skipUnchangedUpdates: true
+          sdk:
+            interface: github.com/Kong/sdk-konnect-go.AIGatewaySettingsSDK
+            fieldName: AIGatewaySettings
+          create:
+            path: github.com/Kong/sdk-konnect-go/models/components.UpdateAIGatewaySettingsRequest
+          update:
+            path: github.com/Kong/sdk-konnect-go/models/components.UpdateAIGatewaySettingsRequest
+          # An empty PUT resets the stored settings to their defaults, but
+          # only reset settings owned by this Kubernetes object.
+          delete:
+            asPUT: true
+            requireMatchingUID: true
         reconciler:
           parentEntityGVK:
             kind: KonnectAIGateway

@@ -59,6 +59,8 @@ func UpdateGeneratedOps[
 		return updateAIGatewayPolicy(ctx, cl, sdk.GetAIGatewayPoliciesSDK(), g, ent)
 	case *aiconfigurationv1alpha1.AIGatewaySNI:
 		return updateAIGatewaySNI(ctx, cl, sdk.GetAIGatewaySNIsSDK(), g, ent)
+	case *aiconfigurationv1alpha1.AIGatewaySetting:
+		return updateAIGatewaySetting(ctx, sdk.GetAIGatewaySettingsSDK(), g, ent)
 	case *aiconfigurationv1alpha1.AIGatewayVault:
 		return updateAIGatewayVault(ctx, cl, sdk.GetAIGatewayVaultsSDK(), g, ent)
 	case *configurationv1alpha1.EventGatewayBackendCluster:
@@ -141,6 +143,8 @@ func generatedAIGatewaySyncScope(e any) (string, bool) {
 		return e.(*aiconfigurationv1alpha1.AIGatewayPolicy).GetGatewayID(), true
 	case *aiconfigurationv1alpha1.AIGatewaySNI:
 		return e.(*aiconfigurationv1alpha1.AIGatewaySNI).GetGatewayID(), true
+	case *aiconfigurationv1alpha1.AIGatewaySetting:
+		return e.(*aiconfigurationv1alpha1.AIGatewaySetting).GetGatewayID(), true
 	case *aiconfigurationv1alpha1.AIGatewayVault:
 		return e.(*aiconfigurationv1alpha1.AIGatewayVault).GetGatewayID(), true
 	default:

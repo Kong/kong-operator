@@ -614,6 +614,9 @@ type OpConfig struct {
 	// AsPUT makes generated delete ops call the configured update/PUT SDK method
 	// with an empty request body instead of requiring an OpenAPI DELETE operation.
 	AsPUT bool `yaml:"asPUT,omitempty"`
+	// RequireMatchingUID limits a singleton reset via AsPUT to settings whose
+	// stored Kubernetes UID label matches the object being deleted.
+	RequireMatchingUID bool `yaml:"requireMatchingUID,omitempty"`
 	// RequestFields assigns constant values to additional fields on a wrapped
 	// request struct, e.g. an optional query parameter that the generator would
 	// otherwise leave unset. Only supported for delete ops using the wrapped
@@ -1258,6 +1261,9 @@ func (tc *TypeConfig) validate() error {
 		seenDataSourcePaths[sr.Path] = true
 	}
 	if deleteOp, ok := tc.Ops["delete"]; ok && deleteOp != nil {
+		if deleteOp.RequireMatchingUID && !deleteOp.AsPUT {
+			return fmt.Errorf("ops.delete.requireMatchingUID requires ops.delete.asPUT")
+		}
 		if deleteOp.AsPUT {
 			updateOp, ok := tc.Ops["update"]
 			if !ok || updateOp == nil || updateOp.Path == "" {

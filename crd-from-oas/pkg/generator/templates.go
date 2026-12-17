@@ -3124,6 +3124,11 @@ func TestDelete{{.Entity}}_UsesGeneratedSDKOps(t *testing.T) {
 	{{.VarName}} := "{{.VarName}}-1"
 	obj.{{.IDSetter}}({{.VarName}})
 {{- end}}
+{{- if .Delete.OwnershipGetMethod}}
+	SetKonnectEntityProgrammedConditionTrue(obj)
+	obj.Generation++
+	expect{{.Entity}}OwnershipGET(sdk, obj)
+{{- end}}
 {{- if or (not .Delete.DeleteOmitsEntityID) .Delete.DeleteAsUpdate}}
 {{- if not .Delete.DeletePutOmitsEntityID}}
 	obj.SetKonnectID("{{$.FixtureName}}-id")
@@ -3197,6 +3202,9 @@ func TestDelete{{.Entity}}_PropagatesSDKError(t *testing.T) {
 	{{.VarName}} := "{{.VarName}}-1"
 	obj.{{.IDSetter}}({{.VarName}})
 {{- end}}
+{{- if .Delete.OwnershipGetMethod}}
+	expect{{.Entity}}OwnershipGET(sdk, obj)
+{{- end}}
 {{- if or (not .Delete.DeleteOmitsEntityID) .Delete.DeleteAsUpdate}}
 {{- if not .Delete.DeletePutOmitsEntityID}}
 	obj.SetKonnectID("{{$.FixtureName}}-id")
@@ -3261,6 +3269,19 @@ func TestDelete{{.Entity}}_PropagatesSDKError(t *testing.T) {
 	err := delete{{.Entity}}(ctx, sdk, obj)
 	require.ErrorContains(t, err, sdkErr.Error())
 }
+{{- if .Delete.OwnershipGetMethod}}
+
+func expect{{.Entity}}OwnershipGET(sdk *mocks.Mock{{.Delete.DeleteSDKInterface}}, obj *{{$.APIAlias}}.{{.Entity}}) {
+	sdk.EXPECT().
+		{{.Delete.OwnershipGetMethod}}(mock.Anything, obj.{{(index .Delete.Parents 0).IDGetter}}(){{range .Delete.OwnershipGetNilArgs}}, mock.Anything{{end}}).
+		Return(&sdkkonnectops.{{.Delete.OwnershipGetMethod}}Response{
+			{{.Delete.OwnershipGetRespField}}: &sdkkonnectcomp.{{.Delete.OwnershipGetRespField}}{
+				Labels: map[string]string{KubernetesUIDLabelKey: string(obj.GetUID())},
+			},
+		}, nil).
+		Once()
+}
+{{- end}}
 {{- if $.SupportsMirror}}
 
 func TestDelete{{.Entity}}_MirrorIsNoOp(t *testing.T) {
@@ -3672,9 +3693,18 @@ func update{{.Entity}}(
 	payload := req
 {{- end}}
 
+{{- if .GetByParent}}
+
+	// A singleton has no Konnect ID: the parent ID scopes the sync guard.
+	err = upsertUnlessInSync(ctx, g, "", payload,
+		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
+			resp, err := sdk.{{.GetSDKMethod}}(ctx, {{$parentID}}{{.GetNilArgs}})
+{{- else}}
+
 	err = upsertUnlessInSync(ctx, g, id, payload,
 		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
 			resp, err := sdk.{{.GetSDKMethod}}(ctx, {{$parentID}}, id)
+{{- end}}
 			if err != nil || resp == nil {
 				return nil, err
 			}
@@ -3683,6 +3713,8 @@ func update{{.Entity}}(
 		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
 {{- if .UpdateFullyWrapped}}
 			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, *req)
+{{- else if .GetByParent}}
+			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, {{$parentID}}, {{if .UpdateReqBodyPointer}}req{{else}}*req{{end}})
 {{- else}}
 			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, sdkkonnectops.{{.UpdateSDKMethod}}Request{
 				{{.ParentIDField}}: {{$parentID}},
@@ -3798,6 +3830,20 @@ func delete{{.Entity}}(
 	}
 {{- end}}
 {{- if .DeleteAsUpdate}}
+{{- if .OwnershipGetMethod}}
+	// The parent-scoped singleton can exist before this object ever writes to it.
+	resp, readErr := sdk.{{.OwnershipGetMethod}}(ctx, {{(index .Parents 0).VarName}}{{range .OwnershipGetNilArgs}}, nil{{end}})
+	if errWrap := wrapErrIfKonnectOpFailed(readErr, DeleteOp, obj); errWrap != nil {
+		return handleDeleteError(ctx, errWrap, obj)
+	}
+	if resp == nil || resp.{{.OwnershipGetRespField}} == nil {
+		return fmt.Errorf("failed reading %s ownership before reset: %w", obj.GetTypeName(), ErrNilResponse)
+	}
+	uid := string(obj.GetUID())
+	if uid == "" || resp.{{.OwnershipGetRespField}}.Labels[KubernetesUIDLabelKey] != uid {
+		return nil
+	}
+{{- end}}
 {{- if not .DeletePutOmitsEntityID}}
 	id := obj.GetKonnectStatus().GetKonnectID()
 {{- end}}
