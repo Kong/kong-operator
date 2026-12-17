@@ -223,6 +223,11 @@
 
 ### Changed
 
+- `GatewayClass` `status.supportedFeatures` is now always populated, since
+  the field is standard in Gateway API since v1.4 and no longer experimental.
+  The `--enable-gateway-api-experimental` flag is kept for future experimental
+  features, but currently has no effect.
+  [#7134](https://github.com/Kong/kong-operator/pull/7134)
 - The operator now uses the internal Konnect SDK (`sdk-konnect-go-internal`),
   so later releases can support Konnect APIs before they are public.
   `AIGatewayAgent` and `AIGatewayMCPServer` no longer require

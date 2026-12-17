@@ -147,7 +147,7 @@ rows:
     default: '`false`'
   - flag: '`--enable-gateway-api-experimental`'
     type: '`bool`'
-    description: "Enable the Gateway API experimental features."
+    description: "Enable the Gateway API experimental features (currently has no effect)."
     default: '`false`'
   - flag: '`--enable-hybrid-gateway-endpointslice-priority`'
     type: '`bool`'
