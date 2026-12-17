@@ -1,9 +1,9 @@
 # AIGateway chainsaw e2e
 
 Reproduces `ai-gateway-test-harness` criteria against the Kong Operator's Konnect AIGateway
-CRDs and `AIGatewayDataPlane`. Each test stands up a Konnect AIGateway control plane, an
-OpenAI-compatible provider + model, and an in-cluster data plane, then drives a real
-chat-completions request and asserts `HTTP 200` + the `X-Kong-LLM-Model` header.
+CRDs and `AIGatewayDataPlane`. Proxy tests stand up a Konnect AIGateway control plane, an
+OpenAI-compatible provider + model, and an in-cluster data plane, then drive a real
+chat-completions request and assert `HTTP 200` + the `X-Kong-LLM-Model` header.
 
 ## Mock LLM upstream
 
@@ -63,5 +63,8 @@ kubectl delete -f test/e2e/chainsaw/fixtures/aigateway --ignore-not-found
 
 - The `AIGatewayDataPlane` image is overridden (binding `aigw_dp_image`, env `AIGW_DP_IMAGE`)
   to a `kong-ai-gateway` build.
+- The `settings-lifecycle` test requires a Konnect environment that accepts
+  `minRuntimeVersion: "2.4"` and a 2.4 data plane image. It uses its own control plane
+  and does not need the mock LLM.
 - On clusters that pull images slowly (e.g. colima), pre-load the mock and data plane images
   with `kind load docker-image ... --name <cluster>`.
