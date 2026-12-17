@@ -171,6 +171,65 @@ func TestDataPlaneBlueGreen(t *testing.T) {
 		}),
 		waitTime, tickTime)
 
+	// A stuck container in a preview pod shows up in the RolledOut message.
+	previewDeployment := func(ct *assert.CollectT) appsv1.Deployment {
+		var previewDeployments appsv1.DeploymentList
+		require.NoError(ct, mgr.GetClient().List(ctx, &previewDeployments,
+			client.InNamespace(ns.Name),
+			client.MatchingLabels{
+				"app":                                dp.Name,
+				consts.DataPlaneDeploymentStateLabel: consts.DataPlaneStateLabelValuePreview,
+				consts.GatewayOperatorManagedByLabel: string(consts.DataPlaneManagedLabelValue),
+			},
+		))
+		require.Len(ct, previewDeployments.Items, 1)
+		return previewDeployments.Items[0]
+	}
+	var previewSelector map[string]string
+	require.EventuallyWithT(t, func(ct *assert.CollectT) {
+		previewSelector = previewDeployment(ct).Spec.Selector.MatchLabels
+	}, waitTime, tickTime)
+
+	stuckPod := &corev1.Pod{
+		Name:      dp.Name + "-preview",
+		Namespace: ns.Name,
+		Labels:    previewSelector,
+		Spec: corev1.PodSpec{
+			Containers: []corev1.Container{{Name: consts.DataPlaneProxyContainerName, Image: upgradedImage}},
+		},
+	}
+	require.NoError(t, mgr.GetClient().Create(ctx, stuckPod))
+	pullMessage := `Back-off pulling image "` + upgradedImage + `"`
+	stuckPod.Status.ContainerStatuses = []corev1.ContainerStatus{{
+		Name:  consts.DataPlaneProxyContainerName,
+		Image: upgradedImage,
+		State: corev1.ContainerState{
+			Waiting: &corev1.ContainerStateWaiting{Reason: "ImagePullBackOff", Message: pullMessage},
+		},
+	}}
+	require.NoError(t, mgr.GetClient().Status().Update(ctx, stuckPod))
+
+	// Pods aren't watched: a Deployment status change triggers the reconcile right away.
+	require.EventuallyWithT(t, func(ct *assert.CollectT) {
+		deployment := previewDeployment(ct)
+		deployment.Status = appsv1.DeploymentStatus{Replicas: 1}
+		require.NoError(ct, mgr.GetClient().Status().Update(ctx, &deployment))
+	}, waitTime, tickTime)
+
+	require.EventuallyWithT(t, func(ct *assert.CollectT) {
+		current := &operatorv1beta1.DataPlane{}
+		require.NoError(ct, mgr.GetClient().Get(ctx, client.ObjectKeyFromObject(dp), current))
+
+		rolledOut, ok := k8sutils.GetCondition(kcfgdataplane.DataPlaneConditionTypeRolledOut, current.Status.RolloutStatus)
+		require.True(ct, ok)
+		assert.EqualValues(ct, kcfgdataplane.DataPlaneConditionReasonRolloutProgressing, rolledOut.Reason)
+		assert.Equal(ct,
+			kcfgdataplane.DataPlaneConditionMessageRolledOutPreviewDeploymentNotYetReady+
+				": pod "+stuckPod.Name+": container proxy: ImagePullBackOff: "+pullMessage,
+			rolledOut.Message,
+		)
+	}, waitTime, tickTime)
+
 	require.EventuallyWithT(t, func(ct *assert.CollectT) {
 		var previewDeployments appsv1.DeploymentList
 		require.NoError(ct, mgr.GetClient().List(ctx, &previewDeployments,

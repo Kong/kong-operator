@@ -119,6 +119,10 @@
 
 ### Added
 
+- A DataPlane whose Deployment isn't ready now says why: the `Ready` message names the first pod
+  container the kubelet can't start, with the kubelet's reason and message (an `ImageVolume` plugin
+  image it can't pull, for example). The BlueGreen preview does the same on `RolledOut`.
+  [#7006](https://github.com/Kong/kong-operator/issues/7006)
 - `KongPluginInstallation` has a new `spec.delivery` field. With `ImageVolume`, DataPlanes mount
   the plugin image directly as a Kubernetes image volume, so a plugin can contain any files and
   exceed 1 MiB. Pull credentials come from the DataPlane pod: `imagePullSecrets` set through the

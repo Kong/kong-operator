@@ -43,6 +43,10 @@ type Reconciler struct {
 
 	ControllerOptions controller.Options
 
+	// apiReader reads Pods straight from the API server. The controller doesn't watch Pods,
+	// and a cached read would start a cluster-wide Pod informer.
+	apiReader client.Reader
+
 	eventRecorder            events.EventRecorder
 	ClusterCASecretName      string
 	ClusterCASecretNamespace string
@@ -67,6 +71,7 @@ type Reconciler struct {
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
 	r.eventRecorder = mgr.GetEventRecorder("dataplane")
+	r.apiReader = mgr.GetAPIReader()
 
 	return DataPlaneWatchBuilder(mgr, r.KonnectEnabled, r.KongPluginInstallationEnabled).
 		WithOptions(r.ControllerOptions).
@@ -306,10 +311,16 @@ func (r *Reconciler) Reconcile(ctx context.Context, dataplane *operatorv1beta1.D
 		return ctrl.Result{}, nil
 	}
 
-	if res, err := ensureDataPlaneReadyStatus(ctx, r.Client, logger, dataplane, dataplane.Generation); err != nil {
+	if res, err := ensureDataPlaneReadyStatus(ctx, r.Client, r.apiReader, logger, dataplane, dataplane.Generation); err != nil {
 		return ctrl.Result{}, err
 	} else if !res.IsZero() {
 		return res, nil
+	}
+
+	// Pods aren't watched: while some aren't available, check again so the Ready
+	// message keeps up with them.
+	if deployment.Status.AvailableReplicas < deployment.Status.Replicas {
+		return ctrl.Result{RequeueAfter: notReadyRecheckInterval}, nil
 	}
 
 	log.Debug(logger, "reconciliation complete for DataPlane resource")
