@@ -45,6 +45,10 @@ const (
 	imageVolumesUnsupportedMessage = "the API server drops image volumes from Deployments: " +
 		"they need Kubernetes 1.35 or later, or the ImageVolume feature gate"
 
+	// imageVolumesCheckFailedMessage is the message of the Accepted condition of an ImageVolume
+	// installation, when checking whether the API server keeps image volumes fails.
+	imageVolumesCheckFailedMessage = "could not check whether the API server keeps image volumes"
+
 	// imageVolumesRecheckInterval is how often an ImageVolume installation checks again whether the
 	// API server keeps image volumes, after it found that it drops them.
 	imageVolumesRecheckInterval = time.Minute
@@ -126,10 +130,15 @@ func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPl
 				return ctrl.Result{}, err
 			}
 		}
-		if !r.imageVolumesSupported(ctx, logger, kpi) {
+		supported, checkErr := r.imageVolumesSupported(ctx, logger, kpi)
+		if !supported {
+			msg := imageVolumesUnsupportedMessage
+			if checkErr != nil {
+				msg = fmt.Sprintf("%s: %s", imageVolumesCheckFailedMessage, checkErr)
+			}
 			// DataPlanes leave their Deployments alone while the installation isn't accepted. Check again
-			// later: the cluster may get image volumes.
-			if err := setStatusConditionFailedForKongPluginInstallation(ctx, r.Client, kpi, imageVolumesUnsupportedMessage); err != nil {
+			// later: the cluster may get image volumes, or the check may succeed.
+			if err := setStatusConditionFailedForKongPluginInstallation(ctx, r.Client, kpi, msg); err != nil {
 				return ctrl.Result{}, err
 			}
 			return ctrl.Result{RequeueAfter: imageVolumesRecheckInterval}, nil
@@ -339,13 +348,13 @@ func (r *Reconciler) deletePluginConfigMaps(ctx context.Context, kpi *operatorv1
 }
 
 // imageVolumesSupported reports whether the API server keeps image volumes, which ImageVolume delivery
-// needs. When the check itself fails, e.g. because a webhook rejects the dry run, it reports false:
-// accepting the installation could leave a DataPlane with a plugin volume the API server drops.
-func (r *Reconciler) imageVolumesSupported(ctx context.Context, logger logr.Logger, kpi *operatorv1alpha1.KongPluginInstallation) bool {
+// needs. An error means the check itself failed, for example because a webhook rejected the dry run, not
+// that the API server drops image volumes.
+func (r *Reconciler) imageVolumesSupported(ctx context.Context, logger logr.Logger, kpi *operatorv1alpha1.KongPluginInstallation) (bool, error) {
 	supported, err := k8sutils.ImageVolumesSupported(ctx, r.Client, kpi.Namespace, consts.DefaultDataPlaneImage)
 	if err != nil {
 		log.Info(logger, "Could not check whether the API server keeps image volumes", "error", err.Error())
-		return false
+		return false, err
 	}
-	return supported
+	return supported, nil
 }

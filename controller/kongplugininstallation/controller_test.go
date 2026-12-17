@@ -113,14 +113,15 @@ func TestReconcileImageVolumeSupportCheck(t *testing.T) {
 		},
 		{
 			// Accepting the installation could leave a DataPlane with a plugin volume the API
-			// server drops.
+			// server drops. The message must not blame the API server, which may keep image volumes.
 			name: "check fails",
 			create: func(context.Context, client.WithWatch, client.Object, ...client.CreateOption) error {
 				return apierrors.NewForbidden(schema.GroupResource{Group: "apps", Resource: "deployments"}, "", errors.New("denied by a webhook"))
 			},
-			expectedStatus:  metav1.ConditionFalse,
-			expectedReason:  operatorv1alpha1.KongPluginInstallationReasonFailed,
-			expectedMessage: imageVolumesUnsupportedMessage,
+			expectedStatus: metav1.ConditionFalse,
+			expectedReason: operatorv1alpha1.KongPluginInstallationReasonFailed,
+			expectedMessage: imageVolumesCheckFailedMessage +
+				": failed to create a Deployment with an image volume as a dry run: deployments.apps is forbidden: denied by a webhook",
 		},
 	}
 
