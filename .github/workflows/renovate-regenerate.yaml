@@ -1,12 +1,10 @@
 name: regenerate after dependency bump
 
 # The API types, CRDs, documentation and AI Gateway controller code are generated from the
-# OpenAPI spec that ships in the SDK module. The operator consumes the internal SDK through a
-# replace directive: github.com/Kong/sdk-konnect-go is replaced with
-# github.com/Kong/sdk-konnect-go-internal. A bump of the replace version changes the spec, so
-# the generated files must change with it. Renovate only rewrites go.mod, so this workflow
-# runs the generators on the bump pull request and pushes the result to the pull request
-# branch.
+# OpenAPI spec that ships in the SDK module. The operator consumes the public
+# github.com/Kong/sdk-konnect-go module. A version bump changes the spec, so the generated
+# files must change with it. Renovate only rewrites go.mod, so this workflow runs the
+# generators on the bump pull request and pushes the result to the pull request branch.
 on:
   # pull_request_target, not pull_request: a pull_request run reads the workflow file from the
   # pull request's own tree, so this file would not run on release-branch pull requests until
@@ -29,7 +27,7 @@ concurrency:
 jobs:
   regenerate:
     # Renovate names the branch after the package, for example
-    # renovate/main-github.com-kong-sdk-konnect-go-internal-0.x. On release branches Renovate
+    # renovate/main-github.com-kong-sdk-konnect-go-0.x. On release branches Renovate
     # groups every update under the release-branch-updates slug, so the package name is only
     # in the pull request body. The actor check keeps the run that the pushed commit starts
     # from regenerating the files a second time.
@@ -152,7 +150,7 @@ jobs:
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${APP_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
           git add --all
-          git commit --message "chore: regenerate files after sdk-konnect-go-internal bump"
+          git commit --message "chore: regenerate files after sdk-konnect-go bump"
           # -w0: a line break in the header value makes libcurl refuse the push.
           git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$APP_TOKEN" | base64 -w0)" \
             push origin "HEAD:${HEAD_REF}"
