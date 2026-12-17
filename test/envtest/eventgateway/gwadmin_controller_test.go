@@ -1065,6 +1065,13 @@ func TestGWAdminReconciler(t *testing.T) {
 		grantDataPlanes(ctx, t, cl, namespace, dpNamespace)
 		putDataPlane(ctx, t, cl, gw, dpNamespace, serverBundleChecksumOf(t, ctx, cl, gw), clientCAOf(t, ctx, cl, operatorNamespace, gw))
 
+		// What the pods trust before the renewal: A only.
+		var trustA string
+		require.EventuallyWithT(t, func(ct *assert.CollectT) {
+			trustA = deploymentTrustChecksum(ctx, ct, cl, namespace, gw.Name)
+			assert.NotEmpty(ct, trustA)
+		}, waitTime, tickTime)
+
 		// The user (or cert-manager) renews the CA in place.
 		renewed := newCASecret(t, namespace, userCA.Name, "ca-b")
 		caB := firstCertificate(t, renewed.Data[corev1.TLSCertKey])
@@ -1076,10 +1083,13 @@ func TestGWAdminReconciler(t *testing.T) {
 		var trust1 string
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
 			requireBundleSize(ct, 2)
-			trust1 = deploymentTrustChecksum(ctx, ct, cl, namespace, gw.Name)
 			if cond := condition(ct, gw, operatorv1alpha1.GWAdminConditionTypeCertificateProvisioned); cond != nil {
 				assert.Equal(ct, operatorv1alpha1.GWAdminReasonCARotationInProgress, cond.Reason, cond.Message)
 			}
+			// Read last, as the controller writes it after the bundle and
+			// before the condition, and only once it trusts more than A.
+			trust1 = deploymentTrustChecksum(ctx, ct, cl, namespace, gw.Name)
+			assert.NotEqual(ct, trustA, trust1, "the Deployment doesn't trust B yet")
 		}, waitTime, tickTime)
 		// A stays published as long as the pods don't trust B.
 		stays(func() error { return publishedIs(caA) }, "the published CA must stay A until the pods trust B")
