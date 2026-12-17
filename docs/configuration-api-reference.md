@@ -1443,6 +1443,7 @@ EventGatewayACLsPolicy Apply Kafka ACLs to virtual cluster traffic.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyapispec)
 - [EventGatewayVirtualClusterPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyconfig)
 
 #### EventGatewayAWSKeySource
@@ -1683,6 +1684,7 @@ messages against a schema registry.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayConsumeSchemaValidationPolicyConfig
@@ -2044,6 +2046,7 @@ Keys are therefore 256 bits long.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayDecryptPolicyConfig
@@ -2137,6 +2140,7 @@ Keys are therefore 256 bits long.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayFetchRequestRules
@@ -2393,6 +2397,7 @@ EventGatewayListenerPolicyConfigType represents the type of EventGatewayListener
 
 _Appears in:_
 
+- [EventGatewayListenerPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyapispec)
 - [EventGatewayListenerPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyconfig)
 
 Allowed values:
@@ -2827,7 +2832,9 @@ requests.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayModifyHeadersPolicyCreateConfig
@@ -2955,6 +2962,7 @@ this policy doesn't run on them and their fields stay encrypted.<br /><br />**Re
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayParsedRecordDecryptionSelector
@@ -3053,6 +3061,7 @@ so this policy doesn't run on them and their fields aren't encrypted.<br /><br /
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayParsedRecordEncryptionSelector
@@ -3238,6 +3247,7 @@ selecting a field that is not a string is a policy error handled by
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayParsedRecordMaskFieldsProduceConfig
@@ -3280,6 +3290,7 @@ selecting a field that is not a string is a policy error handled by
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayParsedRecordMaskSelector
@@ -3598,6 +3609,7 @@ format before it is returned to the consumer.<br /><br />Note this policy can on
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig
@@ -3802,6 +3814,7 @@ format before it is produced to the backend cluster.<br /><br />Note this policy
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayParsedRecordTranscodeProducePolicyCreateConfig
@@ -4212,6 +4225,7 @@ messages against a schema registry.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayProduceSchemaValidationPolicyConfig
@@ -4467,6 +4481,7 @@ the rule evaluates to `false`.<br /><br />**Requires a minimum runtime version o
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyapispec)
 - [EventGatewayVirtualClusterPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyconfig)
 
 #### EventGatewayRequestRules
@@ -4573,6 +4588,7 @@ EventGatewaySchemaRegistryConfigType represents the type of EventGatewaySchemaRe
 
 _Appears in:_
 
+- [EventGatewaySchemaRegistryAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayschemaregistryapispec)
 - [EventGatewaySchemaRegistryConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayschemaregistryconfig)
 
 Allowed values:
@@ -4657,6 +4673,7 @@ record.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayStaticKeyAPISpec
@@ -4765,6 +4782,7 @@ can be active at a time.
 
 _Appears in:_
 
+- [EventGatewayListenerPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyapispec)
 - [EventGatewayListenerPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyconfig)
 
 #### EventGatewayTLSListenerPolicyConfig
@@ -5044,6 +5062,7 @@ EventGatewayVirtualClusterConsumePolicyConfigType represents the type of EventGa
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 Allowed values:
@@ -5214,6 +5233,7 @@ EventGatewayVirtualClusterPolicyConfigType represents the type of EventGatewayVi
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyapispec)
 - [EventGatewayVirtualClusterPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyconfig)
 
 Allowed values:
@@ -5387,6 +5407,7 @@ EventGatewayVirtualClusterProducePolicyConfigType represents the type of EventGa
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 Allowed values:
@@ -5685,6 +5706,7 @@ the backend cluster see
 
 _Appears in:_
 
+- [EventGatewayListenerPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyapispec)
 - [EventGatewayListenerPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyconfig)
 
 #### ForwardToVirtualClusterPolicyConfig
@@ -7368,6 +7390,7 @@ SchemaRegistryConfluent A Confluent schema registry.
 
 _Appears in:_
 
+- [EventGatewaySchemaRegistryAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayschemaregistryapispec)
 - [EventGatewaySchemaRegistryConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayschemaregistryconfig)
 
 #### SchemaRegistryConfluentConfig

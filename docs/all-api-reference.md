@@ -603,6 +603,7 @@ AIGatewayAuthStrategyConfigType represents the type of AIGatewayAuthStrategyConf
 
 _Appears in:_
 
+- [AIGatewayAuthStrategyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyapispec)
 - [AIGatewayAuthStrategyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyconfig)
 
 Allowed values:
@@ -630,6 +631,7 @@ AIGatewayAuthStrategyKeyAuth Configuration for an auth strategy.
 
 _Appears in:_
 
+- [AIGatewayAuthStrategyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyapispec)
 - [AIGatewayAuthStrategyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyconfig)
 
 #### AIGatewayAuthStrategyKeyAuthConfig
@@ -833,6 +835,7 @@ AIGatewayAuthStrategyOpenIDConnect Configuration for an auth strategy.
 
 _Appears in:_
 
+- [AIGatewayAuthStrategyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyapispec)
 - [AIGatewayAuthStrategyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyconfig)
 
 #### AIGatewayAuthStrategyOpenIDConnectConfig
@@ -2196,6 +2199,7 @@ AIGatewayCustomPolicyConfigType represents the type of AIGatewayCustomPolicyConf
 
 _Appears in:_
 
+- [AIGatewayCustomPolicyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyapispec)
 - [AIGatewayCustomPolicyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyconfig)
 
 Allowed values:
@@ -2366,6 +2370,7 @@ AIGatewayDatastoreConfigType represents the type of AIGatewayDatastoreConfig.
 
 _Appears in:_
 
+- [AIGatewayDatastoreAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreapispec)
 - [AIGatewayDatastoreConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfig)
 
 Allowed values:
@@ -2903,6 +2908,7 @@ AIGatewayMCPServerConfigType represents the type of AIGatewayMCPServerConfig.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 Allowed values:
@@ -2939,6 +2945,7 @@ AIGatewayMCPServerConversionListener is a type alias.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 #### AIGatewayMCPServerConversionListenerAccess
@@ -3109,6 +3116,7 @@ AIGatewayMCPServerConversionOnly is a type alias.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 #### AIGatewayMCPServerListener
@@ -3134,6 +3142,7 @@ AIGatewayMCPServerListener is a type alias.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 #### AIGatewayMCPServerListenerAccess
@@ -3393,6 +3402,7 @@ AIGatewayMCPServerPassthroughListener is a type alias.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 #### AIGatewayMCPServerPassthroughListenerAccess
@@ -3723,6 +3733,7 @@ AIGatewayMCPServerUpstreamServer is a type alias.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 #### AIGatewayMCPServerUpstreamServerConfig
@@ -4402,6 +4413,7 @@ to/from an AI Gateway model using the files, batches, and skills APIs.
 
 _Appears in:_
 
+- [AIGatewayModelAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapispec)
 - [AIGatewayModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelconfig)
 
 #### AIGatewayModelAPIConfig
@@ -5152,6 +5164,7 @@ AIGatewayModelConfigType represents the type of AIGatewayModelConfig.
 
 _Appears in:_
 
+- [AIGatewayModelAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapispec)
 - [AIGatewayModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelconfig)
 
 Allowed values:
@@ -5245,6 +5258,7 @@ to/from an AI Gateway model using generative APIs.
 
 _Appears in:_
 
+- [AIGatewayModelAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapispec)
 - [AIGatewayModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelconfig)
 
 #### AIGatewayModelModelConfig
@@ -5392,6 +5406,7 @@ AIGatewayModelProviderAnthropic Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderAnthropicConfig
@@ -5428,6 +5443,7 @@ AIGatewayModelProviderAzure Config for Azure model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderAzureConfig
@@ -5524,6 +5540,7 @@ AIGatewayModelProviderBaseten Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderBasetenConfig
@@ -5560,6 +5577,7 @@ AIGatewayModelProviderBedrock Config for AWS model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderBedrockConfig
@@ -5634,6 +5652,7 @@ AIGatewayModelProviderCerebras Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderCerebrasConfig
@@ -5670,6 +5689,7 @@ AIGatewayModelProviderCohere Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderCohereConfig
@@ -5938,6 +5958,7 @@ AIGatewayModelProviderConfigType represents the type of AIGatewayModelProviderCo
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 Allowed values:
@@ -5988,6 +6009,7 @@ AIGatewayModelProviderDashscope Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderDashscopeConfig
@@ -6025,6 +6047,7 @@ provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderDatabricksConfig
@@ -6061,6 +6084,7 @@ AIGatewayModelProviderDeepseek Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderDeepseekConfig
@@ -6097,6 +6121,7 @@ AIGatewayModelProviderFireworks Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderFireworksConfig
@@ -6133,6 +6158,7 @@ AIGatewayModelProviderGemini Config for GCP model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderGeminiConfig
@@ -6208,6 +6234,7 @@ provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderHuggingfaceConfig
@@ -6244,6 +6271,7 @@ AIGatewayModelProviderKimi Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderKimiConfig
@@ -6287,6 +6315,7 @@ has no replacement provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderLlama2Config
@@ -6323,6 +6352,7 @@ AIGatewayModelProviderMeta Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderMetaConfig
@@ -6359,6 +6389,7 @@ AIGatewayModelProviderMistral Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderMistralConfig
@@ -6395,6 +6426,7 @@ AIGatewayModelProviderOllama Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderOllamaConfig
@@ -6431,6 +6463,7 @@ AIGatewayModelProviderOpenai Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderOpenaiConfig
@@ -6501,6 +6534,7 @@ AIGatewayModelProviderSagemaker Config for Sagemaker model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderSagemakerConfig
@@ -6613,6 +6647,7 @@ provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderTogetheraiConfig
@@ -6649,6 +6684,7 @@ AIGatewayModelProviderTypesafe Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderTypesafeConfig
@@ -6685,6 +6721,7 @@ AIGatewayModelProviderVercel Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderVercelConfig
@@ -6721,6 +6758,7 @@ AIGatewayModelProviderVllm Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderVllmConfig
@@ -6757,6 +6795,7 @@ AIGatewayModelProviderXai Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderXaiConfig
@@ -9613,6 +9652,7 @@ AIGatewayVaultConfigType represents the type of AIGatewayVaultConfig.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 Allowed values:
@@ -9742,6 +9782,7 @@ AwsSecretsManagerVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### AwsSecretsManagerVaultConfig
@@ -9784,6 +9825,7 @@ AzureKeyVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### AzureKeyVaultConfig
@@ -9889,6 +9931,7 @@ ConjurVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### ConjurVaultConfig
@@ -9930,6 +9973,7 @@ CreateAIGatewayCustomPolicyInstalledRequest is a type alias.
 
 _Appears in:_
 
+- [AIGatewayCustomPolicyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyapispec)
 - [AIGatewayCustomPolicyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyconfig)
 
 #### CreateAIGatewayCustomPolicyStreamingRequest
@@ -9950,6 +9994,7 @@ CreateAIGatewayCustomPolicyStreamingRequest is a type alias.
 
 _Appears in:_
 
+- [AIGatewayCustomPolicyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyapispec)
 - [AIGatewayCustomPolicyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyconfig)
 
 
@@ -10063,6 +10108,7 @@ EnvironmentVariableVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### EnvironmentVariableVaultConfig
@@ -10116,6 +10162,7 @@ GoogleSecretManagerVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### GoogleSecretManagerVaultConfig
@@ -10154,6 +10201,7 @@ HashiCorpVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### HashiCorpVaultAppRoleConfig
@@ -10512,6 +10560,7 @@ KonnectConfigStoreVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### KonnectConfigStoreVaultConfig
@@ -10780,6 +10829,7 @@ RedisCEDatastore is a type alias.
 
 _Appears in:_
 
+- [AIGatewayDatastoreAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreapispec)
 - [AIGatewayDatastoreConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfig)
 
 #### RedisCEDatastoreConfig
@@ -10824,6 +10874,7 @@ RedisEEDatastore is a type alias.
 
 _Appears in:_
 
+- [AIGatewayDatastoreAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreapispec)
 - [AIGatewayDatastoreConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfig)
 
 #### RedisEEDatastoreConfig
@@ -11071,6 +11122,7 @@ TokenVaultDatastore is a type alias.
 
 _Appears in:_
 
+- [AIGatewayDatastoreAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreapispec)
 - [AIGatewayDatastoreConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfig)
 
 #### TokenVaultDatastoreConfig
@@ -11127,6 +11179,7 @@ itself.
 
 _Appears in:_
 
+- [AIGatewayDatastoreAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreapispec)
 - [AIGatewayDatastoreConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfig)
 
 #### VectorDBDatastoreConfig
@@ -13597,6 +13650,7 @@ EventGatewayACLsPolicy Apply Kafka ACLs to virtual cluster traffic.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyapispec)
 - [EventGatewayVirtualClusterPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyconfig)
 
 #### EventGatewayAWSKeySource
@@ -13837,6 +13891,7 @@ messages against a schema registry.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayConsumeSchemaValidationPolicyConfig
@@ -14198,6 +14253,7 @@ Keys are therefore 256 bits long.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayDecryptPolicyConfig
@@ -14291,6 +14347,7 @@ Keys are therefore 256 bits long.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayFetchRequestRules
@@ -14547,6 +14604,7 @@ EventGatewayListenerPolicyConfigType represents the type of EventGatewayListener
 
 _Appears in:_
 
+- [EventGatewayListenerPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyapispec)
 - [EventGatewayListenerPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyconfig)
 
 Allowed values:
@@ -14981,7 +15039,9 @@ requests.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayModifyHeadersPolicyCreateConfig
@@ -15109,6 +15169,7 @@ this policy doesn't run on them and their fields stay encrypted.<br /><br />**Re
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayParsedRecordDecryptionSelector
@@ -15207,6 +15268,7 @@ so this policy doesn't run on them and their fields aren't encrypted.<br /><br /
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayParsedRecordEncryptionSelector
@@ -15392,6 +15454,7 @@ selecting a field that is not a string is a policy error handled by
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayParsedRecordMaskFieldsProduceConfig
@@ -15434,6 +15497,7 @@ selecting a field that is not a string is a policy error handled by
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayParsedRecordMaskSelector
@@ -15752,6 +15816,7 @@ format before it is returned to the consumer.<br /><br />Note this policy can on
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayParsedRecordTranscodeConsumePolicyCreateConfig
@@ -15956,6 +16021,7 @@ format before it is produced to the backend cluster.<br /><br />Note this policy
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayParsedRecordTranscodeProducePolicyCreateConfig
@@ -16366,6 +16432,7 @@ messages against a schema registry.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 #### EventGatewayProduceSchemaValidationPolicyConfig
@@ -16621,6 +16688,7 @@ the rule evaluates to `false`.<br /><br />**Requires a minimum runtime version o
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyapispec)
 - [EventGatewayVirtualClusterPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyconfig)
 
 #### EventGatewayRequestRules
@@ -16727,6 +16795,7 @@ EventGatewaySchemaRegistryConfigType represents the type of EventGatewaySchemaRe
 
 _Appears in:_
 
+- [EventGatewaySchemaRegistryAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayschemaregistryapispec)
 - [EventGatewaySchemaRegistryConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayschemaregistryconfig)
 
 Allowed values:
@@ -16811,6 +16880,7 @@ record.
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 #### EventGatewayStaticKeyAPISpec
@@ -16919,6 +16989,7 @@ can be active at a time.
 
 _Appears in:_
 
+- [EventGatewayListenerPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyapispec)
 - [EventGatewayListenerPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyconfig)
 
 #### EventGatewayTLSListenerPolicyConfig
@@ -17198,6 +17269,7 @@ EventGatewayVirtualClusterConsumePolicyConfigType represents the type of EventGa
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterConsumePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyapispec)
 - [EventGatewayVirtualClusterConsumePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterconsumepolicyconfig)
 
 Allowed values:
@@ -17368,6 +17440,7 @@ EventGatewayVirtualClusterPolicyConfigType represents the type of EventGatewayVi
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyapispec)
 - [EventGatewayVirtualClusterPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterpolicyconfig)
 
 Allowed values:
@@ -17541,6 +17614,7 @@ EventGatewayVirtualClusterProducePolicyConfigType represents the type of EventGa
 
 _Appears in:_
 
+- [EventGatewayVirtualClusterProducePolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyapispec)
 - [EventGatewayVirtualClusterProducePolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayvirtualclusterproducepolicyconfig)
 
 Allowed values:
@@ -17839,6 +17913,7 @@ the backend cluster see
 
 _Appears in:_
 
+- [EventGatewayListenerPolicyAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyapispec)
 - [EventGatewayListenerPolicyConfig](#configuration-konghq-com-v1alpha1-types-eventgatewaylistenerpolicyconfig)
 
 #### ForwardToVirtualClusterPolicyConfig
@@ -19522,6 +19597,7 @@ SchemaRegistryConfluent A Confluent schema registry.
 
 _Appears in:_
 
+- [EventGatewaySchemaRegistryAPISpec](#configuration-konghq-com-v1alpha1-types-eventgatewayschemaregistryapispec)
 - [EventGatewaySchemaRegistryConfig](#configuration-konghq-com-v1alpha1-types-eventgatewayschemaregistryconfig)
 
 #### SchemaRegistryConfluentConfig
