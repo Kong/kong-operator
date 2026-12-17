@@ -1032,3 +1032,18 @@ func sdkJSONFieldName(field reflect.StructField) string {
 	}
 	return name
 }`
+
+// konnectLabelsOfHelper converts a labels map of any of the generated label
+// types, for the generated GetKonnectLabels() of root-union entities.
+const konnectLabelsOfHelper = `// konnectLabelsOf returns the labels as Konnect labels, or nil when there are
+// none.
+func konnectLabelsOf[K ~string, V ~string](labels map[K]V) map[string]string {
+	if labels == nil {
+		return nil
+	}
+	out := make(map[string]string, len(labels))
+	for key, value := range labels {
+		out[string(key)] = string(value)
+	}
+	return out
+}`

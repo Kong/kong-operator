@@ -3661,6 +3661,7 @@ func (g *Generator) generateCRDFuncs(name string, schema *parser.Schema) (string
 		SingletonNoID                      bool
 		SupportsMirror                     bool
 		NameAccessor                       *TemplateNameAccessor
+		UnionLabelsAccessor                *TemplateNameAccessor
 		SkipUnchanged                      bool
 		SyncStatusType                     string
 		SyncPayloadSecretBearing           bool
@@ -3710,6 +3711,7 @@ func (g *Generator) generateCRDFuncs(name string, schema *parser.Schema) (string
 		SingletonNoID:            isSingletonNoID(schema),
 		SupportsMirror:           supportsMirror,
 		NameAccessor:             g.entityNameAccessor(schema),
+		UnionLabelsAccessor:      g.unionLabelsAccessor(schema),
 		SkipUnchanged:            skipUnchanged,
 		SyncStatusType:           g.syncStatusTypeName(),
 		SyncPayloadSecretBearing: g.entitySyncPayloadSecretBearing(entityName),
@@ -5269,6 +5271,7 @@ func (g *Generator) generateCommonTypes(typeCursors map[string]*config.FieldConf
 		SensitiveDataSourceSecretRefValidations []string
 
 		HasConfigMapRefEntities                    bool
+		HasUnionLabelsEntities                     bool
 		ConfigMapDataSourceValueMaxLength          int
 		ConfigMapDataSourceTypeValidations         []string
 		ConfigMapDataSourceConfigMapRefValidations []string
@@ -5285,6 +5288,7 @@ func (g *Generator) generateCommonTypes(typeCursors map[string]*config.FieldConf
 		SensitiveDataSourceSecretRefValidations: fieldValidations(sensitiveCursor, "secretRef"),
 
 		HasConfigMapRefEntities:                    g.hasAnyConfigMapRefs(),
+		HasUnionLabelsEntities:                     g.hasAnyUnionLabels(),
 		ConfigMapDataSourceValueMaxLength:          configMapDataSourceValueMaxLength,
 		ConfigMapDataSourceTypeValidations:         fieldValidations(configMapCursor, "type"),
 		ConfigMapDataSourceConfigMapRefValidations: fieldValidations(configMapCursor, "configMapRef"),
@@ -7327,25 +7331,26 @@ func (g *Generator) unionVariantSchema(union *parser.Property, variant unionVari
 	return nil, "", fmt.Errorf("cannot descend into union variant %q", variant.discValue)
 }
 
-// TemplateNameAccessor describes how the generated GetKonnectName() method
-// reads an entity's "name" property. Ordinary entities have it as a
-// top-level field; root-oneOf entities (e.g. AIGatewayModelProvider, whose
-// request schema is a discriminated union of provider types) carry "name" on
-// each variant instead, so GetKonnectName() switches on the union's type.
+// TemplateNameAccessor describes how a generated method reads a property of
+// an entity: "name" for GetKonnectName(), "labels" for GetKonnectLabels().
+// Ordinary entities have it as a top-level field; root-oneOf entities (e.g.
+// AIGatewayModelProvider, whose request schema is a discriminated union of
+// provider types) carry it on each variant instead, so the method switches on
+// the union's type.
 type TemplateNameAccessor struct {
-	// IsUnion is true when "name" must be read from a root-level discriminated
+	// IsUnion is true when the property must be read from a root-level discriminated
 	// union's selected variant rather than a shared top-level field.
 	IsUnion bool
 	// WrapperFieldName is the Go (embedded) field name of the root-union
 	// wrapper, e.g. "AIGatewayModelProviderConfig". Only set when IsUnion.
 	WrapperFieldName string
-	// Variants are the union arms that have their own "name" property. Arms
-	// without one are skipped: GetKonnectName() falls through to "" for them.
+	// Variants are the union arms that have the property. Arms without it
+	// are skipped: the method falls through to its zero value for them.
 	// Only set when IsUnion.
 	Variants []TemplateNameAccessorVariant
 }
 
-// TemplateNameAccessorVariant is one union arm with its own "name" property.
+// TemplateNameAccessorVariant is one union arm with the property.
 type TemplateNameAccessorVariant struct {
 	// TypeConst is the discriminator constant selecting this variant.
 	TypeConst string
@@ -7354,14 +7359,45 @@ type TemplateNameAccessorVariant struct {
 }
 
 // entityNameAccessor determines how to read entityName's "name" property for
-// the generated GetKonnectName() method (see crdFuncsTemplate), accounting
-// for root-oneOf entities whose "name" lives on each variant. Returns nil
+// the generated GetKonnectName() method (see crdFuncsTemplate). Returns nil
 // when no "name" property is reachable, in which case no GetKonnectName() is
 // emitted.
 func (g *Generator) entityNameAccessor(schema *parser.Schema) *TemplateNameAccessor {
+	return g.entityPropertyAccessor(schema, "name")
+}
+
+// hasAnyUnionLabels reports whether an entity of the package has labels on
+// the variants of a root union: its GetKonnectLabels() needs konnectLabelsOf.
+func (g *Generator) hasAnyUnionLabels() bool {
+	if g.parsed == nil {
+		return false
+	}
+	for _, schema := range g.parsed.RequestBodies {
+		if g.unionLabelsAccessor(schema) != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// unionLabelsAccessor determines how to read the "labels" property of a
+// root-oneOf entity, on each variant, for its generated GetKonnectLabels()
+// (see crdFuncsTemplate). Returns nil for any other entity, whose labels, if
+// any, are a top-level field (see konnectLabelsField).
+func (g *Generator) unionLabelsAccessor(schema *parser.Schema) *TemplateNameAccessor {
+	if !hasRootOneOf(schema) {
+		return nil
+	}
+	return g.entityPropertyAccessor(schema, "labels")
+}
+
+// entityPropertyAccessor determines how to read the property of the entity,
+// by its JSON name, accounting for root-oneOf entities whose property lives
+// on each variant. Returns nil when the property isn't reachable.
+func (g *Generator) entityPropertyAccessor(schema *parser.Schema, property string) *TemplateNameAccessor {
 	if !hasRootOneOf(schema) {
 		for _, p := range schema.Properties {
-			if jsonName(p.Name) == "name" {
+			if jsonName(p.Name) == property {
 				return &TemplateNameAccessor{}
 			}
 		}
@@ -7369,8 +7405,8 @@ func (g *Generator) entityNameAccessor(schema *parser.Schema) *TemplateNameAcces
 	}
 	if g.parsed == nil {
 		// unionVariantSchema needs the parsed spec to resolve each variant's
-		// schema; without it there's no way to tell which variants carry
-		// "name", so skip generating GetKonnectName() rather than guess.
+		// schema; without it there's no way to tell which variants carry the
+		// property, so skip generating its method rather than guess.
 		return nil
 	}
 
@@ -7384,14 +7420,14 @@ func (g *Generator) entityNameAccessor(schema *parser.Schema) *TemplateNameAcces
 		if err != nil {
 			continue
 		}
-		hasName := false
+		hasProperty := false
 		for _, p := range variantSchema.Properties {
-			if jsonName(p.Name) == "name" {
-				hasName = true
+			if jsonName(p.Name) == property {
+				hasProperty = true
 				break
 			}
 		}
-		if !hasName {
+		if !hasProperty {
 			continue
 		}
 		result.Variants = append(result.Variants, TemplateNameAccessorVariant{
