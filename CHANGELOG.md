@@ -123,12 +123,14 @@
   the plugin image directly as a Kubernetes image volume, so a plugin can contain any files and
   exceed 1 MiB. Pull credentials come from the DataPlane pod: `imagePullSecrets` set through the
   pod template, its ServiceAccount, or the node. Image volumes need Kubernetes 1.35 or later, or
-  the feature gate on 1.33 and 1.34, and a container runtime that supports them. `ConfigMap`, the
-  default, keeps the current behavior. Using a `KongPluginInstallation` requires the operator to
-  run the KongPluginInstallation controller (`--enable-controller-kongplugininstallation`, disabled
-  by default): only that controller writes the Accepted condition DataPlanes wait for. A new
-  `spec.pullPolicy` field controls when the plugin image is pulled; only `Always` is supported
-  for now, which is also the default.
+  the `ImageVolume` feature gate, available from Kubernetes 1.31, and a container runtime that
+  supports them. When the API server drops image volumes, the `KongPluginInstallation` isn't
+  accepted, and its DataPlanes keep
+  their current Deployment. `ConfigMap`, the default, keeps the current behavior. Using a
+  `KongPluginInstallation` requires the operator to run the KongPluginInstallation controller
+  (`--enable-controller-kongplugininstallation`, disabled by default): only that controller writes
+  the Accepted condition DataPlanes wait for. A new `spec.pullPolicy` field controls when the
+  plugin image is pulled; only `Always` is supported for now, which is also the default.
   [#6903](https://github.com/Kong/kong-operator/pull/6903)
 - The Gateway controller now watches `ListenerSet`s: creating, re-parenting or
   deleting a set refreshes the DataPlane ports of the Gateways it attaches to,
@@ -318,6 +320,11 @@
 
 ### Fixes
 
+- DataPlanes now react to changes of the KongPluginInstallations they reference when only the
+  DataPlane controllers are enabled. The DataPlane indexes were registered only when the
+  ControlPlane or Gateway controller was enabled, so those updates were missed. The
+  KongPluginInstallation controller must still be enabled.
+  [#6914](https://github.com/Kong/kong-operator/pull/6914)
 - AI Gateway, Event Gateway and Konnect entities no longer lose or move fields
   when a string value equals the name of a sibling field, both in the Konnect
   requests and in the on-prem AI Gateway configuration. Only real union types

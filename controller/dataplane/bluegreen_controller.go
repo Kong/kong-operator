@@ -89,7 +89,8 @@ func (r *BlueGreenReconciler) SetupWithManager(ctx context.Context, mgr ctrl.Man
 		return fmt.Errorf("incorrect delegate controller type: %T", r.DataPlaneController)
 	}
 	delegate.eventRecorder = mgr.GetEventRecorder("dataplane")
-	return DataPlaneWatchBuilder(mgr, r.KonnectEnabled).
+	// This controller runs instead of the delegate, so it needs the watches the delegate relies on.
+	return DataPlaneWatchBuilder(mgr, r.KonnectEnabled, delegate.KongPluginInstallationEnabled).
 		WithOptions(r.ControllerOptions).
 		Complete(reconcile.AsReconciler[*operatorv1beta1.DataPlane](r.Client, r))
 }
