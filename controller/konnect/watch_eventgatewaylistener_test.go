@@ -70,7 +70,7 @@ spec:
 	}
 	a, b, other := policy("a", "l"), policy("b", "l"), policy("c", "l2")
 	builder := newFakeClientBuilder(scheme.Get()).WithObjects(a, b, other)
-	for _, opt := range slices.Concat(index.OptionsForEventGatewayListenerPolicy(), index.OptionsForEventGatewayListenerKonnectIDs()) {
+	for _, opt := range index.OptionsForEventGatewayListenerPolicy() {
 		builder = builder.WithIndex(opt.Object, opt.Field, opt.ExtractValueFn)
 	}
 	cl := builder.Build()

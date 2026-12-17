@@ -162,13 +162,14 @@ func checkEventGatewayListenerPolicy(ctx context.Context, cl client.Client, p *c
 		policyListenerName(p), nameOf(p, "EventGatewayListenerPolicy", ordered[0]))}
 }
 
-// policyListenerName names the listener of the policy: by namespace and name,
-// as the index of the policies by listener keys it, or by its Konnect ID.
+// policyListenerName names the listener of the policy by namespace and name,
+// as the index of the policies by listener keys it.
 func policyListenerName(p *configurationv1alpha1.EventGatewayListenerPolicy) string {
-	if keys := indexKeys(index.OptionsForEventGatewayListenerPolicy(), index.IndexFieldEventGatewayListenerPolicyOnEventGatewayListenerRef, p); len(keys) > 0 {
-		return keys[0]
+	keys := indexKeys(index.OptionsForEventGatewayListenerPolicy(), index.IndexFieldEventGatewayListenerPolicyOnEventGatewayListenerRef, p)
+	if len(keys) == 0 {
+		return ""
 	}
-	return p.GetEventGatewayListenerID()
+	return keys[0]
 }
 
 // indexKeys returns the keys the index field of the options has for obj.
@@ -233,8 +234,7 @@ func EventGatewayListenersOfGateway(ctx context.Context, cl client.Client, l *co
 }
 
 // EventGatewayListenerPoliciesOfListener returns the policies of the listener
-// of the policy, itself as given: those referencing the same listener, or
-// created on the same Konnect listener.
+// of the policy, itself as given: those referencing the same listener.
 func EventGatewayListenerPoliciesOfListener(ctx context.Context, cl client.Client, p *configurationv1alpha1.EventGatewayListenerPolicy) ([]*configurationv1alpha1.EventGatewayListenerPolicy, error) {
 	out := []*configurationv1alpha1.EventGatewayListenerPolicy{p}
 	seen := map[types.UID]bool{p.GetUID(): true}
@@ -252,10 +252,6 @@ func EventGatewayListenerPoliciesOfListener(ctx context.Context, cl client.Clien
 	}
 	byListener := indexKeys(index.OptionsForEventGatewayListenerPolicy(), index.IndexFieldEventGatewayListenerPolicyOnEventGatewayListenerRef, p)
 	if err := listIndexed(ctx, cl, newList, index.IndexFieldEventGatewayListenerPolicyOnEventGatewayListenerRef, byListener, add); err != nil {
-		return nil, err
-	}
-	byListenerID := indexKeys(index.OptionsForEventGatewayListenerKonnectIDs(), index.IndexFieldEventGatewayListenerPolicyOnKonnectListenerID, p)
-	if err := listIndexed(ctx, cl, newList, index.IndexFieldEventGatewayListenerPolicyOnKonnectListenerID, byListenerID, add); err != nil {
 		return nil, err
 	}
 	return out, nil
