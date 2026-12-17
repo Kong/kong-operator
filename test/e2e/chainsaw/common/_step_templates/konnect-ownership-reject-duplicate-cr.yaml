@@ -17,7 +17,8 @@
 #   - konnect_token, konnect_url: Konnect API token and host.
 #
 # Optional bindings:
-#   - duplicate_reason: Reason of the duplicate's Programmed=False condition.
+#   - duplicate_reason: Reason of the duplicate's Programmed=False condition,
+#     passed in use.with.bindings: a binding of the step doesn't override it.
 #     Defaults to FailedToCreate: the create was attempted, and the existing
 #     entity declined. Event Gateway entities pass Invalid: the operator
 #     doesn't send a name its gateway already has (see ops.checkUnique).
@@ -26,6 +27,9 @@ kind: StepTemplate
 metadata:
   name: konnect-ownership-reject-duplicate-cr
 spec:
+  bindings:
+    - name: duplicate_reason
+      value: FailedToCreate
   try:
     - description: Record the existing CR's Konnect entity.
       script:
@@ -61,7 +65,7 @@ spec:
           - name: NAMESPACE
             value: ($namespace)
           - name: WANT_REASON
-            value: &duplicate_reason ($duplicate_reason || 'FailedToCreate')
+            value: &duplicate_reason ($duplicate_reason)
           - name: JQ_CONDITION
             value: &not_programmed >-
               .status | (.id // "") == ""
