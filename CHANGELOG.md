@@ -148,8 +148,9 @@
   the plugin image directly as a Kubernetes image volume, so a plugin can contain any files and
   exceed 1 MiB. Pull credentials come from the DataPlane pod: `imagePullSecrets` set through the
   pod template, its ServiceAccount, or the node. Image volumes need Kubernetes 1.35 or later, or
-  the feature gate on 1.33 and 1.34, and a container runtime that supports them. When the API
-  server drops image volumes, the `KongPluginInstallation` isn't accepted, and its DataPlanes keep
+  the `ImageVolume` feature gate, available from Kubernetes 1.31, and a container runtime that
+  supports them. When the API server drops image volumes, the `KongPluginInstallation` isn't
+  accepted, and its DataPlanes keep
   their current Deployment. `ConfigMap`, the default, keeps the current behavior. Using a
   `KongPluginInstallation` requires the operator to run the KongPluginInstallation controller
   (`--enable-controller-kongplugininstallation`, disabled by default): only that controller writes
