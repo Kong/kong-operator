@@ -316,6 +316,11 @@
 
 ### Fixes
 
+- `KongPluginInstallation` retries a failed plugin image fetch with backoff,
+  logs the error, and emits an event on the resource. Updating the referenced
+  pull Secret now triggers a reconcile, so rotated credentials recover the
+  installation without a restart.
+  [#7131](https://github.com/Kong/kong-operator/issues/7131)
 - AI Gateway, Event Gateway and Konnect entities no longer lose or move fields
   when a string value equals the name of a sibling field, both in the Konnect
   requests and in the on-prem AI Gateway configuration. Only real union types
