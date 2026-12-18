@@ -66,5 +66,9 @@ kubectl delete -f test/e2e/chainsaw/fixtures/aigateway --ignore-not-found
 - The `settings-lifecycle` test requires a Konnect environment that accepts
   `minRuntimeVersion: "2.4"` and a 2.4 data plane image. It uses its own control plane
   and does not need the mock LLM.
+- The `settings-behavior` test uses the shared mock LLM and its own 2.4 control plane
+  and TLS telemetry collector. It checks access-log export and payload capture
+  against real chat-completion requests. The collector logs only request IDs and
+  whether each request's synthetic payload marker was present.
 - On clusters that pull images slowly (e.g. colima), pre-load the mock and data plane images
   with `kind load docker-image ... --name <cluster>`.

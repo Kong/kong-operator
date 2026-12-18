@@ -1,0 +1,167 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: aigateway-settings-behavior
+spec:
+  description: |
+    Toggle access logs and payload capture through AIGatewaySetting. Send real
+    requests through a Konnect AI Gateway 2.4 data plane and correlate each
+    request with the OTLP records emitted by that data plane.
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: konnect_token
+      value: (env('KONNECT_TOKEN'))
+    - name: konnect_url
+      value: (env('KONNECT_SERVER_URL') || 'eu.api.konghq.tech')
+    - name: auth_secret_name
+      value: (join('-', [$test_name, 'konnect-auth-secret']))
+    - name: auth_secret_namespace
+      value: ($namespace)
+    - name: konnect_auth_name
+      value: (join('-', [$test_name, 'konnect-api-auth']))
+    - name: konnect_auth_namespace
+      value: ($namespace)
+    - name: aigw_cp_name
+      value: (join('-', [$test_name, 'cp']))
+    - name: aigw_cp_namespace
+      value: ($namespace)
+    - name: aigw_dp_name
+      value: (join('-', [$test_name, 'dp']))
+    - name: aigw_dp_image
+      value: (env('AIGW_DP_IMAGE'))
+    - name: collector_host
+      value: (join('.', ['settings-telemetry', $namespace, 'svc.cluster.local']))
+  steps:
+    - name: Create-auth-secret
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAuthSecret.yaml
+    - name: Create-konnect-api-auth
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAPIAuthConfiguration-secretref.yaml
+    - name: Create-isolated-2-4-control-plane
+      bindings:
+        - name: auth_name
+          value: ($konnect_auth_name)
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAIGateway.yaml
+        with:
+          bindings:
+            - name: min_runtime_version
+              value: "2.4"
+    - name: Create-telemetry-collector
+      try:
+        - script:
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: COLLECTOR_HOST
+                value: ($collector_host)
+            content: |
+              set -euo pipefail
+              tmp="$(mktemp -d)"
+              trap 'rm -f "$tmp/tls.key" "$tmp/tls.crt"; rmdir "$tmp"' EXIT
+              openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+                -subj /CN=settings-telemetry -addext "subjectAltName=DNS:$COLLECTOR_HOST" \
+                -addext 'basicConstraints=critical,CA:TRUE' \
+                -keyout "$tmp/tls.key" -out "$tmp/tls.crt"
+              kubectl -n "$NAMESPACE" create secret tls settings-telemetry-tls \
+                --cert="$tmp/tls.crt" --key="$tmp/tls.key"
+              kubectl -n "$NAMESPACE" create configmap settings-telemetry --from-file=telemetry.py
+        - apply:
+            file: telemetry.yaml
+        - assert:
+            resource:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: settings-telemetry
+              status:
+                readyReplicas: 1
+    - name: Create-provider-and-model
+      try:
+        - apply:
+            file: model.yaml
+        - assert:
+            resource:
+              apiVersion: aiconfiguration.konghq.com/v1alpha1
+              kind: AIGatewayModel
+              metadata:
+                name: settings-behavior
+              status:
+                (conditions[?type == 'Programmed']):
+                  - status: "True"
+    - name: Create-2-4-data-plane
+      use:
+        template: ../../common/_step_templates/apply-assert-aigatewayDataPlane.yaml
+        with:
+          bindings:
+            - name: aigw_dp_env
+              value:
+                - name: KONG_CLUSTER_TELEMETRY_ENDPOINT
+                  value: (join(':', [$collector_host, '8443']))
+                - name: KONG_CLUSTER_TELEMETRY_SERVER_NAME
+                  value: ($collector_host)
+                - name: KONG_LUA_SSL_TRUSTED_CERTIFICATE
+                  value: system,/collector-ca/tls.crt
+            - name: aigw_dp_volume_mounts
+              value:
+                - name: collector-ca
+                  mountPath: /collector-ca
+                  readOnly: true
+            - name: aigw_dp_volumes
+              value:
+                - name: collector-ca
+                  secret:
+                    secretName: settings-telemetry-tls
+                    items:
+                      - key: tls.crt
+                        path: tls.crt
+    - name: Export-access-log-with-payload
+      bindings:
+        - name: access_logs
+          value: Enabled
+        - name: payload_capture
+          value: Enabled
+        - name: request_case
+          value: payload-on
+      use:
+        template: verify-setting.yaml
+    - name: Export-access-log-without-payload
+      bindings:
+        - name: access_logs
+          value: Enabled
+        - name: payload_capture
+          value: Disabled
+        - name: request_case
+          value: payload-off
+      use:
+        template: verify-setting.yaml
+    - name: Do-not-export-access-log-when-disabled
+      bindings:
+        - name: access_logs
+          value: Disabled
+        - name: payload_capture
+          value: Disabled
+        - name: request_case
+          value: logs-off
+      use:
+        template: verify-setting.yaml
+    - name: Restore-access-log-export
+      bindings:
+        - name: access_logs
+          value: Enabled
+        - name: payload_capture
+          value: Disabled
+        - name: request_case
+          value: logs-restored
+      use:
+        template: verify-setting.yaml
+  catch:
+    - script:
+        env:
+          - name: NAMESPACE
+            value: ($namespace)
+        content: |
+          kubectl -n "$NAMESPACE" get aigatewaysettings,aigatewaydataplanes,pods
+          kubectl -n "$NAMESPACE" logs deployment/settings-telemetry --tail=50
