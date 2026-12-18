@@ -703,6 +703,25 @@ func TestKubebuilderTags_OASMaxLengthOnly(t *testing.T) {
 	assert.Contains(t, kubebuilderTagsWith(bounded, nil, on), "+kubebuilder:validation:MaxLength=255", "the OAS maximum stays")
 }
 
+func TestKubebuilderTags_HTTPURLs(t *testing.T) {
+	want := []string{"+kubebuilder:validation:Format=uri", "+kubebuilder:validation:Pattern=`" + httpURLPattern + "`"}
+	on := config.ValidationConfig{HTTPURLs: true}
+	endpoint := &parser.Property{Name: "endpoint", Type: "string", Format: "uri"}
+	assert.Subset(t, kubebuilderTagsWith(endpoint, nil, on), want)
+	for _, tag := range want {
+		assert.NotContains(t, kubebuilderTagsWith(endpoint, nil, config.ValidationConfig{}), tag, "not opted in")
+	}
+
+	id := &parser.Property{Name: "id", Type: "string", Format: "uuid"}
+	assert.NotContains(t, kubebuilderTagsWith(id, nil, on), want[1], "only uri")
+
+	patterned := &parser.Property{Name: "endpoint", Type: "string", Format: "uri", Pattern: "^x"}
+	tags := kubebuilderTagsWith(patterned, nil, on)
+	assert.Contains(t, tags, "+kubebuilder:validation:Pattern=`^x`", "the OAS pattern stays")
+	assert.NotContains(t, tags, want[0])
+	assert.NotContains(t, tags, want[1])
+}
+
 func TestSensitiveDataSourceValueMaxLength(t *testing.T) {
 	assert.Equal(t, 4096, NewGenerator(Config{}).sensitiveDataSourceValueMaxLength())
 	assert.Equal(t, 0, NewGenerator(Config{Validation: config.ValidationConfig{OASMaxLengthOnly: true}}).sensitiveDataSourceValueMaxLength())
