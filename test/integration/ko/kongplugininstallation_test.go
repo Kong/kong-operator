@@ -85,10 +85,14 @@ func TestKongPluginInstallationEssentials(t *testing.T) {
 	)
 
 	t.Log("updating KongPluginInstallation resource to a valid image")
-	kpiPublic, err = integration.GetClients().OperatorClient.GatewayOperatorV1alpha1().KongPluginInstallations(kpiPublicNN.Namespace).Get(ctx, kpiPublicNN.Name, metav1.GetOptions{})
-	kpiPublic.Spec.Image = pluginMyHeaderImage
-	require.NoError(t, err)
-	_, err = integration.GetClients().OperatorClient.GatewayOperatorV1alpha1().KongPluginInstallations(kpiPublicNN.Namespace).Update(ctx, kpiPublic, metav1.UpdateOptions{})
+	_, err = helpers.UpdateWithRetry(
+		ctx,
+		integration.GetClients().OperatorClient.GatewayOperatorV1alpha1().KongPluginInstallations(kpiPublicNN.Namespace),
+		kpiPublicNN.Name,
+		func(kpi *operatorv1alpha1.KongPluginInstallation) {
+			kpi.Spec.Image = pluginMyHeaderImage
+		},
+	)
 	require.NoError(t, err)
 	t.Log("waiting for the KongPluginInstallation resource to be accepted")
 	checkKongPluginInstallationConditions(t, kpiPublicNN, metav1.ConditionTrue, "plugin successfully saved in cluster as ConfigMap")
@@ -125,15 +129,19 @@ func TestKongPluginInstallationEssentials(t *testing.T) {
 
 		t.Log("update KongPluginInstallation resource with credentials reference in other namespace than KongPluginInstallation")
 		namespaceForSecret := createRandomNamespace(t)
-		kpiPrivate, err = integration.GetClients().OperatorClient.GatewayOperatorV1alpha1().KongPluginInstallations(kpiPrivateNN.Namespace).Get(ctx, kpiPrivateNN.Name, metav1.GetOptions{})
-		require.NoError(t, err)
 		secretRef := gatewayv1.SecretObjectReference{
 			Kind:      new(gatewayv1.Kind("Secret")),
 			Namespace: new(gatewayv1.Namespace(namespaceForSecret)),
 			Name:      "kong-plugin-image-registry-credentials",
 		}
-		kpiPrivate.Spec.ImagePullSecretRef = &secretRef
-		_, err = integration.GetClients().OperatorClient.GatewayOperatorV1alpha1().KongPluginInstallations(kpiPrivateNN.Namespace).Update(ctx, kpiPrivate, metav1.UpdateOptions{})
+		kpiPrivate, err = helpers.UpdateWithRetry(
+			ctx,
+			integration.GetClients().OperatorClient.GatewayOperatorV1alpha1().KongPluginInstallations(kpiPrivateNN.Namespace),
+			kpiPrivateNN.Name,
+			func(kpi *operatorv1alpha1.KongPluginInstallation) {
+				kpi.Spec.ImagePullSecretRef = &secretRef
+			},
+		)
 		require.NoError(t, err)
 		t.Log("waiting for the KongPluginInstallation resource to be reconciled and report missing ReferenceGrant for the Secret with credentials")
 		checkKongPluginInstallationConditions(
