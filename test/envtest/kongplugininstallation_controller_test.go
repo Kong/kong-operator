@@ -177,8 +177,8 @@ func TestKongPluginInstallationIgnoresResyncs(t *testing.T) {
 }
 
 // TestKongPluginInstallationConfigMapDataEditTriggersReconcile verifies that an
-// edit to the plugin files in the owned ConfigMap triggers a reconcile, which
-// writes them back, while a label change doesn't.
+// edit to the plugin files in the owned ConfigMap triggers a reconcile, while a
+// label change does not.
 func TestKongPluginInstallationConfigMapDataEditTriggersReconcile(t *testing.T) {
 	ctx := t.Context()
 	s := scheme.Get()
