@@ -33,22 +33,13 @@ type IngressReconciler interface {
 	SetLogger(logr.Logger)
 }
 
-// ManagerOption configures the test manager, either through manager.Options
-// before the manager is built, or through the built manager itself.
-type ManagerOption struct {
-	options func(*manager.Options)
-	manager func(manager.Manager) error
-}
+// ManagerOption changes the manager.Options before the manager is built.
+type ManagerOption func(*manager.Options)
 
 // WithManagerOptions returns a ManagerOption changing the manager.Options
 // before the manager is built, e.g. WithWatchNamespace.
 func WithManagerOptions(f func(*manager.Options)) ManagerOption {
-	return ManagerOption{options: f}
-}
-
-// WithManager returns a ManagerOption acting on the manager once built.
-func WithManager(f func(manager.Manager) error) ManagerOption {
-	return ManagerOption{manager: f}
+	return f
 }
 
 // NewManager returns a manager and a logs observer.
@@ -81,19 +72,11 @@ func NewManager(t *testing.T, ctx context.Context, cfg *rest.Config, s *runtime.
 	}
 
 	for _, opt := range opts {
-		if opt.options != nil {
-			opt.options(&o)
-		}
+		opt(&o)
 	}
 
 	mgr, err := ctrl.NewManager(cfg, o)
 	require.NoError(t, err)
-
-	for _, opt := range opts {
-		if opt.manager != nil {
-			require.NoError(t, opt.manager(mgr))
-		}
-	}
 
 	return mgr, logs
 }
