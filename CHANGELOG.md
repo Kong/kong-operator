@@ -89,6 +89,11 @@
 
 ### Fixes
 
+- `KongPluginInstallation` retries a failed plugin image fetch with backoff,
+  logs the error, and emits an event on the resource. Updating the referenced
+  pull Secret now triggers a reconcile, so rotated credentials recover the
+  installation without a restart.
+  [#7131](https://github.com/Kong/kong-operator/issues/7131)
 - Konnect: the membership of a `KonnectGatewayControlPlane` group is only sent
   to Konnect when it differs from the current membership. An unchanged group
   is no longer PUT on every sync period, so its expected config version stays
