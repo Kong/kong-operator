@@ -1,0 +1,74 @@
+name: cert-push-ubi
+
+# The cert-push-ubi label on the PR of this branch starts the build. A
+# pull_request event runs the workflow file of the PR, and workflow_dispatch
+# needs the file on the default branch, which this branch never reaches.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_TAG: 2.4.1-redhat
+
+jobs:
+  push-ubi:
+    if: github.event.label.name == 'cert-push-ubi'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+
+      # The default ref is the merge commit that GitHub creates for the PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      # The default docker driver cannot push a multi-platform image.
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ vars.DOCKERHUB_PUSH_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PUSH_TOKEN_KO }}
+
+      # A certification submission pairs the tag with its digest. A push to an
+      # existing tag gives it a new digest, so the job stops.
+      # TAG feeds the version label of the UBI stage; without it the label is
+      # empty and preflight's required-labels check fails. The label and the
+      # binary carry the bare version: the -redhat suffix belongs to the tag
+      # only.
+      # The builder mounts its Go caches at $GOPATH and $GOCACHE. An empty
+      # value mounts the cache over the workdir and hides the sources.
+      - name: Build and push the UBI operator image
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          IMAGE="docker.io/kong/kong-operator:${IMAGE_TAG}"
+          if docker buildx imagetools inspect "${IMAGE}" >/dev/null 2>&1; then
+            echo "::error::${IMAGE} already exists. Do not overwrite a submitted tag."
+            exit 1
+          fi
+          docker buildx build \
+            --target ubi \
+            --build-arg TAG="${IMAGE_TAG%-redhat}" \
+            --build-arg COMMIT="${COMMIT}" \
+            --build-arg GOPATH=/go \
+            --build-arg GOCACHE=/root/.cache/go-build \
+            -t "${IMAGE}" \
+            --push \
+            --platform linux/amd64,linux/arm64 \
+            .
+          DIGEST="$(docker buildx imagetools inspect "${IMAGE}" --format '{{json .Manifest}}' | jq -r .digest)"
+          {
+            echo "Image: \`${IMAGE}@${DIGEST}\`"
+            echo
+            echo "Commit: \`${COMMIT}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
