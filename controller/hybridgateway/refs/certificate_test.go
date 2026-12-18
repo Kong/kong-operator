@@ -166,7 +166,7 @@ func TestResolveListenerKongCertificate(t *testing.T) {
 						Group: new(gatewayv1.Group(configurationv1alpha1.GroupVersion.Group)), Kind: new(gatewayv1.Kind("KongCertificate")),
 						Name: gatewayv1.ObjectName(cert.Name), Namespace: new(gatewayv1.Namespace(cert.Namespace)),
 					}
-					resolved, err := ResolveListenerKongCertificate(ctx, cl, gv, gateway, ref)
+					resolved, err := ResolveListenerKongCertificate(ctx, cl, gv, gateway, gateway, ref)
 					switch {
 					case tt.apiError:
 						require.ErrorIs(t, err, sentinel)

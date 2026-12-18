@@ -9,6 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 	gatewayv1beta1 "sigs.k8s.io/gateway-api/apis/v1beta1"
 
@@ -216,4 +217,27 @@ func TestCheckReferenceGrantForSecret(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestReferenceGrantForSecretFrom_UpdateRemovingFromKind(t *testing.T) {
+	grant := func(kind gatewayv1.Kind) *gwtypes.ReferenceGrant {
+		return &gwtypes.ReferenceGrant{
+			Namespace: "team-b", Name: "grant",
+			Spec: gwtypes.ReferenceGrantSpec{
+				From: []gwtypes.ReferenceGrantFrom{{
+					Group: gatewayv1.GroupName, Kind: kind, Namespace: "team-a",
+				}},
+				To: []gwtypes.ReferenceGrantTo{{Kind: "Secret"}},
+			},
+		}
+	}
+	pred := ReferenceGrantForSecretFrom(gatewayv1.GroupName, "ListenerSet")
+	oldGrant, revokedGrant, otherGrant := grant("ListenerSet"), grant("HTTPRoute"), grant("Gateway")
+
+	assert.True(t, pred.Create(event.TypedCreateEvent[client.Object]{Object: oldGrant}))
+	assert.True(t, pred.Update(event.TypedUpdateEvent[client.Object]{ObjectOld: oldGrant, ObjectNew: revokedGrant}))
+	assert.True(t, pred.Update(event.TypedUpdateEvent[client.Object]{ObjectOld: otherGrant, ObjectNew: oldGrant}))
+	assert.False(t, pred.Update(event.TypedUpdateEvent[client.Object]{ObjectOld: revokedGrant, ObjectNew: otherGrant}))
+	assert.True(t, pred.Delete(event.TypedDeleteEvent[client.Object]{Object: oldGrant}))
+	assert.False(t, pred.Delete(event.TypedDeleteEvent[client.Object]{Object: revokedGrant}))
 }

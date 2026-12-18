@@ -112,7 +112,7 @@ func TestListAttachedListenerSets(t *testing.T) {
 				listenerSetInstalled: true,
 			}
 
-			got, err := r.listAttachedListenerSets(t.Context(), gw)
+			got, _, err := r.listenerSetsTargetingGateway(t.Context(), gw)
 			require.NoError(t, err)
 			assert.ElementsMatch(t, tc.want, listenerSetNames(got))
 		})
@@ -145,7 +145,7 @@ func TestListAttachedListenerSets_TerminatingSetIsSkipped(t *testing.T) {
 		listenerSetInstalled: true,
 	}
 
-	got, err := r.listAttachedListenerSets(t.Context(), gw)
+	got, _, err := r.listenerSetsTargetingGateway(t.Context(), gw)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"live"}, listenerSetNames(got))
 }
@@ -172,7 +172,7 @@ func TestListAttachedListenerSets_NamespaceNotFound(t *testing.T) {
 		listenerSetInstalled: true,
 	}
 
-	got, err := r.listAttachedListenerSets(t.Context(), gw)
+	got, _, err := r.listenerSetsTargetingGateway(t.Context(), gw)
 	require.NoError(t, err)
 	assert.Empty(t, got)
 }
@@ -197,18 +197,7 @@ func TestListAttachedListenerSets_CRDNotInstalled(t *testing.T) {
 		listenerSetInstalled: false,
 	}
 
-	got, err := r.listAttachedListenerSets(t.Context(), gw)
-	require.NoError(t, err)
-	assert.Nil(t, got)
-}
-
-func TestListAttachedListenerSets_SkipsListWhenNone(t *testing.T) {
-	// The scheme does not know ListenerSet: a List call would fail.
-	c := fakectrlruntimeclient.NewClientBuilder().WithScheme(runtime.NewScheme()).Build()
-	require.Error(t, c.List(t.Context(), &gatewayv1.ListenerSetList{}))
-	r := &Reconciler{Client: c, listenerSetInstalled: true}
-
-	got, err := r.listAttachedListenerSets(t.Context(), &gwtypes.Gateway{})
+	got, _, err := r.listenerSetsTargetingGateway(t.Context(), gw)
 	require.NoError(t, err)
 	assert.Nil(t, got)
 }
