@@ -8,6 +8,7 @@ fragment workflow are included below and kept in
 
 ## Table of Contents
 
+- [v2.5.0-rapid.1.0](#v250-rapid10)
 - [v2.4.0](#v240)
 - [v2.4.0-rapid.3.1](#v240-rapid31)
 - [v2.4.0-rapid.3.0](#v240-rapid30)
@@ -77,7 +78,10 @@ fragment workflow are included below and kept in
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
 
-## Unreleased
+<!-- BEGIN LEGACY CHANGELOG -->
+## [v2.5.0-rapid.1.0]
+
+> Release date: 2026-12-18
 
 ### Breaking changes
 
@@ -125,6 +129,12 @@ fragment workflow are included below and kept in
 
 ### Added
 
+- `ListenerSet` resources attached to a Gateway now report their status:
+  `Accepted` (`NotAllowed`, `ParentNotAccepted`, `ListenersNotValid`),
+  `Programmed`, and per-listener conditions including conflicts with a
+  non-identifying message. `Gateway.status.attachedListenerSets` counts the
+  accepted sets. `Gateway.status.listeners` is unchanged.
+  [#6848](https://github.com/Kong/kong-operator/issues/6848)
 - `KongPluginInstallation` has a new `spec.delivery` field. With `ImageVolume`, DataPlanes mount
   the plugin image directly as a Kubernetes image volume, so a plugin can contain any files and
   exceed 1 MiB. Pull credentials come from the DataPlane pod: `imagePullSecrets` set through the
@@ -219,15 +229,29 @@ fragment workflow are included below and kept in
   can't be stored, and `ConfigRevisionRaised` when the revision is set above
   one a gw-admin pod holds.
   [#7078](https://github.com/Kong/kong-operator/pull/7078)
+- Added the `AIGatewaySetting` CRD, which manages the settings of a
+  `KonnectAIGateway`: `observability`, `budgetStatus` and `accessPolicyEngine`.
+  Each AI Gateway has one set of settings; they require an AI Gateway with
+  `minRuntimeVersion` 2.4 or later. Deleting the resource resets the settings
+  to their defaults in Konnect only if they are owned by that resource.
+  [#7007](https://github.com/Kong/kong-operator/pull/7007)
+  [#7011](https://github.com/Kong/kong-operator/pull/7011)
 
 ### Changed
 
-- The operator now uses the internal Konnect SDK (`sdk-konnect-go-internal`),
-  so later releases can support Konnect APIs before they are public.
+- The default AI Gateway DataPlane image is now `kong/kong-ai-gateway:2.4.0`
+  instead of a release candidate.
+  [#7154](https://github.com/Kong/kong-operator/pull/7154)
+- `GatewayClass` `status.supportedFeatures` is now always populated, since
+  the field is standard in Gateway API since v1.4 and no longer experimental.
+  The `--enable-gateway-api-experimental` flag is kept for future experimental
+  features, but currently has no effect.
+  [#7134](https://github.com/Kong/kong-operator/pull/7134)
+- The operator now uses the public Konnect SDK (`sdk-konnect-go` v0.96.0).
   `AIGatewayAgent` and `AIGatewayMCPServer` no longer require
   `spec.apiSpec.config.url`, and `PortalCustomization` gains
   `spec.apiSpec.theme.borderRadius`.
-  [#6787](https://github.com/Kong/kong-operator/pull/6787)
+  [#7138](https://github.com/Kong/kong-operator/pull/7138)
 - Hybrid Gateway route controllers now reconcile routes affected by an
   `EndpointSlice` change before other queued routes. Backend endpoint changes
   thus reach Konnect targets without waiting for the queue to drain. To
@@ -312,9 +336,16 @@ fragment workflow are included below and kept in
   accepted uses, and those a gw-admin pod still serves, stay protected from
   deletion along with those the current objects use.
   [#7078](https://github.com/Kong/kong-operator/pull/7078)
+- `GWAdmin`: update the default gw-admin image to `kong/kong-gw-admin-cp:1.0.1`.
+  [#7126](https://github.com/Kong/kong-operator/pull/7126)
 
 ### Fixes
 
+- `KongPluginInstallation` retries a failed plugin image fetch with backoff,
+  logs the error, and emits an event on the resource. Updating the referenced
+  pull Secret now triggers a reconcile, so rotated credentials recover the
+  installation without a restart.
+  [#7131](https://github.com/Kong/kong-operator/issues/7131)
 - AI Gateway, Event Gateway and Konnect entities no longer lose or move fields
   when a string value equals the name of a sibling field, both in the Konnect
   requests and in the on-prem AI Gateway configuration. Only real union types
@@ -344,12 +375,6 @@ fragment workflow are included below and kept in
   it does not watch: that parent is treated as absent. A KIC instance also no
   longer removes another instance's route status for such a parent.
   [#6850](https://github.com/Kong/kong-operator/issues/6850)
-- `AIGatewayMCPServer` prompt and resource ACLs (`defaultPromptAcls`,
-  `defaultResourceAcls`, and each prompt's or resource's `access.acls`) are now
-  resolved to the referenced consumer groups' names before being sent to
-  Konnect, and return an explicit unsupported error on `OnPremAIGateway` until
-  `ai-deck-converter` supports them.
-  [#6866](https://github.com/Kong/kong-operator/pull/6866)
 - `HTTPRoute` and `Ingress` paths with the `Exact` or `PathPrefix` match type
   now match literally when they contain regex metacharacters such as `.`, `(`,
   `)`, `*`, `+` or `$`.
@@ -424,6 +449,26 @@ fragment workflow are included below and kept in
   An `OnPremEventGateway` no longer pushes a static key from a Secret that
   isn't a 256-bit key: the key reports it, and stops the push.
   [#6891](https://github.com/Kong/kong-operator/pull/6891)
+- Event Gateway listeners and listener policies keg can't run are no longer
+  sent:
+  - a port must be from 1 to 65535, and a range of ports must not start after
+    it ends; the CRD checks string ports, now written without leading zeros;
+  - two listeners of a gateway can't share a port on overlapping addresses:
+    the same address however written, `::`, or `0.0.0.0` for IPv4;
+  - two policies of a listener can't both forward by port mapping, even
+    disabled, as keg runs only the first.
+
+  Of two that clash, the one already sent with that port or port mapping, or
+  else the oldest, is sent. The other one reports why with the reason
+  `Invalid`, and is sent once the clash goes. Two that clash and were both
+  sent stay as they are. On Konnect, the ports and addresses of a listener,
+  and how a policy forwards, can't change once it is in Konnect, nor the
+  gateway of a listener: create a new one instead. Two listeners created
+  within the same second can both reach Konnect. On an `OnPremEventGateway`,
+  a listener or a policy never sent is only left out, with the policies and
+  policy chain of the listener, or from the policy chain listing the policy;
+  one already sent, or with ports keg can't read, stops the push.
+  [#6996](https://github.com/Kong/kong-operator/pull/6996)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that
@@ -521,7 +566,7 @@ fragment workflow are included below and kept in
   than its status records is pushed again at a higher revision.
   [#7078](https://github.com/Kong/kong-operator/pull/7078)
 
-<!-- BEGIN LEGACY CHANGELOG -->
+
 ## [v2.4.0]
 
 > Release date: 2026-11-17
@@ -5521,6 +5566,7 @@ leftovers from previous operator deployments in the cluster. The user needs to d
 (clusterrole, clusterrolebinding, validatingWebhookConfiguration) before
 re-installing the operator through the bundle.
 
+[v2.5.0-rapid.1.0]: https://github.com/Kong/kong-operator/compare/v2.4.0..v2.5.0-rapid.1.0
 [v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.1..v2.4.0
 [v2.4.0-rapid.3.1]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.0..v2.4.0-rapid.3.1
 [v2.4.0-rapid.3.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.2.0..v2.4.0-rapid.3.0

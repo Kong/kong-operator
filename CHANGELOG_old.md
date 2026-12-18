@@ -75,6 +75,494 @@
 <!-- END LEGACY TOC -->
 
 <!-- BEGIN LEGACY CHANGELOG -->
+## [v2.5.0-rapid.1.0]
+
+> Release date: 2026-12-18
+
+### Breaking changes
+
+- AI Gateway: the Redis cloud authentication secrets (AWS `secretAccessKey`,
+  Azure `clientSecret` and GCP `serviceAccountJSON`) now accept a
+  `SensitiveDataSource`, so they can be read from a Kubernetes Secret or stay
+  inline. This covers the `AIGatewayModel` vector database and session-affinity
+  Redis, the `AIGatewayModelProvider` and `AIGatewayMCPServer` token-vault
+  cache, and the `AIGatewayMCPServer` session Redis.
+  **On upgrade, these fields change from a string to an object. A manifest that
+  sets `secretAccessKey: x` must use `secretAccessKey: {type: inline, value: x}`.
+  Stored objects still decode, because a bare string reads as an inline value,
+  but any update must use the object shape.**
+  [#6955](https://github.com/Kong/kong-operator/pull/6955)
+- `AIGatewayModel` `spec.apiSpec.api.targets` and `spec.apiSpec.model.targets`
+  hold at most 64 entries, which keeps the CRD's CEL validation within the
+  Kubernetes cost budget. Split a model with more targets into several models
+  before upgrading.
+  [#6861](https://github.com/Kong/kong-operator/pull/6861)
+- `PortalIdentityProviderRequest` `spec.apiSpec.config.oidc.clientSecret` is
+  now required and is an object, not a string. Change
+  `clientSecret: <secret>` to `clientSecret: {type: inline, value: <secret>}`,
+  or use `type: secretRef` with `secretRef` to read it from a Kubernetes
+  Secret. Konnect also requires `scopes`, when set, to include `openid`.
+  The Go type `PortalOIDCIdentityProviderConfig` is renamed to
+  `CreateOIDCIdentityProviderConfig`.
+  [#6787](https://github.com/Kong/kong-operator/pull/6787)
+- The `AIGatewayAuthStrategy` CRD now matches the validation that Konnect
+  already applies: key-auth entries no longer accept the read-only
+  `spec.apiSpec.key-auth.config.anonymous`, `principals.directory` must match
+  `^[a-zA-Z0-9_-]+$`, and openid-connect `leeway` and `timeout` must not be
+  negative. Remove `anonymous` from manifests before upgrading. The Go types
+  `AIGWKeyAuthGeneratedConfig*` and `AIGWOpenIDConnectGeneratedConfig*` are
+  renamed to `AIGatewayAuthStrategyKeyAuthConfig*` and
+  `AIGatewayAuthStrategyOpenIDConnectConfig*`.
+  [#6787](https://github.com/Kong/kong-operator/pull/6787)
+- A `Gateway` with a `TCP`, `TLS` or `UDP` listener on a port below 1024, or on
+  8000, 8100, 8443 or 8444, and another stream listener on the Kong port the
+  first one now maps to (`16384 + port`, or 17408 to 17411) keeps only one of
+  them: the one its DataPlane already maps to that Kong port, otherwise the
+  first in `spec.listeners`. The other one is refused with `Accepted=False`,
+  `PortUnavailable` and stops receiving traffic.
+  Move one of the two listeners to another port before upgrading.
+  [#6847](https://github.com/Kong/kong-operator/issues/6847)
+
+### Added
+
+- `ListenerSet` resources attached to a Gateway now report their status:
+  `Accepted` (`NotAllowed`, `ParentNotAccepted`, `ListenersNotValid`),
+  `Programmed`, and per-listener conditions including conflicts with a
+  non-identifying message. `Gateway.status.attachedListenerSets` counts the
+  accepted sets. `Gateway.status.listeners` is unchanged.
+  [#6848](https://github.com/Kong/kong-operator/issues/6848)
+- `KongPluginInstallation` has a new `spec.delivery` field. With `ImageVolume`, DataPlanes mount
+  the plugin image directly as a Kubernetes image volume, so a plugin can contain any files and
+  exceed 1 MiB. Pull credentials come from the DataPlane pod: `imagePullSecrets` set through the
+  pod template, its ServiceAccount, or the node. Image volumes need Kubernetes 1.35 or later, or
+  the feature gate on 1.33 and 1.34, and a container runtime that supports them. `ConfigMap`, the
+  default, keeps the current behavior. Using a `KongPluginInstallation` requires the operator to
+  run the KongPluginInstallation controller (`--enable-controller-kongplugininstallation`, disabled
+  by default): only that controller writes the Accepted condition DataPlanes wait for. A new
+  `spec.pullPolicy` field controls when the plugin image is pulled; only `Always` is supported
+  for now, which is also the default.
+  [#6903](https://github.com/Kong/kong-operator/pull/6903)
+- The Gateway controller now watches `ListenerSet`s: creating, re-parenting or
+  deleting a set refreshes the DataPlane ports of the Gateways it attaches to,
+  including one that takes sets from a `Selector` and lives in another namespace.
+  [#6849](https://github.com/Kong/kong-operator/issues/6849)
+- The Kong Ingress Controller resolves Gateway API `ListenerSet` parents and
+  listeners behind the `GWAPI_LISTENERSET` switch: routes attach to a set's
+  listeners, their status is reported per parent kind, the set's TLS listeners
+  are programmed with their certificate SNIs, and translation follows the
+  set's ports, protocols, hostnames and Gateway tags. The switch is off by
+  default: routes on a set need the ListenerSet status writer, which arrives
+  with [#6848](https://github.com/Kong/kong-operator/issues/6848), and stay
+  `Pending` until it lands.
+  [#6850](https://github.com/Kong/kong-operator/issues/6850)
+- The listeners of the `ListenerSet`s attached to a `Gateway` now get a DataPlane
+  port and an ingress Service port, after the Gateway's own listeners. They use
+  the same Kong port rules, and a listener that collides with a Gateway listener
+  is refused with `Accepted=False` instead of serving the wrong traffic.
+  [#6910](https://github.com/Kong/kong-operator/pull/6910)
+- Add OLM bundle generation for the Red Hat certification. The bundle does not
+  carry the AI Gateway, Event Gateway, MCP and gw-admin CRDs. To use these
+  features, apply their CRDs and enable their controllers.
+  [#6860](https://github.com/Kong/kong-operator/pull/6860)
+- Added the `--max-concurrent-reconciles-hybrid-route-controller` flag. It
+  sets the number of workers for each Hybrid Gateway route controller. The
+  default is 1.
+  [#6890](https://github.com/Kong/kong-operator/pull/6890)
+- Added the `condition` field to `KongPlugin` and `KongClusterPlugin`. It sets the
+  plugin's `condition`, an expression Kong Gateway evaluates for each request
+  right before the plugin's `access` phase, skipping the plugin when it is false.
+  The field is sent to Kong Gateway by the ingress controller, to Konnect through
+  `KongPluginBinding`s and `HTTPRoute`/`GRPCRoute` `ExtensionRef` filters in
+  hybrid gateways, and is checked by the admission webhook. Requires Kong
+  Gateway 3.14 or later: 3.15 and later use CEL syntax, while 3.14 shipped the
+  field as a beta using ATC syntax, which must be rewritten when upgrading.
+  On older Kong Gateway versions the ingress controller skips plugins that set
+  a condition and records a Warning event on them.
+  [#6715](https://github.com/Kong/kong-operator/pull/6715)
+- `EventGatewayVirtualClusterProducePolicyChain`s and
+  `EventGatewayVirtualClusterConsumePolicyChain`s can reference their virtual
+  cluster, and order policies, in another namespace, with a
+  `KongReferenceGrant` in its namespace, on both `KonnectEventGateway`s and
+  `OnPremEventGateway`s, as the other policy chains can. `KongReferenceGrant`
+  accepts both kinds in `spec.from`. A child policy's `parentPolicyRef` naming
+  a parent of another namespace is matched by namespace and name.
+  [#6746](https://github.com/Kong/kong-operator/pull/6746)
+- `AIGatewayAgent`s and `AIGatewayMCPServer`s can address their upstream with
+  `targets` (load-balanced upstream addresses) instead of `url`, on both
+  Konnect and on-prem gateways. With `targets`, the `balancer` (including
+  consistent hashing), `protocol` and `path` fields are also available, and
+  exactly one of `url` and `targets` must be set. Failover targets are not
+  supported with the `consistent-hashing` balancer. Requires AI Gateway 2.4
+  or later.
+  [#6869](https://github.com/Kong/kong-operator/pull/6869)
+- `AIGatewayModel` datastore references in `spec.apiSpec.{api,model}.datastores`
+  accept `purpose`, the model feature that uses the datastore:
+  `semantic-balancer` (the default) or `session-affinity`. It is sent to Konnect
+  and to on-prem AI Gateways. The Go type of these references is now
+  `AIGatewayModelDatastoreNamespacedRef`.
+  [#6875](https://github.com/Kong/kong-operator/pull/6875)
+- `AIGatewayModel` balancers' `sessionAffinity` Redis storage can read its
+  `password` and `sentinel.password` from a Secret (`secretRef`) instead of
+  setting them inline, on both Konnect and on-prem gateways.
+  [#6933](https://github.com/Kong/kong-operator/pull/6933)
+- `GWAdmin`: a `PodDisruptionBudget` of the gw-admin pods can be asked for in
+  `spec.resources.podDisruptionBudget`, so that a node drain leaves a gw-admin
+  pod serving. Its `unhealthyPodEvictionPolicy` defaults to `AlwaysAllow`: a
+  gw-admin pod that isn't Ready serves nothing, and doesn't stop a drain.
+  The `ValidatingAdmissionPolicy` warning about a `PodDisruptionBudget` set
+  while the replica floor is lower than 2 also covers a `GWAdmin`.
+  [#7025](https://github.com/Kong/kong-operator/pull/7025)
+- `AIGatewayAuthStrategy` supports specifying `principals.actors` in OIDC
+  authentication configuration in `spec.apiSpec.openid-connect.config.principals.actors`.
+  [#7066](https://github.com/Kong/kong-operator/pull/7066)
+- `OnPremEventGateway`: the last configuration gw-admin accepted of a gateway
+  is stored in a `Secret` of the operator namespace. A gateway whose
+  configuration can't be pushed stays on it across a restart of the operator
+  and of the gw-admin pods. The `Secret` is deleted with its gateway. The
+  gateway reports whether a gw-admin pod can be given it whole in its
+  `Servable` condition, which a restart of the operator keeps. Two events
+  tell of it: `StoreAcceptedConfigurationFailed` when the configuration
+  can't be stored, and `ConfigRevisionRaised` when the revision is set above
+  one a gw-admin pod holds.
+  [#7078](https://github.com/Kong/kong-operator/pull/7078)
+- Added the `AIGatewaySetting` CRD, which manages the settings of a
+  `KonnectAIGateway`: `observability`, `budgetStatus` and `accessPolicyEngine`.
+  Each AI Gateway has one set of settings; they require an AI Gateway with
+  `minRuntimeVersion` 2.4 or later. Deleting the resource resets the settings
+  to their defaults in Konnect only if they are owned by that resource.
+  [#7007](https://github.com/Kong/kong-operator/pull/7007)
+  [#7011](https://github.com/Kong/kong-operator/pull/7011)
+
+### Changed
+
+- The default AI Gateway DataPlane image is now `kong/kong-ai-gateway:2.4.0`
+  instead of a release candidate.
+  [#7154](https://github.com/Kong/kong-operator/pull/7154)
+- `GatewayClass` `status.supportedFeatures` is now always populated, since
+  the field is standard in Gateway API since v1.4 and no longer experimental.
+  The `--enable-gateway-api-experimental` flag is kept for future experimental
+  features, but currently has no effect.
+  [#7134](https://github.com/Kong/kong-operator/pull/7134)
+- The operator now uses the public Konnect SDK (`sdk-konnect-go` v0.96.0).
+  `AIGatewayAgent` and `AIGatewayMCPServer` no longer require
+  `spec.apiSpec.config.url`, and `PortalCustomization` gains
+  `spec.apiSpec.theme.borderRadius`.
+  [#7138](https://github.com/Kong/kong-operator/pull/7138)
+- Hybrid Gateway route controllers now reconcile routes affected by an
+  `EndpointSlice` change before other queued routes. Backend endpoint changes
+  thus reach Konnect targets without waiting for the queue to drain. To
+  turn this off, set `--enable-hybrid-gateway-endpointslice-priority=false`.
+  [#6886](https://github.com/Kong/kong-operator/pull/6886)
+- Konnect: Kong Gateway entities are no longer PUT to Konnect on every sync
+  period. The operator sends a PUT only when the entity's desired state changes
+  in Kubernetes, including referenced objects such as KongPlugins and Secrets.
+  Otherwise it polls the control plane's expected config version once per sync
+  period. When the version changes because of a write the operator didn't make,
+  it GETs each entity and sends a PUT only if the entity drifted.
+  [#6741](https://github.com/Kong/kong-operator/pull/6741)
+- Konnect: the per-entity sync state is now persisted in the status of Kong
+  Gateway configuration entities. After a restart or leader change the
+  operator verifies unchanged entities with a GET instead of sending one PUT
+  per entity, while keeping the in-memory tracker as the fast path.
+  [#6768](https://github.com/Kong/kong-operator/pull/6768)
+- Konnect: AI Gateway entities are no longer sent to Konnect on every sync
+  period. Like Kong Gateway entities, they are sent only when their desired
+  state, including the consumer group membership of `AIGatewayConsumer`s,
+  changes, or when the AI Gateway expected config version shows a change made
+  outside the operator.
+  [#6841](https://github.com/Kong/kong-operator/pull/6841)
+- Konnect: unchanged Event Gateway backend clusters, listeners, virtual
+  clusters, schema registries, and TLS trust bundles are no longer written on
+  every sync period. The operator reads the Event Gateway `version` at most
+  once per sync period and verifies each entity periodically to revert drift
+  made outside the operator.
+  [#6951](https://github.com/Kong/kong-operator/pull/6951)
+- Konnect: Event Gateway listener, cluster-level, produce, and consume policy
+  chains are no longer PUT to Konnect on every sync period. The operator
+  compares the complete remote order with the desired one and writes only when
+  they differ. An unchanged chain keeps `Programmed` current and is checked
+  again after the sync period.
+  [#6943](https://github.com/Kong/kong-operator/pull/6943)
+- Konnect: the sync state of AI Gateway and Event Gateway entities is now
+  persisted in `status.sync`. After a restart or leader change the operator
+  verifies unchanged entities with a GET instead of sending one PUT per
+  entity. Entities whose payload reads a value from a `Secret` use keyed
+  HMAC-SHA256 hashes, like the Kong Gateway secret-bearing entities.
+  [#6954](https://github.com/Kong/kong-operator/pull/6954)
+- Konnect: the sync state persisted in the status of `KongPluginBinding`s and
+  `KongCertificate`s, whose payload can carry data read from `Secret`s, uses
+  keyed HMAC-SHA256 hashes, so the status cannot be used to guess that data.
+  The key is stored in an operator-managed `Secret` named by
+  `--konnect-sync-hash-key-secret`, created on first start, and can be rotated
+  without a PUT of every entity by moving it to the `previousKey` data key.
+  [#6833](https://github.com/Kong/kong-operator/pull/6833)
+- A `TCP`, `TLS` or `UDP` `Gateway` listener on a port below 1024, or on a port
+  Kong itself uses (8000, 8100, 8443, 8444), now gets a Kong port computed from
+  its listener port alone: `16384 + port` below 1024, and 17408 to 17411 for
+  Kong's own ports. These listeners move once to their new Kong port on
+  upgrade, which rolls the DataPlane Pods once; the Service port is unchanged.
+  `KONG_PORT_MAPS` is now ordered by Kong port, so a Gateway whose listener
+  port order differs from its Kong port order also rolls its Pods once.
+  A stream listener on a `Gateway` listener port from 16385 to 17411 that
+  another listener already maps to is refused with `Accepted=False`,
+  `PortUnavailable`. A `ListenerSet` listener refused the same way gets no
+  status entry, so the refusal is silent until ListenerSets get status.
+  [#6847](https://github.com/Kong/kong-operator/issues/6847),
+  [#6848](https://github.com/Kong/kong-operator/issues/6848)
+- Konnect: `KongVault` now uses the control plane config version tracker and
+  persists sync state in `status.sync`, skipping periodic PUT requests for
+  unchanged vaults and verifying them with a GET across restarts or leader
+  changes.
+  [#6828](https://github.com/Kong/kong-operator/pull/6828)
+- `AIGatewayModel` Gemini targets no longer require
+  `spec.apiSpec.model.targets[].config.gemini.gcpEnvironment.apiEndpoint`.
+  When it is unset, the data plane derives the Vertex AI endpoint from
+  `locationID`, on both Konnect and on-prem gateways. This needs AI Gateway
+  2.4 or later data planes: set `apiEndpoint` for older ones, because
+  Konnect accepts a target without it regardless of the gateway's
+  `minRuntimeVersion`.
+  [#6920](https://github.com/Kong/kong-operator/pull/6920)
+- `OnPremEventGateway`: an invalid object stops the push of its gateway, which
+  stays on the last configuration gw-admin accepted. An object whose `Secret`
+  is missing is no longer sent with the value it had, nor is one being
+  deleted that lost a `KongReferenceGrant` it needs: it stops the push until
+  what uses it is deleted or changed. A configuration gw-admin refuses is
+  handled like an invalid object: the objects gw-admin names report
+  `Programmed=False`. The entities the last configuration
+  accepted uses, and those a gw-admin pod still serves, stay protected from
+  deletion along with those the current objects use.
+  [#7078](https://github.com/Kong/kong-operator/pull/7078)
+- `GWAdmin`: update the default gw-admin image to `kong/kong-gw-admin-cp:1.0.1`.
+  [#7126](https://github.com/Kong/kong-operator/pull/7126)
+
+### Fixes
+
+- `KongPluginInstallation` retries a failed plugin image fetch with backoff,
+  logs the error, and emits an event on the resource. Updating the referenced
+  pull Secret now triggers a reconcile, so rotated credentials recover the
+  installation without a restart.
+  [#7131](https://github.com/Kong/kong-operator/issues/7131)
+- AI Gateway, Event Gateway and Konnect entities no longer lose or move fields
+  when a string value equals the name of a sibling field, both in the Konnect
+  requests and in the on-prem AI Gateway configuration. Only real union types
+  are rewritten to the Konnect shape now. Before this fix, a `name` or
+  `displayName` of `config` dropped an `AIGatewayAuthStrategy`'s `config`, and
+  an `AIGatewayMCPServer` session with `strategy: client` lost its
+  `client.secrets`, which the on-prem `ai-mcp-proxy` plugin rejects.
+  [#7089](https://github.com/Kong/kong-operator/issues/7089)
+- Fix an operator restart makes `DataPlane`s return `404` for all routes for
+  one sync period because configs without routes were pushed after the restart.
+  [#7107](https://github.com/Kong/kong-operator/pull/7107)
+- A route `parentRef` with an explicitly empty `group` keeps being served and
+  is now read the same way by every component: it inherits Gateway tags, counts
+  in the operator's `attachedRoutes`, and appears in BackendTLSPolicy ancestors
+  and in hybrid mode. This changes in v3.0, when an empty `group` will be the
+  core group as the Gateway API defines it and will no longer attach the route
+  to a `Gateway`; omitting `group` stays valid.
+  [#7002](https://github.com/Kong/kong-operator/pull/7002)
+  [#7000](https://github.com/Kong/kong-operator/issues/7000)
+- KIC picks the TLS mode of a `TLSRoute` per listener hostname: a route
+  attached to both a Terminate and a Passthrough listener now emits separate
+  `tls` and `tls_passthrough` routes instead of sending every hostname through
+  one mode. A `sectionName` parentRef still pins the mode.
+  [#3511](https://github.com/Kong/kubernetes-ingress-controller/issues/3511)
+- KIC with `--watch-namespaces` no longer retries a route forever when a
+  `parentRef` names a Gateway, or a ListenerSet or its Gateway, in a namespace
+  it does not watch: that parent is treated as absent. A KIC instance also no
+  longer removes another instance's route status for such a parent.
+  [#6850](https://github.com/Kong/kong-operator/issues/6850)
+- `HTTPRoute` and `Ingress` paths with the `Exact` or `PathPrefix` match type
+  now match literally when they contain regex metacharacters such as `.`, `(`,
+  `)`, `*`, `+` or `$`.
+  [#6966](https://github.com/Kong/kong-operator/pull/6966)
+- Konnect: changes made outside the operator to write-only secret fields of
+  AI Gateway entities, such as a model provider auth header value or a
+  certificate key, are now detected and reverted. Representation hashes now
+  include `updated_at`, which every Konnect write changes even when the secret
+  field itself is not returned by a GET.
+  [#6916](https://github.com/Kong/kong-operator/issues/6916)
+- Konnect: the membership of a `KonnectGatewayControlPlane` group is only sent
+  to Konnect when it differs from the current membership. An unchanged group
+  is no longer PUT on every sync period, so its expected config version stays
+  the same and its data planes no longer resync periodically.
+  [#6945](https://github.com/Kong/kong-operator/pull/6945)
+- Konnect: when the expected config version of a Kong Gateway control plane
+  or AI Gateway cannot be read, unchanged entities are now verified with a GET
+  instead of being sent to Konnect. A failed version read is retried after a
+  short backoff, rate limits requeue with their `Retry-After`, and a GET error
+  other than `404` requeues instead of sending the entity.
+  [#6942](https://github.com/Kong/kong-operator/pull/6942)
+- `Gateway` listeners with the same hostname on different ports, such as
+  `HTTP` on 80 and `HTTPS` on 443, are no longer reported as
+  `Conflicted=True`, `HostnameConflict`, and are now `Accepted=True`. On
+  hybrid (Konnect) Gateways, routes attached to these listeners are now
+  accepted and programmed in Konnect. Listeners now conflict on hostname only
+  when they also share port and protocol, as the Gateway API specifies.
+  [#6846](https://github.com/Kong/kong-operator/issues/6846)
+- Hybrid Gateway route controllers no longer reconcile all routes after each
+  periodic Konnect sync. They now ignore updates of generated Kong entities
+  in which only the `lastTransitionTime` of a condition changed.
+  [#6885](https://github.com/Kong/kong-operator/pull/6885)
+- `AIGatewayModel` refuses a target that sets both `upstreamURL` and
+  `upstreamBaseURL`, which are mutually exclusive, instead of failing when it
+  is sent to Konnect. `llama2` and `vllm` targets, which require `upstreamURL`
+  and ignore `upstreamBaseURL`, are unaffected.
+  [#6861](https://github.com/Kong/kong-operator/pull/6861)
+- Event Gateway CRDs refuse the lists Konnect and gw-admin refuse: an empty
+  list where an item is required (e.g. `bootstrapServers: []` or ACL
+  `rules: []`), more items than allowed, and items outside the enum, pattern
+  or length of the API (e.g. a bootstrap server without a port or
+  `tlsVersions: [tls11]`). `EventGatewayListener` `ports` holds at most 64
+  entries, and an integer port must be between 1 and 65535. A stored object
+  holding a refused value can't change the list holding it until the value is
+  fixed.
+  [#6823](https://github.com/Kong/kong-operator/pull/6823)
+- Event Gateway CRDs and `KonnectEventGateway` refuse the names Konnect
+  refuses: a name must start and end with a letter or a digit, non-ASCII
+  included, and contain only those, spaces and `_ - . : / + '` (e.g. `bc!` or
+  a one-character name is refused). An inline sensitive value
+  (`type: inline`), such as a static key, a trust bundle CA, a schema registry
+  password or a TLS certificate or key, must not be empty.
+  [#6826](https://github.com/Kong/kong-operator/pull/6826)
+- Event Gateway CRDs: a union refuses a member other than the one its `type`
+  names, such as an `encrypt` block in a `modifyHeaders` policy, which was
+  ignored, and refuses a missing member that has required fields or is itself
+  a value, such as `paths` of type `expression` without an `expression`. A
+  value that names a sibling key, such as a SASL username `password` or a
+  topic alias `topic`, no longer breaks the conversion of its entity.
+  [#6830](https://github.com/Kong/kong-operator/pull/6830)
+- Event Gateway CRDs: a string is only as long as the API allows. Inline
+  schemas, expressions such as conditions or `principalMapping`, CA bundles
+  and inline sensitive values are no longer capped at 253 or 4096 characters.
+  [#6863](https://github.com/Kong/kong-operator/pull/6863)
+- Event Gateway CRDs refuse three specs that can't work:
+  - an inline static key that isn't a 256-bit key: Konnect refuses it, and
+    keg refuses the whole configuration it is in;
+  - a change of the type of a policy once it has been created in Konnect,
+    which Konnect refuses;
+  - `0.0.0.0` or `::` next to other listener addresses.
+
+  An `OnPremEventGateway` no longer pushes a static key from a Secret that
+  isn't a 256-bit key: the key reports it, and stops the push.
+  [#6891](https://github.com/Kong/kong-operator/pull/6891)
+- Event Gateway listeners and listener policies keg can't run are no longer
+  sent:
+  - a port must be from 1 to 65535, and a range of ports must not start after
+    it ends; the CRD checks string ports, now written without leading zeros;
+  - two listeners of a gateway can't share a port on overlapping addresses:
+    the same address however written, `::`, or `0.0.0.0` for IPv4;
+  - two policies of a listener can't both forward by port mapping, even
+    disabled, as keg runs only the first.
+
+  Of two that clash, the one already sent with that port or port mapping, or
+  else the oldest, is sent. The other one reports why with the reason
+  `Invalid`, and is sent once the clash goes. Two that clash and were both
+  sent stay as they are. On Konnect, the ports and addresses of a listener,
+  and how a policy forwards, can't change once it is in Konnect, nor the
+  gateway of a listener: create a new one instead. Two listeners created
+  within the same second can both reach Konnect. On an `OnPremEventGateway`,
+  a listener or a policy never sent is only left out, with the policies and
+  policy chain of the listener, or from the policy chain listing the policy;
+  one already sent, or with ports keg can't read, stops the push.
+  [#6996](https://github.com/Kong/kong-operator/pull/6996)
+- The admission webhook no longer fails or wrongly rejects changes while
+  another `Gateway` is starting, for example `KongPlugin` changes failing with
+  `internal validation error`. It now validates against a Kong Gateway that
+  already received its configuration and license, instead of one still
+  waiting for its first sync.
+  [#6808](https://github.com/Kong/kong-operator/pull/6808)
+- Deleting a Konnect entity whose `controlPlaneRef` was never resolved, for
+  example one that references a Control Plane Group or a Control Plane that was
+  never programmed, no longer hangs on the `gateway.konghq.com/konnect-cleanup`
+  finalizer.
+  [#6755](https://github.com/Kong/kong-operator/pull/6755)
+- With several on-prem `Gateway`s, the admission webhook accepts a
+  `KongPlugin` or `KongClusterPlugin`, or a change to a `Secret` they use, when
+  any of the Kong Gateways accepts it. Before, it validated against one
+  Gateway picked at random and could reject a plugin meant for another
+  Gateway, for example a custom plugin installed on only one of them.
+  Gateways that are still starting, or have no running data plane, are only
+  used when no ready Gateway can validate.
+  [#6893](https://github.com/Kong/kong-operator/pull/6893)
+- The operator now creates the configured cluster CA `Secret` before the
+  manager starts when the `Secret` is missing. This enables certificate issuance
+  and metrics scraping for installations such as OLM that cannot create the
+  `Secret` in advance. Existing `Secret`s are never overwritten.
+  [#6728](https://github.com/Kong/kong-operator/pull/6728)
+- `OnPremEventGateway`: a status the operator computed for an entity is no
+  longer written to another entity of the same name created since. A static
+  key deleted and created again no longer gets the fingerprint of the value
+  of the one it replaces, which stopped the push of its gateway for good.
+  [#6764](https://github.com/Kong/kong-operator/pull/6764)
+- Konnect entities: a 4xx error that the Konnect SDK does not declare, no longer
+  puts the per-request trace ID in the `Programmed` condition.
+  [#6797](https://github.com/Kong/kong-operator/pull/6797)
+- Konnect entities: when an entity is not found in Konnect and cannot be
+  created again because its parent no longer exists in Konnect, the operator
+  sets the `Programmed` condition to `False` with the `ParentNotFound` reason.
+  [#6798](https://github.com/Kong/kong-operator/pull/6798)
+- `AIGatewayModelProvider`: a `gemini` provider with GCP workload identity
+  federation now works. On-prem, the operator no longer drops the auth JSON
+  and the AWS credentials from the rendered configuration. On Konnect, the
+  operator no longer rejects the configuration.
+  [#6801](https://github.com/Kong/kong-operator/pull/6801)
+- `KegDataPlane`: revoking the `KongReferenceGrant` that lets a data plane of
+  another namespace reference its `KonnectEventGateway` or
+  `OnPremEventGateway` now also deletes the client certificate `Secret`s the
+  operator created for it: the Automatic ones and, for an
+  `OnPremEventGateway`, the copies of a Manual one. A `KongReferenceGrant`
+  letting the `EventGatewayDataPlaneCertificate`s of that namespace reference
+  the gateway still trusts any certificate they register: revoking the data
+  planes of a namespace takes deleting that grant too.
+  [#6762](https://github.com/Kong/kong-operator/pull/6762), [#6806](https://github.com/Kong/kong-operator/pull/6806)
+- An explicit `maxRequestBodySize: 0` (unlimited) on `AIGatewayAgent`,
+  `AIGatewayMCPServer` and `AIGatewayModel` is now sent to Konnect and on-prem
+  AI Gateways. Before, the operator dropped it, and the 8 MiB default applied.
+  [#6788](https://github.com/Kong/kong-operator/pull/6788)
+- Reconciles no longer fail with `expected objects with types from the same
+  schema` when a CRD the operator manages changes while it compares an object
+  with its desired state, for example at startup or during a CRD upgrade. This
+  affected the `DataPlane` `Deployment`, `Service` and status, hybrid gateway
+  Kong entities, gw-admin, MCP servers, and the status of `OnPremEventGateway`s
+  and `OnPremAIGateway`s.
+  [#6895](https://github.com/Kong/kong-operator/pull/6895)
+- `OnPremEventGateway`: an entity being deleted that can't be read no longer
+  stops the push that releases it once nothing of its gateway references it,
+  for example a static key deleted with its `Secret` and the policies using
+  it, as when their namespace is deleted.
+  [#7026](https://github.com/Kong/kong-operator/pull/7026)
+- The operator now retries removing the `gateway-operator.konghq.com/wait-for-owner`
+  finalizer from DataPlane-owned resources when the object was modified
+  concurrently, instead of failing the reconcile with a conflict error.
+  [#6790](https://github.com/Kong/kong-operator/pull/6790)
+- Konnect: a rate limited (`429`) create, update or delete of a Konnect entity
+  no longer makes the operator retry in a tight loop. The `Programmed`
+  condition message held the body of the response, which has the remaining wait
+  and a trace ID that change on each attempt. Each status update then started a
+  new reconcile at once, so the operator sent about 85 requests a second and
+  ignored the `Retry-After` wait. The message is now the same on each attempt.
+  A `429` that Konnect sends as `application/problem+json`, which the SDK
+  returns as a `TooManyRequestsError`, is now also treated as rate limited, so
+  the operator waits for `Retry-After` for it.
+  [#7088](https://github.com/Kong/kong-operator/pull/7088)
+- Konnect: the `Programmed` condition message no longer holds the trace ID of
+  the failed request for an `Unauthorized`, `Forbidden`, `Gone`,
+  `PreconditionFailed`, `UnsupportedMediaType`, `NotImplemented` or
+  `APISlugConflict` error from Konnect. The trace ID differs on each attempt.
+  Each status update then started a new reconcile at once, so the operator
+  sent requests in a tight loop. The message is now the same on each attempt.
+  The trace ID stays in the operator logs.
+  [#7088](https://github.com/Kong/kong-operator/pull/7088)
+- Konnect: the error in the `operation in Konnect API failed` log line now
+  ends with the trace ID of the Konnect response (its `x-trace-id` header), for
+  example `(trace ID: 0123abcd)`. A user can give it to support. The trace ID is
+  not in the `Programmed` condition message.
+  [#7088](https://github.com/Kong/kong-operator/pull/7088)
+- `OnPremEventGateway`: a gateway whose gw-admin pod holds a newer revision
+  than its status records is pushed again at a higher revision.
+  [#7078](https://github.com/Kong/kong-operator/pull/7078)
+
+
 ## [v2.4.0]
 
 > Release date: 2026-11-17
