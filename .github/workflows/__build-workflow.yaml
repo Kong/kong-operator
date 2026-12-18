@@ -307,7 +307,7 @@ jobs:
           # access to this image.
           # Ref: https://docs.docker.com/build/ci/github-actions/test-before-push/
           outputs: |
-            ${{ !inputs.push && 'type=docker,dest=/tmp/image.tar' }}
+            ${{ !inputs.push && 'type=docker,dest=/tmp/image.tar' || '' }}
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
