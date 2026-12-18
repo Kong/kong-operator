@@ -12,6 +12,7 @@ on:
       - 'main'
     paths-ignore:
       - 'CHANGELOG.md'
+      - 'CHANGELOG_old.md'
       - 'README.md'
       - 'SECURITY.md'
       - 'FEATURES.md'
@@ -23,6 +24,7 @@ on:
       - 'main'
     paths-ignore:
       - 'CHANGELOG.md'
+      - 'CHANGELOG_old.md'
       - 'README.md'
       - 'SECURITY.md'
       - 'FEATURES.md'

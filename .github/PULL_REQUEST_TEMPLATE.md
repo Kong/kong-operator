@@ -6,8 +6,9 @@ Fixes #
 
 **Special notes for your reviewer**:
 
-**PR Readiness Checklist**:
+## Changelog
 
-Complete these before marking the PR as `ready to review`:
+- [ ] This PR includes `changelog/unreleased/<PR>.yml`, or has the `changelog/not-required` label.
 
-- [ ] the `CHANGELOG.md` release notes have been updated to reflect significant changes
+Write the note by hand. It is not generated from the PR title.
+Do **not** edit `CHANGELOG.md` directly. See `changelog/README.md`.
