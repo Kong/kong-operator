@@ -9,6 +9,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
@@ -19,20 +20,27 @@ import (
 // ReferenceGrantForSecretFrom returns a predicate function that checks if the
 // ReferenceGrant is for the specified group and kind.
 func ReferenceGrantForSecretFrom(group gatewayv1.Group, kind gatewayv1.Kind) predicate.TypedFuncs[client.Object] {
-	return predicate.NewPredicateFuncs(
-		func(obj client.Object) bool {
-			grant, ok := k8sutils.AsReferenceGrant(obj)
-			if !ok {
-				return false
-			}
-			for _, from := range grant.Spec.From {
-				if from.Kind == kind && from.Group == group {
-					return true
-				}
-			}
+	match := func(obj client.Object) bool {
+		grant, ok := k8sutils.AsReferenceGrant(obj)
+		if !ok {
 			return false
+		}
+		for _, from := range grant.Spec.From {
+			if from.Kind == kind && from.Group == group {
+				return true
+			}
+		}
+		return false
+	}
+	return predicate.TypedFuncs[client.Object]{
+		CreateFunc: func(e event.TypedCreateEvent[client.Object]) bool { return match(e.Object) },
+		// An update that removes the matching from entry revokes the grant and must reconcile.
+		UpdateFunc: func(e event.TypedUpdateEvent[client.Object]) bool {
+			return match(e.ObjectNew) || match(e.ObjectOld)
 		},
-	)
+		DeleteFunc:  func(e event.TypedDeleteEvent[client.Object]) bool { return match(e.Object) },
+		GenericFunc: func(e event.TypedGenericEvent[client.Object]) bool { return match(e.Object) },
+	}
 }
 
 // IsReferenceGrantForObj checks if ReferenceGrant's from clause matches the provided object's Group, Kind and namespace.

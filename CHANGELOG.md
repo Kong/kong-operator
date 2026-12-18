@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [v2.5.0-rapid.1.0](#v250-rapid10)
 - [v2.4.0](#v240)
 - [v2.4.0-rapid.3.1](#v240-rapid31)
 - [v2.4.0-rapid.3.0](#v240-rapid30)
@@ -71,7 +72,9 @@
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
 
-## Unreleased
+## [v2.5.0-rapid.1.0]
+
+> Release date: 2026-12-18
 
 ### Breaking changes
 
@@ -119,6 +122,12 @@
 
 ### Added
 
+- `ListenerSet` resources attached to a Gateway now report their status:
+  `Accepted` (`NotAllowed`, `ParentNotAccepted`, `ListenersNotValid`),
+  `Programmed`, and per-listener conditions including conflicts with a
+  non-identifying message. `Gateway.status.attachedListenerSets` counts the
+  accepted sets. `Gateway.status.listeners` is unchanged.
+  [#6848](https://github.com/Kong/kong-operator/issues/6848)
 - `KongPluginInstallation` has a new `spec.delivery` field. With `ImageVolume`, DataPlanes mount
   the plugin image directly as a Kubernetes image volume, so a plugin can contain any files and
   exceed 1 MiB. Pull credentials come from the DataPlane pod: `imagePullSecrets` set through the
@@ -223,6 +232,9 @@
 
 ### Changed
 
+- The default AI Gateway DataPlane image is now `kong/kong-ai-gateway:2.4.0`
+  instead of a release candidate.
+  [#7154](https://github.com/Kong/kong-operator/pull/7154)
 - `GatewayClass` `status.supportedFeatures` is now always populated, since
   the field is standard in Gateway API since v1.4 and no longer experimental.
   The `--enable-gateway-api-experimental` flag is kept for future experimental
@@ -5546,6 +5558,7 @@ leftovers from previous operator deployments in the cluster. The user needs to d
 (clusterrole, clusterrolebinding, validatingWebhookConfiguration) before
 re-installing the operator through the bundle.
 
+[v2.5.0-rapid.1.0]: https://github.com/Kong/kong-operator/compare/v2.4.0..v2.5.0-rapid.1.0
 [v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.1..v2.4.0
 [v2.4.0-rapid.3.1]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.0..v2.4.0-rapid.3.1
 [v2.4.0-rapid.3.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.2.0..v2.4.0-rapid.3.0

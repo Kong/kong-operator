@@ -88,7 +88,7 @@ func validateGatewaySNICertificate(ctx context.Context, cl client.Client, sni *c
 		}
 		referenceGrantVersion = mapping.GroupVersionKind.GroupVersion()
 	}
-	_, err = hybridgatewayrefs.ResolveListenerKongCertificate(ctx, cl, referenceGrantVersion, gateway, ref)
+	_, err = hybridgatewayrefs.ResolveListenerKongCertificate(ctx, cl, referenceGrantVersion, gateway, gateway, ref)
 	return err
 }
 
