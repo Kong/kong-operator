@@ -402,12 +402,12 @@ jobs:
           SLACK_WEBHOOK_URL: ${{ secrets.slack-webhook-url }}
           SLACK_TEAM_ID: ${{ secrets.slack-team-id }}
         with:
-          webhook: ${{ env.SLACK_WEBHOOK_URL }}
+          webhook: ${{ secrets.slack-webhook-url }}
           webhook-type: webhook-trigger
           payload: |
             status: "failure"
             fields: repo,message,commit,author,action,eventName,ref,workflow
-            text: ":red_circle: Docker build failed. cc: <!subteam^${{ env.SLACK_TEAM_ID }}>"
+            text: ":red_circle: Docker build failed. cc: <!subteam^${{ secrets.slack-team-id }}>"
 
   build-multi-arch:
     name: Build and push multi-arch manifest
@@ -568,12 +568,12 @@ jobs:
           SLACK_WEBHOOK_URL: ${{ secrets.slack-webhook-url }}
           SLACK_TEAM_ID: ${{ secrets.slack-team-id }}
         with:
-          webhook: ${{ env.SLACK_WEBHOOK_URL }}
+          webhook: ${{ secrets.slack-webhook-url }}
           webhook-type: webhook-trigger
           payload: |
             status: "failure"
             fields: repo,message,commit,author,action,eventName,ref,workflow
-            text: ":red_circle: Docker build failed. cc: <!subteam^${{ env.SLACK_TEAM_ID }}>"
+            text: ":red_circle: Docker build failed. cc: <!subteam^${{ secrets.slack-team-id }}>"
 
   # Separate job rather than a step in build-multi-arch: per-architecture matrix, and a scan
   # failure leaves that job's outputs set instead of taking them down with it.
@@ -645,7 +645,7 @@ jobs:
       # per report named "<asset_prefix>-<kind>" — the same artifact contract sca uses, and what
       # the attest job turns into referrers on the image.
       - name: Scan the image
-        uses: Kong/public-shared-actions/security-actions/scan-docker-image@a92df3beb1e69e27d86be56346488f15fecaf0de # scan-docker-image@6.1.1
+        uses: Kong/public-shared-actions/security-actions/scan-docker-image@55795bb3800cedf5fee5b11c3485b302f5dfb6b9 # scan-docker-image@6.1.1
         with:
           asset_prefix: image-linux-${{ matrix.arch }}${{ env.TAG_SUFFIX }}
           image: ${{ env.IMAGE }}
@@ -674,7 +674,7 @@ jobs:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: Kong/public-shared-actions/security-actions/sca@5d8835e25221a4aa16e7a53ab6e97c7fb2528b7e # sca@6.0.3
+      - uses: Kong/public-shared-actions/security-actions/sca@55795bb3800cedf5fee5b11c3485b302f5dfb6b9 # sca@6.0.3
         # fail_build stays false: gating on findings is a separate decision, not this PR's.
         with:
           dir: '.'
