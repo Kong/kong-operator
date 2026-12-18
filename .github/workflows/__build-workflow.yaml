@@ -402,12 +402,12 @@ jobs:
           SLACK_WEBHOOK_URL: ${{ secrets.slack-webhook-url }}
           SLACK_TEAM_ID: ${{ secrets.slack-team-id }}
         with:
-          webhook: ${{ env.SLACK_WEBHOOK_URL }}
+          webhook: ${{ secrets.slack-webhook-url }}
           webhook-type: webhook-trigger
           payload: |
             status: "failure"
             fields: repo,message,commit,author,action,eventName,ref,workflow
-            text: ":red_circle: Docker build failed. cc: <!subteam^${{ env.SLACK_TEAM_ID }}>"
+            text: ":red_circle: Docker build failed. cc: <!subteam^${{ secrets.slack-team-id }}>"
 
   build-multi-arch:
     name: Build and push multi-arch manifest
@@ -568,12 +568,12 @@ jobs:
           SLACK_WEBHOOK_URL: ${{ secrets.slack-webhook-url }}
           SLACK_TEAM_ID: ${{ secrets.slack-team-id }}
         with:
-          webhook: ${{ env.SLACK_WEBHOOK_URL }}
+          webhook: ${{ secrets.slack-webhook-url }}
           webhook-type: webhook-trigger
           payload: |
             status: "failure"
             fields: repo,message,commit,author,action,eventName,ref,workflow
-            text: ":red_circle: Docker build failed. cc: <!subteam^${{ env.SLACK_TEAM_ID }}>"
+            text: ":red_circle: Docker build failed. cc: <!subteam^${{ secrets.slack-team-id }}>"
 
   # Separate job rather than a step in build-multi-arch: per-architecture matrix, and a scan
   # failure leaves that job's outputs set instead of taking them down with it.

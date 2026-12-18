@@ -34,6 +34,12 @@ on:
       pyxis-certification-component-id:
         required: false
         description: "The Partner Connect component ID of the operator container image. If empty, the submission is skipped"
+      slack-webhook-url:
+        required: false
+        description: "Slack webhook URL for failure notifications"
+      slack-team-id:
+        required: false
+        description: "Slack team ID to mention in failure notifications"
     inputs:
       dockerhub-push-username:
         description: "The username to push images to Docker Hub"
@@ -212,6 +218,8 @@ jobs:
     secrets:
       dockerhub-push-token: ${{ secrets.dockerhub-push-token }}
       dockerhub-pull-token: ${{ secrets.dockerhub-pull-token }}
+      slack-webhook-url: ${{ secrets.slack-webhook-url }}
+      slack-team-id: ${{ secrets.slack-team-id }}
     # NOTE: needs semver so that a tag rejected there (e.g. a malformed rapid
     # version) does not get images pushed.
     needs:
@@ -240,6 +248,8 @@ jobs:
     secrets:
       dockerhub-push-token: ${{ secrets.dockerhub-push-token }}
       dockerhub-pull-token: ${{ secrets.dockerhub-pull-token }}
+      slack-webhook-url: ${{ secrets.slack-webhook-url }}
+      slack-team-id: ${{ secrets.slack-team-id }}
     needs:
     - semver
     with:
