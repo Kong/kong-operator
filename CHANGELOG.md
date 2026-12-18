@@ -566,7 +566,6 @@ fragment workflow are included below and kept in
   than its status records is pushed again at a higher revision.
   [#7078](https://github.com/Kong/kong-operator/pull/7078)
 
-
 ## [v2.4.0]
 
 > Release date: 2026-11-17
