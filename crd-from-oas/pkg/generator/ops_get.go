@@ -17,12 +17,19 @@ type opsGetFuncData struct {
 	// RespField is both the field of the SDK operations response holding the
 	// entity and the name of its SDK components type.
 	RespField string
-	Parent    parentInfo
+	Parents   []parentInfo
+	// WrappedType, when set, is the SDK operations request type the GET takes,
+	// as for an entity with more than one parent, e.g.
+	// "GetEventGatewayVirtualClusterProducePolicyRequest"; EntityIDField is
+	// its field of the entity ID.
+	WrappedType   string
+	EntityIDField string
 }
 
 // generateOpsGetFuncBody returns the data of the get<Entity> function, or nil
-// when the entity doesn't opt into ops.get. It supports a GET keyed by a
-// single parent and the entity ID, as the update and delete of such entities.
+// when the entity doesn't opt into ops.get. It supports a GET keyed by the
+// parents and the entity ID: the SDK method takes them in order for a single
+// parent, and in its request type for more, as the delete of such entities.
 func (g *Generator) generateOpsGetFuncBody(
 	entityName string,
 	schema *parser.Schema,
@@ -39,9 +46,6 @@ func (g *Generator) generateOpsGetFuncBody(
 		return nil, fmt.Errorf("entity %q: ops.get requires a GET operation on the item path", entityName)
 	case len(schema.GetTags) == 0:
 		return nil, fmt.Errorf("entity %q: missing OpenAPI tags for get op", entityName)
-	case len(schema.GetPathParams) != 2:
-		return nil, fmt.Errorf("entity %q: ops.get requires a GET keyed by parent and entity ID, got path params %v",
-			entityName, schema.GetPathParams)
 	case schema.GetSuccessResponseRef == "":
 		return nil, fmt.Errorf("entity %q: ops.get requires the GET operation to return a named schema", entityName)
 	}
@@ -49,21 +53,28 @@ func (g *Generator) generateOpsGetFuncBody(
 	if err != nil {
 		return nil, err
 	}
-	if len(parents) != 1 {
-		return nil, fmt.Errorf("entity %q: ops.get requires a single parent, got %d", entityName, len(parents))
+	if len(parents) == 0 || len(schema.GetPathParams) != len(parents)+1 {
+		return nil, fmt.Errorf("entity %q: ops.get requires a GET keyed by parent and entity ID, got path params %v",
+			entityName, schema.GetPathParams)
 	}
 	sdkInterface, err := resolveSDKInterfaceTypeName(opsConfig, pascalFromKebab(schema.GetTags[0])+"SDK")
 	if err != nil {
 		return nil, fmt.Errorf("entity %q: resolve get SDK interface: %w", entityName, err)
 	}
-	return &opsGetFuncData{
+	data := &opsGetFuncData{
 		Entity:       entityName,
 		APIAlias:     g.config.APIGroupPackageAlias,
 		SDKInterface: sdkInterface,
 		SDKMethod:    pascalFromKebab(schema.GetOperationID),
 		RespField:    schema.GetSuccessResponseRef,
-		Parent:       parents[0],
-	}, nil
+		Parents:      parents,
+	}
+	if len(parents) > 1 {
+		// The request type follows the SDK convention, as the delete's.
+		data.WrappedType = data.SDKMethod + "Request"
+		data.EntityIDField = pathParamToFieldName(schema.GetPathParams[len(schema.GetPathParams)-1])
+	}
+	return data, nil
 }
 
 // opsGetFuncTemplate is the get<Entity> function. It is fail closed: only a
@@ -77,15 +88,26 @@ func get{{.Entity}}(
 	sdk sdkkonnectgo.{{.SDKInterface}},
 	obj *{{.APIAlias}}.{{.Entity}},
 ) (*sdkkonnectcomp.{{.RespField}}, error) {
-	{{.Parent.VarName}} := obj.{{.Parent.IDGetter}}()
-	if {{.Parent.VarName}} == "" {
-		return nil, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "{{.Parent.EntityName}}", Op: GetOp}
+{{- range .Parents}}
+	{{.VarName}} := obj.{{.IDGetter}}()
+	if {{.VarName}} == "" {
+		return nil, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "{{.EntityName}}", Op: GetOp}
 	}
+{{- end}}
 	id := obj.GetKonnectStatus().GetKonnectID()
 	if id == "" {
 		return nil, fmt.Errorf("can't get %s %s from Konnect: it has no Konnect ID", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
 	}
-	resp, err := sdk.{{.SDKMethod}}(ctx, {{.Parent.VarName}}, id)
+{{- if .WrappedType}}
+	resp, err := sdk.{{.SDKMethod}}(ctx, sdkkonnectops.{{.WrappedType}}{
+{{- range .Parents}}
+		{{.SDKFieldName}}: {{.VarName}},
+{{- end}}
+		{{.EntityIDField}}: id,
+	})
+{{- else}}
+	resp, err := sdk.{{.SDKMethod}}(ctx, {{(index .Parents 0).VarName}}, id)
+{{- end}}
 	if err != nil {
 		if ErrIsNotFound(err) {
 			return nil, nil

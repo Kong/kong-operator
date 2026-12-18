@@ -1041,9 +1041,9 @@ spec:
         - name: virtual_cluster_namespace
           value: ($namespace)
     - name: 70-assert-vc-n-conflicting
-      description: "[N, its name] The EventGatewayVirtualClusterPolicy of another namespace named the same can't be created in Konnect."
+      description: "[N, its name] The EventGatewayVirtualClusterPolicy of another namespace named the same can't take the name."
       use:
-        template: ../../_step_templates/assert-condition.yaml
+        template: ../../_step_templates/assert-condition-message.yaml
       bindings:
         - name: object_api_version
           value: configuration.konghq.com/v1alpha1
@@ -1058,7 +1058,9 @@ spec:
         - name: condition_status
           value: "False"
         - name: condition_reason
-          value: FailedToCreate
+          value: Invalid
+        - name: message_part
+          value: "\"acls-vc-n\""
     - name: 71-assert-vc-n-first-kept
       description: "[N, its name] The first EventGatewayVirtualClusterPolicy keeps its name."
       use:

@@ -1,0 +1,21 @@
+# The policy object_name of kind kind, setting a header, of the virtual
+# cluster virtual_cluster_name, named policy_name.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: ($kind)
+metadata:
+  name: ($object_name)
+spec:
+  eventGatewayVirtualClusterRef:
+    type: namespacedRef
+    namespacedRef:
+      name: ($virtual_cluster_name)
+  apiSpec:
+    type: modifyHeaders
+    modifyHeaders:
+      name: ($policy_name)
+      config:
+        actions:
+          - op: set
+            set:
+              key: x-clash
+              value: ($object_name)

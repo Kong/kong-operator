@@ -1024,9 +1024,9 @@ spec:
         - name: secret_ref_namespace
           value: ($namespace)
     - name: 63-assert-gw-n-conflicting
-      description: "[N, its name] The EventGatewaySchemaRegistry of another namespace named the same can't be created in Konnect."
+      description: "[N, its name] The EventGatewaySchemaRegistry of another namespace named the same can't take the name."
       use:
-        template: ../../_step_templates/assert-condition.yaml
+        template: ../../_step_templates/assert-condition-message.yaml
       bindings:
         - name: object_api_version
           value: configuration.konghq.com/v1alpha1
@@ -1041,7 +1041,9 @@ spec:
         - name: condition_status
           value: "False"
         - name: condition_reason
-          value: FailedToCreate
+          value: Invalid
+        - name: message_part
+          value: "\"registry-gw-n\""
     - name: 64-assert-gw-n-first-kept
       description: "[N, its name] The first EventGatewaySchemaRegistry keeps its name."
       use:

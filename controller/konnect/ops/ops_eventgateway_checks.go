@@ -142,14 +142,31 @@ func checkEventGatewayListenerPolicyUpdateRequest(req *sdkkonnectops.UpdateEvent
 type eventGatewayReader interface {
 	BackendCluster(ctx context.Context, bc *configurationv1alpha1.EventGatewayBackendCluster) (*sdkkonnectcomp.BackendCluster, error)
 	VirtualCluster(ctx context.Context, vc *configurationv1alpha1.EventGatewayVirtualCluster) (*sdkkonnectcomp.VirtualCluster, error)
+	Name(ctx context.Context, obj uniqueObject) (string, bool, error)
 }
 
-// withReader returns the check, reading what Konnect holds through r.
+// withReader returns the check running each of the checks in order, up to the
+// first error, reading what Konnect holds through r.
 func withReader[T any](
-	r eventGatewayReader, check func(context.Context, client.Client, eventGatewayReader, T) error,
+	r eventGatewayReader, checks ...func(context.Context, client.Client, eventGatewayReader, T) error,
 ) func(context.Context, client.Client, T) error {
+	bound := make([]func(context.Context, client.Client, T) error, 0, len(checks))
+	for _, check := range checks {
+		bound = append(bound, func(ctx context.Context, cl client.Client, obj T) error { return check(ctx, cl, r, obj) })
+	}
+	return checkAll(bound...)
+}
+
+// checkAll returns the check running each of the checks in order, up to the
+// first error.
+func checkAll[T any](checks ...func(context.Context, client.Client, T) error) func(context.Context, client.Client, T) error {
 	return func(ctx context.Context, cl client.Client, obj T) error {
-		return check(ctx, cl, r, obj)
+		for _, check := range checks {
+			if err := check(ctx, cl, obj); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
 }
 

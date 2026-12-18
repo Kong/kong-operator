@@ -1,14 +1,17 @@
 package onprem
 
 import (
+	"context"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	"github.com/kong/kong-operator/v2/internal/gwadmin/gwadminapi"
@@ -172,6 +175,68 @@ spec:
 // cluster with aclMode passthrough, as Konnect refuses it, that of the two the
 // one that changed since it was sent reports it, and that the two sent so stay
 // as they are, as keg enforces the policy.
+// A virtual cluster the cache shows only once the checks across objects
+// listed the virtual clusters isn't sent unchecked: it is built again.
+func TestAnonymousVirtualClusterCreatedDuringTheBuild(t *testing.T) {
+	f := newAcrossFixture(t)
+	lists := 0
+	cl := newFakeClientWithInterceptor(t, interceptor.Funcs{
+		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			if err := c.List(ctx, list, opts...); err != nil {
+				return err
+			}
+			if vcs, ok := list.(*configurationv1alpha1.EventGatewayVirtualClusterList); ok {
+				lists++
+				if lists == 1 {
+					vcs.Items = nil
+				}
+			}
+			return nil
+		},
+	}, f.backendCluster(false), f.virtualCluster())
+	cfg, err := buildConfiguration(t.Context(), cl, f.gateway, "")
+	require.NoError(t, err)
+	require.True(t, apierrors.IsConflict(cfg.unchecked(f.gateway)), "got %v", cfg.unchecked(f.gateway))
+
+	cfg, err = buildConfiguration(t.Context(), cl, f.gateway, "")
+	require.NoError(t, err)
+	require.NoError(t, cfg.unchecked(f.gateway))
+	assert.Empty(t, cfg.entities.VirtualClusters)
+	assert.Equal(t, map[string]bool{"EventGatewayVirtualCluster vc": false}, excludedBlocking(cfg))
+}
+
+// An ACL policy the cache shows only once the checks across objects listed
+// the policies isn't sent unchecked either.
+func TestACLPolicyCreatedDuringTheBuild(t *testing.T) {
+	f := newAcrossFixture(t)
+	passthrough := f.virtualCluster()
+	passthrough.Spec.APISpec.AclMode = "passthrough"
+	lists := 0
+	cl := newFakeClientWithInterceptor(t, interceptor.Funcs{
+		List: func(ctx context.Context, c client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			if err := c.List(ctx, list, opts...); err != nil {
+				return err
+			}
+			if policies, ok := list.(*configurationv1alpha1.EventGatewayVirtualClusterPolicyList); ok {
+				lists++
+				if lists == 1 {
+					policies.Items = nil
+				}
+			}
+			return nil
+		},
+	}, f.backendCluster(true), passthrough, f.acls())
+	cfg, err := buildConfiguration(t.Context(), cl, f.gateway, "")
+	require.NoError(t, err)
+	require.True(t, apierrors.IsConflict(cfg.unchecked(f.gateway)), "got %v", cfg.unchecked(f.gateway))
+
+	cfg, err = buildConfiguration(t.Context(), cl, f.gateway, "")
+	require.NoError(t, err)
+	require.NoError(t, cfg.unchecked(f.gateway))
+	require.Len(t, cfg.entities.VirtualClusters, 1)
+	assert.Empty(t, cfg.entities.VirtualClusters[0].ClusterPolicies)
+}
+
 func TestACLPolicyOnPassthrough(t *testing.T) {
 	f := newAcrossFixture(t)
 	bc, enforcing, acls := f.backendCluster(true), f.virtualCluster(), f.acls()

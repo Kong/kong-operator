@@ -462,6 +462,21 @@
   holds back its child entities: they are sent against the version Konnect
   holds.
   [#7098](https://github.com/Kong/kong-operator/pull/7098)
+- The operator now checks the Event Gateway entities of a `KonnectEventGateway`
+  for duplicate values before sending them to Konnect, as it already does for
+  an `OnPremEventGateway`. Konnect rejects these duplicates within a gateway:
+  - two entities of the same kind with the same name (for example two
+    `EventGatewayStaticKey` objects both named `orders-key`),
+  - two `EventGatewayVirtualCluster` objects with the same DNS label,
+  - two policies with the same name, of any policy kind.
+
+  Instead of sending the duplicate and getting an error back from Konnect, the
+  operator marks it `Programmed=False` with reason `Invalid` and a message
+  naming the object that already uses the value. The value stays with the
+  object already in Konnect, or else with the oldest one that can be sent. The
+  duplicate is sent once the value is free, for example after the other object
+  is renamed or deleted.
+  [#7120](https://github.com/Kong/kong-operator/pull/7120)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that

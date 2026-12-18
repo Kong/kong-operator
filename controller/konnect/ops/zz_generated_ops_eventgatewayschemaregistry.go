@@ -109,6 +109,34 @@ func deleteEventGatewaySchemaRegistry(
 	return nil
 }
 
+// getEventGatewaySchemaRegistry returns the entity Konnect holds for obj, or nil when Konnect
+// holds none of it. obj must have a Konnect ID.
+func getEventGatewaySchemaRegistry(
+	ctx context.Context,
+	sdk sdkkonnectgo.EventGatewaySchemaRegistriesSDK,
+	obj *configurationv1alpha1.EventGatewaySchemaRegistry,
+) (*sdkkonnectcomp.SchemaRegistry, error) {
+	parentID := obj.GetGatewayID()
+	if parentID == "" {
+		return nil, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "KonnectEventGateway", Op: GetOp}
+	}
+	id := obj.GetKonnectStatus().GetKonnectID()
+	if id == "" {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: it has no Konnect ID", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	resp, err := sdk.GetEventGatewaySchemaRegistry(ctx, parentID, id)
+	if err != nil {
+		if ErrIsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if resp == nil || resp.SchemaRegistry == nil {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: the response holds no entity", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	return resp.SchemaRegistry, nil
+}
+
 func getEventGatewaySchemaRegistryForUID(
 	ctx context.Context,
 	sdk sdkkonnectgo.EventGatewaySchemaRegistriesSDK,
