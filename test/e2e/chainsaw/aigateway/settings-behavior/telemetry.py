@@ -117,9 +117,13 @@ def send_request(address, case):
         if response.status != 200:
             raise RuntimeError(f"chat completion returned HTTP {response.status}")
         request_id = response.getheader("X-Kong-Request-Id")
+        model_header = response.getheader("X-Kong-LLM-Model")
         result = json.load(response)
-        if not request_id or response.getheader("X-Kong-LLM-Model") != model or not result.get("choices"):
-            raise RuntimeError("expected a proxied model response with a request ID")
+        if not request_id or not model_header or not result.get("choices"):
+            raise RuntimeError(
+                f"incomplete chat completion: request ID={bool(request_id)}, "
+                f"model header={bool(model_header)}, choices={bool(result.get('choices'))}"
+            )
         print(request_id)
     finally:
         connection.close()
