@@ -36,7 +36,7 @@ import (
 	validationspec "k8s.io/kube-openapi/pkg/validation/spec"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/structured-merge-diff/v6/typed"
+	"sigs.k8s.io/structured-merge-diff/v7/typed"
 )
 
 // builtinGroupVersions are the non-CRD GroupVersions whose schemas are fetched
