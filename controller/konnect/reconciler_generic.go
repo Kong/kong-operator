@@ -927,6 +927,9 @@ func (r *KonnectEntityReconciler[T, TEnt]) Reconcile(ctx context.Context, ent TE
 	// The status now carries the sync record produced by the update. Only now is
 	// it safe to advance the in-memory fast path with the same record.
 	syncResult.Commit()
+	if res, ok := r.notSent(err); ok {
+		return res, nil
+	}
 	if err != nil {
 		logger.Error(err, "failed to update")
 
@@ -1221,10 +1224,10 @@ func isHybridGatewayManaged(obj client.Object) bool {
 	return ok
 }
 
-// notSent returns the result for a listener or a listener policy that can't
-// be created, when err tells so: it is checked again on a change of its own
-// spec, or of the other listeners of its gateway or policies of its listener,
-// which are watched, and at each sync. Programmed tells why.
+// notSent returns the result for an Event Gateway entity that can't be sent,
+// when err tells so: it is checked again on a change of its own spec, or of
+// the objects it is checked against, which are watched, and at each sync.
+// Programmed tells why.
 func (r *KonnectEntityReconciler[T, TEnt]) notSent(err error) (ctrl.Result, bool) {
 	if !ops.IsNotSent(err) {
 		return ctrl.Result{}, false

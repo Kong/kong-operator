@@ -88,6 +88,9 @@ traffic_stopped() { traffic_log "$1" | grep -q '^stopped '; }
 PROBE_IMAGE=alpine/k8s:1.33.4
 OPERATOR_NAMESPACE=kong-system
 OPERATOR_SELECTOR=app.kubernetes.io/name=kong-operator
+# Records, on the Deployment of Kong Operator, its replicas before
+# operator-stop, for operator-start.
+OPERATOR_REPLICAS_ANNOTATION=chainsaw.konghq.com/replicas-before-stop
 
 # gwadmin_replaced gwadmin_ns gwadmin old_pods...: none of the old gw-admin
 # pods is left, and the Deployment has every replica Ready.
@@ -301,9 +304,14 @@ manual_copies_are() {
 # gwadmin_entities gateway: prints the entities gw-admin serves for the gateway,
 # read from its API from a pod in the cluster, as Kong Operator reads them: under
 # the name of the API Service, with the operator client certificate.
-gwadmin_entities() {
+gwadmin_entities() { gwadmin_api GET "$1"; }
+
+# gwadmin_api method gateway [body]: sends the request to the entities of the
+# gateway on gw-admin, through its Service, as Kong Operator does, and prints
+# the response.
+gwadmin_api() {
   local gateway uid gw gw_ns gwadmin svc port bundle ca client
-  gateway=$(kubectl get onpremeventgateway -n "$(ns)" "$1" -o json)
+  gateway=$(kubectl get onpremeventgateway -n "$(ns)" "$2" -o json)
   uid=$(printf '%s' "$gateway" | jq -er '.metadata.uid')
   gw=$(gwadmin_ref_name "$gateway")
   gw_ns=$(gwadmin_ref_namespace "$gateway")
@@ -313,14 +321,31 @@ gwadmin_entities() {
   bundle=$(printf '%s' "$gwadmin" | jq -er '.status.tls.apiCABundleSecretName')
   ca=$(kubectl get secret -n "$gw_ns" "$bundle" -o json | jq -er '.data["ca.crt"]')
   client=$(kubectl get secret -n "$OPERATOR_NAMESPACE" "gwadmin-$(printf '%s' "$gwadmin" | jq -er '.metadata.uid')-operator-client-tls" -o json)
-  # The TLS material goes through stdin, not the environment: the pod spec
-  # would show the operator client key.
-  printf '%s\n%s\n%s\n' "$ca" "$(printf '%s' "$client" | jq -er '.data["tls.crt"]')" "$(printf '%s' "$client" | jq -er '.data["tls.key"]')" |
-    bounded 60 env kubectl run -n "$(ns)" "gwadmin-read-$(date +%s)-$RANDOM" --image="$PROBE_IMAGE" --rm -i --restart=Never --quiet \
-      --env="URL=https://$svc.$gw_ns.svc:$port/v1/event-gateways/$uid/entities" \
-      --command -- sh -c 'read -r CA; read -r CRT; read -r KEY
+  # The TLS material and the body go through stdin, not the environment: the
+  # pod spec would show the operator client key.
+  printf '%s\n%s\n%s\n%s\n' "$ca" "$(printf '%s' "$client" | jq -er '.data["tls.crt"]')" "$(printf '%s' "$client" | jq -er '.data["tls.key"]')" "$(printf '%s' "${3:-}" | base64 | tr -d '\n')" |
+    bounded 60 env kubectl run -n "$(ns)" "gwadmin-api-$(date +%s)-$RANDOM" --image="$PROBE_IMAGE" --rm -i --restart=Never --quiet \
+      --env="URL=https://$svc.$gw_ns.svc:$port/v1/event-gateways/$uid/entities" --env="METHOD=$1" \
+      --command -- sh -c 'read -r CA; read -r CRT; read -r KEY; read -r BODY
         echo "$CA" | base64 -d >/tmp/ca.crt; echo "$CRT" | base64 -d >/tmp/c.crt; echo "$KEY" | base64 -d >/tmp/c.key
-        curl -sS --fail --max-time 20 --cacert /tmp/ca.crt --cert /tmp/c.crt --key /tmp/c.key "$URL"' 2>/dev/null
+        if [ "$METHOD" = GET ]; then
+          curl -sS --fail-with-body --max-time 20 --cacert /tmp/ca.crt --cert /tmp/c.crt --key /tmp/c.key "$URL"
+        else
+          echo "$BODY" | base64 -d >/tmp/body.json
+          curl -sS --fail-with-body --max-time 20 --cacert /tmp/ca.crt --cert /tmp/c.crt --key /tmp/c.key -X "$METHOD" \
+            -H "Content-Type: application/json" --data-binary @/tmp/body.json "$URL"
+        fi' 2>/dev/null
+}
+
+# gwadmin_pods gateway: the names of the gw-admin pods of the GWAdmin of the
+# gateway, not being deleted.
+gwadmin_pods() {
+  local gateway gw gw_ns sel
+  gateway=$(kubectl get onpremeventgateway -n "$(ns)" "$1" -o json)
+  gw=$(printf '%s' "$gateway" | jq -er '.spec.gwAdminRef.name')
+  gw_ns=$(printf '%s' "$gateway" | jq -r --arg ns "$(ns)" '.spec.gwAdminRef.namespace // $ns')
+  sel=$(kubectl get deployment -n "$gw_ns" "$gw" -o json | jq -r '.spec.selector.matchLabels | to_entries | map("\(.key)=\(.value)") | join(",")')
+  kubectl get pods -n "$gw_ns" -l "$sel" -o json | jq -r '.items[] | select(.metadata.deletionTimestamp == null) | .metadata.name'
 }
 
 # gwadmin_entities_match gateway filter: the jq filter holds on the entities
@@ -887,6 +912,38 @@ echo "expected $EXPECT, got $ok accepted and $failed rejected: $(cat /tmp/out)" 
     --env="CA=$(base64 <"$2/tls.crt" | tr -d '\n')" --env="CRT=$crt" --env="KEY=$key" \
     --command -- sh -c "$inner")
   result data_plane "$1" expected "$4" kubectl_output "$output"
+  ;;
+operator-stop) # timeout: stops Kong Operator, scaling its Deployment to 0, its replicas recorded for operator-start, and waits for no pod of it to run. Run operator-start in a finally block: other tests share it
+  op=$(kubectl get deployment -n "$OPERATOR_NAMESPACE" -l "$OPERATOR_SELECTOR" -o jsonpath='{.items[0].metadata.name}')
+  replicas=$(kubectl get deployment -n "$OPERATOR_NAMESPACE" "$op" -o jsonpath='{.spec.replicas}')
+  [ "$replicas" -gt 0 ] || { echo "Kong Operator is already stopped: $op has no replicas" >&2; exit 1; }
+  kubectl annotate deployment -n "$OPERATOR_NAMESPACE" "$op" "$OPERATOR_REPLICAS_ANNOTATION=$replicas" >/dev/null
+  kubectl scale deployment -n "$OPERATOR_NAMESPACE" "$op" --replicas=0 >/dev/null
+  until_true "$1" "no Kong Operator pod runs" no_operator_pod
+  until_result operator "$op" replicas "$replicas"
+  ;;
+operator-start) # timeout: starts Kong Operator again, with the replicas operator-stop recorded, and waits for it to be rolled out. Scales nothing when operator-stop recorded none
+  op=$(kubectl get deployment -n "$OPERATOR_NAMESPACE" -l "$OPERATOR_SELECTOR" -o jsonpath='{.items[0].metadata.name}')
+  replicas=$(kubectl get deployment -n "$OPERATOR_NAMESPACE" "$op" -o json | jq -r --arg k "$OPERATOR_REPLICAS_ANNOTATION" '.metadata.annotations[$k] // ""')
+  if [ -n "$replicas" ]; then
+    kubectl scale deployment -n "$OPERATOR_NAMESPACE" "$op" --replicas="$replicas" >/dev/null
+    kubectl annotate deployment -n "$OPERATOR_NAMESPACE" "$op" "$OPERATOR_REPLICAS_ANNOTATION-" >/dev/null
+  fi
+  kubectl rollout status deployment -n "$OPERATOR_NAMESPACE" "$op" --timeout="$1s" >/dev/null
+  result operator "$op" replicas "$(kubectl get deployment -n "$OPERATOR_NAMESPACE" "$op" -o jsonpath='{.spec.replicas}')"
+  ;;
+gwadmin-rewrite-entities) # gateway filter: with Kong Operator stopped, rewrites what gw-admin holds for the gateway with the jq filter, as a configuration an earlier Kong Operator sent: at the next revision, which the gateway then records, as gw-admin takes no other entities at the same one. Check it with wait-gwadmin-entities. Fails unless the GWAdmin runs one pod: every pod would have to be rewritten
+  no_operator_pod || { echo "Kong Operator runs: it would push the gateway again" >&2; exit 1; }
+  pods=$(gwadmin_pods "$1")
+  [ "$(printf '%s\n' "$pods" | grep -c .)" -eq 1 ] || { echo "the GWAdmin runs $(printf '%s\n' "$pods" | grep -c .) pods, not one" >&2; exit 1; }
+  held=$(gwadmin_entities "$1" | jq -s '.[0]')
+  rewritten=$(printf '%s' "$held" | jq -c "$2")
+  [ "$rewritten" != "$(printf '%s' "$held" | jq -c .)" ] || { echo "the filter changes nothing: $2" >&2; exit 1; }
+  revision=$(($(printf '%s' "$held" | jq -er '.config_version.data_version') + 1))
+  rewritten=$(printf '%s' "$rewritten" | jq -c --argjson r "$revision" '.config_version.data_version = $r')
+  out=$(gwadmin_api PUT "$1" "$rewritten") || { echo "gw-admin refused the rewritten entities: $out" >&2; exit 1; }
+  kubectl patch onpremeventgateway -n "$(ns)" "$1" --subresource=status --type=merge -p "{\"status\":{\"configRevision\":$revision}}" >/dev/null
+  result gateway "$1" revision "$revision"
   ;;
 wait-gwadmin-entities) # gateway timeout filter: waits for the jq filter to hold on what gw-admin serves for the gateway, e.g. .entities.static_keys | length == 1
   until_true "$2" "gw-admin serves for $1: $3" gwadmin_entities_match "$1" "$3"

@@ -1,0 +1,39 @@
+# Waits for what Konnect holds of the object resource_name, of the resource
+# type resource_type, to match expected_jq: the entity at path_suffix under
+# it (empty for the entity itself), in the collection collection_jq builds
+# from the object (see konnect_entity_of_resource.sh).
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: konnect-holds
+spec:
+  try:
+    - script:
+        env:
+          - name: RESOURCE_TYPE
+            value: ($resource_type)
+          - name: RESOURCE_NAME
+            value: ($resource_name)
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: COLLECTION_PATH_JQ
+            value: ($collection_jq)
+        content: |
+          bash ../../common/scripts/konnect_entity_of_resource.sh
+        outputs:
+          - name: entity
+            value: (json_parse($stdout))
+    - script:
+        env:
+          - name: KONNECT_TOKEN
+            value: ($konnect_token)
+          - name: KONNECT_URL
+            value: ($konnect_url)
+          - name: API_PATH
+            value: (join('', [$entity.entity_path, ($path_suffix)]))
+          - name: EXPECTED_JQ
+            value: ($expected_jq)
+          - name: RETRY_COUNT
+            value: "60"
+        content: |
+          bash ../../common/scripts/konnect_api_request.sh

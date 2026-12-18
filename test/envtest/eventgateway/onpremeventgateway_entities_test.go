@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math/big"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -67,6 +68,7 @@ spec:` + onPremEventGatewayParentRef(gateway) + `
   apiSpec:
     name: ` + apiName + `
     bootstrapServers: ["kafka:9092"]
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     authentication: {type: anonymous, anonymous: {}}
     tls: {enabled: Disabled}
 `
@@ -265,7 +267,7 @@ spec:
 		t.Cleanup(func() { _ = cl.Delete(context.Background(), secretsNS) })
 		require.NoError(t, cl.Create(ctx, &corev1.Secret{
 			Name: "tls", Namespace: secretsNS.Name,
-			Data: map[string][]byte{"tls.crt": []byte("client-cert"), "tls.key": []byte("client-key")},
+			Data: map[string][]byte{"tls.crt": []byte(testCertificate), "tls.key": []byte(testKey)},
 		}))
 		crossNamespace := objectFromYAML[configurationv1alpha1.EventGatewayBackendCluster](t, ns.Name, `
 metadata: {name: cross-namespace}
@@ -273,6 +275,7 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
   apiSpec:
     name: cross-namespace
     bootstrapServers: ["kafka:9092"]
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     authentication: {type: anonymous, anonymous: {}}
     tls:
       enabled: Enabled
@@ -297,7 +300,7 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
 			g, _, _ := pod0.state(gatewayID(ct, gateway))
 			i := slices.IndexFunc(g.entities.BackendClusters, func(bc gwadminapi.EventGatewayBackendClusterOnPrem) bool { return bc.Name == "cross-namespace" })
 			if assert.GreaterOrEqual(ct, i, 0) && assert.NotNil(ct, g.entities.BackendClusters[i].Tls.ClientIdentity) {
-				assert.Equal(ct, "client-cert", g.entities.BackendClusters[i].Tls.ClientIdentity.Certificate)
+				assert.Equal(ct, testCertificate, g.entities.BackendClusters[i].Tls.ClientIdentity.Certificate)
 			}
 		}, waitTime, tickTime)
 
@@ -312,6 +315,7 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
   apiSpec:
     name: with-secret
     bootstrapServers: ["kafka:9092"]
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     authentication: {type: anonymous, anonymous: {}}
     tls:
       enabled: Enabled
@@ -325,13 +329,13 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
 
 		secret := &corev1.Secret{
 			Name: "with-secret-tls", Namespace: ns.Name,
-			Data: map[string][]byte{"tls.crt": []byte("client-cert"), "tls.key": []byte("client-key")},
+			Data: map[string][]byte{"tls.crt": []byte(testCertificate), "tls.key": []byte(testKey)},
 		}
 		require.NoError(t, cl.Create(ctx, secret))
 		expectBackendClusters(t, "backend-cluster", "other", "with-secret")
 		expectProgrammed(t, "with-secret", metav1.ConditionTrue, "Programmed")
 
-		certificate := func(ct *assert.CollectT, pod *fakeGWAdmin) string {
+		clientCertificate := func(ct *assert.CollectT, pod *fakeGWAdmin) string {
 			g, _, _ := pod.state(gatewayID(ct, gateway))
 			i := slices.IndexFunc(g.entities.BackendClusters, func(bc gwadminapi.EventGatewayBackendClusterOnPrem) bool { return bc.Name == "with-secret" })
 			if !assert.GreaterOrEqual(ct, i, 0) || !assert.NotNil(ct, g.entities.BackendClusters[i].Tls.ClientIdentity) {
@@ -339,11 +343,12 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
 			}
 			return g.entities.BackendClusters[i].Tls.ClientIdentity.Certificate
 		}
-		secret.Data["tls.crt"] = []byte("rotated-cert")
+		rotated, _ := certificate.MustGenerateCertPEMFormat()
+		secret.Data["tls.crt"] = rotated
 		require.NoError(t, cl.Update(ctx, secret))
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
 			for _, pod := range []*fakeGWAdmin{pod0, pod1} {
-				assert.Equal(ct, "rotated-cert", certificate(ct, pod))
+				assert.Equal(ct, string(rotated), clientCertificate(ct, pod))
 			}
 		}, waitTime, tickTime)
 		expectCondition(t, "with-secret", "SecretRefValid", metav1.ConditionTrue, "Valid")
@@ -357,7 +362,7 @@ spec:`+onPremEventGatewayParentRef(gateway.Name)+`
 		expectBlocked(t, "with-secret", "backend-cluster", "other", "with-secret")
 		require.EventuallyWithT(t, func(ct *assert.CollectT) {
 			for _, pod := range []*fakeGWAdmin{pod0, pod1} {
-				assert.Equal(ct, "rotated-cert", certificate(ct, pod))
+				assert.Equal(ct, string(rotated), clientCertificate(ct, pod))
 			}
 		}, waitTime, tickTime)
 
@@ -428,7 +433,7 @@ metadata: {name: bundle}
 spec:`+onPremEventGatewayParentRef(gateway.Name)+`
   apiSpec:
     name: bundle
-    config: {trustedCa: {type: inline, value: ca-pem}}
+    config: {trustedCa: {type: inline, value: `+strconv.Quote(testCA)+`}}
 `)
 		registry := objectFromYAML[configurationv1alpha1.EventGatewaySchemaRegistry](t, ns.Name, `
 metadata: {name: registry}
@@ -1010,6 +1015,7 @@ spec:`+onPremEventGatewayParentRef(gatewayA.Name)+`
   apiSpec:
     name: backend-cluster
     bootstrapServers: ["kafka:9092"]
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     authentication: {type: anonymous, anonymous: {}}
     tls: {enabled: Disabled}
 `)
@@ -1156,6 +1162,7 @@ spec:`+onPremEventGatewayParentRef(gatewayA.Name)+`
   apiSpec:
     name: backend-cluster
     bootstrapServers: ["kafka:9092"]
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     authentication: {type: anonymous, anonymous: {}}
     tls: {enabled: Disabled}
 `)
@@ -1352,6 +1359,7 @@ spec:`+onPremEventGatewayParentRef("gateway")+`
   apiSpec:
     name: backend-cluster
     bootstrapServers: ["kafka:9092"]
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     authentication: {type: anonymous, anonymous: {}}
     tls: {enabled: Disabled}
 `)
@@ -1361,7 +1369,7 @@ spec:
   eventGatewayBackendClusterRef: {type: namespacedRef, namespacedRef: {name: backend-cluster}}
   apiSpec:
     name: virtual-cluster
-    aclMode: passthrough
+    aclMode: enforce_on_gateway
     authentication: [{type: anonymous}]
     dnsLabel: virtual-cluster
 `)

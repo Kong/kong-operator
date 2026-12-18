@@ -14,5 +14,6 @@ spec:
     authentication:
       type: anonymous
       anonymous: {}
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     tls:
       enabled: Disabled

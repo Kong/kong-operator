@@ -1718,6 +1718,9 @@ apiGroupVersions:
           # Skip periodic updates of unchanged entities, see
           # docs/internal/konnect-sync-hashing.md.
           skipUnchangedUpdates: true
+          # The certificates, keys and CAs it sends must be PEM
+          # (see controller/konnect/ops/ops_eventgateway_checks.go).
+          checkRequest: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayTLSTrustBundlesSDK
             fieldName: EventGatewayTLSTrustBundles
@@ -1952,6 +1955,9 @@ apiGroupVersions:
           - path: spec.apiSpec.tlsServer.config.certificates[].key
             type: Secret
         ops:
+          # The certificates, keys and CAs it sends must be PEM
+          # (see controller/konnect/ops/ops_eventgateway_checks.go).
+          checkRequest: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayListenerPoliciesSDK
             fieldName: EventGatewayListenerPolicies
@@ -2037,6 +2043,9 @@ apiGroupVersions:
           # Skip periodic updates of unchanged entities, see
           # docs/internal/konnect-sync-hashing.md.
           skipUnchangedUpdates: true
+          # The certificates, keys and CAs it sends must be PEM
+          # (see controller/konnect/ops/ops_eventgateway_checks.go).
+          checkRequest: true
           sdk:
             interface: github.com/Kong/sdk-konnect-go.EventGatewayBackendClustersSDK
             fieldName: EventGatewayBackendClusters
@@ -2045,6 +2054,9 @@ apiGroupVersions:
           update:
             path: github.com/Kong/sdk-konnect-go/models/components.UpdateBackendClusterRequest
           delete: {}
+          # Read when what Konnect holds is unknown, for the anonymous
+          # virtual cluster rule (see ops.checkEventGatewayBackendCluster).
+          get: {}
         reconciler:
           parentEntityGVK:
             kind: KonnectEventGateway
@@ -2088,6 +2100,9 @@ apiGroupVersions:
           update:
             path: github.com/Kong/sdk-konnect-go/models/components.UpdateVirtualClusterRequest
           delete: {}
+          # Read when what Konnect holds is unknown, for the anonymous
+          # virtual cluster rule (see ops.checkEventGatewayBackendCluster).
+          get: {}
         reconciler:
           parentEntityGVK:
             kind: EventGatewayBackendCluster

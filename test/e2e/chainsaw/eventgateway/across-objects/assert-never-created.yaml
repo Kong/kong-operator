@@ -1,0 +1,12 @@
+# The object of kind kind named name was never created in Konnect, and tells
+# why with the reason Invalid, in a message holding text.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: ($kind)
+metadata:
+  name: ($name)
+status:
+  (id || ''): ''
+  (conditions[?type == 'Programmed']):
+    - status: 'False'
+      reason: Invalid
+      (contains(message, ($text))): true

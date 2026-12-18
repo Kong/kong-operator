@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -29,6 +30,20 @@ import (
 	testutils "github.com/kong/kong-operator/v2/pkg/utils/test"
 	"github.com/kong/kong-operator/v2/test/envtest"
 	"github.com/kong/kong-operator/v2/test/helpers/asserts"
+	"github.com/kong/kong-operator/v2/test/helpers/certificate"
+)
+
+// testCA is a self-signed CA certificate, and testCertificate and testKey a
+// self-signed certificate and its key, as PEM.
+var (
+	testCA = func() string {
+		cert, _ := certificate.MustGenerateCertPEMFormat(certificate.WithCATrue())
+		return string(cert)
+	}()
+	testCertificate, testKey = func() (string, string) {
+		cert, key := certificate.MustGenerateCertPEMFormat()
+		return string(cert), string(key)
+	}()
 )
 
 // objectFromYAML returns an object of type T, in the namespace, from its
@@ -201,6 +216,7 @@ spec:`+onPremEventGatewayParentRef(gatewayA.Name)+`
   apiSpec:
     name: backend-cluster
     bootstrapServers: ["broker.example.com:9092"]
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     authentication: {type: anonymous, anonymous: {}}
     tls: {enabled: Disabled}
 `)
@@ -252,7 +268,7 @@ spec:`+onPremEventGatewayParentRef(gatewayA.Name)+`
   apiSpec:
     name: trust-bundle
     config:
-      trustedCa: {type: inline, value: ca-pem-data}
+      trustedCa: {type: inline, value: `+strconv.Quote(testCA)+`}
 `),
 			objectFromYAML[configurationv1alpha1.EventGatewayStaticKey](t, ns.Name, `
 metadata: {name: static-key}
@@ -277,8 +293,8 @@ spec:
       name: tls-policy
       config:
         certificates:
-          - certificate: {type: inline, value: cert-pem-data}
-            key: {type: inline, value: key-pem-data}
+          - certificate: {type: inline, value: `+strconv.Quote(testCertificate)+`}
+            key: {type: inline, value: `+strconv.Quote(testKey)+`}
 `),
 			virtualCluster,
 			objectFromYAML[configurationv1alpha1.EventGatewayVirtualClusterPolicy](t, ns.Name, `
@@ -350,6 +366,7 @@ spec:
   apiSpec:
     name: deprecated-gateway-ref-backend-cluster
     bootstrapServers: ["broker.example.com:9092"]
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     authentication: {type: anonymous, anonymous: {}}
     tls: {enabled: Disabled}
 `)))
@@ -360,6 +377,7 @@ spec:
   apiSpec:
     name: konnect-backend-cluster
     bootstrapServers: ["broker.example.com:9092"]
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     authentication: {type: anonymous, anonymous: {}}
     tls: {enabled: Disabled}
 `)))
@@ -442,6 +460,7 @@ spec:`+onPremEventGatewayParentRef(gatewayB.Name)+`
   apiSpec:
     name: backend-cluster-b
     bootstrapServers: ["broker.example.com:9092"]
+    insecureAllowAnonymousVirtualClusterAuth: Enabled
     authentication: {type: anonymous, anonymous: {}}
     tls: {enabled: Disabled}
 `)

@@ -1,0 +1,20 @@
+# The ACL policy acls of vcluster.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualClusterPolicy
+metadata:
+  name: acls
+spec:
+  eventGatewayVirtualClusterRef:
+    type: namespacedRef
+    namespacedRef:
+      name: vcluster
+  apiSpec:
+    type: acls
+    acls:
+      name: acls
+      config:
+        rules:
+          - action: allow
+            resourceType: topic
+            operations: [{name: all}]
+            resourceNames: {type: stat, stat: [{match: "*"}]}

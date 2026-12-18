@@ -1,0 +1,14 @@
+# The backend cluster tls-backend can't be sent: TLS enabled, its CA bundle
+# isn't PEM.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayBackendCluster
+metadata:
+  name: tls-backend
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "False"
+        observedGeneration: ($obj.metadata.generation)
+        reason: Invalid
+        (contains(message, 'spec.apiSpec.tls.caBundle isn')): true
+        (contains(message, 'it holds no PEM certificate')): true

@@ -28,6 +28,7 @@ import (
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/test/envtest"
 	"github.com/kong/kong-operator/v2/test/envtest/consts"
+	"github.com/kong/kong-operator/v2/test/helpers/certificate"
 	"github.com/kong/kong-operator/v2/test/helpers/deploy"
 	"github.com/kong/kong-operator/v2/test/mocks/metricsmocks"
 	"github.com/kong/kong-operator/v2/test/mocks/sdkmocks"
@@ -78,9 +79,10 @@ func TestEventGatewayTLSTrustBundle(t *testing.T) {
 			trustBundleKN   = "client-ca"
 			listenerID      = "listener-12345"
 			policyKonnectID = "listener-policy-12345"
-			caPEM           = "ca-pem-data"
-			rotatedCAPEM    = "ca-pem-data-rotated"
 		)
+		caCert, _ := certificate.MustGenerateCertPEMFormat(certificate.WithCATrue())
+		rotatedCACert, _ := certificate.MustGenerateCertPEMFormat(certificate.WithCATrue())
+		caPEM, rotatedCAPEM := string(caCert), string(rotatedCACert)
 
 		w := envtest.SetupWatch[configurationv1alpha1.EventGatewayTLSTrustBundleList](t, ctx, cl, client.InNamespace(ns.Name))
 

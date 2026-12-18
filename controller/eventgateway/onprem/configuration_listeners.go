@@ -32,6 +32,7 @@ import (
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	eventgatewayv1alpha1 "github.com/kong/kong-operator/v2/api/eventgateway/v1alpha1"
 	"github.com/kong/kong-operator/v2/internal/gwadmin/gwadminapi"
+	"github.com/kong/kong-operator/v2/internal/utils/eventgatewaycheck"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
 	"github.com/kong/kong-operator/v2/internal/utils/listenerports"
 )
@@ -93,6 +94,9 @@ func (c *configuration) addListeners(ctx context.Context, cl uidResolver, gatewa
 				}
 				req, err := withUIDAsKonnectID(p).ToCreateEventGatewayListenerPolicyRequest(ctx, cl)
 				if err != nil {
+					return nil, err
+				}
+				if err := eventgatewaycheck.ListenerPolicy(req.EventGatewayListenerPolicyCreate); err != nil {
 					return nil, err
 				}
 				return req.EventGatewayListenerPolicyCreate, nil

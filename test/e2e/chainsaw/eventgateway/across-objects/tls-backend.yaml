@@ -1,0 +1,22 @@
+# The backend cluster tls-backend, whose CA bundle isn't PEM, with TLS
+# tls_enabled: Konnect accepts it either way, and keg refuses the whole
+# configuration with TLS enabled.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayBackendCluster
+metadata:
+  name: tls-backend
+spec:
+  gatewayRef:
+    type: namespacedRef
+    namespacedRef:
+      name: ($keg_cp_name)
+  apiSpec:
+    name: tls-backend
+    bootstrapServers:
+      - kafka-bootstrap.kafka-shared.svc:9092
+    authentication:
+      type: anonymous
+      anonymous: {}
+    tls:
+      enabled: ($tls_enabled)
+      caBundle: not a certificate

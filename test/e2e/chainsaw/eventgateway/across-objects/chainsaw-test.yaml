@@ -1,0 +1,746 @@
+# Rules across two Event Gateway entities, and certificates that must be
+# PEM, on Konnect: a virtual cluster letting clients in anonymously needs a
+# backend cluster allowing it, which Konnect doesn't check and keg refuses the
+# whole configuration without; an ACL policy needs a virtual cluster enforcing
+# ACLs, which Konnect checks. An object not sent tells why with the reason
+# Invalid, and Konnect keeps what it holds of it. The rules decide on what
+# Konnect holds of the two objects, read from Konnect for an object not
+# Programmed for its generation: the operator never sends what would make
+# Konnect hold the pair keg refuses, and an edit breaking no rule is sent.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: eventgateway-across-objects
+spec:
+  description: |
+    1. A backend cluster allowing anonymous virtual clusters, and an
+       anonymous virtual cluster with aclMode passthrough, are created.
+    2. An ACL policy of the virtual cluster isn't created. The virtual
+       cluster switched to enforce_on_gateway, it is.
+    3. The virtual cluster switched back to passthrough isn't sent: Konnect
+       keeps it enforcing ACLs. Switched back, it is sent.
+    4. The backend cluster switched to disallow anonymous virtual clusters
+       isn't sent: Konnect keeps it allowing them. Switched back, it is sent.
+       Switched again, it is sent once the virtual cluster is fixed to not
+       let clients in anonymously; then both are switched back.
+    5. One apply switches the backend cluster to disallow anonymous virtual
+       clusters and edits the virtual cluster: the backend cluster isn't
+       sent, and Konnect never holds the two breaking the rule. Switched
+       back, both are sent.
+    6. With the backend cluster disallowing anonymous virtual clusters, the
+       virtual cluster switched to let clients in anonymously isn't sent.
+       An edit of the backend cluster is sent: Konnect holds the virtual
+       cluster not doing so.
+    7. The virtual cluster, not anonymous, switched to passthrough isn't
+       sent, for its ACL policy. An edit of the backend cluster is sent.
+    8. A trust bundle whose CA isn't PEM isn't created.
+    9. A listener certificate from a Secret is sent. The Secret overwritten
+       with a certificate that isn't PEM, the policy isn't sent; put back,
+       it is.
+    10. A backend cluster whose CA bundle isn't PEM is created with TLS
+       disabled. TLS enabled, it isn't sent: Konnect keeps TLS disabled.
+    11. The virtual cluster switched to passthrough isn't sent. Its ACL
+       policy deleted, it is.
+
+    No data plane is needed.
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: auth_type
+      value: anonymous
+    - name: backend_description
+      value: chainsaw e2e backend cluster
+    - name: konnect_token
+      value: (env('KONNECT_TOKEN'))
+    - name: konnect_url
+      value: (env('KONNECT_SERVER_URL') || 'eu.api.konghq.tech')
+    - name: auth_secret_name
+      value: (join('-', [($test_name), 'konnect-auth-secret']))
+    - name: auth_secret_namespace
+      value: ($namespace)
+    - name: konnect_auth_name
+      value: (join('-', [($test_name), 'konnect-api-auth']))
+    - name: konnect_auth_namespace
+      value: ($namespace)
+    - name: keg_cp_name
+      value: (join('-', [($test_name), 'keg']))
+    - name: work_dir
+      value: (join('', ['/tmp/konnect-e2e-', ($namespace)]))
+  steps:
+    - name: Create-auth-secret
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAuthSecret.yaml
+    - name: Create-konnect-api-auth
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAPIAuthConfiguration-secretref.yaml
+    - name: Create-konnect-eventgateway
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectEventGateway.yaml
+
+    - name: 1-Entities-sent
+      try:
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: passthrough
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+
+    - name: 2-ACL-policy-on-passthrough
+      try:
+        - apply:
+            file: acls.yaml
+        - assert:
+            file: assert-never-created.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualClusterPolicy
+              - name: name
+                value: acls
+              - name: text
+                value: "has spec.apiSpec.aclMode passthrough"
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: enforce_on_gateway
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualClusterPolicy
+              - name: name
+                value: acls
+
+    - name: 3-Sent-virtual-cluster-switched-to-passthrough
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: passthrough
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-invalid.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+              - name: text
+                value: "its spec.apiSpec.aclMode is passthrough, and EventGatewayVirtualClusterPolicy"
+
+    - name: 3-Konnect-keeps-the-virtual-cluster-enforcing
+      bindings:
+        - name: resource_type
+          value: eventgatewayvirtualclusters.configuration.konghq.com
+        - name: resource_name
+          value: vcluster
+        - name: collection_jq
+          value: '"/v1/event-gateways/" + .status.gatewayID.id + "/virtual-clusters"'
+        - name: path_suffix
+          value: ''
+        - name: expected_jq
+          value: '.acl_mode == "enforce_on_gateway"'
+      use:
+        template: konnect-holds.yaml
+
+    - name: 3-Switched-back
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: enforce_on_gateway
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+
+    - name: 4-Sent-backend-cluster-disallowing-anonymous
+      try:
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Disabled
+        - assert:
+            file: assert-invalid.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+              - name: text
+                value: "anonymously (spec.apiSpec.insecureAllowAnonymousVirtualClusterAuth), and EventGatewayVirtualCluster"
+
+    - name: 4-Konnect-keeps-the-backend-cluster-allowing-anonymous
+      bindings:
+        - name: resource_type
+          value: eventgatewaybackendclusters.configuration.konghq.com
+        - name: resource_name
+          value: backend
+        - name: collection_jq
+          value: '"/v1/event-gateways/" + .status.gatewayID.id + "/backend-clusters"'
+        - name: path_suffix
+          value: ''
+        - name: expected_jq
+          value: '.insecure_allow_anonymous_virtual_cluster_auth == true'
+      use:
+        template: konnect-holds.yaml
+
+    - name: 4-Switched-back
+      try:
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+
+    - name: 4-Fixed-by-the-virtual-cluster
+      try:
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Disabled
+        - assert:
+            file: assert-invalid.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+              - name: text
+                value: "anonymously (spec.apiSpec.insecureAllowAnonymousVirtualClusterAuth), and EventGatewayVirtualCluster"
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: auth_type
+                value: clientCertificate
+              - name: acl_mode
+                value: enforce_on_gateway
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+
+    - name: 4-Konnect-holds-the-backend-cluster-disallowing-anonymous
+      bindings:
+        - name: resource_type
+          value: eventgatewaybackendclusters.configuration.konghq.com
+        - name: resource_name
+          value: backend
+        - name: collection_jq
+          value: '"/v1/event-gateways/" + .status.gatewayID.id + "/backend-clusters"'
+        - name: path_suffix
+          value: ''
+        - name: expected_jq
+          value: '.insecure_allow_anonymous_virtual_cluster_auth == false'
+      use:
+        template: konnect-holds.yaml
+
+    - name: 4-Both-switched-back
+      try:
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: enforce_on_gateway
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+
+    - name: 5-One-apply-switching-both
+      try:
+        - apply:
+            file: switch-both.yaml
+        - assert:
+            file: assert-invalid.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+              - name: text
+                value: "anonymously (spec.apiSpec.insecureAllowAnonymousVirtualClusterAuth), and EventGatewayVirtualCluster"
+
+    - name: 5-Konnect-keeps-the-backend-cluster-allowing-anonymous
+      bindings:
+        - name: resource_type
+          value: eventgatewaybackendclusters.configuration.konghq.com
+        - name: resource_name
+          value: backend
+        - name: collection_jq
+          value: '"/v1/event-gateways/" + .status.gatewayID.id + "/backend-clusters"'
+        - name: path_suffix
+          value: ''
+        - name: expected_jq
+          value: '.insecure_allow_anonymous_virtual_cluster_auth == true'
+      use:
+        template: konnect-holds.yaml
+
+    - name: 5-Konnect-keeps-the-virtual-cluster-anonymous
+      bindings:
+        - name: resource_type
+          value: eventgatewayvirtualclusters.configuration.konghq.com
+        - name: resource_name
+          value: vcluster
+        - name: collection_jq
+          value: '"/v1/event-gateways/" + .status.gatewayID.id + "/virtual-clusters"'
+        - name: path_suffix
+          value: ''
+        - name: expected_jq
+          value: '(.authentication | map(.type)) == ["anonymous"]'
+      use:
+        template: konnect-holds.yaml
+
+    - name: 5-Switched-back
+      try:
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: enforce_on_gateway
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+
+    - name: 6-Backend-cluster-edited-while-a-virtual-cluster-isnt-sent
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: auth_type
+                value: clientCertificate
+              - name: acl_mode
+                value: enforce_on_gateway
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Disabled
+              - name: backend_description
+                value: chainsaw e2e backend cluster
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: auth_type
+                value: anonymous
+              - name: acl_mode
+                value: enforce_on_gateway
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-invalid.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+              - name: text
+                value: "it lets clients in anonymously, which its backend cluster"
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Disabled
+              - name: backend_description
+                value: edited while vcluster is not sent
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+        - assert:
+            file: assert-invalid.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+              - name: text
+                value: "it lets clients in anonymously, which its backend cluster"
+
+    - name: 6-Konnect-holds-the-edited-backend-cluster
+      bindings:
+        - name: resource_type
+          value: eventgatewaybackendclusters.configuration.konghq.com
+        - name: resource_name
+          value: backend
+        - name: collection_jq
+          value: '"/v1/event-gateways/" + .status.gatewayID.id + "/backend-clusters"'
+        - name: path_suffix
+          value: ''
+        - name: expected_jq
+          value: '.description == "edited while vcluster is not sent" and .insecure_allow_anonymous_virtual_cluster_auth == false'
+      use:
+        template: konnect-holds.yaml
+
+    - name: 6-Konnect-keeps-the-virtual-cluster-not-anonymous
+      bindings:
+        - name: resource_type
+          value: eventgatewayvirtualclusters.configuration.konghq.com
+        - name: resource_name
+          value: vcluster
+        - name: collection_jq
+          value: '"/v1/event-gateways/" + .status.gatewayID.id + "/virtual-clusters"'
+        - name: path_suffix
+          value: ''
+        - name: expected_jq
+          value: '(.authentication | map(.type)) == ["client_certificate"]'
+      use:
+        template: konnect-holds.yaml
+
+    - name: 7-Backend-cluster-edited-while-a-virtual-cluster-isnt-sent-for-ACLs
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: auth_type
+                value: clientCertificate
+              - name: acl_mode
+                value: passthrough
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-invalid.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+              - name: text
+                value: "its spec.apiSpec.aclMode is passthrough, and EventGatewayVirtualClusterPolicy"
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Disabled
+              - name: backend_description
+                value: edited while vcluster is not sent for ACLs
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+
+    - name: 7-Konnect-holds-the-edited-backend-cluster
+      bindings:
+        - name: resource_type
+          value: eventgatewaybackendclusters.configuration.konghq.com
+        - name: resource_name
+          value: backend
+        - name: collection_jq
+          value: '"/v1/event-gateways/" + .status.gatewayID.id + "/backend-clusters"'
+        - name: path_suffix
+          value: ''
+        - name: expected_jq
+          value: '.description == "edited while vcluster is not sent for ACLs"'
+      use:
+        template: konnect-holds.yaml
+
+    - name: 7-Switched-back
+      try:
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+              - name: backend_description
+                value: chainsaw e2e backend cluster
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: backend
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: auth_type
+                value: anonymous
+              - name: acl_mode
+                value: enforce_on_gateway
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+
+    - name: 8-Trust-bundle-not-PEM
+      try:
+        - apply:
+            file: trust-bundle.yaml
+        - assert:
+            file: assert-never-created.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayTLSTrustBundle
+              - name: name
+                value: not-pem
+              - name: text
+                value: "spec.apiSpec.config.trustedCa isn"
+        - delete:
+            file: trust-bundle.yaml
+
+    - name: 9-Listener-certificate-from-a-Secret
+      try:
+        - script:
+            env: &cert_env
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: WORK_DIR
+                value: ($work_dir)
+            content: ../../gwadmin/gwadmin-shared/gwadmin.sh gen-ca listener-ca "$WORK_DIR/listener-ca"
+        - script:
+            env: *cert_env
+            content: ../../gwadmin/gwadmin-shared/gwadmin.sh put-server-cert listener-tls "$WORK_DIR/listener-ca" listener.example "$WORK_DIR/listener"
+        - apply:
+            file: listener.yaml
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayListenerPolicy
+              - name: name
+                value: listener-tls
+        - apply:
+            file: listener-tls-not-pem.yaml
+        - assert:
+            file: assert-invalid.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayListenerPolicy
+              - name: name
+                value: listener-tls
+              - name: text
+                value: "spec.apiSpec.tlsServer.config.certificates[0].certificate isn"
+        - script:
+            env: *cert_env
+            content: ../../gwadmin/gwadmin-shared/gwadmin.sh put-server-cert listener-tls "$WORK_DIR/listener-ca" listener.example "$WORK_DIR/listener"
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayListenerPolicy
+              - name: name
+                value: listener-tls
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListenerPolicy
+              name: listener-tls
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayListener
+              name: listener
+      cleanup:
+        # Holds a CA key: removed whatever the outcome of the test.
+        - script:
+            env: *cert_env
+            content: ../../onpremeventgateway/onprem-shared/onprem.sh remove-dir "$WORK_DIR"
+
+    - name: 10-Backend-cluster-CA-bundle-not-PEM
+      try:
+        - apply:
+            file: tls-backend.yaml
+            bindings:
+              - name: tls_enabled
+                value: Disabled
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: tls-backend
+        - apply:
+            file: tls-backend.yaml
+            bindings:
+              - name: tls_enabled
+                value: Enabled
+        - assert:
+            file: assert-invalid.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayBackendCluster
+              - name: name
+                value: tls-backend
+              - name: text
+                value: "spec.apiSpec.tls.caBundle isn"
+
+    - name: 10-Konnect-keeps-TLS-disabled
+      bindings:
+        - name: resource_type
+          value: eventgatewaybackendclusters.configuration.konghq.com
+        - name: resource_name
+          value: tls-backend
+        - name: collection_jq
+          value: '"/v1/event-gateways/" + .status.gatewayID.id + "/backend-clusters"'
+        - name: path_suffix
+          value: ''
+        - name: expected_jq
+          value: '.tls.enabled == false'
+      use:
+        template: konnect-holds.yaml
+
+    - name: 10-Deleted
+      try:
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayBackendCluster
+              name: tls-backend
+
+    - name: 11-Pair-fixed-by-deleting-the-ACL-policy
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: passthrough
+              - name: description
+                value: chainsaw e2e
+        - assert:
+            file: assert-invalid.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+              - name: text
+                value: "its spec.apiSpec.aclMode is passthrough, and EventGatewayVirtualClusterPolicy"
+        - delete:
+            file: acls.yaml
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: vcluster
+
+    - name: 11-Konnect-holds-the-virtual-cluster-passthrough-without-policies
+      bindings:
+        - name: resource_type
+          value: eventgatewayvirtualclusters.configuration.konghq.com
+        - name: resource_name
+          value: vcluster
+        - name: collection_jq
+          value: '"/v1/event-gateways/" + .status.gatewayID.id + "/virtual-clusters"'
+        - name: path_suffix
+          value: ''
+        - name: expected_jq
+          value: '.acl_mode == "passthrough"'
+      use:
+        template: konnect-holds.yaml

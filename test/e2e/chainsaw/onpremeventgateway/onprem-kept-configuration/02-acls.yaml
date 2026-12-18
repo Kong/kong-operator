@@ -1,5 +1,6 @@
 # A cluster policy of the virtual cluster virtual_cluster_name, with the
-# condition acls_condition.
+# condition acls_condition, allowing every topic and consumer group. keg
+# evaluates the condition of an ACL policy on auth alone.
 apiVersion: configuration.konghq.com/v1alpha1
 kind: EventGatewayVirtualClusterPolicy
 metadata:
@@ -19,5 +20,9 @@ spec:
         rules:
           - action: allow
             resourceType: topic
+            operations: [{name: all}]
+            resourceNames: {type: stat, stat: [{match: "*"}]}
+          - action: allow
+            resourceType: group
             operations: [{name: all}]
             resourceNames: {type: stat, stat: [{match: "*"}]}

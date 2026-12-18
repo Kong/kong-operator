@@ -31,6 +31,11 @@ func createEventGatewayListenerPolicy(
 	if err != nil {
 		return fmt.Errorf("failed creating %s SDK request: %w", obj.GetTypeName(), err)
 	}
+	// The request is checked as it is sent: it holds the values of the
+	// Secrets the object reads.
+	if err := checkEventGatewayListenerPolicyCreateRequest(req); err != nil {
+		return err
+	}
 	if req.EventGatewayListenerPolicyCreate.EventGatewayTLSListenerPolicy != nil {
 		req.EventGatewayListenerPolicyCreate.EventGatewayTLSListenerPolicy.Labels = WithKubernetesMetadataLabels(obj, req.EventGatewayListenerPolicyCreate.EventGatewayTLSListenerPolicy.Labels)
 	}
@@ -70,6 +75,11 @@ func updateEventGatewayListenerPolicy(
 	req, err := obj.ToUpdateEventGatewayListenerPolicyRequest(ctx, cl)
 	if err != nil {
 		return fmt.Errorf("failed building %s SDK update request: %w", obj.GetTypeName(), err)
+	}
+	// The request is checked as it is sent: it holds the values of the
+	// Secrets the object reads.
+	if err := checkEventGatewayListenerPolicyUpdateRequest(req); err != nil {
+		return err
 	}
 	if req.EventGatewayListenerPolicyUpdate.EventGatewayTLSListenerSensitiveDataAwarePolicy != nil {
 		req.EventGatewayListenerPolicyUpdate.EventGatewayTLSListenerSensitiveDataAwarePolicy.Labels = WithKubernetesMetadataLabels(obj, req.EventGatewayListenerPolicyUpdate.EventGatewayTLSListenerSensitiveDataAwarePolicy.Labels)
