@@ -41,8 +41,10 @@ func newTestReconciler(t *testing.T, objs ...client.Object) (*Reconciler, *event
 func TestReconcileFailedPluginFetchRetriesAndEmitsEvent(t *testing.T) {
 	const image = "127.0.0.1:1/plugin:latest"
 	kpi := &operatorv1alpha1.KongPluginInstallation{
-		Name:      "test-kpi",
-		Namespace: "default",
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-kpi",
+			Namespace: "default",
+		},
 		Spec: operatorv1alpha1.KongPluginInstallationSpec{
 			Image: image,
 		},

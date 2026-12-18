@@ -43,9 +43,11 @@ func TestKongPluginInstallationSecretUpdateTriggersReconcile(t *testing.T) {
 	t.Log("creating a pull Secret whose auth entry cannot be decoded")
 	const secretName = "pull-secret"
 	secret := &corev1.Secret{
-		Name:      secretName,
-		Namespace: ns.Name,
-		Type:      corev1.SecretTypeDockerConfigJson,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      secretName,
+			Namespace: ns.Name,
+		},
+		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
 			corev1.DockerConfigJsonKey: []byte(`{"auths":{"registry.example.com":{"auth":"not-base64!"}}}`),
 		},
@@ -54,8 +56,10 @@ func TestKongPluginInstallationSecretUpdateTriggersReconcile(t *testing.T) {
 
 	t.Log("creating a KPI referencing the pull Secret and an invalid image")
 	kpi := &operatorv1alpha1.KongPluginInstallation{
-		Name:      "test-kpi",
-		Namespace: ns.Name,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-kpi",
+			Namespace: ns.Name,
+		},
 		Spec: operatorv1alpha1.KongPluginInstallationSpec{
 			Image: "invalid image",
 			ImagePullSecretRef: &gatewayv1.SecretObjectReference{
@@ -133,8 +137,10 @@ func TestKongPluginInstallationIgnoresResyncs(t *testing.T) {
 	t.Log("creating a KPI referencing a pull Secret that does not exist yet")
 	const secretName = "pull-secret"
 	kpi := &operatorv1alpha1.KongPluginInstallation{
-		Name:      "test-kpi",
-		Namespace: ns.Name,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-kpi",
+			Namespace: ns.Name,
+		},
 		Spec: operatorv1alpha1.KongPluginInstallationSpec{
 			Image: "invalid image",
 			ImagePullSecretRef: &gatewayv1.SecretObjectReference{
@@ -147,9 +153,11 @@ func TestKongPluginInstallationIgnoresResyncs(t *testing.T) {
 
 	t.Log("creating the pull Secret with an auth entry that cannot be decoded")
 	secret := &corev1.Secret{
-		Name:      secretName,
-		Namespace: ns.Name,
-		Type:      corev1.SecretTypeDockerConfigJson,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      secretName,
+			Namespace: ns.Name,
+		},
+		Type: corev1.SecretTypeDockerConfigJson,
 		Data: map[string][]byte{
 			corev1.DockerConfigJsonKey: []byte(`{"auths":{"registry.example.com":{"auth":"not-base64!"}}}`),
 		},
@@ -160,8 +168,10 @@ func TestKongPluginInstallationIgnoresResyncs(t *testing.T) {
 	t.Log("creating a ConfigMap owned by the KPI")
 	require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(kpi), kpi))
 	cm := &corev1.ConfigMap{
-		Name:      "test-kpi-plugin",
-		Namespace: ns.Name,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-kpi-plugin",
+			Namespace: ns.Name,
+		},
 	}
 	require.NoError(t, controllerutil.SetControllerReference(kpi, cm, s))
 	require.NoError(t, cl.Create(ctx, cm))
@@ -196,8 +206,10 @@ func TestKongPluginInstallationConfigMapDataEditTriggersReconcile(t *testing.T) 
 
 	t.Log("creating a KPI referencing a missing pull Secret, which fails without requeueing")
 	kpi := &operatorv1alpha1.KongPluginInstallation{
-		Name:      "test-kpi",
-		Namespace: ns.Name,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-kpi",
+			Namespace: ns.Name,
+		},
 		Spec: operatorv1alpha1.KongPluginInstallationSpec{
 			Image: "invalid image",
 			ImagePullSecretRef: &gatewayv1.SecretObjectReference{
@@ -211,9 +223,11 @@ func TestKongPluginInstallationConfigMapDataEditTriggersReconcile(t *testing.T) 
 	t.Log("creating a ConfigMap owned by the KPI")
 	require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(kpi), kpi))
 	cm := &corev1.ConfigMap{
-		Name:      "test-kpi-plugin",
-		Namespace: ns.Name,
-		Data:      map[string]string{"handler.lua": "-- original"},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "test-kpi-plugin",
+			Namespace: ns.Name,
+		},
+		Data: map[string]string{"handler.lua": "-- original"},
 	}
 	require.NoError(t, controllerutil.SetControllerReference(kpi, cm, s))
 	require.NoError(t, cl.Create(ctx, cm))
