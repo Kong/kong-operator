@@ -15,11 +15,12 @@ spec:
           - name: KONNECT_URL
             value: ($konnect_url)
         content: |
-          set -euo pipefail
+          set -eu
           id="$(kubectl -n "$NAMESPACE" get konnectaigateway "$CONTROL_PLANE" -o jsonpath='{.status.id}')"
-          [[ -n "$id" ]]
-          API_PATH="/v1/ai-gateways/$id/expected-config-version" \
-            bash ../../common/scripts/konnect_api_request.sh |
+          test -n "$id"
+          response="$(API_PATH="/v1/ai-gateways/$id/expected-config-version" \
+            bash ../../common/scripts/konnect_api_request.sh)"
+          printf '%s\n' "$response" |
             jq -ce --arg id "$id" '{gateway: $id, version: (.body.expected_config_version | strings | select(length > 0))}'
         outputs:
           - name: gateway

@@ -58,7 +58,7 @@ spec:
               - name: COLLECTOR_HOST
                 value: ($collector_host)
             content: |
-              set -euo pipefail
+              set -eu
               tmp="$(mktemp -d)"
               trap 'rm -f "$tmp/tls.key" "$tmp/tls.crt"; rmdir "$tmp"' EXIT
               openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
