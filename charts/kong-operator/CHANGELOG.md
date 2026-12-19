@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0-rapid.1.0
 
 ### Added
 
@@ -8,6 +8,10 @@
   while the replica floor is lower than 2 also covers a `GWAdmin`. It follows
   the chart value `global.validatingPolicies.podDisruptionBudgetReplicas`.
   [#7025](https://github.com/Kong/kong-operator/pull/7025)
+
+### Changed
+
+- Bump default image to `2.5.0-rapid.1.0`.
 
 ## 1.5.0
 
