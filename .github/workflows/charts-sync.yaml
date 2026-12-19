@@ -10,6 +10,7 @@ on:
       - charts/**
       - .github/workflows/charts-sync.yaml
     branches:
+      - release/2.4.x
       - release/2.5.0-rapid.1.x
   workflow_dispatch:
 permissions:

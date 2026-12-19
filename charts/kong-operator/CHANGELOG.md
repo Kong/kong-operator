@@ -12,6 +12,7 @@
 ### Changed
 
 - Bump default image to `2.5.0-rapid.1.0`.
+  [#7164](https://github.com/Kong/kong-operator/pull/7164)
 
 ## 1.5.0
 
