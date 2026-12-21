@@ -101,7 +101,8 @@
   `displayName` of `config` dropped an `AIGatewayAuthStrategy`'s `config`, and
   an `AIGatewayMCPServer` session with `strategy: client` lost its
   `client.secrets`, which the on-prem `ai-mcp-proxy` plugin rejects.
-  [#7089](https://github.com/Kong/kong-operator/issues/7089)
+  [#7089](https://github.com/Kong/kong-operator/pull/7089)
+  [#7168](https://github.com/Kong/kong-operator/pull/7168)
 - Konnect: the membership of a `KonnectGatewayControlPlane` group is only sent
   to Konnect when it differs from the current membership. An unchanged group
   is no longer PUT on every sync period, so its expected config version stays
