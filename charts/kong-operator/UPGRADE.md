@@ -37,6 +37,41 @@ Any changes requiring manual user action will be called out in operator [release
 [semver]: https://semver.org/
 [ko_release_notes]: https://github.com/Kong/kong-operator/blob/main/CHANGELOG.md
 
+## Upgrading from operator 2.1.x to 2.2.x with cert-manager and Helm 4
+
+If you installed the release with Helm 4 server-side apply and set
+`global.webhooks.options.certManager.enabled=true`, check the cert-manager
+version before upgrading. With cert-manager 1.21 or later, use client-side
+apply for the upgrade from chart 1.2.4 or earlier to 1.3.0 or later.
+
+Chart 1.3.0 replaced two validating webhook entries. When Helm removes
+the old entries, cert-manager's CA injector still owns their
+`clientConfig.caBundle` fields. The API server rejects the incomplete entries
+in `controlplane-configuration-validations` with errors about missing
+`sideEffects`, `clientConfig`, and `admissionReviewVersions`.
+
+Add `--server-side=false` to your usual `helm upgrade` command, keeping your
+release name, namespace, target version, and values. If the upgrade already
+failed with these errors, retry it with the same flag. For example:
+
+```sh
+helm upgrade ko oci://docker.io/kong/kong-operator-chart \
+  --version 1.3.1 --namespace default --values values.yaml \
+  --server-side=false
+```
+
+After the upgrade, check that cert-manager has injected a CA bundle into
+each webhook. Wait for every entry to show `CA present` before relying on webhook
+validation.
+
+```sh
+kubectl get validatingwebhookconfiguration controlplane-configuration-validations \
+  -o go-template='{{range .webhooks}}{{.name}}{{if .clientConfig.caBundle}} CA present{{else}} waiting for CA{{end}}{{"\n"}}{{end}}'
+```
+
+This workaround does not apply to releases using Helm 3 or chart-managed
+webhook certificates.
+
 ## Updates to CRDs
 
 Helm installs CRDs at initial install but [does not update them after][hip0011].
