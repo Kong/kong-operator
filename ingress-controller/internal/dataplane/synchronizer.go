@@ -181,6 +181,12 @@ func (p *Synchronizer) startUpdateServer(ctx context.Context) {
 		case <-p.syncTicker.C:
 			if err := p.dataplaneClient.Update(ctx); err != nil {
 				p.logger.Error(err, "Could not update kong admin")
+				// The gateways can serve a configuration after a rejection, for
+				// example a fallback configuration without the broken objects.
+				// That configuration counts as applied.
+				if pc, ok := p.dataplaneClient.(pushedConfigReporter); ok && pc.HasSuccessfullyPushedConfig() {
+					initialConfig.Do(p.markConfigApplied)
+				}
 				continue
 			}
 			initialConfig.Do(p.markConfigApplied)
@@ -191,6 +197,12 @@ func (p *Synchronizer) startUpdateServer(ctx context.Context) {
 // -----------------------------------------------------------------------------
 // Synchronizer - Private Methods - Helper
 // -----------------------------------------------------------------------------
+
+// pushedConfigReporter is implemented by a Client that reports whether the
+// gateways accepted a configuration from it.
+type pushedConfigReporter interface {
+	HasSuccessfullyPushedConfig() bool
+}
 
 // markConfigApplied marks that config has been applied.
 func (p *Synchronizer) markConfigApplied() {

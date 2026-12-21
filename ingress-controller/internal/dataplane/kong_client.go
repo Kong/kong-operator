@@ -456,6 +456,18 @@ func (c *KongClient) KubernetesObjectConfigurationStatus(obj client.Object) k8so
 // Dataplane Client - Kong - Interface Implementation
 // -----------------------------------------------------------------------------
 
+var _ pushedConfigReporter = (*KongClient)(nil)
+
+// HasSuccessfullyPushedConfig reports whether this client has pushed a
+// configuration that the gateways accepted. This includes a fallback
+// configuration or the last valid configuration that was pushed after the
+// gateways rejected the current configuration.
+func (c *KongClient) HasSuccessfullyPushedConfig() bool {
+	c.lock.RLock()
+	defer c.lock.RUnlock()
+	return c.hasSuccessfullyPushedConfig
+}
+
 // DBMode indicates which database the Kong Gateway is using.
 func (c *KongClient) DBMode() dpconf.DBMode {
 	c.lock.RLock()

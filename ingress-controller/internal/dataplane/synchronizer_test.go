@@ -14,6 +14,7 @@ import (
 	"go.uber.org/zap"
 
 	dpconf "github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/config"
+	"github.com/kong/kong-operator/v2/test/helpers/asserts"
 )
 
 const testSynchronizerTick = time.Millisecond * 10
@@ -195,4 +196,59 @@ func (c *fakeDataplaneClient) totalUpdates() int {
 
 func (c *fakeDataplaneClient) totalBlockingUpdates() int {
 	return int(c.blockingUpdateCount.Load())
+}
+
+// rejectingDataplaneClient is a DB-less Client whose Update always fails.
+// pushed tells whether a configuration was accepted after the rejection.
+type rejectingDataplaneClient struct {
+	pushed bool
+}
+
+func (c *rejectingDataplaneClient) DBMode() dpconf.DBMode { return dpconf.DBModeOff }
+
+func (c *rejectingDataplaneClient) Update(context.Context) error {
+	return fmt.Errorf("configuration rejected")
+}
+
+func (c *rejectingDataplaneClient) HasSuccessfullyPushedConfig() bool { return c.pushed }
+
+func TestSynchronizer_IsReadyAfterRejectedUpdate(t *testing.T) {
+	testCases := []struct {
+		name      string
+		pushed    bool
+		wantReady bool
+	}{
+		{
+			name:      "a configuration was accepted after the rejection: ready",
+			pushed:    true,
+			wantReady: true,
+		},
+		{
+			name:      "no configuration was accepted: not ready",
+			pushed:    false,
+			wantReady: false,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+
+			s, err := NewSynchronizer(
+				zapr.NewLogger(zap.NewNop()),
+				&rejectingDataplaneClient{pushed: tc.pushed},
+				WithStagger(testSynchronizerTick),
+				WithInitCacheSyncDuration(testSynchronizerTick),
+			)
+			require.NoError(t, err)
+			require.NoError(t, s.Start(ctx))
+
+			if tc.wantReady {
+				assert.Eventually(t, s.IsReady, time.Second, testSynchronizerTick)
+				return
+			}
+			asserts.Never(t, func(context.Context) bool { return s.IsReady() }, 10*testSynchronizerTick, testSynchronizerTick)
+		})
+	}
 }
