@@ -96,6 +96,7 @@
   `KegDataPlane`s and gw-admin, MCP server data planes, hybrid gateway Kong
   entities, and the status of `OnPremEventGateway`s and `OnPremAIGateway`s.
   [#6895](https://github.com/Kong/kong-operator/pull/6895)
+  [#7177](https://github.com/Kong/kong-operator/pull/7177)
 - The operator now retries removing the `gateway-operator.konghq.com/wait-for-owner`
   finalizer from DataPlane-owned resources when the object was modified
   concurrently, instead of failing the reconcile with a conflict error.
