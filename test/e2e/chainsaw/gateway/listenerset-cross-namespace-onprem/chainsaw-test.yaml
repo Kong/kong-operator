@@ -1,0 +1,121 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: gateway-listenerset-cross-namespace-onprem
+spec:
+  description: |
+    Validates a ListenerSet living in another namespace than its Gateway and
+    accepting routes through an allowedRoutes selector:
+    1. Creating a Gateway with allowedListeners All in the test namespace.
+    2. Creating a labelled namespace and a ListenerSet in it referencing the
+       Gateway, with allowedRoutes selected by namespace label.
+    3. Creating an HTTPRoute in the ListenerSet namespace and verifying its
+       acceptance and end-to-end HTTP traffic.
+
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: gateway_namespace
+      value: ($namespace)
+    - name: gateway_name
+      value: (join('-', [($namespace), 'gateway']))
+    - name: gateway_image
+      value: (env('GATEWAY_IMAGE'))
+    - name: listener_set_name
+      value: listenerset
+    - name: listener_set_namespace
+      value: (join('-', [($namespace), 'listenerset']))
+    - name: http_route_name
+      value: listenerset-cross-namespace-onprem
+    - name: http_route_namespace
+      value: ($listener_set_namespace)
+    - name: echo_deployment_name
+      value: echo
+    - name: echo_deployment_namespace
+      value: ($listener_set_namespace)
+    - name: echo_deployment_replicas
+      value: 1
+    - name: host_header
+      value: listenerset.example.com
+
+  steps:
+    - name: Create-gateway-configuration
+      description: Create an on-prem GatewayConfiguration.
+      try:
+        - apply:
+            file: 01-gatewayconfiguration.yaml
+        - assert:
+            file: 01-gatewayconfiguration.yaml
+
+    - name: Create-gateway-class
+      description: Create a GatewayClass pointing at the on-prem GatewayConfiguration.
+      use:
+        template: ../../common/_step_templates/apply-assert-gatewayClass.yaml
+
+    - name: Create-gateway
+      description: Create an operator-managed HTTP Gateway and verify it is programmed.
+      timeouts:
+        assert: 15m
+      try:
+        - apply:
+            file: 02-gateway.yaml
+        - assert:
+            file: 02-assert-gateway.yaml
+
+    - name: Create-listener-set-namespace
+      description: Create the labelled namespace holding the ListenerSet and route.
+      try:
+        - apply:
+            file: 03-namespace.yaml
+        - assert:
+            file: 03-assert-namespace.yaml
+
+    - name: Create-echo-backend
+      description: Create the echo Deployment and Service backend in the ListenerSet namespace.
+      use:
+        template: ../../common/_step_templates/apply-assert-echoService.yaml
+
+    - name: Create-listenerset
+      description: Create a ListenerSet attached to the Gateway from another namespace.
+      try:
+        - apply:
+            file: 03-listenerset.yaml
+        - assert:
+            file: 03-assert-gateway-with-listenerset.yaml
+        - assert:
+            file: 03-assert-listenerset.yaml
+
+    - name: Create-httproute
+      description: Create an HTTPRoute attached to the cross-namespace ListenerSet.
+      try:
+        - apply:
+            file: 04-httproute.yaml
+        - assert:
+            file: 04-assert-httproute.yaml
+        - assert:
+            file: 04-assert-listenerset-with-httproute.yaml
+
+    - name: Verify-http-traffic
+      description: Verify end-to-end HTTP traffic through the ListenerSet listener.
+      use:
+        template: ../../common/_step_templates/verify-http-traffic-from-host.yaml
+      bindings:
+        - name: route_path
+          value: /echo
+        - name: http_method
+          value: GET
+        - name: listener_http_port
+          value: "80"
+
+  catch:
+    - description: Capture debug snapshot
+      script:
+        env:
+          - name: TEST_NAME
+            value: gateway-listenerset-cross-namespace-onprem
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: OPERATOR_NAMESPACE
+            value: kong-system
+        content: |
+          bash ../../common/scripts/debug_snapshot.sh

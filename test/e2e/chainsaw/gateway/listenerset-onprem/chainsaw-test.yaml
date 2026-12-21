@@ -1,0 +1,139 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: gateway-listenerset-onprem
+spec:
+  description: |
+    Validates that an operator-managed on-prem Gateway serves HTTP routes on a
+    Gateway API ListenerSet by default:
+    1. Creating a GatewayConfiguration and GatewayClass for on-prem mode.
+    2. Verifying the GatewayClass advertises the ListenerSet feature.
+    3. Creating an HTTP Gateway and a ListenerSet attached to it.
+    4. Verifying the ListenerSet and Gateway statuses.
+    5. Attaching an HTTPRoute to the ListenerSet and verifying AttachedRoutes.
+    6. Verifying end-to-end HTTP traffic through the ListenerSet listener.
+    7. Deleting the HTTPRoute and verifying AttachedRoutes decrements.
+
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: gateway_namespace
+      value: ($namespace)
+    - name: gateway_name
+      value: (join('-', [($namespace), 'gateway']))
+    - name: gateway_image
+      value: (env('GATEWAY_IMAGE'))
+    - name: listener_set_name
+      value: listenerset
+    - name: listener_set_namespace
+      value: ($namespace)
+    - name: http_route_name
+      value: listenerset-onprem
+    - name: http_route_namespace
+      value: ($namespace)
+    - name: echo_deployment_name
+      value: echo
+    - name: echo_deployment_namespace
+      value: ($namespace)
+    - name: echo_deployment_replicas
+      value: 1
+    - name: host_header
+      value: listenerset.example.com
+
+  steps:
+    - name: Create-gateway-configuration
+      description: Create an on-prem GatewayConfiguration.
+      try:
+        - apply:
+            file: 01-gatewayconfiguration.yaml
+        - assert:
+            file: 01-gatewayconfiguration.yaml
+
+    - name: Create-gateway-class
+      description: Create a GatewayClass pointing at the on-prem GatewayConfiguration.
+      use:
+        template: ../../common/_step_templates/apply-assert-gatewayClass.yaml
+
+    - name: Assert-gateway-class-supported-features
+      description: Verify the GatewayClass advertises the ListenerSet feature.
+      try:
+        - assert:
+            resource:
+              apiVersion: gateway.networking.k8s.io/v1
+              kind: GatewayClass
+              metadata:
+                name: (join('-', [($test_name), 'gateway-class']))
+              status:
+                (length(supportedFeatures[?name == 'ListenerSet'])): 1
+
+    - name: Create-echo-backend
+      description: Create the echo Deployment and Service backend.
+      use:
+        template: ../../common/_step_templates/apply-assert-echoService.yaml
+
+    - name: Create-gateway
+      description: Create an operator-managed HTTP Gateway and verify it is programmed.
+      timeouts:
+        assert: 15m
+      try:
+        - apply:
+            file: 02-gateway.yaml
+        - assert:
+            file: 02-assert-gateway.yaml
+
+    - name: Create-listenerset
+      description: Create a ListenerSet attached to the Gateway and verify its status.
+      try:
+        - apply:
+            file: 03-listenerset.yaml
+        - assert:
+            file: 03-assert-gateway-with-listenerset.yaml
+        - assert:
+            file: 03-assert-listenerset.yaml
+
+    - name: Create-httproute
+      description: Create an HTTPRoute attached to the ListenerSet.
+      try:
+        - apply:
+            file: 04-httproute.yaml
+        - assert:
+            file: 04-assert-httproute.yaml
+        - assert:
+            file: 04-assert-listenerset-with-httproute.yaml
+
+    - name: Verify-http-traffic
+      description: Verify end-to-end HTTP traffic through the ListenerSet listener.
+      use:
+        template: ../../common/_step_templates/verify-http-traffic-from-host.yaml
+      bindings:
+        - name: route_path
+          value: /echo
+        - name: http_method
+          value: GET
+        - name: listener_http_port
+          value: "80"
+
+    - name: Delete-httproute
+      description: Delete the HTTPRoute and verify the ListenerSet detaches it.
+      try:
+        - delete:
+            ref:
+              apiVersion: gateway.networking.k8s.io/v1
+              kind: HTTPRoute
+              namespace: ($http_route_namespace)
+              name: ($http_route_name)
+        - assert:
+            file: 03-assert-listenerset.yaml
+
+  catch:
+    - description: Capture debug snapshot
+      script:
+        env:
+          - name: TEST_NAME
+            value: gateway-listenerset-onprem
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: OPERATOR_NAMESPACE
+            value: kong-system
+        content: |
+          bash ../../common/scripts/debug_snapshot.sh

@@ -1,0 +1,24 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: ($listener_set_name)
+  namespace: ($listener_set_namespace)
+status:
+  (conditions[?type == 'Accepted']):
+    - status: 'False'
+      reason: ListenersNotValid
+  (conditions[?type == 'Programmed']):
+    - status: 'False'
+      reason: ListenersNotValid
+  (length(listeners)): 1
+  (listeners[?name == 'http']):
+    - attachedRoutes: 0
+      (conditions[?type == 'Conflicted']):
+        - status: 'True'
+          reason: HostnameConflict
+      (conditions[?type == 'Accepted']):
+        - status: 'False'
+          reason: HostnameConflict
+      (conditions[?type == 'Programmed']):
+        - status: 'False'
+          reason: HostnameConflict

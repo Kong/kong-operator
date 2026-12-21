@@ -1,0 +1,23 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: ($listener_set_name)
+  namespace: ($listener_set_namespace)
+status:
+  (conditions[?type == 'Accepted']):
+    - status: 'True'
+      reason: Accepted
+  (conditions[?type == 'Programmed']):
+    - status: 'True'
+      reason: Programmed
+  (listeners[?name == 'http']):
+    - attachedRoutes: 1
+      (conditions[?type == 'Accepted']):
+        - status: 'True'
+          reason: Accepted
+      (conditions[?type == 'Programmed']):
+        - status: 'True'
+          reason: Programmed
+      (supportedKinds[?kind == 'HTTPRoute']):
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute

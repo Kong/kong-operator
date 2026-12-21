@@ -1,0 +1,73 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: gateway-listenerset-conflict-onprem
+spec:
+  description: |
+    Validates that a ListenerSet listener conflicting with a Gateway listener is
+    refused and does not change the Gateway listener or its attached set count:
+    1. Creating an HTTP Gateway with a listener on port 80 hostname shared.example.com.
+    2. Creating a ListenerSet with the same port and hostname.
+    3. Verifying the set is Accepted=False ListenersNotValid, its listener is
+       Conflicted and the Gateway keeps attachedListenerSets 0.
+
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: gateway_namespace
+      value: ($namespace)
+    - name: gateway_name
+      value: (join('-', [($namespace), 'gateway']))
+    - name: gateway_image
+      value: (env('GATEWAY_IMAGE'))
+    - name: listener_set_name
+      value: listenerset
+    - name: listener_set_namespace
+      value: ($namespace)
+
+  steps:
+    - name: Create-gateway-configuration
+      description: Create an on-prem GatewayConfiguration.
+      try:
+        - apply:
+            file: 01-gatewayconfiguration.yaml
+        - assert:
+            file: 01-gatewayconfiguration.yaml
+
+    - name: Create-gateway-class
+      description: Create a GatewayClass pointing at the on-prem GatewayConfiguration.
+      use:
+        template: ../../common/_step_templates/apply-assert-gatewayClass.yaml
+
+    - name: Create-gateway
+      description: Create an operator-managed HTTP Gateway and verify it is programmed.
+      timeouts:
+        assert: 15m
+      try:
+        - apply:
+            file: 02-gateway.yaml
+        - assert:
+            file: 02-assert-gateway.yaml
+
+    - name: Create-listenerset
+      description: Create a conflicting ListenerSet and verify it is refused.
+      try:
+        - apply:
+            file: 03-listenerset.yaml
+        - assert:
+            file: 03-assert-listenerset-conflict.yaml
+        - assert:
+            file: 02-assert-gateway.yaml
+
+  catch:
+    - description: Capture debug snapshot
+      script:
+        env:
+          - name: TEST_NAME
+            value: gateway-listenerset-conflict-onprem
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: OPERATOR_NAMESPACE
+            value: kong-system
+        content: |
+          bash ../../common/scripts/debug_snapshot.sh
