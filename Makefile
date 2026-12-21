@@ -378,7 +378,7 @@ lint.markdownlint: download.markdownlint-cli2
 lint.all: lint lint.charts lint.actions lint.markdownlint
 
 .PHONY: verify
-verify: verify.go-fix verify.manifests verify.generators verify.crd-breaking-changes verify.bundle
+verify: verify.go-fix verify.manifests verify.generators verify.crd-breaking-changes verify.bundle verify.changelog
 
 .PHONY: verify.diff
 verify.diff:
