@@ -754,12 +754,18 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 	// sets the Google Cloud Marketplace consumption tracking label
 	// (goog-partner-solution) on the pod template of every workload it creates.
 	// Any detection failure disables the labeling instead of blocking startup.
-	clientset, err := kubernetes.NewForConfig(mgr.GetConfig())
-	if err != nil {
-		return nil, fmt.Errorf("failed to create clientset for GCP Marketplace detection: %w", err)
-	}
+	// The detection is bounded to keep the delay of controller registration,
+	// and with it of the health server startup, within the liveness probe
+	// budget.
 	marketplaceLogger := mgr.GetLogger().WithName("marketplace")
-	marketplaceLabeler := marketplace.DetectGCP(context.Background(), clientset, marketplaceLogger)
+	marketplaceLabeler := marketplace.Labeler{}
+	if clientset, err := kubernetes.NewForConfig(mgr.GetConfig()); err != nil {
+		marketplaceLogger.Error(err, "failed to create clientset for GCP Marketplace detection, labeling disabled")
+	} else {
+		detectCtx, cancelDetect := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancelDetect()
+		marketplaceLabeler = marketplace.DetectGCP(detectCtx, clientset, marketplaceLogger)
+	}
 
 	const (
 		// NOTE: This will be parametrized.
