@@ -18,6 +18,8 @@ spec:
            value: ($http_route_name)
          - name: HTTP_ROUTE_NAMESPACE
            value: ($http_route_namespace)
+         - name: REFERENCED_BY_ROUTE
+           value: "true"
         content: |
           bash ../../common/scripts/kongResource_name.sh
         outputs:
