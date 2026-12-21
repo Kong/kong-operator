@@ -12,6 +12,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/kubernetes"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
@@ -59,6 +60,7 @@ import (
 	kiccontrollers "github.com/kong/kong-operator/v2/ingress-controller/pkg/controllers"
 	"github.com/kong/kong-operator/v2/ingress-controller/pkg/manager/multiinstance"
 	"github.com/kong/kong-operator/v2/internal/gwadmin/gwadminsync"
+	"github.com/kong/kong-operator/v2/internal/marketplace"
 	"github.com/kong/kong-operator/v2/internal/metrics"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/internal/utils/gwadminref"
@@ -748,6 +750,17 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 		referenceGrantVersion = schema.GroupVersion(gatewayv1.GroupVersion)
 	}
 
+	// Detect once, here, whether the cluster runs on GKE: on GKE the operator
+	// sets the Google Cloud Marketplace consumption tracking label
+	// (goog-partner-solution) on the pod template of every workload it creates.
+	// Any detection failure disables the labeling instead of blocking startup.
+	clientset, err := kubernetes.NewForConfig(mgr.GetConfig())
+	if err != nil {
+		return nil, fmt.Errorf("failed to create clientset for GCP Marketplace detection: %w", err)
+	}
+	marketplaceLogger := mgr.GetLogger().WithName("marketplace")
+	marketplaceLabeler := marketplace.DetectGCP(context.Background(), clientset, marketplaceLogger)
+
 	const (
 		// NOTE: This will be parametrized.
 		metricsScrapeInterval = 10 * time.Second
@@ -883,6 +896,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				ValidateDataPlaneImage:   c.ValidateImages,
 				CertTTL:                  c.CertTTL,
 				DataPlaneIPFamily:        c.IPFamily,
+				Marketplace:              marketplaceLabeler,
 			},
 		},
 		// DataPlaneBlueGreen controller
@@ -909,6 +923,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 					LoggingMode:              c.LoggingMode,
 					CertTTL:                  c.CertTTL,
 					DataPlaneIPFamily:        c.IPFamily,
+					Marketplace:              marketplaceLabeler,
 				},
 				DefaultImage:           consts.DefaultDataPlaneImage,
 				KonnectEnabled:         c.KonnectControllersEnabled,
@@ -917,6 +932,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				LoggingMode:            c.LoggingMode,
 				CertTTL:                c.CertTTL,
 				DataPlaneIPFamily:      c.IPFamily,
+				Marketplace:            marketplaceLabeler,
 			},
 		},
 		// DataPlaneOwnedServiceFinalizer controller
@@ -992,6 +1008,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				GWAdminCertTTL:           c.GWAdminCertTTL,
 				TypeConverter:            ssaProvider,
 				OnPremUnavailable:        !c.OnPremEventGatewayKindAvailable,
+				Marketplace:              marketplaceLabeler,
 			},
 		},
 		// On-prem EventGateway controller
@@ -1022,6 +1039,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				CATTL:               c.GWAdminCATTL,
 				CertTTL:             c.GWAdminCertTTL,
 				TypeConverter:       ssaProvider,
+				Marketplace:         marketplaceLabeler,
 			},
 		},
 		// AIGateway DataPlane controller
@@ -1036,6 +1054,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				CertTTL:                  c.CertTTL,
 				TypeConverter:            ssaProvider,
 				LicenseGetter:            aigwLicenseGetter,
+				Marketplace:              marketplaceLabeler,
 			},
 		},
 		// On-prem AIGateway (control plane) controller. It schedules one in-process instance
@@ -1101,7 +1120,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 	// MCPServer controllers
 	if c.FeatureGates.Enabled(FeatureGateMCPServer) {
 		controllers = append(controllers,
-			newMCPServerControllers(mgr, c, ctrlOpts, ssaProvider, metricRecorder, konnectConfigVersionTracker)...,
+			newMCPServerControllers(mgr, c, ctrlOpts, ssaProvider, metricRecorder, konnectConfigVersionTracker, marketplaceLabeler)...,
 		)
 	}
 
@@ -1356,6 +1375,7 @@ func newMCPServerControllers(
 	ssaProvider *controllerpkgssa.TypeConverterProvider,
 	metricsRecorder metrics.Recorder,
 	configVersionTracker *ops.ConfigVersionTracker,
+	marketplace marketplace.Labeler,
 ) []ControllerDef {
 	var (
 		reconcileEventCh     = make(chan event.GenericEvent, mcpserver.TriggerChannelBufSize)
@@ -1386,6 +1406,7 @@ func newMCPServerControllers(
 				ReconcileEventCh:    reconcileEventCh,
 				TypeConverter:       ssaProvider,
 				SecretLabelSelector: c.SecretLabelSelector,
+				Marketplace:         marketplace,
 			},
 		},
 		{
