@@ -21,6 +21,7 @@ import (
 	aiconfigurationv1alpha1 "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1"
 	aigatewayv1alpha1 "github.com/kong/kong-operator/v2/api/aigateway/v1alpha1"
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
+	"github.com/kong/kong-operator/v2/internal/marketplace"
 	managerscheme "github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/pkg/consts"
 )
@@ -986,4 +987,59 @@ func Test_ensureDeployment_IgnoredSettings(t *testing.T) {
 		assert.Contains(t, event, want)
 	}
 	assert.Contains(t, <-recorder.Events, "DeploymentCreated")
+}
+
+func Test_ensureDeployment_MarketplaceLabel(t *testing.T) {
+	const (
+		ns     = "test-ns"
+		dpName = "my-dp"
+	)
+
+	tc := managedfields.NewDeducedTypeConverter()
+	scheme := managerscheme.Get()
+
+	aigwdp := &aigatewayv1alpha1.AIGatewayDataPlane{
+		Namespace: ns, Name: dpName,
+	}
+
+	testCases := []struct {
+		name          string
+		marketplace   marketplace.Labeler
+		expectPresent bool
+		expectedValue string
+	}{
+		{
+			name:          "labeler disabled: no label set",
+			marketplace:   marketplace.NewLabeler(false),
+			expectPresent: false,
+		},
+		{
+			name:          "labeler enabled with Konnect control plane: hybrid value set",
+			marketplace:   marketplace.NewLabeler(true),
+			expectPresent: true,
+			expectedValue: marketplace.ValueKonnectHybrid,
+		},
+	}
+
+	for _, tC := range testCases {
+		t.Run(tC.name, func(t *testing.T) {
+			r := &testReconciler{
+				Config:        testConfig,
+				Client:        fake.NewClientBuilder().WithScheme(scheme).Build(),
+				TypeConverter: tc,
+				EventRecorder: events.NewFakeRecorder(10),
+				Marketplace:   tC.marketplace,
+			}
+
+			require.NoError(t, r.ensureDeployment(t.Context(), logr.Discard(), aigwdp, resolvedTestCP(testKonnectAIGateway()), "cert-secret", "", ""))
+
+			deployment := &appsv1.Deployment{}
+			require.NoError(t, r.Get(t.Context(), client.ObjectKey{Namespace: ns, Name: dpName}, deployment))
+			if tC.expectPresent {
+				require.Equal(t, tC.expectedValue, deployment.Spec.Template.Labels[marketplace.LabelKey])
+			} else {
+				require.NotContains(t, deployment.Spec.Template.Labels, marketplace.LabelKey)
+			}
+		})
+	}
 }
