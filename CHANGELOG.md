@@ -89,6 +89,14 @@
 
 ### Fixes
 
+- Reconciles no longer fail with `expected objects with types from the same
+  schema` when a CRD the operator manages changes while it compares an object
+  with its desired state, for example at startup or during a CRD upgrade. This
+  affected the `Deployment`, `Service` and status of `AIGatewayDataPlane`s,
+  `KegDataPlane`s and gw-admin, MCP server data planes, hybrid gateway Kong
+  entities, and the status of `OnPremEventGateway`s and `OnPremAIGateway`s.
+  [#6895](https://github.com/Kong/kong-operator/pull/6895)
+  [#7177](https://github.com/Kong/kong-operator/pull/7177)
 - The operator now retries removing the `gateway-operator.konghq.com/wait-for-owner`
   finalizer from DataPlane-owned resources when the object was modified
   concurrently, instead of failing the reconcile with a conflict error.
