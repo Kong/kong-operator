@@ -77,7 +77,8 @@
 
 ### Added
 
-- Operator now adds the Google Cloud Marketplace consumption tracking label `goog-partner-solution` to the pod template of every workload it creates when the operator runs on GKE. The label value is the Konnect hybrid or Kong Software listing value, depending on whether the workload consumes Konnect. [#7189](https://github.com/Kong/kong-operator/pull/7189)
+- Operator now adds the Google Cloud Marketplace consumption tracking label `goog-partner-solution` to the pod template of every workload it creates when the operator runs on GKE. The label value is the Konnect hybrid or Kong Software listing value, depending on whether the workload consumes Konnect.
+  [#7189](https://github.com/Kong/kong-operator/pull/7189)
 
 ## [v2.5.0-rapid.1.0]
 
