@@ -17,8 +17,10 @@ import (
 	fakectrlruntimeclient "sigs.k8s.io/controller-runtime/pkg/client/fake"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
+	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 	operatorv1beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1beta1"
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
+	"github.com/kong/kong-operator/v2/internal/marketplace"
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/pkg/consts"
 	"github.com/kong/kong-operator/v2/pkg/ipfamily"
@@ -1377,6 +1379,111 @@ func TestIsRecentDeploymentRestart(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			_, result := isRecentDeploymentRestart(tc.podTemplate, logr.Discard())
 			assert.Equal(t, tc.expectedResult, result)
+		})
+	}
+}
+
+// TestDeploymentBuilder_BuildAndDeploy_MarketplaceLabel verifies that the
+// Google Cloud Marketplace consumption tracking label is set on the pod
+// template only when the labeler is enabled (operator running on GKE), with
+// the value picked by the KonnectExtension reference, and that a user-provided
+// value cannot replace it.
+func TestDeploymentBuilder_BuildAndDeploy_MarketplaceLabel(t *testing.T) {
+	logger := logr.Discard()
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+	require.NoError(t, appsv1.AddToScheme(scheme))
+	require.NoError(t, operatorv1beta1.AddToScheme(scheme))
+
+	newDataPlane := func(withKonnectExtension bool) *operatorv1beta1.DataPlane {
+		dp := &operatorv1beta1.DataPlane{
+			Name:      "test-dataplane",
+			Namespace: "default",
+			UID:       "test-uid",
+			Spec: operatorv1beta1.DataPlaneSpec{
+				DataPlaneOptions: operatorv1beta1.DataPlaneOptions{
+					Deployment: operatorv1beta1.DataPlaneDeploymentOptions{
+						DeploymentOptions: operatorv1beta1.DeploymentOptions{
+							PodTemplateSpec: &corev1.PodTemplateSpec{
+								Labels: map[string]string{
+									marketplace.LabelKey: "user-value",
+								},
+								Spec: corev1.PodSpec{
+									Containers: []corev1.Container{
+										{
+											Name:  consts.DataPlaneProxyContainerName,
+											Image: "kong/kong-gateway:3.11",
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		}
+		if withKonnectExtension {
+			dp.Spec.Extensions = []commonv1alpha1.ExtensionRef{
+				{Group: "konnect.konghq.com", Kind: "KonnectExtension"},
+			}
+		}
+		return dp
+	}
+
+	testCases := []struct {
+		name         string
+		labeler      marketplace.Labeler
+		dp           *operatorv1beta1.DataPlane
+		expectedLbls map[string]string
+	}{
+		{
+			name:    "labeler disabled: no label set",
+			labeler: marketplace.NewLabeler(false),
+			dp:      newDataPlane(true),
+			expectedLbls: map[string]string{
+				"app":                "test-dataplane",
+				marketplace.LabelKey: "user-value",
+			},
+		},
+		{
+			name:    "labeler enabled with KonnectExtension: hybrid value",
+			labeler: marketplace.NewLabeler(true),
+			dp:      newDataPlane(true),
+			expectedLbls: map[string]string{
+				"app":                "test-dataplane",
+				marketplace.LabelKey: marketplace.ValueKonnectHybrid,
+			},
+		},
+		{
+			name:    "labeler enabled without KonnectExtension: software value",
+			labeler: marketplace.NewLabeler(true),
+			dp:      newDataPlane(false),
+			expectedLbls: map[string]string{
+				"app":                "test-dataplane",
+				marketplace.LabelKey: marketplace.ValueKongSoftware,
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			fakeClient := fakectrlruntimeclient.
+				NewClientBuilder().
+				WithScheme(scheme).
+				WithObjects(tc.dp).
+				Build()
+
+			builder := NewDeploymentBuilder(logger, fakeClient).
+				WithDefaultImage("kong:3.0").
+				WithIPFamily(ipfamily.IPv4).
+				WithClusterCertificate("test-cert").
+				WithMarketplace(tc.labeler)
+
+			deployment, res, err := builder.BuildAndDeploy(t.Context(), tc.dp, true, false)
+			require.NoError(t, err)
+			require.Equal(t, op.Created, res)
+			require.NotNil(t, deployment)
+			require.Equal(t, tc.expectedLbls, deployment.Spec.Template.Labels)
 		})
 	}
 }

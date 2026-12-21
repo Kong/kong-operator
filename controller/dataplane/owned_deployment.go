@@ -22,6 +22,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
 	"github.com/kong/kong-operator/v2/controller/pkg/patch"
 	"github.com/kong/kong-operator/v2/controller/pkg/utils"
+	"github.com/kong/kong-operator/v2/internal/marketplace"
 	"github.com/kong/kong-operator/v2/internal/utils/config"
 	"github.com/kong/kong-operator/v2/internal/versions"
 	"github.com/kong/kong-operator/v2/pkg/consts"
@@ -63,6 +64,11 @@ type DeploymentBuilder struct {
 	adminAPIDisabled       bool
 
 	secretLabelSelector string
+
+	// marketplace, when enabled (operator running on GKE), makes the builder
+	// set the Google Cloud Marketplace consumption tracking label on the pod
+	// template of the Deployments it creates.
+	marketplace marketplace.Labeler
 }
 
 // NewDeploymentBuilder creates a DeploymentBuilder.
@@ -108,6 +114,12 @@ func (d *DeploymentBuilder) WithIPFamily(family ipfamily.IPFamily) *DeploymentBu
 // WithAdminAPIDisabled configures whether the DataPlane Admin API is disabled.
 func (d *DeploymentBuilder) WithAdminAPIDisabled(disabled bool) *DeploymentBuilder {
 	d.adminAPIDisabled = disabled
+	return d
+}
+
+// WithMarketplace configures the GCP Marketplace labeler.
+func (d *DeploymentBuilder) WithMarketplace(m marketplace.Labeler) *DeploymentBuilder {
+	d.marketplace = m
 	return d
 }
 
@@ -185,6 +197,15 @@ func (d *DeploymentBuilder) BuildAndDeploy(
 		config.DisableAdminAPI(kongDefaults)
 	}
 	desiredDeployment = applyEnvForDataPlane(existingEnvVars, desiredDeployment, kongDefaults)
+
+	// Set after the user patches, so that they cannot drop the Google Cloud
+	// Marketplace consumption tracking label.
+	marketplace.ApplyToDeploymentTemplate(
+		desiredDeployment.Unwrap(),
+		existingDeployment,
+		d.marketplace,
+		marketplace.HasKonnectExtensionRef(dataplane.Spec.Extensions),
+	)
 
 	if err := k8sresources.AnnotateObjWithHash(desiredDeployment.Unwrap(), deploymentRelevantDataPlaneSpec(dataplane)); err != nil {
 		return nil, op.Noop, err
