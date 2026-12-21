@@ -123,6 +123,25 @@ func normalizeEventGatewayBackendClusterSDKOpsBoolField(value any, path []string
 	}
 }
 
+// EventGatewayBackendClusterSDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var EventGatewayBackendClusterSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"authentication",
+			"{}",
+			"sasl_aws_iam",
+		},
+		Discriminator: "type",
+	},
+}
+
 // EventGatewayBackendClusterSDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -143,7 +162,7 @@ func (s *EventGatewayBackendClusterAPISpec) marshalSDKOpsPayload() ([]byte, erro
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("failed to decode EventGatewayBackendClusterAPISpec: %w", err)
 	}
-	payload = flattenSDKUnionsExcept(payload, EventGatewayBackendClusterSDKOpsFreeformKeyFields)
+	payload = flattenSDKUnions(payload, EventGatewayBackendClusterSDKOpsUnionFlattenFields)
 	payload = flattenSensitiveDataExcept(payload, EventGatewayBackendClusterSDKOpsFreeformKeyFields)
 	// Convert camelCase CRD wire-format keys and discriminator values to
 	// snake_case for the Konnect SDK request types.

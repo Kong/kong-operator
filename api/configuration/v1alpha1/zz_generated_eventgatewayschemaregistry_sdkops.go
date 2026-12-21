@@ -14,6 +14,19 @@ import (
 	sdkkonnectoper "github.com/Kong/sdk-konnect-go/models/operations"
 )
 
+// EventGatewaySchemaRegistrySDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var EventGatewaySchemaRegistrySDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"confluent",
+			"config",
+			"authentication",
+		},
+		Discriminator: "type",
+	},
+}
+
 // EventGatewaySchemaRegistrySDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -67,7 +80,7 @@ func (s *EventGatewaySchemaRegistryAPISpec) selectedSDKOpsPayload(payload map[st
 	if selected == nil {
 		return nil, "", fmt.Errorf("EventGatewaySchemaRegistry config payload missing for type %q", s.EventGatewaySchemaRegistryConfig.Type)
 	}
-	selected = flattenSDKUnionsExceptUnder(selected, EventGatewaySchemaRegistrySDKOpsFreeformKeyFields, variantJSON)
+	selected = flattenSDKUnionsUnder(selected, EventGatewaySchemaRegistrySDKOpsUnionFlattenFields, variantJSON)
 	if selectedMap, ok := selected.(map[string]any); ok {
 		if typeValue, ok := payload["type"]; ok {
 			if _, hasType := selectedMap["type"]; !hasType {
