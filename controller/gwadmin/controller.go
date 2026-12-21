@@ -53,6 +53,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/log"
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
 	controllerpkgssa "github.com/kong/kong-operator/v2/controller/pkg/ssa"
+	"github.com/kong/kong-operator/v2/internal/marketplace"
 	"github.com/kong/kong-operator/v2/internal/utils/gwadminref"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
 	"github.com/kong/kong-operator/v2/modules/manager/logging"
@@ -95,6 +96,11 @@ type Reconciler struct {
 	// registration time. It is used for both diff-before-apply and
 	// structured-merge-diff based PodTemplateSpec merging.
 	TypeConverter managedfields.TypeConverter
+
+	// Marketplace, when enabled (operator running on GKE), makes the
+	// reconciler set the Google Cloud Marketplace consumption tracking label
+	// on the pod template of the Deployments it creates.
+	Marketplace marketplace.Labeler
 
 	// Now returns the current time. Defaults to time.Now.
 	Now func() time.Time
@@ -330,6 +336,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 	desired, err := buildDeployment(logger, r.TypeConverter, gw, material)
 	if err != nil {
 		return failedToApply(err)
+	}
+	// Set after the user's Pod template overlay, so that it cannot drop the
+	// Google Cloud Marketplace consumption tracking label.
+	if err := marketplace.SetLabelOnUnstructuredPodTemplate(ctx, r.Client,
+		client.ObjectKeyFromObject(gw), desired, r.Marketplace, false); err != nil {
+		return failedToApply(fmt.Errorf("failed to set GCP Marketplace label on Deployment for GWAdmin %s/%s: %w",
+			gw.Namespace, gw.Name, err))
 	}
 	// With horizontal scaling the HPA owns the replica count: keep the current
 	// value instead of applying minReplicas, which would revert every scale-up,
