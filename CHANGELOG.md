@@ -89,6 +89,12 @@
 
 ### Fixes
 
+- Deleting a Konnect entity whose `controlPlaneRef` was never resolved, for
+  example one that references a Control Plane Group or a Control Plane that was
+  never programmed, no longer hangs on the `gateway.konghq.com/konnect-cleanup`
+  finalizer.
+  [#6755](https://github.com/Kong/kong-operator/pull/6755)
+  [#7180](https://github.com/Kong/kong-operator/pull/7180)
 - `Gateway` listeners with the same hostname on different ports, such as
   `HTTP` on 80 and `HTTPS` on 443, are no longer reported as
   `Conflicted=True`, `HostnameConflict`, and are now `Accepted=True`. On
