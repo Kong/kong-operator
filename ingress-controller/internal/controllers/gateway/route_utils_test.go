@@ -346,6 +346,37 @@ func TestIsGatewayProgrammedSettledForRoute(t *testing.T) {
 			wantReady:             true,
 		},
 		{
+			name: "operator-managed: gateway accepted with reason ListenersNotValid, matching listener programmed",
+			gateway: withGatewayAcceptedReasonForRouteReadinessTest(
+				operatorManagedGatewayForRouteReadinessTest(
+					metav1.ConditionTrue,
+					[]gwtypes.Listener{udpListener},
+					[]gwtypes.ListenerStatus{programmedListenerStatusForRouteReadinessTest("udp", metav1.ConditionTrue)},
+				),
+				string(gwtypes.GatewayReasonListenersNotValid),
+			),
+			listener:              "udp",
+			attachedListenerNames: []gwtypes.SectionName{"udp"},
+			operatorManaged:       true,
+			wantReady:             true,
+		},
+		{
+			name: "operator-managed: gateway accepted for a previous generation",
+			gateway: func() *gwtypes.Gateway {
+				gw := operatorManagedGatewayForRouteReadinessTest(
+					metav1.ConditionTrue,
+					[]gwtypes.Listener{udpListener},
+					[]gwtypes.ListenerStatus{programmedListenerStatusForRouteReadinessTest("udp", metav1.ConditionTrue)},
+				)
+				gw.Generation = 2
+				return gw
+			}(),
+			listener:              "udp",
+			attachedListenerNames: []gwtypes.SectionName{"udp"},
+			operatorManaged:       true,
+			wantReady:             false,
+		},
+		{
 			name: "operator-managed: gateway not accepted, matching listener programmed",
 			gateway: operatorManagedGatewayForRouteReadinessTest(
 				metav1.ConditionFalse,
@@ -496,6 +527,20 @@ func operatorManagedGatewayForRouteReadinessTest(
 			Listeners: listenerStatuses,
 		},
 	}
+}
+
+// withGatewayAcceptedReasonForRouteReadinessTest sets the reason of the
+// Accepted condition of the Gateway.
+func withGatewayAcceptedReasonForRouteReadinessTest(
+	gw *gwtypes.Gateway,
+	reason string,
+) *gwtypes.Gateway {
+	for i := range gw.Status.Conditions {
+		if gw.Status.Conditions[i].Type == string(gwtypes.GatewayConditionAccepted) {
+			gw.Status.Conditions[i].Reason = reason
+		}
+	}
+	return gw
 }
 
 func listenerNotProgrammedForRouteReadinessTest(reason gwtypes.ListenerConditionReason) gwtypes.ListenerStatus {

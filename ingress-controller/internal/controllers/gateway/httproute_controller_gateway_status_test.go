@@ -57,6 +57,7 @@ func TestHTTPRouteReconciler_GatewayStatusDecidesStoreOperation(t *testing.T) {
 		}
 	}
 	gatewayAccepted := condition(string(gwtypes.GatewayConditionAccepted), metav1.ConditionTrue, string(gwtypes.GatewayReasonAccepted))
+	gatewayAcceptedListenersNotValid := condition(string(gwtypes.GatewayConditionAccepted), metav1.ConditionTrue, string(gwtypes.GatewayReasonListenersNotValid))
 	gatewayNotAccepted := condition(string(gwtypes.GatewayConditionAccepted), metav1.ConditionFalse, "InvalidParameters")
 	gatewayProgrammed := condition(string(gwtypes.GatewayConditionProgrammed), metav1.ConditionTrue, string(gwtypes.GatewayReasonProgrammed))
 	gatewayNotProgrammed := condition(string(gwtypes.GatewayConditionProgrammed), metav1.ConditionFalse, "DependenciesNotReady")
@@ -96,6 +97,13 @@ func TestHTTPRouteReconciler_GatewayStatusDecidesStoreOperation(t *testing.T) {
 			name:              "operator-managed, gateway not programmed, listener programmed: route is stored",
 			gatewayNN:         gatewayNN,
 			gatewayConditions: []metav1.Condition{gatewayAccepted, gatewayNotProgrammed, controlPlaneNotReady},
+			listenerStatus:    listenerProgrammed(metav1.ConditionTrue, gwtypes.ListenerReasonProgrammed),
+			expectUpdated:     true,
+		},
+		{
+			name:              "operator-managed, gateway accepted with reason ListenersNotValid, listener programmed: route is stored",
+			gatewayNN:         gatewayNN,
+			gatewayConditions: []metav1.Condition{gatewayAcceptedListenersNotValid, gatewayNotProgrammed, controlPlaneNotReady},
 			listenerStatus:    listenerProgrammed(metav1.ConditionTrue, gwtypes.ListenerReasonProgrammed),
 			expectUpdated:     true,
 		},

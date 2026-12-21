@@ -777,7 +777,19 @@ func isGatewayProgrammedSettledForRoute(gateway supportedGatewayWithCondition, o
 		return true
 	}
 	if operatorManaged {
-		if !isGatewayAccepted(gateway.gateway) {
+		// Any reason is accepted: a Gateway with some invalid listeners is
+		// Accepted=True with reason ListenersNotValid, and its valid listeners
+		// still carry routes.
+		accepted := false
+		for _, c := range gateway.gateway.Status.Conditions {
+			if c.Type == string(gwtypes.GatewayConditionAccepted) &&
+				c.Status == metav1.ConditionTrue &&
+				c.ObservedGeneration == gateway.gateway.Generation {
+				accepted = true
+				break
+			}
+		}
+		if !accepted {
 			return false
 		}
 	} else if !isGatewayProgrammed(gateway.gateway) {

@@ -1564,8 +1564,7 @@ func setProgrammedWhileControlPlaneNotReady(old, current gatewayConditionsAndLis
 // keepProgrammedWhileControlPlaneStarts reports whether the Gateway keeps
 // Programmed=True while its ControlPlane waits to become ready, for example
 // after an operator restart. The DataPlanes still serve the last configuration.
-// The ControlPlane does not admit routes for a Gateway that is not Programmed,
-// so a change to Programmed=False makes it push a configuration without routes.
+// Keep Programmed=True to avoid a status flap while the ControlPlane restarts.
 func keepProgrammedWhileControlPlaneStarts(old, current gatewayConditionsAndListenersAwareT) bool {
 	programmed, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.GatewayConditionProgrammed), old)
 	if !ok || programmed.Status != metav1.ConditionTrue || programmed.ObservedGeneration != current.Generation {
