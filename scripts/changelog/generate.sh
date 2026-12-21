@@ -38,13 +38,31 @@ if [ "${#frags[@]}" -eq 0 ]; then
 fi
 
 raw="$(mktemp)"
-"$bin" generate \
+log="$(mktemp)"
+if "$bin" generate \
   --repo-path . \
   --changelog-paths "$frag_dir" \
   --title "$version" \
   --github-issue-repo "$repo" \
   --github-api-repo "$repo" \
-  > "$raw"
+  > "$raw" 2> "$log"; then
+  :
+else
+  rc=$?
+  cat "$log" >&2
+  rm -f "$raw" "$log"
+  exit "$rc"
+fi
+cat "$log" >&2
+
+# The tool exits 0 when it skips only some fragments. A valid entry then
+# hides the skipped ones, which would be archived without a release note.
+if grep -q '^skipped [0-9][0-9]* changelog entr' "$log"; then
+  echo "ERROR: generator skipped one or more fragments; refusing to archive fragments" >&2
+  rm -f "$raw" "$log"
+  exit 1
+fi
+rm -f "$log"
 
 section="$(mktemp)"
 "$here/normalize-section.sh" "$raw" "$version" "$release_date" > "$section"

@@ -162,6 +162,33 @@ fi
 diff -u "$work/CHANGELOG.md.orig" "$work/CHANGELOG.md" >/dev/null && echo "ok   - generate: guard leaves CHANGELOG.md untouched" || { echo "FAIL - generate: guard modified CHANGELOG.md"; fail=1; }
 rm -rf "$work"
 
+# --- generate: a valid entry must not hide a skipped fragment ---
+work="$(mktemp -d)"
+mkdir -p "$work/changelog/unreleased"
+printf '# Changelog\n\n## Table of Contents\n' > "$work/CHANGELOG.md"
+cp "$work/CHANGELOG.md" "$work/CHANGELOG.md.orig"
+printf 'message: One valid and one skipped entry.\ntype: feature\n' > "$work/changelog/unreleased/100.yml"
+repo_root="$PWD"
+set +e
+(
+  cd "$work"
+  STUB_SKIPPED=1 \
+  CHANGELOG_BIN="$repo_root/scripts/changelog/tests/stub-changelog" \
+  "$repo_root/scripts/changelog/generate.sh" "v2.4.0"
+) >"$work/generate.out" 2>"$work/generate.err"
+rc=$?
+set -e
+if [ "$rc" -ne 0 ] \
+  && grep -q "refusing to archive fragments" "$work/generate.err" \
+  && [ -f "$work/changelog/unreleased/100.yml" ] \
+  && [ ! -d "$work/changelog/v2.4.0" ] \
+  && diff -u "$work/CHANGELOG.md.orig" "$work/CHANGELOG.md" >/dev/null; then
+  echo "ok   - generate: partial skip guard preserves all inputs"
+else
+  echo "FAIL - generate: partial skip guard did not preserve all inputs (rc=$rc)"; cat "$work/generate.err"; fail=1
+fi
+rm -rf "$work"
+
 # --- generate: rejects .yaml fragments ---
 work="$(mktemp -d)"
 mkdir -p "$work/changelog/unreleased"

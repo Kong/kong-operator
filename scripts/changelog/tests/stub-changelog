@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Test stub mimicking `gateway-changelog generate`. Ignores all flags.
 set -euo pipefail
+if [ -n "${STUB_SKIPPED:-}" ]; then
+  cat >&2 <<'EOF'
+skipped 1 changelog entry:
+1. file: changelog/unreleased/100.yml
+EOF
+fi
 cat <<'EOF'
 
 # stub-title
