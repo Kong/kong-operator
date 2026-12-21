@@ -1549,11 +1549,22 @@ func (g *gatewayConditionsAndListenersAwareT) setProgrammed(listenersStatus meta
 	g.setListenersStatus(listenersStatus)
 }
 
+// setProgrammedWhileControlPlaneNotReady sets the Gateway Programmed condition
+// while its ControlPlane is not ready, and reports whether Programmed was kept.
+// It does not change the listener conditions: they come from the DataPlane
+// readiness, and the ControlPlane admits routes based on them.
+func setProgrammedWhileControlPlaneNotReady(old, current gatewayConditionsAndListenersAwareT) (kept bool) {
+	if keepProgrammedWhileControlPlaneStarts(old, current) {
+		return true
+	}
+	k8sutils.SetProgrammed(&current)
+	return false
+}
+
 // keepProgrammedWhileControlPlaneStarts reports whether the Gateway keeps
 // Programmed=True while its ControlPlane waits to become ready, for example
 // after an operator restart. The DataPlanes still serve the last configuration.
-// The ControlPlane does not admit routes for a Gateway that is not Programmed,
-// so a change to Programmed=False makes it push a configuration without routes.
+// Keep Programmed=True to avoid a status flap while the ControlPlane restarts.
 func keepProgrammedWhileControlPlaneStarts(old, current gatewayConditionsAndListenersAwareT) bool {
 	programmed, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.GatewayConditionProgrammed), old)
 	if !ok || programmed.Status != metav1.ConditionTrue || programmed.ObservedGeneration != current.Generation {
@@ -1587,10 +1598,16 @@ func (g *gatewayConditionsAndListenersAwareT) setListenersProgrammedPending() {
 func (g *gatewayConditionsAndListenersAwareT) setListenersStatus(status metav1.ConditionStatus) {
 	for i := range g.Status.Listeners {
 		listener := &g.Status.Listeners[i]
+		reason := gatewayv1.ListenerReasonProgrammed
+		if status != metav1.ConditionTrue {
+			// The Gateway API defines reason Programmed only for True. A listener that
+			// is not Programmed for a transient cause is Pending.
+			reason = gatewayv1.ListenerReasonPending
+		}
 		programmedCondition := metav1.Condition{
 			Type:               string(gatewayv1.ListenerConditionProgrammed),
 			Status:             status,
-			Reason:             string(gatewayv1.ListenerReasonProgrammed),
+			Reason:             string(reason),
 			ObservedGeneration: g.GetGeneration(),
 			LastTransitionTime: metav1.Now(),
 		}

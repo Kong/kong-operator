@@ -6576,3 +6576,113 @@ func TestKeepProgrammedWhileControlPlaneStarts(t *testing.T) {
 		})
 	}
 }
+
+func TestSetListenersStatus_NotProgrammedIsPending(t *testing.T) {
+	gw := &gwtypes.Gateway{
+		Status: gatewayv1.GatewayStatus{
+			Listeners: []gatewayv1.ListenerStatus{{
+				Name: "http",
+				Conditions: []metav1.Condition{
+					{Type: string(gatewayv1.ListenerConditionAccepted), Status: metav1.ConditionTrue, Reason: string(gatewayv1.ListenerReasonAccepted)},
+					{Type: string(gatewayv1.ListenerConditionResolvedRefs), Status: metav1.ConditionTrue, Reason: string(gatewayv1.ListenerReasonResolvedRefs)},
+				},
+			}},
+		},
+	}
+
+	gwAware := gatewayConditionsAndListenersAware(gw)
+	gwAware.setListenersStatus(metav1.ConditionFalse)
+
+	programmed, ok := k8sutils.GetCondition(
+		kcfgconsts.ConditionType(gatewayv1.ListenerConditionProgrammed),
+		listenerConditionsAware(&gw.Status.Listeners[0]),
+	)
+	require.True(t, ok)
+	assert.Equal(t, metav1.ConditionFalse, programmed.Status)
+	assert.Equal(t, string(gatewayv1.ListenerReasonPending), programmed.Reason)
+}
+
+func TestSetProgrammedWhileControlPlaneNotReady(t *testing.T) {
+	const generation = int64(2)
+
+	newGateway := func(programmedGeneration int64) *gwtypes.Gateway {
+		return &gwtypes.Gateway{
+			Name:       "gw",
+			Namespace:  "ns",
+			Generation: generation,
+			Status: gatewayv1.GatewayStatus{
+				Conditions: []metav1.Condition{
+					{
+						Type:               string(gatewayv1.GatewayConditionProgrammed),
+						Status:             metav1.ConditionTrue,
+						Reason:             string(gatewayv1.GatewayReasonProgrammed),
+						ObservedGeneration: programmedGeneration,
+					},
+					{
+						Type:               string(kcfggateway.DataPlaneReadyType),
+						Status:             metav1.ConditionTrue,
+						Reason:             string(kcfgdataplane.ResourceReadyReason),
+						ObservedGeneration: generation,
+					},
+					{
+						Type:               string(kcfggateway.ControlPlaneReadyType),
+						Status:             metav1.ConditionFalse,
+						Reason:             string(kcfgdataplane.WaitingToBecomeReadyReason),
+						ObservedGeneration: generation,
+					},
+				},
+				Listeners: []gatewayv1.ListenerStatus{{
+					Name: "http",
+					Conditions: []metav1.Condition{{
+						Type:               string(gatewayv1.ListenerConditionProgrammed),
+						Status:             metav1.ConditionTrue,
+						Reason:             string(gatewayv1.ListenerReasonProgrammed),
+						ObservedGeneration: generation,
+					}},
+				}},
+			},
+		}
+	}
+
+	testCases := []struct {
+		name                 string
+		programmedGeneration int64
+		expectKept           bool
+		expectProgrammed     metav1.ConditionStatus
+	}{
+		{
+			name:                 "programmed for the current generation: gateway stays programmed",
+			programmedGeneration: generation,
+			expectKept:           true,
+			expectProgrammed:     metav1.ConditionTrue,
+		},
+		{
+			name:                 "programmed for a previous generation: gateway is not programmed",
+			programmedGeneration: generation - 1,
+			expectKept:           false,
+			expectProgrammed:     metav1.ConditionFalse,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			gw := newGateway(tc.programmedGeneration)
+			old := gatewayConditionsAndListenersAware(gw.DeepCopy())
+
+			kept := setProgrammedWhileControlPlaneNotReady(old, gatewayConditionsAndListenersAware(gw))
+
+			assert.Equal(t, tc.expectKept, kept)
+			programmed, ok := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.GatewayConditionProgrammed), gatewayConditionsAndListenersAware(gw))
+			require.True(t, ok)
+			assert.Equal(t, tc.expectProgrammed, programmed.Status)
+
+			listenerProgrammed, ok := k8sutils.GetCondition(
+				kcfgconsts.ConditionType(gatewayv1.ListenerConditionProgrammed),
+				listenerConditionsAware(&gw.Status.Listeners[0]),
+			)
+			require.True(t, ok)
+			assert.Equal(t, metav1.ConditionTrue, listenerProgrammed.Status, "listener status must not change")
+			assert.Equal(t, string(gatewayv1.ListenerReasonProgrammed), listenerProgrammed.Reason)
+		})
+	}
+}

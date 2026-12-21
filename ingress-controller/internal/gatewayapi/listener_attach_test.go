@@ -230,6 +230,23 @@ func TestListenerProgrammedFalseForSettledReason(t *testing.T) {
 		assert.False(t, ListenerProgrammedFalseForSettledReason("tls", 1, lss))
 	})
 
+	for _, reason := range []string{string(gwtypes.ListenerReasonProgrammed), "SomethingUnknown"} {
+		t.Run("Programmed=False with reason "+reason+" returns false", func(t *testing.T) {
+			lss := []gwtypes.ListenerStatus{{
+				Name: "tls",
+				Conditions: []metav1.Condition{
+					{
+						Type:               string(gwtypes.ListenerConditionProgrammed),
+						Status:             metav1.ConditionFalse,
+						Reason:             reason,
+						ObservedGeneration: 1,
+					},
+				},
+			}}
+			assert.False(t, ListenerProgrammedFalseForSettledReason("tls", 1, lss))
+		})
+	}
+
 	t.Run("Programmed=False with a settled reason at the current generation returns true", func(t *testing.T) {
 		lss := []gwtypes.ListenerStatus{{
 			Name: "tls",

@@ -174,6 +174,7 @@ const (
 	GatewayConditionAccepted              = gatewayv1.GatewayConditionAccepted
 	GatewayConditionProgrammed            = gatewayv1.GatewayConditionProgrammed
 	GatewayReasonAccepted                 = gatewayv1.GatewayReasonAccepted
+	GatewayReasonListenersNotValid        = gatewayv1.GatewayReasonListenersNotValid
 	GatewayReasonPending                  = gatewayv1.GatewayReasonPending
 	GatewayReasonProgrammed               = gatewayv1.GatewayReasonProgrammed
 	HTTPMethodDelete                      = gatewayv1.HTTPMethodDelete

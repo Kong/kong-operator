@@ -72,6 +72,20 @@
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
 
+## Unreleased
+
+### Changed
+
+- KIC no longer waits for an operator-managed `Gateway` to be `Programmed`
+  before it admits routes. It checks that the `Gateway` is `Accepted` and uses
+  the listener status. The operator writes listener `Programmed=False` with
+  reason `Pending` for a transient cause, and keeps the listener status when
+  the `ControlPlane` is not ready. KIC removes a route only when its listener
+  is `Programmed=False` with reason `Invalid`. A `ControlPlane` is now `Ready`
+  when the `DataPlane`s reject its configuration but accept the fallback
+  configuration.
+  [#7123](https://github.com/Kong/kong-operator/pull/7123)
+
 ## [v2.5.0-rapid.1.0]
 
 > Release date: 2026-12-18
