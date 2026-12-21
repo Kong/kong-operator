@@ -127,6 +127,21 @@ func Test_TypeConverterProvider_ObjectToTyped_TypedToObject(t *testing.T) {
 	assert.Equal(t, wantObj, gotObj)
 }
 
+// Test_TypeConverterProvider_Snapshot verifies that a Snapshot keeps the
+// converter current when it was taken after the provider is rebuilt.
+func Test_TypeConverterProvider_Snapshot(t *testing.T) {
+	before := buildRealSchemaTypeConverter()
+	after := buildRealSchemaTypeConverter()
+	p := &TypeConverterProvider{}
+	p.current.Store(&before)
+
+	snapshot := p.Snapshot()
+	p.current.Store(&after)
+
+	assert.Same(t, before, snapshot)
+	assert.Same(t, after, p.Snapshot())
+}
+
 func Test_TypeConverterProvider_Rebuild_CachesUnchangedCRDVersions(t *testing.T) {
 	p := &TypeConverterProvider{
 		crdGroups: map[string]struct{}{"example.konghq.com": {}},
