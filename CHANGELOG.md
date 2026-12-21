@@ -84,7 +84,7 @@
   hybrid (Konnect) Gateways, routes attached to these listeners are now
   accepted and programmed in Konnect. Listeners now conflict on hostname only
   when they also share port and protocol, as the Gateway API specifies.
-  [#6846](https://github.com/Kong/kong-operator/issues/6846)
+  [#6889](https://github.com/Kong/kong-operator/pull/6889)
   [#7179](https://github.com/Kong/kong-operator/pull/7179)
 - The operator now retries removing the `gateway-operator.konghq.com/wait-for-owner`
   finalizer from DataPlane-owned resources when the object was modified
