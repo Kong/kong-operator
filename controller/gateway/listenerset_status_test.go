@@ -25,6 +25,7 @@ import (
 	kcfgdataplane "github.com/kong/kong-operator/v2/api/gateway-operator/dataplane"
 	operatorv1beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1beta1"
 	operatorv2beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v2beta1"
+	konnectv1alpha2 "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
@@ -801,48 +802,6 @@ func TestGatewayDelete_ClearsListenerSetStatus(t *testing.T) {
 	assert.Empty(t, gotSet.Status.Listeners)
 }
 
-func TestListenerSetRoutesEnabled(t *testing.T) {
-	cfgWithControllers := func(controllers ...operatorv2beta1.ControlPlaneController) *operatorv2beta1.GatewayConfiguration {
-		return &operatorv2beta1.GatewayConfiguration{
-			Spec: operatorv2beta1.GatewayConfigurationSpec{
-				ControlPlaneOptions: &operatorv2beta1.GatewayConfigControlPlaneOptions{
-					Controllers: controllers,
-				},
-			},
-		}
-	}
-
-	testCases := []struct {
-		name   string
-		config *operatorv2beta1.GatewayConfiguration
-		want   bool
-	}{
-		{name: "nil config", config: nil, want: false},
-		{name: "no controllers", config: cfgWithControllers(), want: false},
-		{
-			name: "GWAPI_LISTENERSET disabled",
-			config: cfgWithControllers(operatorv2beta1.ControlPlaneController{
-				Name:  "GWAPI_LISTENERSET",
-				State: operatorv2beta1.ControllerStateDisabled,
-			}),
-			want: false,
-		},
-		{
-			name: "GWAPI_LISTENERSET enabled",
-			config: cfgWithControllers(operatorv2beta1.ControlPlaneController{
-				Name:  "GWAPI_LISTENERSET",
-				State: operatorv2beta1.ControllerStateEnabled,
-			}),
-			want: true,
-		},
-	}
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.want, listenerSetRoutesEnabled(tc.config))
-		})
-	}
-}
-
 func testListenerSetWithTwoHTTPListeners() *gatewayv1.ListenerSet {
 	set := attachTestListenerSet("team-a", "s", "gw")
 	set.Spec.Listeners = []gatewayv1.ListenerEntry{
@@ -879,6 +838,39 @@ func testHTTPRouteTargetingSet(name, setName string, sectionName *gatewayv1.Sect
 				}},
 			},
 		},
+	}
+}
+
+func TestListenerSetRoutesEnabledForGateway(t *testing.T) {
+	withController := func(state operatorv2beta1.ControllerState) *GatewayConfiguration {
+		cfg := &GatewayConfiguration{}
+		cfg.Spec.ControlPlaneOptions = &operatorv2beta1.GatewayConfigControlPlaneOptions{
+			Controllers: []operatorv2beta1.ControlPlaneController{{
+				Name:  "GWAPI_LISTENERSET",
+				State: state,
+			}},
+		}
+		return cfg
+	}
+	hybrid := &GatewayConfiguration{}
+	hybrid.Spec.Konnect = &operatorv2beta1.KonnectOptions{
+		APIAuthConfigurationRef: &konnectv1alpha2.ControlPlaneKonnectAPIAuthConfigurationRef{Name: "auth"},
+	}
+
+	for _, tc := range []struct {
+		name   string
+		config *GatewayConfiguration
+		want   bool
+	}{
+		{name: "nil config", config: nil, want: true},
+		{name: "default config", config: &GatewayConfiguration{}, want: true},
+		{name: "explicitly enabled", config: withController(operatorv2beta1.ControllerStateEnabled), want: true},
+		{name: "explicitly disabled", config: withController(operatorv2beta1.ControllerStateDisabled), want: false},
+		{name: "hybrid", config: hybrid, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, listenerSetRoutesEnabledForGateway(tc.config))
+		})
 	}
 }
 

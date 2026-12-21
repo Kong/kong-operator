@@ -81,18 +81,11 @@ func TestGatewayListenerSetStatus(t *testing.T) {
 	managerCtx, stopManager := context.WithCancel(ctx)
 	logs, c := startManager(managerCtx)
 
-	// The GatewayConfiguration enables GWAPI_LISTENERSET so routes attached to
-	// the ListenerSets are counted.
+	// GWAPI_LISTENERSET is absent from the GatewayConfiguration: the ListenerSet
+	// routes switch is on by default, so routes attached to the ListenerSets are counted.
 	gwConfig := &operatorv2beta1.GatewayConfiguration{
 		Namespace: ns.Name, Name: "gwconfig",
-		Spec: operatorv2beta1.GatewayConfigurationSpec{
-			ControlPlaneOptions: &operatorv2beta1.GatewayConfigControlPlaneOptions{
-				Controllers: []operatorv2beta1.ControlPlaneController{{
-					Name:  "GWAPI_LISTENERSET",
-					State: operatorv2beta1.ControllerStateEnabled,
-				}},
-			},
-		},
+		Spec: operatorv2beta1.GatewayConfigurationSpec{},
 	}
 	require.NoError(t, c.Create(ctx, gwConfig))
 

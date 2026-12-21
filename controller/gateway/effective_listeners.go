@@ -142,11 +142,24 @@ func buildEffectiveListenersWithRefs(
 			}
 			entries = append(entries, e)
 		}
-		// Conflicts inside the set: like the Gateway's own listeners, every listener of
-		// the set takes part, and both listeners of a conflicting pair lose.
+		// An unresolved certificateRef refuses the listener before conflicts and
+		// port reservation, so it cannot block other listeners.
 		for i := range entries {
-			for j := range entries {
-				if i == j {
+			if !entries[i].Accepted || entries[i].refs == nil || entries[i].refs.certificateRefsResolved {
+				continue
+			}
+			entries[i].Accepted = false
+			entries[i].Reason = gatewayv1.ListenerConditionReason(entries[i].refs.resolvedRefs.Reason)
+			entries[i].Message = entries[i].refs.resolvedRefs.Message
+		}
+		// Conflicts inside the set follow listener precedence: spec order, first
+		// winning. Each listener is checked against earlier accepted ones only.
+		for i := range entries {
+			if !entries[i].Accepted {
+				continue
+			}
+			for j := range i {
+				if !entries[j].Accepted {
 					continue
 				}
 				if reason, ok := listenersConflictReason(entries[i].Listener, entries[j].Listener); ok {
@@ -155,16 +168,6 @@ func buildEffectiveListenersWithRefs(
 					break
 				}
 			}
-		}
-		// An unresolved certificateRef refuses the listener before port reservation
-		// and cross-object conflict arbitration, so it cannot block other listeners.
-		for i := range entries {
-			if !entries[i].Accepted || entries[i].refs == nil || entries[i].refs.certificateRefsResolved {
-				continue
-			}
-			entries[i].Accepted = false
-			entries[i].Reason = gatewayv1.ListenerConditionReason(entries[i].refs.resolvedRefs.Reason)
-			entries[i].Message = entries[i].refs.resolvedRefs.Message
 		}
 		out = append(out, entries...)
 	}

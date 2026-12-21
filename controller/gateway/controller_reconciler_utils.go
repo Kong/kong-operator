@@ -1439,15 +1439,6 @@ func countAttachedRoutesForGatewayListener(
 	})
 }
 
-func listenerSetRoutesEnabled(gatewayConfig *GatewayConfiguration) bool {
-	if gatewayConfig == nil || gatewayConfig.Spec.ControlPlaneOptions == nil {
-		return false
-	}
-	return lo.ContainsBy(gatewayConfig.Spec.ControlPlaneOptions.Controllers, func(c operatorv2beta1.ControlPlaneController) bool {
-		return c.Name == "GWAPI_LISTENERSET" && c.State == operatorv2beta1.ControllerStateEnabled
-	})
-}
-
 // countAttachedRoutesForListenerSetListener counts the routes whose parentRef
 // targets the ListenerSet and selects the listener, honoring the listener's
 // allowedRoutes. It returns 0 when the ListenerSet CRD is absent or the

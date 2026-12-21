@@ -124,7 +124,7 @@ func TestSetDataPlaneOptionsForListeners_FreeSetPort(t *testing.T) {
 	assert.Equal(t, "0.0.0.0:6514 reuseport", streamListen)
 }
 
-func TestSetDataPlaneOptionsForListeners_LosingSetListenerAddsNoPort(t *testing.T) {
+func TestSetDataPlaneOptionsForListeners_ConflictingSetListenerKeepsFirstListenerPort(t *testing.T) {
 	gw := gatewayWithListeners(gwListener("http", gatewayv1.HTTPProtocolType, 80))
 	sets := []gatewayv1.ListenerSet{
 		listenerSet("ns", "c", effectiveListenersT0,
@@ -135,14 +135,15 @@ func TestSetDataPlaneOptionsForListeners_LosingSetListenerAddsNoPort(t *testing.
 
 	opts := renderEffectiveListeners(t, gw, sets...)
 
-	for _, p := range ingressPorts(t, opts) {
-		assert.NotEqual(t, int32(9443), p.Port, "unexpected ingress port %+v", p)
-	}
+	assert.Equal(t, []operatorv1beta1.DataPlaneServicePort{
+		{Name: "http", Port: 80, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromInt(8000)},
+		{Name: "c-tls", Port: 9443, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromInt(9443)},
+	}, ingressPorts(t, opts))
 	portMaps, _ := proxyEnv(t, opts, "KONG_PORT_MAPS")
-	assert.Equal(t, "80:8000", portMaps)
-	assert.NotContains(t, portMapKeys(portMaps), "9443")
+	assert.Equal(t, "80:8000,9443:9443", portMaps)
 	streamListen, ok := proxyEnv(t, opts, "KONG_STREAM_LISTEN")
-	assert.False(t, ok, "KONG_STREAM_LISTEN should not be set, got %q", streamListen)
+	require.True(t, ok)
+	assert.Equal(t, "0.0.0.0:9443 ssl reuseport", streamListen)
 }
 
 func TestSetDataPlaneOptionsForListeners_SameListenerNameInTwoSets(t *testing.T) {

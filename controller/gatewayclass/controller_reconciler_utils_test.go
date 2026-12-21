@@ -198,12 +198,81 @@ func TestSetSupportedFeaturesMethodMatching(t *testing.T) {
 			}
 			cl := fake.NewClientBuilder().Build()
 
-			require.NoError(t, setSupportedFeatures(t.Context(), cl, gwc, config))
+			require.NoError(t, setSupportedFeatures(t.Context(), cl, gwc, config, true))
 
 			if tc.methodSupport {
 				require.Contains(t, gwc.Status.SupportedFeatures, methodFeature)
 			} else {
 				require.NotContains(t, gwc.Status.SupportedFeatures, methodFeature)
+			}
+		})
+	}
+}
+
+func TestSetSupportedFeaturesListenerSet(t *testing.T) {
+	listenerSetFeature := gatewayv1.SupportedFeature{Name: gatewayv1.FeatureName(features.SupportListenerSet)}
+	for _, tc := range []struct {
+		name                 string
+		config               *operatorv2beta1.GatewayConfiguration
+		listenerSetInstalled bool
+		want                 bool
+	}{
+		{
+			name:                 "CRD served and switch absent",
+			config:               &operatorv2beta1.GatewayConfiguration{},
+			listenerSetInstalled: true,
+			want:                 true,
+		},
+		{
+			name:                 "CRD served and nil config",
+			config:               nil,
+			listenerSetInstalled: true,
+			want:                 true,
+		},
+		{
+			name:                 "CRD served and switch disabled",
+			listenerSetInstalled: true,
+			config: &operatorv2beta1.GatewayConfiguration{
+				Spec: operatorv2beta1.GatewayConfigurationSpec{
+					ControlPlaneOptions: &operatorv2beta1.GatewayConfigControlPlaneOptions{
+						Controllers: []operatorv2beta1.ControlPlaneController{{
+							Name:  "GWAPI_LISTENERSET",
+							State: operatorv2beta1.ControllerStateDisabled,
+						}},
+					},
+				},
+			},
+			want: false,
+		},
+		{
+			name:                 "CRD not served",
+			config:               &operatorv2beta1.GatewayConfiguration{},
+			listenerSetInstalled: false,
+			want:                 false,
+		},
+		{
+			name:                 "hybrid Gateway",
+			listenerSetInstalled: true,
+			config: &operatorv2beta1.GatewayConfiguration{
+				Spec: operatorv2beta1.GatewayConfigurationSpec{
+					Konnect: &operatorv2beta1.KonnectOptions{
+						APIAuthConfigurationRef: &konnectv1alpha2.ControlPlaneKonnectAPIAuthConfigurationRef{Name: "test-auth"},
+					},
+				},
+			},
+			want: false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gwc := &gatewayv1.GatewayClass{}
+			cl := fake.NewClientBuilder().Build()
+
+			require.NoError(t, setSupportedFeatures(t.Context(), cl, gwc, tc.config, tc.listenerSetInstalled))
+
+			if tc.want {
+				require.Contains(t, gwc.Status.SupportedFeatures, listenerSetFeature)
+			} else {
+				require.NotContains(t, gwc.Status.SupportedFeatures, listenerSetFeature)
 			}
 		})
 	}

@@ -6,6 +6,7 @@ import (
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -33,10 +34,22 @@ type Reconciler struct {
 
 	ControllerOptions controller.Options
 	LoggingMode       logging.Mode
+
+	// listenerSetInstalled is true when the cluster serves the ListenerSet CRD at startup.
+	listenerSetInstalled bool
 }
 
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
+	var err error
+	r.listenerSetInstalled, err = k8sutils.CRDExists(mgr.GetRESTMapper(), schema.GroupVersionResource{
+		Group:    gatewayv1.GroupVersion.Group,
+		Version:  "v1",
+		Resource: "listenersets",
+	})
+	if err != nil {
+		return fmt.Errorf("failed to check if ListenerSet CRD exists: %w", err)
+	}
 	return ctrl.NewControllerManagedBy(mgr).
 		WithOptions(r.ControllerOptions).
 		For(&gatewayv1.GatewayClass{},
@@ -75,7 +88,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gatewayClass *gatewayv1.Gate
 		if err != nil {
 			return ctrl.Result{}, fmt.Errorf("failed to get GatewayConfiguration: %w", err)
 		}
-		if err = setSupportedFeatures(ctx, r.Client, gwc.GatewayClass, gatewayConfig); err != nil {
+		if err = setSupportedFeatures(ctx, r.Client, gwc.GatewayClass, gatewayConfig, r.listenerSetInstalled); err != nil {
 			log.Error(logger, err, "failed to set supported features")
 		}
 	}

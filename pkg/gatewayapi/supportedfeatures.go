@@ -61,10 +61,16 @@ func GetSupportedFeatures(routerType consts.RouterFlavor, isHybrid bool) ([]feat
 		supportedFeatures := slices.Clone(traditionalCompatibleRouterSupportedFeatures)
 		if isHybrid {
 			supportedFeatures = append(supportedFeatures, features.SupportHTTPRouteMethodMatching)
+		} else {
+			supportedFeatures = append(supportedFeatures, features.SupportListenerSet)
 		}
 		return supportedFeatures, nil
 	case consts.RouterFlavorExpressions:
-		return slices.Clone(expressionsRouterSupportedFeatures), nil
+		supportedFeatures := slices.Clone(expressionsRouterSupportedFeatures)
+		if !isHybrid {
+			supportedFeatures = append(supportedFeatures, features.SupportListenerSet)
+		}
+		return supportedFeatures, nil
 	default:
 		return nil, errors.New("unsupported router type")
 	}

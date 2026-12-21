@@ -90,3 +90,17 @@ func ValidateParametersRefGroupKind(parametersRef *gatewayv1.LocalParametersRefe
 func IsGatewayHybrid(gwConfig *gwtypes.GatewayConfiguration) bool {
 	return gwConfig.Spec.Konnect != nil && gwConfig.Spec.Konnect.APIAuthConfigurationRef != nil
 }
+
+// ListenerSetRoutesEnabled reports whether the GWAPI_LISTENERSET switch is on.
+// An absent entry means enabled; only an explicit disabled state turns it off.
+func ListenerSetRoutesEnabled(gwConfig *gwtypes.GatewayConfiguration) bool {
+	if gwConfig == nil || gwConfig.Spec.ControlPlaneOptions == nil {
+		return true
+	}
+	for _, c := range gwConfig.Spec.ControlPlaneOptions.Controllers {
+		if c.Name == "GWAPI_LISTENERSET" {
+			return c.State == operatorv2beta1.ControllerStateEnabled
+		}
+	}
+	return true
+}

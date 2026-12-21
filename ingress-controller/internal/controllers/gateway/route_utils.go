@@ -304,6 +304,7 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 			allowedByListenerName   = false
 
 			attachedListenerNames []gwtypes.SectionName
+			matchedListeners      []gwtypes.Listener
 		)
 
 		for _, listener := range parent.Listeners {
@@ -394,10 +395,12 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 			}
 
 			matched = true
+			matchedListeners = append(matchedListeners, listener)
 		}
 
 		supportedParent.attachedListenerNames = attachedListenerNames
 		if matched {
+			supportedParent.listeners = matchedListeners
 			condition := metav1.Condition{
 				Type:               string(gwtypes.RouteConditionAccepted),
 				Status:             metav1.ConditionTrue,

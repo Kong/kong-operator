@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Unreleased](#unreleased)
 - [v2.5.0-rapid.1.0](#v250-rapid10)
 - [v2.4.0](#v240)
 - [v2.4.0-rapid.3.1](#v240-rapid31)
@@ -71,6 +72,23 @@
 - [v0.2.0](#v020)
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
+
+## [Unreleased]
+
+### Added
+
+- `GatewayClass.status.supportedFeatures` advertises `ListenerSet` for on-prem
+  Gateways when the ListenerSet CRD is served. A per-Gateway
+  `GatewayConfiguration` that disables `GWAPI_LISTENERSET` does not change the
+  class status.
+  [#6852](https://github.com/Kong/kong-operator/issues/6852)
+
+### Changed
+
+- The `GWAPI_LISTENERSET` switch is now on by default: Gateway API `ListenerSet`
+  routes are served on on-prem Gateways. Hybrid Gateways are unaffected and stay
+  off until [#6851](https://github.com/Kong/kong-operator/issues/6851).
+  [#6852](https://github.com/Kong/kong-operator/issues/6852)
 
 ## [v2.5.0-rapid.1.0]
 
@@ -5558,6 +5576,7 @@ leftovers from previous operator deployments in the cluster. The user needs to d
 (clusterrole, clusterrolebinding, validatingWebhookConfiguration) before
 re-installing the operator through the bundle.
 
+[unreleased]: https://github.com/Kong/kong-operator/compare/v2.5.0-rapid.1.0...HEAD
 [v2.5.0-rapid.1.0]: https://github.com/Kong/kong-operator/compare/v2.4.0..v2.5.0-rapid.1.0
 [v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.1..v2.4.0
 [v2.4.0-rapid.3.1]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.0..v2.4.0-rapid.3.1

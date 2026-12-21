@@ -151,12 +151,13 @@ func TestBuildEffectiveListeners_SetConflicts(t *testing.T) {
 	assert.False(t, b.Accepted)
 	assert.Equal(t, gatewayv1.ListenerReasonHostnameConflict, b.Reason)
 
-	for _, name := range []string{"tls", "tcp"} {
-		l := findEffectiveListener(t, got, setOrigin("ns", "c"), name)
-		assert.False(t, l.Accepted, name)
-		assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, l.Reason, name)
-		assert.False(t, l.rendersPorts(), name)
-	}
+	tls := findEffectiveListener(t, got, setOrigin("ns", "c"), "tls")
+	assert.True(t, tls.Accepted)
+	assert.True(t, tls.rendersPorts())
+	tcp := findEffectiveListener(t, got, setOrigin("ns", "c"), "tcp")
+	assert.False(t, tcp.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, tcp.Reason)
+	assert.False(t, tcp.rendersPorts())
 
 	d := findEffectiveListener(t, got, setOrigin("ns", "d"), "tcp")
 	assert.True(t, d.Accepted)
