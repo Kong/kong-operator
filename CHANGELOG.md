@@ -89,6 +89,11 @@
 
 ### Fixes
 
+- The operator now retries removing the `gateway-operator.konghq.com/wait-for-owner`
+  finalizer from DataPlane-owned resources when the object was modified
+  concurrently, instead of failing the reconcile with a conflict error.
+  [#6790](https://github.com/Kong/kong-operator/pull/6790)
+  [#7174](https://github.com/Kong/kong-operator/pull/7174)
 - `KongPluginInstallation` retries a failed plugin image fetch with backoff,
   logs the error, and emits an event on the resource. Updating the referenced
   pull Secret now triggers a reconcile, so rotated credentials recover the
