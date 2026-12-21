@@ -135,6 +135,16 @@ func (p *TypeConverterProvider) TypedToObject(v *typed.TypedValue) (runtime.Obje
 	return p.get().TypedToObject(v)
 }
 
+// Snapshot returns the current converter, which a later Rebuild does not
+// change. structured-merge-diff compares and merges only values converted
+// with the same schema object, so code that converts several objects to
+// compare or merge them must convert them all through one Snapshot: a Rebuild
+// between two conversions through the provider gives them different schema
+// objects.
+func (p *TypeConverterProvider) Snapshot() managedfields.TypeConverter {
+	return p.get()
+}
+
 // get returns the current converter. Safe to call any time after
 // NewTypeConverterProvider has returned, since construction always performs
 // an initial Rebuild.
