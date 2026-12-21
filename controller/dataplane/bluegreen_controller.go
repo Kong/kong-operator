@@ -531,17 +531,23 @@ func removeObjectSliceWithDataPlaneOwnedFinalizer[
 	ctx context.Context, cl client.Client, resources []T,
 ) error {
 	for _, s := range resources {
-		service := PT(&s)
+		resource := PT(&s)
 
-		old := service.DeepCopy()
-		service.SetFinalizers(lo.Reject(service.GetFinalizers(), func(f string, _ int) bool {
-			return f == consts.DataPlaneOwnedWaitForOwnerFinalizer
-		}))
-		if err := cl.Patch(ctx, service, client.MergeFrom(old)); client.IgnoreNotFound(err) != nil {
-			return fmt.Errorf("failed to remove finalizer from %s %s: %w", service.GetObjectKind().GroupVersionKind().Kind, service.GetName(), err)
+		// The resource comes from the informer cache and can be stale by the time the cleanup
+		// runs. Re-read it, retry on conflict, and refuse to remove the finalizer from a
+		// replacement object that was created with the same name in the meantime.
+		if err := k8sreduce.OwnedObjectPreDeleteHook(ctx, cl, resource); err != nil {
+			return fmt.Errorf("failed to remove finalizer from %s %s: %w",
+				resource.GetObjectKind().GroupVersionKind().Kind, resource.GetName(), err)
 		}
 
-		if err := cl.Delete(ctx, service); client.IgnoreNotFound(err) != nil {
+		// Delete with a UID precondition so that a stale cache entry cannot delete a
+		// replacement object with the same name.
+		var opts []client.DeleteOption
+		if uid := resource.GetUID(); uid != "" {
+			opts = append(opts, client.Preconditions{UID: &uid})
+		}
+		if err := cl.Delete(ctx, resource, opts...); client.IgnoreNotFound(err) != nil {
 			return err
 		}
 	}

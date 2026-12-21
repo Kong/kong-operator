@@ -93,6 +93,12 @@
   cluster certificate volume and the `KONG_CLUSTER_*` environment variables)
   after its spec changes.
   [#7206](https://github.com/Kong/kong-operator/pull/7206)
+- DataPlane blue/green and Admin API resource cleanup no longer removes the
+  `gateway-operator.konghq.com/wait-for-owner` finalizer from, or deletes, a
+  resource that was deleted and re-created with the same name while the cleanup
+  was running. The cleanup now re-reads each object and deletes it only with its
+  UID.
+  [#7176](https://github.com/Kong/kong-operator/pull/7176)
 
 ## [v2.5.0-rapid.1.0]
 
