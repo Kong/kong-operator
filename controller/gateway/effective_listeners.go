@@ -67,11 +67,15 @@ func (l effectiveListener) kongPort() int {
 	}
 }
 
-// rendersPorts returns true when the listener contributes ports to the DataPlane.
-// Gateway listeners that are conflicted or use an unsupported protocol keep contributing
-// ports as before ListenerSet support; a listener refused by the Kong port reservation
-// never does. A ListenerSet listener contributes ports only when it is accepted.
+// rendersPorts reports whether the listener contributes DataPlane ports: unsupported
+// protocols never do, a conflicted Gateway listener still does, a set listener only when accepted.
 func (l effectiveListener) rendersPorts() bool {
+	switch l.Listener.Protocol {
+	case gatewayv1.HTTPProtocolType, gatewayv1.HTTPSProtocolType,
+		gatewayv1.TLSProtocolType, gatewayv1.TCPProtocolType, gatewayv1.UDPProtocolType:
+	default:
+		return false
+	}
 	return l.Accepted || (l.Origin.IsGateway() && l.Reason != gatewayv1.ListenerReasonPortUnavailable)
 }
 
@@ -88,7 +92,7 @@ func (l effectiveListener) rendersPorts() bool {
 //     Kong port, and listeners on non-holder ports are refused with PortUnavailable
 //     (see reserveKongPorts);
 //   - ListenerSet listeners that conflict with a listener of an earlier object that
-//     still renders ports are refused (see crossObjectConflictReason). A refused
+//     still renders ports are refused (see crossObjectConflictReason). A conflicted
 //     Gateway listener keeps its port, so it blocks the sets that collide with it;
 //
 // kongPortsInUse maps listener ports to the Kong ports that the current DataPlane uses.
@@ -174,7 +178,7 @@ func buildEffectiveListenersWithRefs(
 
 	// Reserve first so refused listeners cannot block later objects. A cross-object
 	// conflict already has an earlier listener that renders ports on the same port,
-	// so it cannot change the holder chosen by the reservation. A refused Gateway
+	// so it cannot change the holder chosen by the reservation. A conflicted Gateway
 	// listener still renders them, so it blocks the sets that collide with it.
 	reserveKongPorts(out, kongPortsInUse)
 	for i := len(gw.Spec.Listeners); i < len(out); i++ {

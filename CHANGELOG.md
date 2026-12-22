@@ -90,6 +90,12 @@
   off until [#6851](https://github.com/Kong/kong-operator/issues/6851).
   [#6852](https://github.com/Kong/kong-operator/issues/6852)
 
+### Fixes
+
+- Gateways with a listener using an unsupported protocol no longer block
+  provisioning; the listener is reported as not programmed.
+  [#6852](https://github.com/Kong/kong-operator/issues/6852)
+
 ## [v2.5.0-rapid.1.0]
 
 > Release date: 2026-12-18

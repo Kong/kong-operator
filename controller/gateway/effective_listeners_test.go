@@ -110,7 +110,25 @@ func TestBuildEffectiveListeners_GatewayListenerStatusDecides(t *testing.T) {
 	sctp := findEffectiveListener(t, got, listenerOrigin{}, "sctp")
 	assert.False(t, sctp.Accepted)
 	assert.Equal(t, gatewayv1.ListenerReasonUnsupportedProtocol, sctp.Reason)
-	assert.True(t, sctp.rendersPorts())
+	assert.False(t, sctp.rendersPorts())
+}
+
+func TestBuildEffectiveListeners_ConflictedGatewayListenerWithUnsupportedProtocol(t *testing.T) {
+	gw := gatewayWithListeners(
+		gwListener("sctp", "SCTP", 9999),
+		gwListener("http", gatewayv1.HTTPProtocolType, 9999),
+	)
+	got := buildEffectiveListeners(gw, nil, nil)
+
+	sctp := findEffectiveListener(t, got, listenerOrigin{}, "sctp")
+	assert.False(t, sctp.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, sctp.Reason)
+	assert.False(t, sctp.rendersPorts())
+
+	http := findEffectiveListener(t, got, listenerOrigin{}, "http")
+	assert.False(t, http.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, http.Reason)
+	assert.True(t, http.rendersPorts())
 }
 
 func TestBuildEffectiveListeners_GatewayWithoutListenerStatus(t *testing.T) {
@@ -176,6 +194,23 @@ func TestBuildEffectiveListeners_SetListenerWithUnsupportedProtocol(t *testing.T
 	assert.False(t, l.Accepted)
 	assert.Equal(t, gatewayv1.ListenerReasonUnsupportedProtocol, l.Reason)
 	assert.False(t, l.rendersPorts())
+}
+
+func TestBuildEffectiveListeners_UnsupportedProtocolGatewayListenerDoesNotBlockSets(t *testing.T) {
+	gw := gatewayWithListeners(gwListener("sctp", "SCTP", 9999))
+	sets := []gatewayv1.ListenerSet{
+		listenerSet("ns", "s", effectiveListenersT0, setEntry("tcp", gatewayv1.TCPProtocolType, 9999)),
+	}
+	got := buildEffectiveListeners(gw, sets, nil)
+
+	g := findEffectiveListener(t, got, listenerOrigin{}, "sctp")
+	assert.False(t, g.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonUnsupportedProtocol, g.Reason)
+	assert.False(t, g.rendersPorts())
+
+	s := findEffectiveListener(t, got, setOrigin("ns", "s"), "tcp")
+	assert.True(t, s.Accepted)
+	assert.True(t, s.rendersPorts())
 }
 
 func TestBuildEffectiveListeners_ConflictedGatewayListenerBlocksSets(t *testing.T) {
