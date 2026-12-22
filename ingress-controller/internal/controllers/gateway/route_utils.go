@@ -399,8 +399,8 @@ func getSupportedGatewayForRoute[T gwtypes.RouteT](
 		}
 
 		supportedParent.attachedListenerNames = attachedListenerNames
+		supportedParent.listeners = matchedListeners
 		if matched {
-			supportedParent.listeners = matchedListeners
 			condition := metav1.Condition{
 				Type:               string(gwtypes.RouteConditionAccepted),
 				Status:             metav1.ConditionTrue,

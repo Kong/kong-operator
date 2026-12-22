@@ -3796,6 +3796,24 @@ func TestFilterHostnames_ListenerSetAllowedRoutesNamespace(t *testing.T) {
 			Reason:             string(gwtypes.ListenerReasonProgrammed),
 		}},
 	})
+	f.listenerSet.Spec.Listeners = append(f.listenerSet.Spec.Listeners, gwtypes.ListenerEntry{
+		Name:     "ls-any",
+		Protocol: gwtypes.HTTPProtocolType,
+		Port:     8090,
+		AllowedRoutes: &gwtypes.AllowedRoutes{
+			Namespaces: &gwtypes.RouteNamespaces{From: new(gwtypes.NamespacesFromSame)},
+		},
+	})
+	f.listenerSet.Status.Listeners = append(f.listenerSet.Status.Listeners, gwtypes.ListenerEntryStatus{
+		Name:           "ls-any",
+		SupportedKinds: []gwtypes.RouteGroupKind{{Group: new(gwtypes.V1Group), Kind: "HTTPRoute"}},
+		Conditions: []metav1.Condition{{
+			Type:               string(gwtypes.ListenerConditionProgrammed),
+			Status:             metav1.ConditionTrue,
+			ObservedGeneration: 1,
+			Reason:             string(gwtypes.ListenerReasonProgrammed),
+		}},
+	})
 	parentRef := teamASetParentRef("")
 	parentRef.Namespace = new(gwtypes.Namespace("team-a"))
 	route := teamAHTTPRoute(parentRef)
@@ -3814,7 +3832,56 @@ func TestFilterHostnames_ListenerSetAllowedRoutesNamespace(t *testing.T) {
 	filtered, err := filterHostnames(parents, route.DeepCopy())
 	require.NoError(t, err)
 	assert.Equal(t, []gwtypes.Hostname{"all.com"}, filtered.Spec.Hostnames)
+
+	t.Run("refused parentRef does not add its listener hostname", func(t *testing.T) {
+		pAll := teamASetParentRef("ls-all")
+		pAll.Namespace = new(gwtypes.Namespace("team-a"))
+		pRefused := teamASetParentRef("ls-http")
+		pRefused.Namespace = new(gwtypes.Namespace("team-a"))
+		route := teamAHTTPRoute(pAll, pRefused)
+		route.Namespace = "team-b"
+
+		parents, err := getSupportedGatewayForRoute(
+			t.Context(), logr.Discard(), f.client(), route, controllers.OptionalNamespacedName{}, true, nil,
+		)
+		require.NoError(t, err)
+		require.Len(t, parents, 2)
+		require.Equal(t, metav1.ConditionTrue, parents[0].condition.Status)
+		require.Equal(t, metav1.ConditionFalse, parents[1].condition.Status)
+		require.Empty(t, parents[1].listeners)
+
+		filtered, err := filterHostnames(parents, route.DeepCopy())
+		require.NoError(t, err)
+		assert.Equal(t, []gwtypes.Hostname{"all.com"}, filtered.Spec.Hostnames)
+
+		route.Spec.Hostnames = []gwtypes.Hostname{"ls.com"}
+		_, err = filterHostnames(parents, route.DeepCopy())
+		require.ErrorIs(t, err, ErrNoMatchingListenerHostname)
+	})
+
+	t.Run("refused parentRef with nil listener hostname does not widen to any hostname", func(t *testing.T) {
+		pAll := teamASetParentRef("ls-all")
+		pAll.Namespace = new(gwtypes.Namespace("team-a"))
+		pAny := teamASetParentRef("ls-any")
+		pAny.Namespace = new(gwtypes.Namespace("team-a"))
+		route := teamAHTTPRoute(pAll, pAny)
+		route.Namespace = "team-b"
+
+		parents, err := getSupportedGatewayForRoute(
+			t.Context(), logr.Discard(), f.client(), route, controllers.OptionalNamespacedName{}, true, nil,
+		)
+		require.NoError(t, err)
+		require.Len(t, parents, 2)
+		require.Equal(t, metav1.ConditionTrue, parents[0].condition.Status)
+		require.Equal(t, metav1.ConditionFalse, parents[1].condition.Status)
+		require.Empty(t, parents[1].listeners)
+
+		filtered, err := filterHostnames(parents, route.DeepCopy())
+		require.NoError(t, err)
+		assert.Equal(t, []gwtypes.Hostname{"all.com"}, filtered.Spec.Hostnames)
+	})
 }
+
 func TestListenerSetNotAttachableCondition(t *testing.T) {
 	const routeGeneration int64 = 7
 	parent := gatewayapi.RouteParent{
