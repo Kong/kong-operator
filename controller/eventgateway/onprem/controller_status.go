@@ -369,6 +369,11 @@ type reportedEntity struct {
 	key client.ObjectKey
 }
 
+// reportedEntityOf returns the reportedEntity of obj.
+func reportedEntityOf(obj client.Object) reportedEntity {
+	return reportedEntity{typ: reflect.TypeOf(obj), key: client.ObjectKeyFromObject(obj)}
+}
+
 // reportDetached sets the Programmed condition of the objects reported last
 // for the gateway and no longer in its configuration to False, e.g. a virtual
 // cluster whose backend cluster was deleted: nothing else reports them. One
@@ -381,10 +386,10 @@ type reportedEntity struct {
 func (r *Reconciler) reportDetached(ctx context.Context, gateway *eventgatewayv1alpha1.OnPremEventGateway, cfg configuration) error {
 	current := map[reportedEntity]struct{}{}
 	for _, e := range cfg.included {
-		current[reportedEntity{typ: reflect.TypeOf(e.obj), key: client.ObjectKeyFromObject(e.obj)}] = struct{}{}
+		current[reportedEntityOf(e.obj)] = struct{}{}
 	}
 	for _, e := range cfg.excluded {
-		current[reportedEntity{typ: reflect.TypeOf(e.obj), key: client.ObjectKeyFromObject(e.obj)}] = struct{}{}
+		current[reportedEntityOf(e.obj)] = struct{}{}
 	}
 	last, _ := r.reported.Load(gateway.UID)
 	lastReported, _ := last.(map[reportedEntity]struct{})

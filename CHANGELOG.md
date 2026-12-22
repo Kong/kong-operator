@@ -89,6 +89,12 @@
 
 ### Fixes
 
+- `OnPremEventGateway`: an entity being deleted that can't be read no longer
+  stops the push that releases it once nothing of its gateway references it,
+  for example a static key deleted with its `Secret` and the policies using
+  it, as when their namespace is deleted.
+  [#7026](https://github.com/Kong/kong-operator/pull/7026)
+  [#7183](https://github.com/Kong/kong-operator/pull/7183)
 - Deleting a Konnect entity whose `controlPlaneRef` was never resolved, for
   example one that references a Control Plane Group or a Control Plane that was
   never programmed, no longer hangs on the `gateway.konghq.com/konnect-cleanup`
