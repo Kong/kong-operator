@@ -5260,7 +5260,7 @@ leftovers from previous operator deployments in the cluster. The user needs to d
 (clusterrole, clusterrolebinding, validatingWebhookConfiguration) before
 re-installing the operator through the bundle.
 
-[unreleased]: https://github.com/Kong/kong-operator/compare/v2.4.1..main
+[unreleased]: https://github.com/Kong/kong-operator/compare/v2.4.1..release/2.4.x
 [v2.4.1]: https://github.com/Kong/kong-operator/compare/v2.4.0..v2.4.1
 [v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.1..v2.4.0
 [v2.4.0-rapid.3.1]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.0..v2.4.0-rapid.3.1
