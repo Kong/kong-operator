@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [v2.4.1](#v241)
 - [v2.4.0](#v240)
 - [v2.4.0-rapid.3.1](#v240-rapid31)
 - [v2.4.0-rapid.3.0](#v240-rapid30)
@@ -71,7 +72,9 @@
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
 
-## Unreleased
+## [v2.4.1]
+
+> Release date: 2026-12-22
 
 ### Changed
 
@@ -126,7 +129,8 @@
   logs the error, and emits an event on the resource. Updating the referenced
   pull Secret now triggers a reconcile, so rotated credentials recover the
   installation without a restart.
-  [#7131](https://github.com/Kong/kong-operator/issues/7131)
+  [#7139](https://github.com/Kong/kong-operator/pull/7139)
+  [#7161](https://github.com/Kong/kong-operator/pull/7161)
 - AI Gateway, Event Gateway and Konnect entities no longer lose or move fields
   when a string value equals the name of a sibling field, both in the Konnect
   requests and in the on-prem AI Gateway configuration. Only real union types
@@ -148,6 +152,7 @@
   already received its configuration and license, instead of one still
   waiting for its first sync.
   [#6808](https://github.com/Kong/kong-operator/pull/6808)
+  [#7069](https://github.com/Kong/kong-operator/pull/7069)
 - With several on-prem `Gateway`s, the admission webhook accepts a
   `KongPlugin` or `KongClusterPlugin`, or a change to a `Secret` they use, when
   any of the Kong Gateways accepts it. Before, it validated against one
@@ -156,6 +161,7 @@
   Gateways that are still starting, or have no running data plane, are only
   used when no ready Gateway can validate.
   [#6893](https://github.com/Kong/kong-operator/pull/6893)
+  [#7069](https://github.com/Kong/kong-operator/pull/7069)
 - Konnect: when the expected config version of a Kong Gateway control plane
   cannot be read, unchanged entities are now verified with a GET instead of
   being sent to Konnect. A failed version read is retried after a short
@@ -221,6 +227,7 @@
   returns as a `TooManyRequestsError`, is now also treated as rate limited with
   the default 15 s wait, because the operator reads no `Retry-After` for it.
   [#7088](https://github.com/Kong/kong-operator/pull/7088)
+  [#7116](https://github.com/Kong/kong-operator/pull/7116)
 - Konnect: the `Programmed` condition message no longer holds the trace ID of
   the failed request for an `Unauthorized`, `Forbidden`, `Gone`,
   `PreconditionFailed`, `UnsupportedMediaType`, `NotImplemented` or
@@ -229,11 +236,26 @@
   sent requests in a tight loop. The message is now the same on each attempt.
   The trace ID stays in the operator logs.
   [#7088](https://github.com/Kong/kong-operator/pull/7088)
+  [#7116](https://github.com/Kong/kong-operator/pull/7116)
 - Konnect: the error in the `operation in Konnect API failed` log line now
   ends with the trace ID of the Konnect response (its `x-trace-id` header), for
   example `(trace ID: 0123abcd)`. A user can give it to support. The trace ID is
   not in the `Programmed` condition message.
   [#7088](https://github.com/Kong/kong-operator/pull/7088)
+  [#7116](https://github.com/Kong/kong-operator/pull/7116)
+- A `Gateway` no longer clears its `status.addresses` when its `DataPlane` is
+  not ready, for example while a Pod restarts, as long as the ingress Service
+  keeps its address. Before, one unavailable Pod cleared the addresses and
+  external-dns removed the DNS records of all `HTTPRoute`s attached to the
+  Gateway.
+  [#6989](https://github.com/Kong/kong-operator/pull/6989)
+  [#7016](https://github.com/Kong/kong-operator/pull/7016)
+- `Gateway` listeners that allow routes from namespaces chosen by a selector
+  now count attached routes from every matching namespace in
+  `status.listeners[].attachedRoutes`. Before, only one of the matching
+  namespaces was counted.
+  [#7074](https://github.com/Kong/kong-operator/pull/7074)
+  [#7077](https://github.com/Kong/kong-operator/pull/7077)
 - Fix an operator restart makes `DataPlane`s return `404` for all routes for
   one sync period because configs without routes were pushed after the restart.
   [#7107](https://github.com/Kong/kong-operator/pull/7107)
@@ -5230,6 +5252,7 @@ leftovers from previous operator deployments in the cluster. The user needs to d
 (clusterrole, clusterrolebinding, validatingWebhookConfiguration) before
 re-installing the operator through the bundle.
 
+[v2.4.1]: https://github.com/Kong/kong-operator/compare/v2.4.0..v2.4.1
 [v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.1..v2.4.0
 [v2.4.0-rapid.3.1]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.0..v2.4.0-rapid.3.1
 [v2.4.0-rapid.3.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.2.0..v2.4.0-rapid.3.0
