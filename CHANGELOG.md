@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Unreleased](#unreleased)
 - [v2.4.1](#v241)
 - [v2.4.0](#v240)
 - [v2.4.0-rapid.3.1](#v240-rapid31)
@@ -71,6 +72,13 @@
 - [v0.2.0](#v020)
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
+
+## [Unreleased]
+
+### Added
+
+- Operator now adds the Google Cloud Marketplace consumption tracking label `goog-partner-solution` to the pod template of every workload it creates when the operator runs on GKE. The label value is the Konnect hybrid or Kong Software listing value, depending on whether the workload consumes Konnect.
+  [#7189](https://github.com/Kong/kong-operator/pull/7189)
 
 ## [v2.4.1]
 
@@ -5252,6 +5260,7 @@ leftovers from previous operator deployments in the cluster. The user needs to d
 (clusterrole, clusterrolebinding, validatingWebhookConfiguration) before
 re-installing the operator through the bundle.
 
+[unreleased]: https://github.com/Kong/kong-operator/compare/v2.4.1..release/2.4.x
 [v2.4.1]: https://github.com/Kong/kong-operator/compare/v2.4.0..v2.4.1
 [v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.1..v2.4.0
 [v2.4.0-rapid.3.1]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.0..v2.4.0-rapid.3.1

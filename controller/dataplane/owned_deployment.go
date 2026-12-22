@@ -22,6 +22,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
 	"github.com/kong/kong-operator/v2/controller/pkg/patch"
 	"github.com/kong/kong-operator/v2/controller/pkg/utils"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	"github.com/kong/kong-operator/v2/internal/utils/config"
 	"github.com/kong/kong-operator/v2/internal/versions"
 	"github.com/kong/kong-operator/v2/pkg/consts"
@@ -63,6 +64,11 @@ type DeploymentBuilder struct {
 	adminAPIDisabled       bool
 
 	secretLabelSelector string
+
+	// platform, when the operator runs on GKE, makes the builder
+	// annotate the workload based on the detected platform: set the label on the pod
+	// template of the Deployments it creates.
+	platform platform.Labeler
 }
 
 // NewDeploymentBuilder creates a DeploymentBuilder.
@@ -108,6 +114,12 @@ func (d *DeploymentBuilder) WithIPFamily(family ipfamily.IPFamily) *DeploymentBu
 // WithAdminAPIDisabled configures whether the DataPlane Admin API is disabled.
 func (d *DeploymentBuilder) WithAdminAPIDisabled(disabled bool) *DeploymentBuilder {
 	d.adminAPIDisabled = disabled
+	return d
+}
+
+// WithPlatform configures the platform labeler.
+func (d *DeploymentBuilder) WithPlatform(m platform.Labeler) *DeploymentBuilder {
+	d.platform = m
 	return d
 }
 
@@ -185,6 +197,15 @@ func (d *DeploymentBuilder) BuildAndDeploy(
 		config.DisableAdminAPI(kongDefaults)
 	}
 	desiredDeployment = applyEnvForDataPlane(existingEnvVars, desiredDeployment, kongDefaults)
+
+	// Set after the user patches, so that they cannot drop the platform
+	// attribution label.
+	platform.ApplyToDeploymentTemplate(
+		desiredDeployment.Unwrap(),
+		existingDeployment,
+		d.platform,
+		platform.HasKonnectExtensionRef(dataplane.Spec.Extensions),
+	)
 
 	if err := k8sresources.AnnotateObjWithHash(desiredDeployment.Unwrap(), deploymentRelevantDataPlaneSpec(dataplane)); err != nil {
 		return nil, op.Noop, err

@@ -24,6 +24,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
 	"github.com/kong/kong-operator/v2/controller/pkg/reservedkeys"
 	controllerpkgssa "github.com/kong/kong-operator/v2/controller/pkg/ssa"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	"github.com/kong/kong-operator/v2/pkg/consts"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 	k8sresources "github.com/kong/kong-operator/v2/pkg/utils/kubernetes/resources"
@@ -207,6 +208,21 @@ func (r *MCPServerDataPlaneReconciler) ensureDeployment(
 	}
 
 	desired := generateDeployment(logger, mcpDataPlane, mcpMetadata, tokenSecret, apiURL)
+
+	// Set after the user's Pod template overlay, so that it cannot drop the
+	// platform attribution label. MCPServer data
+	// planes always consume Konnect, so they always get the Konnect-specific
+	// value.
+	var existingDeployment *appsv1.Deployment
+	if r.Platform.State() == platform.StateUnknown {
+		// Detection failed at startup: preserve a label set by a previous
+		// operator instance instead of letting the apply remove it.
+		existing := &appsv1.Deployment{}
+		if err := r.Get(ctx, client.ObjectKeyFromObject(desired), existing); err == nil {
+			existingDeployment = existing
+		}
+	}
+	platform.ApplyToDeploymentTemplate(desired, existingDeployment, r.Platform, true)
 
 	// With horizontal scaling the HPA owns the replica count: keep the current
 	// value instead of applying minReplicas, which would revert every scale-up,
