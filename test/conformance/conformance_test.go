@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/wait"
@@ -22,6 +23,7 @@ import (
 	"sigs.k8s.io/gateway-api/conformance/utils/suite"
 	"sigs.k8s.io/gateway-api/pkg/features"
 
+	operatorv1beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1beta1"
 	operatorv2beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v2beta1"
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
 	"github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
@@ -141,6 +143,9 @@ func runConformance(
 	timeoutConfig.GatewayStatusMustHaveListeners = conformanceLooserTimeout
 	timeoutConfig.GatewayListenersMustHaveConditions = conformanceLooserTimeout
 	timeoutConfig.HTTPRouteMustHaveCondition = conformanceLooserTimeout
+	// Parallel tests create Gateways in the shared namespace, so a Gateway can
+	// wait for other tests' Gateways to become Programmed within this deadline.
+	timeoutConfig.LatestObservedGenerationSet = conformanceLooserTimeout
 	// Since gateway-api v1.7.0 the suite deletes test resources with a bounded
 	// wait (deleteAndWait). Gateways and the conformance namespaces themselves
 	// terminate only after the operator drains their finalizers (DataPlane/
@@ -180,16 +185,12 @@ func runConformance(
 	// those errors instead of letting them reach the test.
 	opts.RestConfig.WrapTransport = testutils.WithTransientConnectionRetries
 
-	// The suite runs top-level tests one at a time. Each test (including its
-	// parallel per-request sub-cases) fully completes before the next starts.
-	// Several tests reuse the same resource names though. For example the
+	// Several tests reuse the same resource names, for example the
 	// "reference-grant" HTTPRoute is created by both HTTPRouteInvalidReferenceGrant
-	// and HTTPRouteReferenceGrant. A test's per-manifest cleanup only issues the
-	// Delete and returns without waiting, so with the hybrid gateway type, whose
-	// Konnect finalizers make teardown slower, a deleted resource can still be
-	// terminating when a later same-named test applies its manifests, then vanish
-	// mid-test. It returns immediately when nothing is terminating, so it
-	// costs effectively nothing in the common case.
+	// and HTTPRouteReferenceGrant. A deleted resource can still be terminating
+	// when a later same-named test applies its manifests, then vanish mid-test.
+	// It returns immediately when nothing is terminating, so it costs effectively
+	// nothing in the common case.
 	opts.Hook = func(t *testing.T, _ suite.ConformanceTest, _ *suite.ConformanceTestSuite) {
 		if t.Failed() {
 			// The failure was reported when it happened, which can be long before
@@ -219,20 +220,16 @@ func conformanceProfiles(_ gatewayType) []suite.ConformanceProfileName {
 // proceed anyway (so a stuck finalizer can't hang the whole suite).
 const conformanceCleanupTimeout = 90 * time.Second
 
-// waitForConformanceResourcesCleanup blocks until no HTTPRoute, TLSRoute,
-// TCPRoute, UDPRoute or ReferenceGrant in any conformance namespace still has
-// a deletion timestamp,
-// i.e. the previous test's resources have been fully finalized and removed.
-// These are per-test resources (the base manifests only contribute
-// Gateways/Services), and several tests reuse the same names (for example the
-// "reference-grant" HTTPRoute, the "gateway-conformance-infra-test" TLSRoute,
-// the TCPRoute conformance resources, and the "reference-grant-wrong-*"
-// ReferenceGrants shared by the *InvalidReferenceGrant tests), so letting them
-// fully drain prevents the next test from racing a still-finalizing object.
-// Routes can carry the operator's finalizers and are the slow case;
-// ReferenceGrants are not finalized and usually clear instantly, but are checked
-// too for robustness. In the common case nothing is terminating and this returns
-// right away. On timeout it logs and returns without failing.
+// waitForConformanceResourcesCleanup blocks until no HTTPRoute, GRPCRoute, TLSRoute,
+// TCPRoute, UDPRoute, ReferenceGrant, Gateway, ListenerSet or DataPlane in any
+// conformance namespace still has a deletion timestamp, i.e. the previous test's
+// resources have been fully finalized and removed. Tests run concurrently and
+// several reuse the same names, so letting resources fully drain prevents a
+// later test from racing a still-finalizing object. Gateways, ListenerSets and
+// DataPlanes are the expensive teardown case: hitting the cleanup timeout can
+// leave their DataPlane/ControlPlane pods running into the next test. In the
+// common case nothing is terminating and this returns right away. On timeout it
+// logs and returns without failing.
 func waitForConformanceResourcesCleanup(ctx context.Context, cl client.Client, logf func(string, ...any)) {
 	waitCtx, cancel := context.WithTimeout(ctx, conformanceCleanupTimeout)
 	defer cancel()
@@ -249,6 +246,17 @@ func waitForConformanceResourcesCleanup(ctx context.Context, cl client.Client, l
 		for i := range httpRoutes.Items {
 			if r := &httpRoutes.Items[i]; isConformanceNS(r.Namespace) && r.DeletionTimestamp != nil {
 				logf("waiting for HTTPRoute %s/%s to finish terminating before next test", r.Namespace, r.Name)
+				return false, nil
+			}
+		}
+
+		var grpcRoutes gatewayv1.GRPCRouteList
+		if err := cl.List(ctx, &grpcRoutes); err != nil {
+			return false, nil //nolint:nilerr
+		}
+		for i := range grpcRoutes.Items {
+			if r := &grpcRoutes.Items[i]; isConformanceNS(r.Namespace) && r.DeletionTimestamp != nil {
+				logf("waiting for GRPCRoute %s/%s to finish terminating before next test", r.Namespace, r.Name)
 				return false, nil
 			}
 		}
@@ -296,10 +304,46 @@ func waitForConformanceResourcesCleanup(ctx context.Context, cl client.Client, l
 				return false, nil
 			}
 		}
+
+		var gateways gatewayv1.GatewayList
+		if err := cl.List(ctx, &gateways); err != nil {
+			return false, nil //nolint:nilerr
+		}
+		for i := range gateways.Items {
+			if g := &gateways.Items[i]; isConformanceNS(g.Namespace) && g.DeletionTimestamp != nil {
+				logf("waiting for Gateway %s/%s to finish terminating before next test", g.Namespace, g.Name)
+				return false, nil
+			}
+		}
+
+		var listenerSets gatewayv1.ListenerSetList
+		if err := cl.List(ctx, &listenerSets); err != nil {
+			if !apimeta.IsNoMatchError(err) {
+				return false, nil //nolint:nilerr
+			}
+		} else {
+			for i := range listenerSets.Items {
+				if s := &listenerSets.Items[i]; isConformanceNS(s.Namespace) && s.DeletionTimestamp != nil {
+					logf("waiting for ListenerSet %s/%s to finish terminating before next test", s.Namespace, s.Name)
+					return false, nil
+				}
+			}
+		}
+
+		var dataPlanes operatorv1beta1.DataPlaneList
+		if err := cl.List(ctx, &dataPlanes); err != nil {
+			return false, nil //nolint:nilerr
+		}
+		for i := range dataPlanes.Items {
+			if d := &dataPlanes.Items[i]; isConformanceNS(d.Namespace) && d.DeletionTimestamp != nil {
+				logf("waiting for DataPlane %s/%s to finish terminating before next test", d.Namespace, d.Name)
+				return false, nil
+			}
+		}
 		return true, nil
 	})
 	if err != nil {
-		logf("timed out after %s waiting for conformance routes/ReferenceGrants to be cleaned up; proceeding anyway", conformanceCleanupTimeout)
+		logf("timed out after %s waiting for conformance routes, ReferenceGrants, Gateways, ListenerSets and DataPlanes (including GRPCRoutes) to be cleaned up; proceeding anyway", conformanceCleanupTimeout)
 	}
 }
 
