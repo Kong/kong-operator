@@ -25,7 +25,7 @@ func init() {
 	detectRetryDelay = time.Millisecond
 }
 
-func TestDetectGKE(t *testing.T) {
+func TestDetect(t *testing.T) {
 	newNode := func(providerID string) *corev1.Node {
 		return &corev1.Node{
 			Name: "node-1",
@@ -61,7 +61,7 @@ func TestDetectGKE(t *testing.T) {
 			}
 			fakeClient := fake.NewSimpleClientset(objects...)
 
-			labeler := DetectGKE(context.Background(), fakeClient, logr.Discard())
+			labeler := Detect(context.Background(), fakeClient, logr.Discard())
 			require.Equal(t, tc.expectedState, labeler.State())
 		})
 	}
@@ -72,7 +72,7 @@ func TestDetectGCPAPIErrorReturnsUnknown(t *testing.T) {
 	fakeClient.PrependReactor("list", "nodes", func(_ clienttesting.Action) (bool, runtime.Object, error) {
 		return true, nil, errors.New("fake error")
 	})
-	labeler := DetectGKE(context.Background(), fakeClient, logr.Discard())
+	labeler := Detect(context.Background(), fakeClient, logr.Discard())
 	require.Equal(t, StateUnknown, labeler.State())
 	require.False(t, labeler.Enabled())
 }

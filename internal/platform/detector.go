@@ -21,14 +21,14 @@ var (
 	detectRetryDelay = 2 * time.Second
 )
 
-// DetectGKE detects whether the cluster the operator runs on is a GKE cluster
-// using the same heuristics as the kubernetes-telemetry library (node
-// providerID prefixes and the API server version string).
+// Detect returns a Labeler for the platform the operator runs on. It
+// detects a GKE cluster using the heuristics of the kubernetes-telemetry
+// library (node providerID prefixes and the API server version string).
 //
 // Detection is retried a few times before giving up. When it ultimately fails
 // it returns a Labeler in the unknown state, which preserves any label already
 // set instead of removing it, and never blocks operator startup.
-func DetectGKE(ctx context.Context, kc kubernetes.Interface, logger logr.Logger) Labeler {
+func Detect(ctx context.Context, kc kubernetes.Interface, logger logr.Logger) Labeler {
 	var lastErr error
 	for attempt := 1; attempt <= detectAttempts; attempt++ {
 		detectCtx, cancel := context.WithTimeout(ctx, detectTimeout)

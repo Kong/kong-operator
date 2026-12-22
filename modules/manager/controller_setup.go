@@ -763,7 +763,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 	} else {
 		detectCtx, cancelDetect := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancelDetect()
-		platformLabeler = platform.DetectGKE(detectCtx, clientset, platformLogger)
+		platformLabeler = platform.Detect(detectCtx, clientset, platformLogger)
 	}
 
 	const (
