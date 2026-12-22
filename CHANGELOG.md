@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [v2.3.5](#v235)
 - [v2.3.4](#v234)
 - [v2.3.3](#v233)
 - [v2.3.2](#v232)
@@ -63,7 +64,9 @@
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
 
-## Unreleased
+## [v2.3.5]
+
+> Release date: 2026-12-21
 
 ### Changed
 
@@ -107,7 +110,8 @@
   logs the error, and emits an event on the resource. Updating the referenced
   pull Secret now triggers a reconcile, so rotated credentials recover the
   installation without a restart.
-  [#7131](https://github.com/Kong/kong-operator/issues/7131)
+  [#7139](https://github.com/Kong/kong-operator/pull/7139)
+  [#7162](https://github.com/Kong/kong-operator/pull/7162)
 - Konnect: fix hot retry loop when Konnect returns 5xx on entity update
   (e.g. Event Gateway update returning 500). The Konnect trace ID is now
   cleared from Konnect 5xx API errors in the `Programmed` condition
@@ -153,6 +157,7 @@
   already received its configuration and license, instead of one still
   waiting for its first sync.
   [#6808](https://github.com/Kong/kong-operator/pull/6808)
+  [#7072](https://github.com/Kong/kong-operator/pull/7072)
 - With several on-prem `Gateway`s, the admission webhook accepts a
   `KongPlugin` or `KongClusterPlugin`, or a change to a `Secret` they use, when
   any of the Kong Gateways accepts it. Before, it validated against one
@@ -172,6 +177,7 @@
   returns as a `TooManyRequestsError`, is now also treated as rate limited with
   the default 15 s wait, because the operator reads no `Retry-After` for it.
   [#7088](https://github.com/Kong/kong-operator/pull/7088)
+  [#7115](https://github.com/Kong/kong-operator/pull/7115)
 - Konnect: the `Programmed` condition message no longer holds the trace ID of
   the failed request for an `Unauthorized`, `Forbidden`, `Gone`,
   `PreconditionFailed`, `UnsupportedMediaType` or `APISlugConflict` error from
@@ -180,15 +186,35 @@
   sent requests in a tight loop. The message is now the same on each attempt.
   The trace ID stays in the operator logs.
   [#7088](https://github.com/Kong/kong-operator/pull/7088)
+  [#7115](https://github.com/Kong/kong-operator/pull/7115)
 - Konnect: the error in the `operation in Konnect API failed` log line now
   ends with the trace ID of the Konnect response (its `x-trace-id` header), for
   example `(trace ID: 0123abcd)`. A user can give it to support. The trace ID is
   not in the `Programmed` condition message.
   [#7088](https://github.com/Kong/kong-operator/pull/7088)
-- Fix an operator restart makes `DataPlane`s return `404` for all routes for
-  one sync period because configs without routes were pushed after the restart.
+  [#7115](https://github.com/Kong/kong-operator/pull/7115)
+- An operator restart no longer makes `DataPlane`s return `404` for all routes
+  for one sync period because configs without routes were pushed after the
+  restart.
   [#7107](https://github.com/Kong/kong-operator/pull/7107)
   [#7117](https://github.com/Kong/kong-operator/pull/7117)
+- `Gateway` listeners that allow routes from namespaces chosen by a selector
+  now count attached routes from every matching namespace in
+  `status.listeners[].attachedRoutes`. Before, only one of the matching
+  namespaces was counted.
+  [#7074](https://github.com/Kong/kong-operator/pull/7074)
+  [#7076](https://github.com/Kong/kong-operator/pull/7076)
+- Konnect: an `AIGatewayMCPServer` passthrough or conversion listener that uses
+  `aclAttributeType: oauthAccessToken` no longer fails to program with HTTP
+  `400` because the operator sent empty `acls` and `default_tool_acls` objects.
+  The objects are now sent only when they contain consumer group references.
+  [#6547](https://github.com/Kong/kong-operator/pull/6547)
+- Hybrid Gateway cleanup that deletes child resources in several steps now
+  continues each step right away instead of waiting for the work queue's
+  retry backoff, so deleting a `Gateway` or cleaning up orphans does not slow
+  down as the number of steps grows.
+  [#6517](https://github.com/Kong/kong-operator/pull/6517)
+  [#6542](https://github.com/Kong/kong-operator/pull/6542)
 
 ## [v2.3.4]
 
@@ -3275,6 +3301,7 @@ leftovers from previous operator deployments in the cluster. The user needs to d
 (clusterrole, clusterrolebinding, validatingWebhookConfiguration) before
 re-installing the operator through the bundle.
 
+[v2.3.5]: https://github.com/Kong/kong-operator/compare/v2.3.4..v2.3.5
 [v2.3.4]: https://github.com/Kong/kong-operator/compare/v2.3.3..v2.3.4
 [v2.3.3]: https://github.com/Kong/kong-operator/compare/v2.3.2..v2.3.3
 [v2.3.2]: https://github.com/Kong/kong-operator/compare/v2.3.1..v2.3.2
