@@ -2760,7 +2760,6 @@ by the operator's semver:
   broad managed-by label listing with per-item live API reads, so configuration
   changes are reconciled promptly at large entity counts.
   [#6141](https://github.com/Kong/kong-operator/pull/6141)
-- Bumping depencies and Golang to 1.27.3
 
 ## [v2.3.3]
 
@@ -3429,7 +3428,6 @@ by the operator's semver:
   The extension remains unready until its current certificate is programmed.
   [#5982](https://github.com/Kong/kong-operator/pull/5982)
   [#6045](https://github.com/Kong/kong-operator/pull/6045)
-- Bump dependencies and Golang to 1.26.10
 
 ## [v2.2.6]
 
