@@ -213,9 +213,10 @@ const (
 	// KongPluginInstallationReasonFailed is used with the "Accepted" condition type when the
 	// KongPluginInstallation can't be used, e.g. with Delivery set to ConfigMap the image can't be
 	// fetched due to lack of permissions or the image doesn't exist. With Delivery set to ImageVolume
-	// it means that the API server drops image volumes: they need Kubernetes 1.35 or later, or the
-	// ImageVolume feature gate. It's a state that can't be recovered without manual intervention.
-	// More details can be obtained from the condition's message.
+	// it means that the API server drops image volumes (they need Kubernetes 1.35 or later, or the
+	// ImageVolume feature gate), or that checking for them failed. It isn't final: the installation
+	// becomes Ready on its own once the cause is fixed. More details can be obtained from the
+	// condition's message.
 	KongPluginInstallationReasonFailed KongPluginInstallationConditionReason = "Failed"
 
 	// KongPluginInstallationReasonPending is used with the "Accepted" condition type when the requested
