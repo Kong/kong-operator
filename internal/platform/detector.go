@@ -17,6 +17,10 @@ var (
 	// detectTimeout bounds each detection attempt, which performs synchronous
 	// API server calls (version + node list).
 	detectTimeout = 10 * time.Second
+	// detectOverallTimeout bounds the whole detection, retries included, so
+	// that its callers (which run it synchronously at startup) stay within
+	// the liveness probe budget.
+	detectOverallTimeout = 15 * time.Second
 	// detectRetryDelay is the pause between detection attempts.
 	detectRetryDelay = 2 * time.Second
 )
@@ -29,6 +33,9 @@ var (
 // it returns a Labeler in the unknown state, which preserves any label already
 // set instead of removing it, and never blocks operator startup.
 func Detect(ctx context.Context, kc kubernetes.Interface, logger logr.Logger) Labeler {
+	logger = logger.WithName("platform")
+	ctx, cancel := context.WithTimeout(ctx, detectOverallTimeout)
+	defer cancel()
 	var lastErr error
 	for attempt := 1; attempt <= detectAttempts; attempt++ {
 		detectCtx, cancel := context.WithTimeout(ctx, detectTimeout)
@@ -46,7 +53,7 @@ func Detect(ctx context.Context, kc kubernetes.Interface, logger logr.Logger) La
 		case <-time.After(detectRetryDelay):
 		}
 	}
-	logger.Error(lastErr, "giving up detecting cluster provider, GCP Marketplace labeling disabled until the operator restarts")
+	logger.Error(lastErr, "giving up detecting cluster provider, platform labeling disabled until the operator restarts")
 	return Labeler{}
 }
 

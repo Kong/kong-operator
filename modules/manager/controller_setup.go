@@ -753,17 +753,14 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 	// Detect once, here, the platform the operator runs on and hand the
 	// resulting Labeler to the controllers, which annotate the workloads they
 	// manage based on it. Detection failures disable the labeling instead of
-	// blocking startup, and detection is bounded to keep the delay of
+	// blocking startup, and Detect bounds itself to keep the delay of
 	// controller registration, and with it of the health server startup,
 	// within the liveness probe budget.
-	platformLogger := mgr.GetLogger().WithName("platform")
 	platformLabeler := platform.Labeler{}
 	if clientset, err := kubernetes.NewForConfig(mgr.GetConfig()); err != nil {
-		platformLogger.Error(err, "failed to create clientset for platform detection, labeling disabled")
+		mgr.GetLogger().Error(err, "failed to create clientset for platform detection, labeling disabled")
 	} else {
-		detectCtx, cancelDetect := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancelDetect()
-		platformLabeler = platform.Detect(detectCtx, clientset, platformLogger)
+		platformLabeler = platform.Detect(context.Background(), clientset, mgr.GetLogger())
 	}
 
 	const (
