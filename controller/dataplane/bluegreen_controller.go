@@ -33,7 +33,7 @@ import (
 	extensionskonnect "github.com/kong/kong-operator/v2/controller/pkg/extensions/konnect"
 	"github.com/kong/kong-operator/v2/controller/pkg/log"
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
-	"github.com/kong/kong-operator/v2/internal/marketplace"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	"github.com/kong/kong-operator/v2/modules/manager/logging"
 	"github.com/kong/kong-operator/v2/pkg/consts"
 	"github.com/kong/kong-operator/v2/pkg/ipfamily"
@@ -83,9 +83,9 @@ type BlueGreenReconciler struct {
 	DataPlaneIPFamily ipfamily.IPFamily
 
 	// Marketplace, when enabled (operator running on GKE), makes the
-	// reconciler set the Google Cloud Marketplace consumption tracking label
+	// reconciler annotate the workload based on the detected platform
 	// on the pod template of the Deployments it creates.
-	Marketplace marketplace.Labeler
+	Platform platform.Labeler
 }
 
 // SetupWithManager sets up the controller with the Manager.
@@ -591,7 +591,7 @@ func (r *BlueGreenReconciler) ensureDeploymentForDataPlane(
 		WithAdditionalLabels(deploymentLabels).
 		WithSecretLabelSelector(r.SecretLabelSelector).
 		WithIPFamily(r.DataPlaneIPFamily).
-		WithMarketplace(r.Marketplace)
+		WithPlatform(r.Platform)
 
 	deployment, res, err := deploymentBuilder.BuildAndDeploy(ctx, dataplane, r.EnforceConfig, r.ValidateDataPlaneImage)
 	if err != nil {

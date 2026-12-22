@@ -29,7 +29,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/log"
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
 	"github.com/kong/kong-operator/v2/controller/pkg/patch"
-	"github.com/kong/kong-operator/v2/internal/marketplace"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
 	"github.com/kong/kong-operator/v2/modules/manager/logging"
 )
@@ -63,9 +63,9 @@ type MCPServerDataPlaneReconciler struct {
 	TypeConverter managedfields.TypeConverter
 
 	// Marketplace, when enabled (operator running on GKE), makes the
-	// reconciler set the Google Cloud Marketplace consumption tracking label
+	// reconciler annotate the workload based on the detected platform
 	// on the pod template of the Deployments it creates.
-	Marketplace marketplace.Labeler
+	Platform platform.Labeler
 
 	// eventRecorder records Kubernetes events on MCPServer objects.
 	eventRecorder events.EventRecorder

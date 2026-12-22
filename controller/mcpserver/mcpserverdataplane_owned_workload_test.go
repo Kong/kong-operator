@@ -24,7 +24,7 @@ import (
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
 	mcpv1alpha1 "github.com/kong/kong-operator/v2/api/mcp/v1alpha1"
 	konnectcontroller "github.com/kong/kong-operator/v2/controller/konnect"
-	"github.com/kong/kong-operator/v2/internal/marketplace"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	managerscheme "github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/pkg/consts"
 )
@@ -1010,17 +1010,17 @@ func Test_ensureDeployment_MarketplaceLabel(t *testing.T) {
 
 	testCases := []struct {
 		name          string
-		marketplace   marketplace.Labeler
+		platform      platform.Labeler
 		expectPresent bool
 	}{
 		{
 			name:          "labeler disabled: no label set",
-			marketplace:   marketplace.NewLabeler(false),
+			platform:      platform.NewLabeler(false),
 			expectPresent: false,
 		},
 		{
 			name:          "labeler enabled: hybrid value set (MCPServer data planes consume Konnect)",
-			marketplace:   marketplace.NewLabeler(true),
+			platform:      platform.NewLabeler(true),
 			expectPresent: true,
 		},
 	}
@@ -1031,7 +1031,7 @@ func Test_ensureDeployment_MarketplaceLabel(t *testing.T) {
 				Client:        fake.NewClientBuilder().WithScheme(scheme).Build(),
 				TypeConverter: tc,
 				eventRecorder: events.NewFakeRecorder(10),
-				Marketplace:   tC.marketplace,
+				Platform:      tC.platform,
 			}
 
 			ts := tokenSecret(mcpDataPlane)
@@ -1040,9 +1040,9 @@ func Test_ensureDeployment_MarketplaceLabel(t *testing.T) {
 			require.NotNil(t, deploy)
 
 			if tC.expectPresent {
-				require.Equal(t, marketplace.ValueKonnectHybrid, deploy.Spec.Template.Labels[marketplace.LabelKey])
+				require.Equal(t, platform.ValueKonnectHybrid, deploy.Spec.Template.Labels[platform.LabelKey])
 			} else {
-				require.NotContains(t, deploy.Spec.Template.Labels, marketplace.LabelKey)
+				require.NotContains(t, deploy.Spec.Template.Labels, platform.LabelKey)
 			}
 		})
 	}

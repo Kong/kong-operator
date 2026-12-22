@@ -37,7 +37,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
 	"github.com/kong/kong-operator/v2/controller/pkg/reservedkeys"
 	controllerpkgssa "github.com/kong/kong-operator/v2/controller/pkg/ssa"
-	"github.com/kong/kong-operator/v2/internal/marketplace"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	"github.com/kong/kong-operator/v2/pkg/consts"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 )
@@ -65,11 +65,11 @@ func (r *Reconciler[T, Cert]) ensureDeployment(
 	}
 
 	// Set after the user's Pod template overlay, so that it cannot drop the
-	// Google Cloud Marketplace consumption tracking label.
-	if err := marketplace.SetLabelOnUnstructuredPodTemplate(ctx, r.Client,
+	// platform attribution label.
+	if err := platform.SetLabelOnUnstructuredPodTemplate(ctx, r.Client,
 		client.ObjectKey{Namespace: dp.GetNamespace(), Name: dp.GetName()},
-		desired, r.Marketplace, cp.IsKonnect); err != nil {
-		return fmt.Errorf("failed to set GCP Marketplace label on Deployment for %s %s/%s: %w",
+		desired, r.Platform, cp.IsKonnect); err != nil {
+		return fmt.Errorf("failed to set platform label on Deployment for %s %s/%s: %w",
 			r.Config.Kind, dp.GetNamespace(), dp.GetName(), err)
 	}
 

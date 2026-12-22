@@ -22,7 +22,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
 	"github.com/kong/kong-operator/v2/controller/pkg/patch"
 	"github.com/kong/kong-operator/v2/controller/pkg/utils"
-	"github.com/kong/kong-operator/v2/internal/marketplace"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	"github.com/kong/kong-operator/v2/internal/utils/config"
 	"github.com/kong/kong-operator/v2/internal/versions"
 	"github.com/kong/kong-operator/v2/pkg/consts"
@@ -65,10 +65,10 @@ type DeploymentBuilder struct {
 
 	secretLabelSelector string
 
-	// marketplace, when enabled (operator running on GKE), makes the builder
-	// set the Google Cloud Marketplace consumption tracking label on the pod
+	// platform, when the operator runs on GKE, makes the builder
+	// annotate the workload based on the detected platform: set the label on the pod
 	// template of the Deployments it creates.
-	marketplace marketplace.Labeler
+	platform platform.Labeler
 }
 
 // NewDeploymentBuilder creates a DeploymentBuilder.
@@ -117,9 +117,9 @@ func (d *DeploymentBuilder) WithAdminAPIDisabled(disabled bool) *DeploymentBuild
 	return d
 }
 
-// WithMarketplace configures the GCP Marketplace labeler.
-func (d *DeploymentBuilder) WithMarketplace(m marketplace.Labeler) *DeploymentBuilder {
-	d.marketplace = m
+// WithPlatform configures the platform labeler.
+func (d *DeploymentBuilder) WithPlatform(m platform.Labeler) *DeploymentBuilder {
+	d.platform = m
 	return d
 }
 
@@ -198,13 +198,13 @@ func (d *DeploymentBuilder) BuildAndDeploy(
 	}
 	desiredDeployment = applyEnvForDataPlane(existingEnvVars, desiredDeployment, kongDefaults)
 
-	// Set after the user patches, so that they cannot drop the Google Cloud
-	// Marketplace consumption tracking label.
-	marketplace.ApplyToDeploymentTemplate(
+	// Set after the user patches, so that they cannot drop the platform
+	// attribution label.
+	platform.ApplyToDeploymentTemplate(
 		desiredDeployment.Unwrap(),
 		existingDeployment,
-		d.marketplace,
-		marketplace.HasKonnectExtensionRef(dataplane.Spec.Extensions),
+		d.platform,
+		platform.HasKonnectExtensionRef(dataplane.Spec.Extensions),
 	)
 
 	if err := k8sresources.AnnotateObjWithHash(desiredDeployment.Unwrap(), deploymentRelevantDataPlaneSpec(dataplane)); err != nil {

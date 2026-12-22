@@ -60,8 +60,8 @@ import (
 	kiccontrollers "github.com/kong/kong-operator/v2/ingress-controller/pkg/controllers"
 	"github.com/kong/kong-operator/v2/ingress-controller/pkg/manager/multiinstance"
 	"github.com/kong/kong-operator/v2/internal/gwadmin/gwadminsync"
-	"github.com/kong/kong-operator/v2/internal/marketplace"
 	"github.com/kong/kong-operator/v2/internal/metrics"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/internal/utils/gwadminref"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
@@ -750,21 +750,20 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 		referenceGrantVersion = schema.GroupVersion(gatewayv1.GroupVersion)
 	}
 
-	// Detect once, here, whether the cluster runs on GKE: on GKE the operator
-	// sets the Google Cloud Marketplace consumption tracking label
-	// (goog-partner-solution) on the pod template of every workload it creates.
-	// Any detection failure disables the labeling instead of blocking startup.
-	// The detection is bounded to keep the delay of controller registration,
-	// and with it of the health server startup, within the liveness probe
-	// budget.
-	marketplaceLogger := mgr.GetLogger().WithName("marketplace")
-	marketplaceLabeler := marketplace.Labeler{}
+	// Detect once, here, the platform the operator runs on and hand the
+	// resulting Labeler to the controllers, which annotate the workloads they
+	// manage based on it. Detection failures disable the labeling instead of
+	// blocking startup, and detection is bounded to keep the delay of
+	// controller registration, and with it of the health server startup,
+	// within the liveness probe budget.
+	platformLogger := mgr.GetLogger().WithName("platform")
+	platformLabeler := platform.Labeler{}
 	if clientset, err := kubernetes.NewForConfig(mgr.GetConfig()); err != nil {
-		marketplaceLogger.Error(err, "failed to create clientset for GCP Marketplace detection, labeling disabled")
+		platformLogger.Error(err, "failed to create clientset for platform detection, labeling disabled")
 	} else {
 		detectCtx, cancelDetect := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancelDetect()
-		marketplaceLabeler = marketplace.DetectGCP(detectCtx, clientset, marketplaceLogger)
+		platformLabeler = platform.DetectGKE(detectCtx, clientset, platformLogger)
 	}
 
 	const (
@@ -902,7 +901,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				ValidateDataPlaneImage:   c.ValidateImages,
 				CertTTL:                  c.CertTTL,
 				DataPlaneIPFamily:        c.IPFamily,
-				Marketplace:              marketplaceLabeler,
+				Platform:                 platformLabeler,
 			},
 		},
 		// DataPlaneBlueGreen controller
@@ -929,7 +928,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 					LoggingMode:              c.LoggingMode,
 					CertTTL:                  c.CertTTL,
 					DataPlaneIPFamily:        c.IPFamily,
-					Marketplace:              marketplaceLabeler,
+					Platform:                 platformLabeler,
 				},
 				DefaultImage:           consts.DefaultDataPlaneImage,
 				KonnectEnabled:         c.KonnectControllersEnabled,
@@ -938,7 +937,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				LoggingMode:            c.LoggingMode,
 				CertTTL:                c.CertTTL,
 				DataPlaneIPFamily:      c.IPFamily,
-				Marketplace:            marketplaceLabeler,
+				Platform:               platformLabeler,
 			},
 		},
 		// DataPlaneOwnedServiceFinalizer controller
@@ -1014,7 +1013,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				GWAdminCertTTL:           c.GWAdminCertTTL,
 				TypeConverter:            ssaProvider,
 				OnPremUnavailable:        !c.OnPremEventGatewayKindAvailable,
-				Marketplace:              marketplaceLabeler,
+				Platform:                 platformLabeler,
 			},
 		},
 		// On-prem EventGateway controller
@@ -1045,7 +1044,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				CATTL:               c.GWAdminCATTL,
 				CertTTL:             c.GWAdminCertTTL,
 				TypeConverter:       ssaProvider,
-				Marketplace:         marketplaceLabeler,
+				Platform:            platformLabeler,
 			},
 		},
 		// AIGateway DataPlane controller
@@ -1060,7 +1059,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				CertTTL:                  c.CertTTL,
 				TypeConverter:            ssaProvider,
 				LicenseGetter:            aigwLicenseGetter,
-				Marketplace:              marketplaceLabeler,
+				Platform:                 platformLabeler,
 			},
 		},
 		// On-prem AIGateway (control plane) controller. It schedules one in-process instance
@@ -1126,7 +1125,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 	// MCPServer controllers
 	if c.FeatureGates.Enabled(FeatureGateMCPServer) {
 		controllers = append(controllers,
-			newMCPServerControllers(mgr, c, ctrlOpts, ssaProvider, metricRecorder, konnectConfigVersionTracker, marketplaceLabeler)...,
+			newMCPServerControllers(mgr, c, ctrlOpts, ssaProvider, metricRecorder, konnectConfigVersionTracker, platformLabeler)...,
 		)
 	}
 
@@ -1381,7 +1380,7 @@ func newMCPServerControllers(
 	ssaProvider *controllerpkgssa.TypeConverterProvider,
 	metricsRecorder metrics.Recorder,
 	configVersionTracker *ops.ConfigVersionTracker,
-	marketplace marketplace.Labeler,
+	platform platform.Labeler,
 ) []ControllerDef {
 	var (
 		reconcileEventCh     = make(chan event.GenericEvent, mcpserver.TriggerChannelBufSize)
@@ -1412,7 +1411,7 @@ func newMCPServerControllers(
 				ReconcileEventCh:    reconcileEventCh,
 				TypeConverter:       ssaProvider,
 				SecretLabelSelector: c.SecretLabelSelector,
-				Marketplace:         marketplace,
+				Platform:            platform,
 			},
 		},
 		{

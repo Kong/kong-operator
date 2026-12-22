@@ -1,4 +1,4 @@
-package marketplace
+package platform
 
 import (
 	"context"
@@ -25,7 +25,7 @@ func init() {
 	detectRetryDelay = time.Millisecond
 }
 
-func TestDetectGCP(t *testing.T) {
+func TestDetectGKE(t *testing.T) {
 	newNode := func(providerID string) *corev1.Node {
 		return &corev1.Node{
 			Name: "node-1",
@@ -61,7 +61,7 @@ func TestDetectGCP(t *testing.T) {
 			}
 			fakeClient := fake.NewSimpleClientset(objects...)
 
-			labeler := DetectGCP(context.Background(), fakeClient, logr.Discard())
+			labeler := DetectGKE(context.Background(), fakeClient, logr.Discard())
 			require.Equal(t, tc.expectedState, labeler.State())
 		})
 	}
@@ -72,7 +72,7 @@ func TestDetectGCPAPIErrorReturnsUnknown(t *testing.T) {
 	fakeClient.PrependReactor("list", "nodes", func(_ clienttesting.Action) (bool, runtime.Object, error) {
 		return true, nil, errors.New("fake error")
 	})
-	labeler := DetectGCP(context.Background(), fakeClient, logr.Discard())
+	labeler := DetectGKE(context.Background(), fakeClient, logr.Discard())
 	require.Equal(t, StateUnknown, labeler.State())
 	require.False(t, labeler.Enabled())
 }

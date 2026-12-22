@@ -1,4 +1,4 @@
-package marketplace
+package platform
 
 import (
 	"context"
@@ -21,14 +21,14 @@ var (
 	detectRetryDelay = 2 * time.Second
 )
 
-// DetectGCP detects whether the cluster the operator runs on is a GKE cluster
+// DetectGKE detects whether the cluster the operator runs on is a GKE cluster
 // using the same heuristics as the kubernetes-telemetry library (node
 // providerID prefixes and the API server version string).
 //
 // Detection is retried a few times before giving up. When it ultimately fails
 // it returns a Labeler in the unknown state, which preserves any label already
 // set instead of removing it, and never blocks operator startup.
-func DetectGCP(ctx context.Context, kc kubernetes.Interface, logger logr.Logger) Labeler {
+func DetectGKE(ctx context.Context, kc kubernetes.Interface, logger logr.Logger) Labeler {
 	var lastErr error
 	for attempt := 1; attempt <= detectAttempts; attempt++ {
 		detectCtx, cancel := context.WithTimeout(ctx, detectTimeout)
@@ -38,10 +38,10 @@ func DetectGCP(ctx context.Context, kc kubernetes.Interface, logger logr.Logger)
 			return labeler
 		}
 		lastErr = err
-		logger.Error(err, "failed to detect cluster provider, retrying GCP Marketplace detection", "attempt", attempt)
+		logger.Error(err, "failed to detect cluster provider, retrying platform detection", "attempt", attempt)
 		select {
 		case <-ctx.Done():
-			logger.Error(lastErr, "context canceled during GCP Marketplace detection, labeling disabled")
+			logger.Error(lastErr, "context canceled during platform detection, labeling disabled")
 			return Labeler{}
 		case <-time.After(detectRetryDelay):
 		}
