@@ -12,6 +12,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/kubernetes"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
@@ -60,6 +61,7 @@ import (
 	"github.com/kong/kong-operator/v2/ingress-controller/pkg/manager/multiinstance"
 	"github.com/kong/kong-operator/v2/internal/gwadmin/gwadminsync"
 	"github.com/kong/kong-operator/v2/internal/metrics"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	"github.com/kong/kong-operator/v2/internal/utils/gwadminref"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
@@ -748,6 +750,19 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 		referenceGrantVersion = schema.GroupVersion(gatewayv1.GroupVersion)
 	}
 
+	// Detect once, here, the platform the operator runs on and hand the
+	// resulting Labeler to the controllers, which annotate the workloads they
+	// manage based on it. Detection failures disable the labeling instead of
+	// blocking startup, and Detect bounds itself to keep the delay of
+	// controller registration, and with it of the health server startup,
+	// within the liveness probe budget.
+	platformLabeler := platform.Labeler{}
+	if clientset, err := kubernetes.NewForConfig(mgr.GetConfig()); err != nil {
+		mgr.GetLogger().Error(err, "failed to create clientset for platform detection, labeling disabled")
+	} else {
+		platformLabeler = platform.Detect(context.Background(), clientset, mgr.GetLogger())
+	}
+
 	const (
 		// NOTE: This will be parametrized.
 		metricsScrapeInterval = 10 * time.Second
@@ -883,6 +898,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				ValidateDataPlaneImage:   c.ValidateImages,
 				CertTTL:                  c.CertTTL,
 				DataPlaneIPFamily:        c.IPFamily,
+				Platform:                 platformLabeler,
 			},
 		},
 		// DataPlaneBlueGreen controller
@@ -909,6 +925,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 					LoggingMode:              c.LoggingMode,
 					CertTTL:                  c.CertTTL,
 					DataPlaneIPFamily:        c.IPFamily,
+					Platform:                 platformLabeler,
 				},
 				DefaultImage:           consts.DefaultDataPlaneImage,
 				KonnectEnabled:         c.KonnectControllersEnabled,
@@ -917,6 +934,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				LoggingMode:            c.LoggingMode,
 				CertTTL:                c.CertTTL,
 				DataPlaneIPFamily:      c.IPFamily,
+				Platform:               platformLabeler,
 			},
 		},
 		// DataPlaneOwnedServiceFinalizer controller
@@ -992,6 +1010,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				GWAdminCertTTL:           c.GWAdminCertTTL,
 				TypeConverter:            ssaProvider,
 				OnPremUnavailable:        !c.OnPremEventGatewayKindAvailable,
+				Platform:                 platformLabeler,
 			},
 		},
 		// On-prem EventGateway controller
@@ -1022,6 +1041,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				CATTL:               c.GWAdminCATTL,
 				CertTTL:             c.GWAdminCertTTL,
 				TypeConverter:       ssaProvider,
+				Platform:            platformLabeler,
 			},
 		},
 		// AIGateway DataPlane controller
@@ -1036,6 +1056,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 				CertTTL:                  c.CertTTL,
 				TypeConverter:            ssaProvider,
 				LicenseGetter:            aigwLicenseGetter,
+				Platform:                 platformLabeler,
 			},
 		},
 		// On-prem AIGateway (control plane) controller. It schedules one in-process instance
@@ -1101,7 +1122,7 @@ func SetupControllers(mgr manager.Manager, c *Config, cpsMgr *multiinstance.Mana
 	// MCPServer controllers
 	if c.FeatureGates.Enabled(FeatureGateMCPServer) {
 		controllers = append(controllers,
-			newMCPServerControllers(mgr, c, ctrlOpts, ssaProvider, metricRecorder, konnectConfigVersionTracker)...,
+			newMCPServerControllers(mgr, c, ctrlOpts, ssaProvider, metricRecorder, konnectConfigVersionTracker, platformLabeler)...,
 		)
 	}
 
@@ -1356,6 +1377,7 @@ func newMCPServerControllers(
 	ssaProvider *controllerpkgssa.TypeConverterProvider,
 	metricsRecorder metrics.Recorder,
 	configVersionTracker *ops.ConfigVersionTracker,
+	platform platform.Labeler,
 ) []ControllerDef {
 	var (
 		reconcileEventCh     = make(chan event.GenericEvent, mcpserver.TriggerChannelBufSize)
@@ -1386,6 +1408,7 @@ func newMCPServerControllers(
 				ReconcileEventCh:    reconcileEventCh,
 				TypeConverter:       ssaProvider,
 				SecretLabelSelector: c.SecretLabelSelector,
+				Platform:            platform,
 			},
 		},
 		{

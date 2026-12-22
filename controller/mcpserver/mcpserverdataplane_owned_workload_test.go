@@ -24,6 +24,7 @@ import (
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
 	mcpv1alpha1 "github.com/kong/kong-operator/v2/api/mcp/v1alpha1"
 	konnectcontroller "github.com/kong/kong-operator/v2/controller/konnect"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	managerscheme "github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/pkg/consts"
 )
@@ -999,4 +1000,50 @@ func Test_patEnvVarFromAuth(t *testing.T) {
 	require.NotNil(t, env.ValueFrom.SecretKeyRef)
 	assert.Equal(t, secret.Name, env.ValueFrom.SecretKeyRef.Name)
 	assert.Equal(t, konnectcontroller.SecretTokenKey, env.ValueFrom.SecretKeyRef.Key)
+}
+
+func Test_ensureDeployment_MarketplaceLabel(t *testing.T) {
+	scheme := managerscheme.Get()
+	tc := managedfields.NewDeducedTypeConverter()
+	mcpDataPlane := minimalMCPServerDataPlane()
+	apiAuth := minimalAPIAuth()
+
+	testCases := []struct {
+		name          string
+		platform      platform.Labeler
+		expectPresent bool
+	}{
+		{
+			name:          "labeler disabled: no label set",
+			platform:      platform.NewLabeler(false),
+			expectPresent: false,
+		},
+		{
+			name:          "labeler enabled: hybrid value set (MCPServer data planes consume Konnect)",
+			platform:      platform.NewLabeler(true),
+			expectPresent: true,
+		},
+	}
+
+	for _, tC := range testCases {
+		t.Run(tC.name, func(t *testing.T) {
+			r := &MCPServerDataPlaneReconciler{
+				Client:        fake.NewClientBuilder().WithScheme(scheme).Build(),
+				TypeConverter: tc,
+				eventRecorder: events.NewFakeRecorder(10),
+				Platform:      tC.platform,
+			}
+
+			ts := tokenSecret(mcpDataPlane)
+			deploy, err := r.ensureDeployment(t.Context(), logr.Discard(), mcpDataPlane, mcpServerMetadataWithContainers(), apiAuth.Spec.ServerURL, ts)
+			require.NoError(t, err)
+			require.NotNil(t, deploy)
+
+			if tC.expectPresent {
+				require.Equal(t, platform.ValueKonnectHybrid, deploy.Spec.Template.Labels[platform.LabelKey])
+			} else {
+				require.NotContains(t, deploy.Spec.Template.Labels, platform.LabelKey)
+			}
+		})
+	}
 }

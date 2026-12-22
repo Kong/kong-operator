@@ -51,6 +51,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/hpa"
 	"github.com/kong/kong-operator/v2/controller/pkg/log"
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	"github.com/kong/kong-operator/v2/internal/utils/crossnamespace"
 	"github.com/kong/kong-operator/v2/modules/manager/logging"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
@@ -514,6 +515,11 @@ type Reconciler[T Object, Cert CertificateObject] struct {
 
 	// Config wires the type specific behavior.
 	Config Config[T, Cert]
+
+	// Marketplace, when enabled (operator running on GKE), makes the
+	// reconciler annotate the workload based on the detected platform
+	// on the pod template of the Deployments it creates.
+	Platform platform.Labeler
 }
 
 // SetupWithManager sets up the controller with the Manager.
