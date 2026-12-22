@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
@@ -110,7 +111,25 @@ func TestBuildEffectiveListeners_GatewayListenerStatusDecides(t *testing.T) {
 	sctp := findEffectiveListener(t, got, listenerOrigin{}, "sctp")
 	assert.False(t, sctp.Accepted)
 	assert.Equal(t, gatewayv1.ListenerReasonUnsupportedProtocol, sctp.Reason)
-	assert.True(t, sctp.rendersPorts())
+	assert.False(t, sctp.rendersPorts())
+}
+
+func TestBuildEffectiveListeners_ConflictedGatewayListenerWithUnsupportedProtocol(t *testing.T) {
+	gw := gatewayWithListeners(
+		gwListener("sctp", "SCTP", 9999),
+		gwListener("http", gatewayv1.HTTPProtocolType, 9999),
+	)
+	got := buildEffectiveListeners(gw, nil, nil)
+
+	sctp := findEffectiveListener(t, got, listenerOrigin{}, "sctp")
+	assert.False(t, sctp.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, sctp.Reason)
+	assert.False(t, sctp.rendersPorts())
+
+	http := findEffectiveListener(t, got, listenerOrigin{}, "http")
+	assert.False(t, http.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, http.Reason)
+	assert.True(t, http.rendersPorts())
 }
 
 func TestBuildEffectiveListeners_GatewayWithoutListenerStatus(t *testing.T) {
@@ -151,18 +170,99 @@ func TestBuildEffectiveListeners_SetConflicts(t *testing.T) {
 	assert.False(t, b.Accepted)
 	assert.Equal(t, gatewayv1.ListenerReasonHostnameConflict, b.Reason)
 
-	for _, name := range []string{"tls", "tcp"} {
-		l := findEffectiveListener(t, got, setOrigin("ns", "c"), name)
-		assert.False(t, l.Accepted, name)
-		assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, l.Reason, name)
-		assert.False(t, l.rendersPorts(), name)
-	}
+	tls := findEffectiveListener(t, got, setOrigin("ns", "c"), "tls")
+	assert.True(t, tls.Accepted)
+	assert.True(t, tls.rendersPorts())
+	tcp := findEffectiveListener(t, got, setOrigin("ns", "c"), "tcp")
+	assert.False(t, tcp.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, tcp.Reason)
+	assert.False(t, tcp.rendersPorts())
 
 	d := findEffectiveListener(t, got, setOrigin("ns", "d"), "tcp")
 	assert.True(t, d.Accepted)
 	e := findEffectiveListener(t, got, setOrigin("ns", "e"), "tcp")
 	assert.False(t, e.Accepted)
 	assert.Equal(t, gatewayv1.ListenerReasonHostnameConflict, e.Reason)
+}
+
+func TestBuildEffectiveListeners_SetConflictIgnoresListenerRefusedByGateway(t *testing.T) {
+	gw := gatewayWithListeners(gwListener("http", gatewayv1.HTTPProtocolType, 80, "a.example.com"))
+	sets := []gatewayv1.ListenerSet{
+		listenerSet("ns", "s", effectiveListenersT0,
+			setEntry("tcp", gatewayv1.TCPProtocolType, 80),
+			setEntry("http", gatewayv1.HTTPProtocolType, 80, "b.example.com"),
+		),
+	}
+	got := buildEffectiveListeners(gw, sets, nil)
+
+	tcp := findEffectiveListener(t, got, setOrigin("ns", "s"), "tcp")
+	assert.False(t, tcp.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, tcp.Reason)
+
+	http := findEffectiveListener(t, got, setOrigin("ns", "s"), "http")
+	assert.True(t, http.Accepted)
+	assert.Empty(t, http.Reason)
+}
+
+func TestBuildEffectiveListeners_SetConflictIgnoresListenerRefusedByEarlierSet(t *testing.T) {
+	sets := []gatewayv1.ListenerSet{
+		listenerSet("ns", "a", effectiveListenersT0, setEntry("http", gatewayv1.HTTPProtocolType, 80, "a.example.com")),
+		listenerSet("ns", "b", effectiveListenersT0.Add(time.Minute),
+			setEntry("tcp", gatewayv1.TCPProtocolType, 80),
+			setEntry("http", gatewayv1.HTTPProtocolType, 80, "b.example.com"),
+		),
+	}
+	got := buildEffectiveListeners(gatewayWithListeners(), sets, nil)
+
+	tcp := findEffectiveListener(t, got, setOrigin("ns", "b"), "tcp")
+	assert.False(t, tcp.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, tcp.Reason)
+
+	http := findEffectiveListener(t, got, setOrigin("ns", "b"), "http")
+	assert.True(t, http.Accepted)
+	assert.Empty(t, http.Reason)
+}
+
+func TestBuildEffectiveListeners_SetConflictWithPortUnavailable(t *testing.T) {
+	gw := gatewayWithListeners(gwListener("tcp", gatewayv1.TCPProtocolType, 16464))
+	set := listenerSet("ns", "s", effectiveListenersT0,
+		setEntry("tcp", gatewayv1.TCPProtocolType, 80),
+		setEntry("tls", gatewayv1.TLSProtocolType, 80),
+	)
+	got := buildEffectiveListeners(gw, []gatewayv1.ListenerSet{set}, nil)
+
+	tcp := findEffectiveListener(t, got, setOrigin("ns", "s"), "tcp")
+	assert.False(t, tcp.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonPortUnavailable, tcp.Reason)
+
+	tls := findEffectiveListener(t, got, setOrigin("ns", "s"), "tls")
+	assert.False(t, tls.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, tls.Reason)
+
+	var entries []effectiveListener
+	for _, e := range got {
+		if e.Origin == setOrigin("ns", "s") {
+			entries = append(entries, e)
+		}
+	}
+	status := buildListenerSetStatus(set, entries, listenerProgrammedSignal{
+		Status: metav1.ConditionTrue,
+		Reason: gatewayv1.ListenerReasonProgrammed,
+	})
+	for i, want := range []struct {
+		name       gatewayv1.SectionName
+		conflicted metav1.ConditionStatus
+		reason     gatewayv1.ListenerConditionReason
+	}{
+		{name: "tcp", conflicted: metav1.ConditionFalse, reason: gatewayv1.ListenerReasonNoConflicts},
+		{name: "tls", conflicted: metav1.ConditionTrue, reason: gatewayv1.ListenerReasonProtocolConflict},
+	} {
+		cond := apimeta.FindStatusCondition(status.Listeners[i].Conditions, string(gatewayv1.ListenerConditionConflicted))
+		require.NotNil(t, cond)
+		assert.Equal(t, want.name, status.Listeners[i].Name)
+		assert.Equal(t, want.conflicted, cond.Status)
+		assert.Equal(t, string(want.reason), cond.Reason)
+	}
 }
 
 func TestBuildEffectiveListeners_SetListenerWithUnsupportedProtocol(t *testing.T) {
@@ -175,6 +275,23 @@ func TestBuildEffectiveListeners_SetListenerWithUnsupportedProtocol(t *testing.T
 	assert.False(t, l.Accepted)
 	assert.Equal(t, gatewayv1.ListenerReasonUnsupportedProtocol, l.Reason)
 	assert.False(t, l.rendersPorts())
+}
+
+func TestBuildEffectiveListeners_UnsupportedProtocolGatewayListenerDoesNotBlockSets(t *testing.T) {
+	gw := gatewayWithListeners(gwListener("sctp", "SCTP", 9999))
+	sets := []gatewayv1.ListenerSet{
+		listenerSet("ns", "s", effectiveListenersT0, setEntry("tcp", gatewayv1.TCPProtocolType, 9999)),
+	}
+	got := buildEffectiveListeners(gw, sets, nil)
+
+	g := findEffectiveListener(t, got, listenerOrigin{}, "sctp")
+	assert.False(t, g.Accepted)
+	assert.Equal(t, gatewayv1.ListenerReasonUnsupportedProtocol, g.Reason)
+	assert.False(t, g.rendersPorts())
+
+	s := findEffectiveListener(t, got, setOrigin("ns", "s"), "tcp")
+	assert.True(t, s.Accepted)
+	assert.True(t, s.rendersPorts())
 }
 
 func TestBuildEffectiveListeners_ConflictedGatewayListenerBlocksSets(t *testing.T) {
@@ -191,7 +308,7 @@ func TestBuildEffectiveListeners_ConflictedGatewayListenerBlocksSets(t *testing.
 		l := findEffectiveListener(t, got, listenerOrigin{}, name)
 		assert.False(t, l.Accepted, name)
 		assert.Equal(t, gatewayv1.ListenerReasonProtocolConflict, l.Reason, name)
-		// A refused Gateway listener keeps its port, so it blocks the sets on it.
+		// A Gateway listener refused only by conflicts keeps its port, so it blocks the sets on it.
 		assert.True(t, l.rendersPorts(), name)
 	}
 	s := findEffectiveListener(t, got, setOrigin("ns", "s"), "https")

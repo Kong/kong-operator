@@ -72,8 +72,9 @@ func getAcceptedCondition(ctx context.Context, cl client.Client, gwc *gatewayv1.
 }
 
 // setSupportedFeatures sets the supported features in the gatewayClass status.
-// The set of supported features depends on the router flavor and gateway mode.
-func setSupportedFeatures(ctx context.Context, cl client.Client, gwc *gatewayv1.GatewayClass, gatewayConfig *operatorv2beta1.GatewayConfiguration) error {
+// The set of supported features depends on the router flavor, gateway mode,
+// ListenerSet CRD presence and the ListenerSet switch.
+func setSupportedFeatures(ctx context.Context, cl client.Client, gwc *gatewayv1.GatewayClass, gatewayConfig *operatorv2beta1.GatewayConfiguration, listenerSetInstalled bool) error {
 	flavor, err := getRouterFlavor(ctx, cl, gatewayConfig)
 	if err != nil {
 		return err
@@ -82,6 +83,11 @@ func setSupportedFeatures(ctx context.Context, cl client.Client, gwc *gatewayv1.
 	supportedFeatures, err := gatewayapipkg.GetSupportedFeatures(flavor, isHybrid)
 	if err != nil {
 		return err
+	}
+	if !listenerSetInstalled || !gwconfigutils.ListenerSetRoutesEnabled(gatewayConfig) {
+		supportedFeatures = slices.DeleteFunc(supportedFeatures, func(f features.FeatureName) bool {
+			return f == features.SupportListenerSet
+		})
 	}
 	slices.Sort(supportedFeatures)
 	gwc.Status.SupportedFeatures = lo.Map(supportedFeatures, func(f features.FeatureName, _ int) gatewayv1.SupportedFeature {

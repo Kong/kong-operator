@@ -5675,16 +5675,19 @@ func TestInitListenersStatusPreservesExistingStatuses(t *testing.T) {
 
 func TestSetListenersStatus_PortUnavailable(t *testing.T) {
 	for _, tc := range []struct {
+		name           string
 		reason         gatewayv1.ListenerConditionReason
+		protocol       gatewayv1.ProtocolType
 		wantProgrammed metav1.ConditionStatus
 		wantReason     gatewayv1.ListenerConditionReason
 		wantMessage    string
 	}{
-		{gatewayv1.ListenerReasonPortUnavailable, metav1.ConditionFalse, gatewayv1.ListenerReasonInvalid, "Listener is not accepted: its port is unavailable."},
-		{gatewayv1.ListenerReasonProtocolConflict, metav1.ConditionTrue, gatewayv1.ListenerReasonProgrammed, ""},
-		{gatewayv1.ListenerReasonUnsupportedProtocol, metav1.ConditionTrue, gatewayv1.ListenerReasonProgrammed, ""},
+		{name: "port unavailable", reason: gatewayv1.ListenerReasonPortUnavailable, wantProgrammed: metav1.ConditionFalse, wantReason: gatewayv1.ListenerReasonInvalid, wantMessage: "Listener is not accepted: its port is unavailable."},
+		{name: "protocol conflict", reason: gatewayv1.ListenerReasonProtocolConflict, wantProgrammed: metav1.ConditionTrue, wantReason: gatewayv1.ListenerReasonProgrammed},
+		{name: "unsupported protocol", reason: gatewayv1.ListenerReasonUnsupportedProtocol, wantProgrammed: metav1.ConditionFalse, wantReason: gatewayv1.ListenerReasonInvalid},
+		{name: "unsupported protocol with conflict reason", reason: gatewayv1.ListenerReasonProtocolConflict, protocol: "SCTP", wantProgrammed: metav1.ConditionFalse, wantReason: gatewayv1.ListenerReasonInvalid},
 	} {
-		t.Run(string(tc.reason), func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			gw := &gwtypes.Gateway{
 				Status: gatewayv1.GatewayStatus{
 					Listeners: []gatewayv1.ListenerStatus{{
@@ -5695,6 +5698,9 @@ func TestSetListenersStatus_PortUnavailable(t *testing.T) {
 						},
 					}},
 				},
+			}
+			if tc.protocol != "" {
+				gw.Spec.Listeners = []gatewayv1.Listener{{Name: "tcp", Protocol: tc.protocol, Port: 9999}}
 			}
 
 			gwAware := gatewayConditionsAndListenersAware(gw)

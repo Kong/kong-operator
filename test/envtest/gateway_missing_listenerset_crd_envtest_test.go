@@ -11,17 +11,21 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	apimeta "k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
+	"sigs.k8s.io/gateway-api/pkg/features"
 
 	operatorv1beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v1beta1"
 	kogateway "github.com/kong/kong-operator/v2/controller/gateway"
+	kogatewayclass "github.com/kong/kong-operator/v2/controller/gatewayclass"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 	managerscheme "github.com/kong/kong-operator/v2/modules/manager/scheme"
 	"github.com/kong/kong-operator/v2/pkg/ipfamily"
 	gatewayutils "github.com/kong/kong-operator/v2/pkg/utils/gateway"
-	testutils "github.com/kong/kong-operator/v2/pkg/utils/test"
 	"github.com/kong/kong-operator/v2/pkg/vars"
 	"github.com/kong/kong-operator/v2/test/helpers/kcfg"
 )
@@ -75,7 +79,8 @@ func TestGatewayWithoutListenerSetCRD(t *testing.T) {
 		DefaultDataPlaneImage: "kong:latest",
 		ReferenceGrantVersion: ReferenceGrantVersion,
 	}
-	StartReconcilers(ctx, t, mgr, logs, r)
+	gcReconciler := &kogatewayclass.Reconciler{Client: mgr.GetClient()}
+	StartReconcilers(ctx, t, mgr, logs, r, gcReconciler)
 
 	c := mgr.GetClient()
 
@@ -92,7 +97,23 @@ func TestGatewayWithoutListenerSetCRD(t *testing.T) {
 		},
 	}
 	require.NoError(t, c.Create(ctx, gc))
-	require.Eventually(t, testutils.GatewayClassAcceptedStatusUpdate(t, ctx, gc.Name, c), waitTime, tickTime)
+	require.EventuallyWithT(t, func(ct *assert.CollectT) {
+		var got gatewayv1.GatewayClass
+		if !assert.NoError(ct, c.Get(ctx, client.ObjectKey{Name: gc.Name}, &got)) {
+			return
+		}
+		accepted := apimeta.FindStatusCondition(got.Status.Conditions, string(gatewayv1.GatewayClassConditionStatusAccepted))
+		if !assert.NotNil(ct, accepted) {
+			return
+		}
+		assert.Equal(ct, metav1.ConditionTrue, accepted.Status)
+		if !assert.NotEmpty(ct, got.Status.SupportedFeatures) {
+			return
+		}
+		for _, f := range got.Status.SupportedFeatures {
+			assert.NotEqual(ct, gatewayv1.FeatureName(features.SupportListenerSet), f.Name)
+		}
+	}, waitTime, tickTime, "GatewayClass is accepted and does not advertise ListenerSet")
 
 	gw := &gwtypes.Gateway{
 		Namespace: ns.Name,

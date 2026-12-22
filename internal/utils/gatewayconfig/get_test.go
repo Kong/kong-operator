@@ -219,3 +219,53 @@ func TestIsGatewayHybrid(t *testing.T) {
 		})
 	}
 }
+
+func TestListenerSetRoutesEnabled(t *testing.T) {
+	cfgWithControllers := func(controllers ...operatorv2beta1.ControlPlaneController) *operatorv2beta1.GatewayConfiguration {
+		return &operatorv2beta1.GatewayConfiguration{
+			Spec: operatorv2beta1.GatewayConfigurationSpec{
+				ControlPlaneOptions: &operatorv2beta1.GatewayConfigControlPlaneOptions{
+					Controllers: controllers,
+				},
+			},
+		}
+	}
+
+	for _, tc := range []struct {
+		name   string
+		config *operatorv2beta1.GatewayConfiguration
+		want   bool
+	}{
+		{name: "nil config", config: nil, want: true},
+		{name: "non-nil config without controlPlaneOptions", config: &operatorv2beta1.GatewayConfiguration{}, want: true},
+		{name: "no controllers", config: cfgWithControllers(), want: true},
+		{
+			name: "unrelated controller",
+			config: cfgWithControllers(operatorv2beta1.ControlPlaneController{
+				Name:  "GWAPI_HTTPROUTE",
+				State: operatorv2beta1.ControllerStateDisabled,
+			}),
+			want: true,
+		},
+		{
+			name: "GWAPI_LISTENERSET disabled",
+			config: cfgWithControllers(operatorv2beta1.ControlPlaneController{
+				Name:  "GWAPI_LISTENERSET",
+				State: operatorv2beta1.ControllerStateDisabled,
+			}),
+			want: false,
+		},
+		{
+			name: "GWAPI_LISTENERSET enabled",
+			config: cfgWithControllers(operatorv2beta1.ControlPlaneController{
+				Name:  "GWAPI_LISTENERSET",
+				State: operatorv2beta1.ControllerStateEnabled,
+			}),
+			want: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, ListenerSetRoutesEnabled(tc.config))
+		})
+	}
+}

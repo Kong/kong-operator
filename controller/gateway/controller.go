@@ -440,7 +440,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 		return ctrl.Result{}, err
 	}
 	isHybridGateway := gwconfigutils.IsGatewayHybrid(gatewayConfig)
-	setStatuses, err := r.buildListenerSetStatusPlan(ctx, sets, refused, effective, listenerSetRoutesEnabled(gatewayConfig))
+	setStatuses, err := r.buildListenerSetStatusPlan(ctx, sets, refused, effective, listenerSetRoutesEnabledForGateway(gatewayConfig))
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -1472,4 +1472,11 @@ func (r *Reconciler) dataPlaneAdminAPIDisabled(ctx context.Context, dp *operator
 		return false, nil
 	}
 	return extensionskonnect.DataPlaneAdminAPIDisabled(ctx, r.Client, dp)
+}
+
+func listenerSetRoutesEnabledForGateway(gatewayConfig *GatewayConfiguration) bool {
+	if gatewayConfig == nil {
+		return true
+	}
+	return gwconfigutils.ListenerSetRoutesEnabled(gatewayConfig) && !gwconfigutils.IsGatewayHybrid(gatewayConfig)
 }

@@ -101,7 +101,7 @@ func TestNewConfig(t *testing.T) {
 			GatewayAPITCPRouteController:           true,
 			GatewayAPITLSRouteController:           true,
 			GatewayAPIUDPRouteController:           true,
-			GatewayAPIListenerSetController:        false,
+			GatewayAPIListenerSetController:        true,
 			GatewayToReconcile:                     managercfg.OptionalNamespacedName{},
 			SecretLabelSelector:                    nil,
 			ConfigMapLabelSelector:                 nil,

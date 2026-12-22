@@ -67,11 +67,16 @@ func (l effectiveListener) kongPort() int {
 	}
 }
 
-// rendersPorts returns true when the listener contributes ports to the DataPlane.
-// Gateway listeners that are conflicted or use an unsupported protocol keep contributing
-// ports as before ListenerSet support; a listener refused by the Kong port reservation
-// never does. A ListenerSet listener contributes ports only when it is accepted.
+// rendersPorts reports whether the listener contributes DataPlane ports: unsupported
+// protocols never do, a Gateway listener does unless the Kong port reservation refused
+// it, and a set listener only when accepted.
 func (l effectiveListener) rendersPorts() bool {
+	switch l.Listener.Protocol {
+	case gatewayv1.HTTPProtocolType, gatewayv1.HTTPSProtocolType,
+		gatewayv1.TLSProtocolType, gatewayv1.TCPProtocolType, gatewayv1.UDPProtocolType:
+	default:
+		return false
+	}
 	return l.Accepted || (l.Origin.IsGateway() && l.Reason != gatewayv1.ListenerReasonPortUnavailable)
 }
 
@@ -82,14 +87,17 @@ func (l effectiveListener) rendersPorts() bool {
 //   - a Gateway listener is accepted when its protocol is supported and its Conflicted
 //     condition in gw.Status.Listeners is not True. A listener without a status entry is
 //     treated as not conflicted;
-//   - a ListenerSet listener is initially accepted when its protocol is supported and it does not
-//     conflict with another listener of the same set;
+//   - a ListenerSet listener is initially accepted when its protocol is supported and
+//     its references are resolved;
 //   - stream listeners that win their listener-port mapping contend for the same
 //     Kong port, and listeners on non-holder ports are refused with PortUnavailable
 //     (see reserveKongPorts);
 //   - ListenerSet listeners that conflict with a listener of an earlier object that
-//     still renders ports are refused (see crossObjectConflictReason). A refused
-//     Gateway listener keeps its port, so it blocks the sets that collide with it;
+//     still renders ports are refused (see crossObjectConflictReason). A conflicted
+//     Gateway listener keeps its port unless the Kong port reservation refused it, so
+//     it blocks the sets that collide with it;
+//   - within a set, listeners that survive cross-object arbitration conflict in spec
+//     order, first winning;
 //
 // kongPortsInUse maps listener ports to the Kong ports that the current DataPlane uses.
 // The function is pure and deterministic: the result does not depend on the order of sets.
@@ -142,22 +150,8 @@ func buildEffectiveListenersWithRefs(
 			}
 			entries = append(entries, e)
 		}
-		// Conflicts inside the set: like the Gateway's own listeners, every listener of
-		// the set takes part, and both listeners of a conflicting pair lose.
-		for i := range entries {
-			for j := range entries {
-				if i == j {
-					continue
-				}
-				if reason, ok := listenersConflictReason(entries[i].Listener, entries[j].Listener); ok {
-					entries[i].Accepted = false
-					entries[i].Reason = reason
-					break
-				}
-			}
-		}
-		// An unresolved certificateRef refuses the listener before port reservation
-		// and cross-object conflict arbitration, so it cannot block other listeners.
+		// An unresolved certificateRef refuses the listener before conflicts and
+		// port reservation, so it cannot block other listeners.
 		for i := range entries {
 			if !entries[i].Accepted || entries[i].refs == nil || entries[i].refs.certificateRefsResolved {
 				continue
@@ -171,24 +165,54 @@ func buildEffectiveListenersWithRefs(
 
 	// Reserve first so refused listeners cannot block later objects. A cross-object
 	// conflict already has an earlier listener that renders ports on the same port,
-	// so it cannot change the holder chosen by the reservation. A refused Gateway
-	// listener still renders them, so it blocks the sets that collide with it.
+	// so it cannot change the holder chosen by the reservation. A conflicted Gateway
+	// listener still renders them unless the reservation refused its port, so it
+	// blocks the sets that collide with it.
 	reserveKongPorts(out, kongPortsInUse)
-	for i := len(gw.Spec.Listeners); i < len(out); i++ {
-		entry := &out[i]
-		if !entry.Accepted {
-			continue
+
+	// Resolve conflicts in precedence order: cross-object first, then same-set
+	// conflicts only among the listeners that survived cross-object arbitration.
+	for start := len(gw.Spec.Listeners); start < len(out); {
+		end := start + 1
+		for end < len(out) && out[end].Origin == out[start].Origin {
+			end++
 		}
-		for _, prev := range out[:i] {
-			if prev.Origin == entry.Origin || !prev.rendersPorts() {
+		for i := start; i < end; i++ {
+			entry := &out[i]
+			if !entry.Accepted {
 				continue
 			}
-			if reason, ok := crossObjectConflictReason(entry.Listener, prev.Listener); ok {
-				entry.Accepted = false
-				entry.Reason = reason
-				break
+			for j := range start {
+				prev := &out[j]
+				if !prev.rendersPorts() {
+					continue
+				}
+				if reason, ok := crossObjectConflictReason(entry.Listener, prev.Listener); ok {
+					entry.Accepted = false
+					entry.Reason = reason
+					break
+				}
 			}
 		}
+		for i := start; i < end; i++ {
+			entry := &out[i]
+			if !entry.Accepted && entry.Reason != gatewayv1.ListenerReasonPortUnavailable {
+				continue
+			}
+			for j := start; j < i; j++ {
+				prev := &out[j]
+				if !prev.Accepted && prev.Reason != gatewayv1.ListenerReasonPortUnavailable {
+					continue
+				}
+				if reason, ok := listenersConflictReason(entry.Listener, prev.Listener); ok {
+					entry.Accepted = false
+					entry.Reason = reason
+					entry.Message = ""
+					break
+				}
+			}
+		}
+		start = end
 	}
 	return out
 }
@@ -225,9 +249,8 @@ func reserveKongPorts(ls []effectiveListener, kongPortsInUse map[int]int) {
 	var kongPorts []int
 	contenders := map[int][]int{} // Kong port -> indexes into ls, in list order
 	portMap := map[gatewayv1.PortNumber]int{}
-	supported := supportedRoutesByProtocol()
 	for i, l := range ls {
-		if _, ok := supported[l.Listener.Protocol]; !ok || !l.rendersPorts() {
+		if !l.rendersPorts() {
 			continue
 		}
 		// As in KONG_PORT_MAPS, the first rendering entry decides the mapping.

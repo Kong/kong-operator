@@ -19,6 +19,7 @@ import (
 	"github.com/kong/kong-operator/v2/pkg/consts"
 	"github.com/kong/kong-operator/v2/pkg/ipfamily"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
+	k8sresources "github.com/kong/kong-operator/v2/pkg/utils/kubernetes/resources"
 )
 
 // gatewayListenersAsEffective returns the given Gateway listeners as accepted entries
@@ -124,7 +125,7 @@ func TestSetDataPlaneOptionsForListeners_FreeSetPort(t *testing.T) {
 	assert.Equal(t, "0.0.0.0:6514 reuseport", streamListen)
 }
 
-func TestSetDataPlaneOptionsForListeners_LosingSetListenerAddsNoPort(t *testing.T) {
+func TestSetDataPlaneOptionsForListeners_ConflictingSetListenerKeepsFirstListenerPort(t *testing.T) {
 	gw := gatewayWithListeners(gwListener("http", gatewayv1.HTTPProtocolType, 80))
 	sets := []gatewayv1.ListenerSet{
 		listenerSet("ns", "c", effectiveListenersT0,
@@ -135,14 +136,15 @@ func TestSetDataPlaneOptionsForListeners_LosingSetListenerAddsNoPort(t *testing.
 
 	opts := renderEffectiveListeners(t, gw, sets...)
 
-	for _, p := range ingressPorts(t, opts) {
-		assert.NotEqual(t, int32(9443), p.Port, "unexpected ingress port %+v", p)
-	}
+	assert.Equal(t, []operatorv1beta1.DataPlaneServicePort{
+		{Name: "http", Port: 80, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromInt(8000)},
+		{Name: "c-tls", Port: 9443, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromInt(9443)},
+	}, ingressPorts(t, opts))
 	portMaps, _ := proxyEnv(t, opts, "KONG_PORT_MAPS")
-	assert.Equal(t, "80:8000", portMaps)
-	assert.NotContains(t, portMapKeys(portMaps), "9443")
+	assert.Equal(t, "80:8000,9443:9443", portMaps)
 	streamListen, ok := proxyEnv(t, opts, "KONG_STREAM_LISTEN")
-	assert.False(t, ok, "KONG_STREAM_LISTEN should not be set, got %q", streamListen)
+	require.True(t, ok)
+	assert.Equal(t, "0.0.0.0:9443 ssl reuseport", streamListen)
 }
 
 func TestSetDataPlaneOptionsForListeners_SameListenerNameInTwoSets(t *testing.T) {
@@ -353,15 +355,33 @@ func TestSetDataPlaneOptionsForListeners_NotAcceptedGatewayListenersKeepTheirPor
 		assert.Equal(t, "0.0.0.0:9000 reuseport,0.0.0.0:9000 udp reuseport", streamListen)
 	})
 
-	t.Run("a listener with an unsupported protocol still fails provisioning", func(t *testing.T) {
+	t.Run("a listener with an unsupported protocol is skipped", func(t *testing.T) {
 		gw := gatewayWithListeners(
 			gwListener("http", gatewayv1.HTTPProtocolType, 80),
 			gwListener("sctp", "SCTP", 9999),
 		)
 		opts := newProxyOnlyDataPlaneOptions()
-		err := setDataPlaneOptionsForListeners(opts, buildEffectiveListeners(gw, nil, nil), nil, ipfamily.IPv4)
-		require.EqualError(t, err, "listener 1 uses unsupported protocol SCTP")
+		require.NoError(t, setDataPlaneOptionsForListeners(opts, buildEffectiveListeners(gw, nil, nil), nil, ipfamily.IPv4))
+
+		assert.Equal(t, []operatorv1beta1.DataPlaneServicePort{
+			{Name: "http", Port: 80, Protocol: corev1.ProtocolTCP, TargetPort: intstr.FromInt(8000)},
+		}, ingressPorts(t, opts))
+		portMaps, ok := proxyEnv(t, opts, "KONG_PORT_MAPS")
+		require.True(t, ok)
+		assert.Equal(t, "80:8000", portMaps)
 	})
+}
+
+func TestSetDataPlaneOptionsForListeners_OnlyUnsupportedProtocol(t *testing.T) {
+	gw := gatewayWithListeners(gwListener("sctp", "SCTP", 9999))
+	opts := newProxyOnlyDataPlaneOptions()
+	require.NoError(t, setDataPlaneOptionsForListeners(opts, buildEffectiveListeners(gw, nil, nil), nil, ipfamily.IPv4))
+	assert.Empty(t, ingressPorts(t, opts))
+
+	dp := &operatorv1beta1.DataPlane{Spec: operatorv1beta1.DataPlaneSpec{DataPlaneOptions: *opts}}
+	svc, err := k8sresources.GenerateNewIngressServiceForDataPlane(dp, k8sresources.ServicePortsFromDataPlaneIngressOpt(dp))
+	require.NoError(t, err)
+	assert.Equal(t, k8sresources.DefaultDataPlaneIngressServicePorts, svc.Spec.Ports)
 }
 
 func TestSetDataPlaneOptionsForListeners_ConflictedUDPAndHTTPOnOnePort(t *testing.T) {

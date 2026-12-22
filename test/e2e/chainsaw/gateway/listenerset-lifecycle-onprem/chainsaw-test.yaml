@@ -1,0 +1,199 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: gateway-listenerset-lifecycle-onprem
+spec:
+  description: |
+    Validates deleting and re-attaching a ListenerSet:
+    1. Creating a Gateway, a ListenerSet and an HTTPRoute attached to the set,
+       and verifying end-to-end HTTP traffic.
+    2. Deleting the ListenerSet and verifying the Gateway attachedListenerSets
+       drops to 0, the route loses its ListenerSet parent and traffic stops.
+    3. Re-creating the ListenerSet and verifying its AttachedRoutes, the
+       Gateway attachedListenerSets and end-to-end traffic are restored.
+
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: gateway_namespace
+      value: ($namespace)
+    - name: gateway_name
+      value: (join('-', [($namespace), 'gateway']))
+    - name: gateway_image
+      value: (env('GATEWAY_IMAGE'))
+    - name: listener_set_name
+      value: listenerset
+    - name: listener_set_namespace
+      value: ($namespace)
+    - name: http_route_name
+      value: listenerset-lifecycle-onprem
+    - name: http_route_namespace
+      value: ($namespace)
+    - name: echo_deployment_name
+      value: echo
+    - name: echo_deployment_namespace
+      value: ($namespace)
+    - name: echo_deployment_replicas
+      value: 1
+    - name: host_header
+      value: listenerset.example.com
+
+  steps:
+    - name: Create-gateway-configuration
+      description: Create an on-prem GatewayConfiguration.
+      try:
+        - apply:
+            file: 01-gatewayconfiguration.yaml
+        - assert:
+            file: 01-gatewayconfiguration.yaml
+
+    - name: Create-gateway-class
+      description: Create a GatewayClass pointing at the on-prem GatewayConfiguration.
+      use:
+        template: ../../common/_step_templates/apply-assert-gatewayClass.yaml
+
+    - name: Create-echo-backend
+      description: Create the echo Deployment and Service backend.
+      use:
+        template: ../../common/_step_templates/apply-assert-echoService.yaml
+
+    - name: Create-gateway
+      description: Create an operator-managed HTTP Gateway and verify it is programmed.
+      timeouts:
+        assert: 15m
+      try:
+        - apply:
+            file: 02-gateway.yaml
+        - assert:
+            file: 02-assert-gateway.yaml
+
+    - name: Create-listenerset
+      description: Create a ListenerSet attached to the Gateway.
+      try:
+        - apply:
+            file: 03-listenerset.yaml
+        - assert:
+            file: 03-assert-gateway-with-listenerset.yaml
+        - assert:
+            file: 03-assert-listenerset.yaml
+
+    - name: Create-httproute
+      description: Create an HTTPRoute attached to the ListenerSet.
+      try:
+        - apply:
+            file: 04-httproute.yaml
+        - assert:
+            file: 04-assert-httproute.yaml
+        - assert:
+            file: 04-assert-listenerset-with-httproute.yaml
+
+    - name: Verify-http-traffic
+      description: Verify end-to-end HTTP traffic through the ListenerSet listener.
+      use:
+        template: ../../common/_step_templates/verify-http-traffic-from-host.yaml
+      bindings:
+        - name: route_path
+          value: /echo
+        - name: http_method
+          value: GET
+        - name: listener_http_port
+          value: "80"
+
+    - name: Delete-listenerset
+      description: Delete the ListenerSet and verify the Gateway detaches it.
+      try:
+        - delete:
+            ref:
+              apiVersion: gateway.networking.k8s.io/v1
+              kind: ListenerSet
+              namespace: ($listener_set_namespace)
+              name: ($listener_set_name)
+        - assert:
+            file: 02-assert-gateway.yaml
+
+    - name: Verify-http-traffic-stops
+      description: Verify traffic through the deleted ListenerSet stops.
+      try:
+        - script:
+            env:
+              - name: GATEWAY_NAME
+                value: ($gateway_name)
+              - name: GATEWAY_NAMESPACE
+                value: ($gateway_namespace)
+            content: |
+              bash ../../common/scripts/proxy_ip_address.sh
+            outputs:
+              - name: proxy_ip
+                value: (json_parse($stdout).proxy_ip_address)
+            check:
+              (json_parse($stdout).proxy_ip_address != null): true
+              (json_parse($stdout).proxy_ip_address != ''): true
+        - script:
+            env:
+              - name: PROXY_IP
+                value: ($proxy_ip)
+            content: |
+              set -euo pipefail
+              case "$PROXY_IP" in
+                *:*) PROXY_HOST="[${PROXY_IP}]" ;;
+                *) PROXY_HOST="$PROXY_IP" ;;
+              esac
+              LAST_CODE="000"
+              for _ in $(seq 1 30); do
+                LAST_CODE="$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: listenerset.example.com' "http://${PROXY_HOST}:80/echo" || true)"
+                if [[ "$LAST_CODE" == "404" ]]; then
+                  break
+                fi
+                sleep 1
+              done
+              printf '{"http_status":"%s"}\n' "${LAST_CODE:-000}"
+            check:
+              (json_parse($stdout).http_status == '404'): true
+        - error:
+            resource:
+              apiVersion: gateway.networking.k8s.io/v1
+              kind: HTTPRoute
+              metadata:
+                name: ($http_route_name)
+                namespace: ($http_route_namespace)
+              status:
+                (parents[?parentRef.kind == 'ListenerSet']):
+                  - (conditions[?type == 'Accepted']):
+                      - status: 'True'
+
+    - name: Recreate-listenerset
+      description: Re-create the ListenerSet and verify statuses and traffic recover.
+      try:
+        - apply:
+            file: 03-listenerset.yaml
+        - assert:
+            file: 03-assert-gateway-with-listenerset.yaml
+        - assert:
+            file: 04-assert-httproute.yaml
+        - assert:
+            file: 04-assert-listenerset-with-httproute.yaml
+
+    - name: Verify-http-traffic-after-reattach
+      description: Verify end-to-end HTTP traffic through the re-created ListenerSet.
+      use:
+        template: ../../common/_step_templates/verify-http-traffic-from-host.yaml
+      bindings:
+        - name: route_path
+          value: /echo
+        - name: http_method
+          value: GET
+        - name: listener_http_port
+          value: "80"
+
+  catch:
+    - description: Capture debug snapshot
+      script:
+        env:
+          - name: TEST_NAME
+            value: gateway-listenerset-lifecycle-onprem
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: OPERATOR_NAMESPACE
+            value: kong-system
+        content: |
+          bash ../../common/scripts/debug_snapshot.sh

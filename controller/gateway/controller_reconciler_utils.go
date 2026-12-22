@@ -1439,15 +1439,6 @@ func countAttachedRoutesForGatewayListener(
 	})
 }
 
-func listenerSetRoutesEnabled(gatewayConfig *GatewayConfiguration) bool {
-	if gatewayConfig == nil || gatewayConfig.Spec.ControlPlaneOptions == nil {
-		return false
-	}
-	return lo.ContainsBy(gatewayConfig.Spec.ControlPlaneOptions.Controllers, func(c operatorv2beta1.ControlPlaneController) bool {
-		return c.Name == "GWAPI_LISTENERSET" && c.State == operatorv2beta1.ControllerStateEnabled
-	})
-}
-
 // countAttachedRoutesForListenerSetListener counts the routes whose parentRef
 // targets the ListenerSet and selects the listener, honoring the listener's
 // allowedRoutes. It returns 0 when the ListenerSet CRD is absent or the
@@ -1597,11 +1588,23 @@ func (g *gatewayConditionsAndListenersAwareT) setListenersStatus(status metav1.C
 		listenerStatus := listenerConditionsAware(listener)
 		accepted, hasAccepted := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionAccepted), listenerStatus)
 		resolved, hasResolved := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.ListenerConditionResolvedRefs), listenerStatus)
+		var protocolUnsupported bool
+		for _, specListener := range g.Spec.Listeners {
+			if specListener.Name == listener.Name {
+				_, supported := supportedRoutesByProtocol()[specListener.Protocol]
+				protocolUnsupported = !supported
+				break
+			}
+		}
 		switch {
 		case hasAccepted && accepted.Status == metav1.ConditionFalse && accepted.Reason == string(gatewayv1.ListenerReasonPortUnavailable):
 			programmedCondition.Status = metav1.ConditionFalse
 			programmedCondition.Reason = string(gatewayv1.ListenerReasonInvalid)
 			programmedCondition.Message = "Listener is not accepted: its port is unavailable."
+		case hasAccepted && accepted.Status == metav1.ConditionFalse &&
+			(protocolUnsupported || accepted.Reason == string(gatewayv1.ListenerReasonUnsupportedProtocol)):
+			programmedCondition.Status = metav1.ConditionFalse
+			programmedCondition.Reason = string(gatewayv1.ListenerReasonInvalid)
 		case hasResolved && resolved.Status == metav1.ConditionFalse:
 			programmedCondition.Status = metav1.ConditionFalse
 			programmedCondition.Reason = string(gatewayv1.ListenerReasonPending)
@@ -1654,26 +1657,14 @@ func setDataPlaneDeploymentListenPorts(
 	}
 
 	listenerPortToKongListenPort := map[int]int{}
-	var errs error
-	for i, l := range listeners {
+	for _, l := range listeners {
 		if !l.rendersPorts() {
-			continue
-		}
-		switch l.Listener.Protocol {
-		case gatewayv1.HTTPProtocolType, gatewayv1.HTTPSProtocolType,
-			gatewayv1.TLSProtocolType, gatewayv1.TCPProtocolType, gatewayv1.UDPProtocolType:
-		default:
-			errs = errors.Join(errs, fmt.Errorf("listener %d uses unsupported protocol %s", i, l.Listener.Protocol))
 			continue
 		}
 		// The first entry on a listener port wins it.
 		if _, ok := listenerPortToKongListenPort[int(l.Listener.Port)]; !ok {
 			listenerPortToKongListenPort[int(l.Listener.Port)] = l.kongPort()
 		}
-	}
-
-	if errs != nil {
-		return nil, errs
 	}
 
 	// Extract stream (TLS/TCP/UDP) listeners with the Kong port they map to. A stream
@@ -1829,7 +1820,7 @@ func setDataPlaneIngressServicePorts(
 	usedNames := map[string]struct{}{}
 
 	var errs error
-	for i, el := range listeners {
+	for _, el := range listeners {
 		if !el.rendersPorts() {
 			continue
 		}
@@ -1858,9 +1849,6 @@ func setDataPlaneIngressServicePorts(
 			}
 			port.TargetPort = intstr.FromInt(targetPort)
 			port.Protocol = corev1.ProtocolUDP
-		default:
-			errs = errors.Join(errs, fmt.Errorf("listener %d uses unsupported protocol %s", i, l.Protocol))
-			continue
 		}
 
 		// An entry whose listener port is held by an entry with another Kong port gets no

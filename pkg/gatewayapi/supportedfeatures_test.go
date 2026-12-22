@@ -52,6 +52,30 @@ func TestGetSupportedFeaturesMethodMatching(t *testing.T) {
 	}
 }
 
+func TestGetSupportedFeaturesListenerSet(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		flavor    consts.RouterFlavor
+		isHybrid  bool
+		supported bool
+	}{
+		{"standard traditional-compatible", consts.RouterFlavorTraditionalCompatible, false, true},
+		{"hybrid traditional-compatible", consts.RouterFlavorTraditionalCompatible, true, false},
+		{"standard expressions", consts.RouterFlavorExpressions, false, true},
+		{"hybrid expressions", consts.RouterFlavorExpressions, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			supportedFeatures, err := GetSupportedFeatures(tc.flavor, tc.isHybrid)
+			require.NoError(t, err)
+			if tc.supported {
+				require.Contains(t, supportedFeatures, features.SupportListenerSet)
+			} else {
+				require.NotContains(t, supportedFeatures, features.SupportListenerSet)
+			}
+		})
+	}
+}
+
 func TestGetSupportedFeaturesUnsupportedRouter(t *testing.T) {
 	supportedFeatures, err := GetSupportedFeatures(consts.RouterFlavor("unsupported"), false)
 	require.ErrorContains(t, err, "unsupported router type")

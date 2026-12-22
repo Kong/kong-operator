@@ -188,6 +188,8 @@ jobs:
       # This is a static mapping of tests to exclude per matrix cell:
       # - TCPRoute/UDPRoute CRDs do not exist before v1.6. The tests that
       #   apply them cannot run on the older cells.
+      # - The ListenerSet CRD does not exist before v1.5. The listenerset
+      #   tests cannot run on v1.3 and v1.4.
       # - The Konnect tests need Konnect credentials. They do not test
       #   Gateway API compatibility.
       # The mapping needs no runtime discovery. The standard channel CRD set
@@ -196,7 +198,9 @@ jobs:
       # to do this. See the regex note in the step below.
       run: |
         case "$GWAPI_VERSION" in
-        v1.3.*|v1.4.*|v1.5.*)
+        v1.3.*|v1.4.*)
+          EXCLUDED_TESTS="gateway-tcproute-onprem udproute-onprem listenerset-onprem listenerset-disabled-onprem listenerset-cross-namespace-onprem listenerset-conflict-onprem listenerset-lifecycle-onprem" ;;
+        v1.5.*)
           EXCLUDED_TESTS="gateway-tcproute-onprem udproute-onprem" ;;
         *)
           EXCLUDED_TESTS="" ;;
