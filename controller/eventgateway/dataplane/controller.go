@@ -31,6 +31,7 @@ import (
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	eventgatewayv1alpha1 "github.com/kong/kong-operator/v2/api/eventgateway/v1alpha1"
 	shareddataplane "github.com/kong/kong-operator/v2/controller/pkg/dataplane"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	"github.com/kong/kong-operator/v2/modules/manager/logging"
 )
 
@@ -58,6 +59,11 @@ type Reconciler struct {
 	// registration time.  It is used for both diff-before-apply and
 	// structured-merge-diff based PodTemplateSpec merging.
 	TypeConverter managedfields.TypeConverter
+
+	// Marketplace, when enabled (operator running on GKE), makes the
+	// reconciler annotate the workload based on the detected platform
+	// on the pod template of the Deployments it creates.
+	Platform platform.Labeler
 
 	// eventRecorder records Kubernetes events on KegDataPlane objects.
 	eventRecorder events.EventRecorder
@@ -118,6 +124,7 @@ func (r *Reconciler) base() *sharedReconciler {
 		TypeConverter:            r.TypeConverter,
 		EventRecorder:            r.eventRecorder,
 		Config:                   r.config(),
+		Platform:                 r.Platform,
 	}
 }
 
