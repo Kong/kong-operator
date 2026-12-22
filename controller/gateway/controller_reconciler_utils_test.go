@@ -5682,7 +5682,7 @@ func TestSetListenersStatus_PortUnavailable(t *testing.T) {
 	}{
 		{gatewayv1.ListenerReasonPortUnavailable, metav1.ConditionFalse, gatewayv1.ListenerReasonInvalid, "Listener is not accepted: its port is unavailable."},
 		{gatewayv1.ListenerReasonProtocolConflict, metav1.ConditionTrue, gatewayv1.ListenerReasonProgrammed, ""},
-		{gatewayv1.ListenerReasonUnsupportedProtocol, metav1.ConditionFalse, gatewayv1.ListenerReasonInvalid, "Listener is not accepted: its protocol is unsupported."},
+		{gatewayv1.ListenerReasonUnsupportedProtocol, metav1.ConditionFalse, gatewayv1.ListenerReasonInvalid, ""},
 	} {
 		t.Run(string(tc.reason), func(t *testing.T) {
 			gw := &gwtypes.Gateway{

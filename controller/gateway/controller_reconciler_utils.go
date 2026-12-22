@@ -1596,7 +1596,6 @@ func (g *gatewayConditionsAndListenersAwareT) setListenersStatus(status metav1.C
 		case hasAccepted && accepted.Status == metav1.ConditionFalse && accepted.Reason == string(gatewayv1.ListenerReasonUnsupportedProtocol):
 			programmedCondition.Status = metav1.ConditionFalse
 			programmedCondition.Reason = string(gatewayv1.ListenerReasonInvalid)
-			programmedCondition.Message = "Listener is not accepted: its protocol is unsupported."
 		case hasResolved && resolved.Status == metav1.ConditionFalse:
 			programmedCondition.Status = metav1.ConditionFalse
 			programmedCondition.Reason = string(gatewayv1.ListenerReasonPending)
