@@ -84,7 +84,8 @@ func DataPlaneWatchBuilder(mgr ctrl.Manager, konnectEnabled, kongPluginInstallat
 
 // imageVolumePluginPredicate keeps the KongPluginInstallation events that a DataPlane can't learn
 // about from a ConfigMap: ImageVolume installations, and installations switching to or from that
-// delivery. ConfigMap-only installations keep triggering DataPlanes through their ConfigMaps.
+// delivery. ConfigMap installations reach DataPlanes through their ConfigMaps, which a failed fetch
+// leaves untouched, so DataPlanes only see that failure when something else reconciles them.
 func imageVolumePluginPredicate() predicate.TypedPredicate[*operatorv1alpha1.KongPluginInstallation] {
 	isImageVolume := func(kpi *operatorv1alpha1.KongPluginInstallation) bool {
 		return kpi.Spec.Delivery == operatorv1alpha1.KongPluginInstallationDeliveryImageVolume
