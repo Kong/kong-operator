@@ -74,7 +74,7 @@ on the **host running Docker** (see https://kind.sigs.k8s.io/docs/user/known-iss
 
 CI raises these limits automatically via the `.github/actions/bump-inotify` composite action.
 
-This should be done automatically when creating clusters with https://github.com/Kong/team-k8s/blob/13508f297d0b1ad9ea4dec301ecbcc1663d540b1/hack/colima_create_environment.sh#L26
+This must be done automatically when creating clusters with https://github.com/Kong/team-k8s/blob/13508f297d0b1ad9ea4dec301ecbcc1663d540b1/hack/colima_create_environment.sh#L26
 
 ### CRD Validation Tests
 
@@ -279,8 +279,11 @@ If you change CRDs in `config/crd/kong-operator/`, run `make verify.crd-breaking
    make verify.crd-breaking-changes
    ```
 
-6. **Update `CHANGELOG.md`.** Add an entry for every change that a user can see. See the Changelog section below.
-   Bugfix entries go under a `### Fixes` heading, not `### Fixed`. The `make lint.markdownlint` target enforces this.
+6. **Add a changelog fragment for every PR, or use the `changelog/not-required` label.**
+   Write the note by hand in `changelog/unreleased/<PR>.yml`.
+   A maintainer adds `changelog/not-required` when the change needs no changelog entry.
+   Do NOT edit `CHANGELOG.md` directly: the release process assembles it from
+   the fragments via `make changelog`. See `changelog/README.md`.
 
 ### Verify Before Commit
 
@@ -303,13 +306,10 @@ make verify.manifests           # Report manifest drift
 
 ## Changelog
 
-Add an entry to `CHANGELOG.md` for every change that a user of the operator can see. Put it under the `## [Unreleased]` section at the top of the release list, in one of these subsections: Breaking changes, Added, Changed, or Fixes.
-If the section is missing, create it above the newest release and add `- [Unreleased](#unreleased)` to the Table of Contents.
-
-- Do not add entries for tests, linters, generator output, refactors, or CI work.
-- Keep the entry brief: one or two sentences that say what changed. Most entries in `CHANGELOG.md` show the style.
-- End the entry with a link to the pull request or issue, for example `[#1234](https://github.com/Kong/kong-operator/pull/1234)`.
-- If an existing deployment must change to keep working, use the Breaking changes subsection and state the migration step.
+Write a changelog fragment for every PR in `changelog/unreleased/<PR>.yml`.
+If the change needs no changelog entry, a maintainer adds the `changelog/not-required` label.
+Do not edit `CHANGELOG.md`. The release process assembles `CHANGELOG.md` from the fragments. Older entries are in `CHANGELOG_old.md`.
+See `changelog/README.md`.
 
 ## Code exploration
 

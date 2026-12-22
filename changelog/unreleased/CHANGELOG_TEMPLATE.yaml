@@ -1,0 +1,14 @@
+# Copy this file to <your-PR-number>.yml and fill it in.
+# You write this note by hand. It is not generated from the PR title.
+
+# Required. Human-readable description. May span multiple lines for rich prose.
+message: |
+  Short description of the change. Prefer complete sentences; include
+  migration notes here when behaviour changes.
+
+# Required. One of: feature, bugfix, dependency, deprecation, breaking_change, performance
+type: bugfix
+
+# Optional. One of: dataplane, controlplane, gateway, hybridgateway, konnect,
+# aigateway, eventgateway, crd, deps. Omit when there is no meaningful scope.
+scope: dataplane

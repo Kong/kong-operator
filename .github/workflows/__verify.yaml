@@ -38,6 +38,9 @@ jobs:
           - name: crd-breaking-changes
             make-target: verify.crd-breaking-changes
             fetch_depth: 0
+          - name: changelog
+            make-target: test.changelog
+            fetch_depth: 1
     steps:
     - name: Harden Runner
       uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
@@ -57,6 +60,10 @@ jobs:
     - uses: ./.github/actions/setup-mise
       with:
         install: false
+
+    - name: Install changelog tool
+      if: ${{ matrix.name == 'changelog' }}
+      run: make changelog-tool
 
     - run: |
         {
@@ -121,6 +128,7 @@ jobs:
       id: verify
       env:
         MAKE_TARGET: ${{ matrix.make-target }}
+        GITHUB_TOKEN: ${{ matrix.name == 'changelog' && github.token || '' }}
         CRD_BREAKING_CHANGES_REPORT: ${{ runner.temp }}/crd-breaking-changes.md
         # The base comes from the event payload, not from github.base_ref: for a pull request in
         # a stack, GITHUB_BASE_REF holds the default branch while the pull request targets the

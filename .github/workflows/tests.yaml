@@ -132,8 +132,11 @@ jobs:
           fetch-depth: 50
       - id: check-files
         name: Check if only documentation files changed
+        # merge_group.base_sha fallback: in a merge-queue group with several PRs, the
+        # branch is base + one squash commit per PR, so HEAD~1..HEAD would only see the
+        # LAST PR's diff and could wrongly mark the whole group as docs-only/skippable.
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || 'HEAD~1' }}
           HEAD_SHA: ${{ github.sha }}
         run: ./scripts/check-docs-only-changes.sh "$BASE_SHA" "$HEAD_SHA"
 
@@ -502,6 +505,8 @@ jobs:
       - integration-tests
       - conformance-tests
       - e2e-tests
+    # if: always() makes this job run even when a test job failed, so that
+    # available reports still upload.
     if: ${{ always() && needs.check-docs-only.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
@@ -544,6 +549,7 @@ jobs:
       - lint-markdownlint
       - govulncheck
       - verify
+      - matrix_k8s_node_versions
       - samples
       - install-with-kustomize
       - build
@@ -573,6 +579,5 @@ jobs:
           JOBS_FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
         run: |
           if [[ "$JOBS_FAILED" == "true" ]]; then
-            echo "Some jobs failed or were cancelled."
-            exit 1
+            echo "Some jobs failed or were cancelled."; exit 1
           fi

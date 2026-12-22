@@ -169,6 +169,28 @@ CRDIFY = $(PROJECT_DIR)/bin/installs/go-sigs-k8s-io-crdify/$(CRDIFY_VERSION)/bin
 crdify: mise ## Download crdify locally if necessary.
 	$(MAKE) mise-install TOOL_BIN=$(CRDIFY) DEP_VER=go:sigs.k8s.io/crdify@v$(CRDIFY_VERSION)
 
+CHANGELOG_VERSION = $(shell $(YQ) -r '.changelog' < $(TOOLS_VERSIONS_FILE))
+CHANGELOG_BIN = $(PROJECT_DIR)/bin/installs/github-kong-gateway-changelog/$(CHANGELOG_VERSION:v%=%)/changelog
+.PHONY: changelog-tool
+changelog-tool: mise ## Download the gateway-changelog generator locally if necessary.
+	$(MAKE) mise-install TOOL_BIN=$(CHANGELOG_BIN) DEP_VER=github:Kong/gateway-changelog@$(CHANGELOG_VERSION)
+
+.PHONY: changelog
+changelog: changelog-tool ## Assemble CHANGELOG.md for a release from fragments. Usage: make changelog VERSION=vX.Y.Z
+	@[ "$(origin VERSION)" != "file" ] || (echo "VERSION is required, e.g. make changelog VERSION=v2.4.0" && exit 1)
+	CHANGELOG_BIN="$(CHANGELOG_BIN)" REPO="Kong/kong-operator" ./scripts/changelog/generate.sh "$(VERSION)"
+
+.PHONY: changelog.verify
+changelog.verify: ## Schema-lint changelog fragments in the unreleased dir.
+	./scripts/changelog/verify.sh changelog/unreleased
+
+.PHONY: test.changelog
+test.changelog: ## Run the changelog script golden tests.
+	./scripts/changelog/tests/run.sh
+
+.PHONY: verify.changelog
+verify.changelog: changelog.verify test.changelog ## Verify changelog fragments and scripts.
+
 SKAFFOLD_VERSION = $(shell $(YQ) -r '.skaffold' < $(TOOLS_VERSIONS_FILE))
 SKAFFOLD = $(PROJECT_DIR)/bin/installs/github-google-container-tools-skaffold/$(SKAFFOLD_VERSION)/skaffold
 .PHONY: skaffold
@@ -335,6 +357,10 @@ lint.actions: download.actionlint download.shellcheck
 	$(ACTIONLINT) -shellcheck $(SHELLCHECK) \
 		./.github/workflows/*
 	YQ_BIN=$(YQ) $(PROJECT_DIR)/scripts/verify-no-run-expressions.sh
+# actionlint -shellcheck covers inline run: blocks only; lint the changelog scripts directly.
+	$(SHELLCHECK) \
+		scripts/changelog/*.sh \
+		scripts/check-docs-only-changes.sh
 
 .PHONY: lint.markdownlint
 lint.markdownlint: download.markdownlint-cli2
@@ -352,7 +378,7 @@ lint.markdownlint: download.markdownlint-cli2
 lint.all: lint lint.charts lint.actions lint.markdownlint
 
 .PHONY: verify
-verify: verify.go-fix verify.manifests verify.generators verify.crd-breaking-changes verify.bundle
+verify: verify.go-fix verify.manifests verify.generators verify.crd-breaking-changes verify.bundle verify.changelog
 
 .PHONY: verify.diff
 verify.diff:
