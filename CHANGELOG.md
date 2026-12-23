@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [#Unreleased](#unreleased)
 - [v2.4.2](#v242)
 - [v2.4.1](#v241)
 - [v2.4.0](#v240)
@@ -72,6 +73,16 @@
 - [v0.2.0](#v020)
 - [v0.1.1](#v011)
 - [v0.1.0](#v010)
+
+## [Unreleased]
+
+### Fixes
+
+- A `DataPlane` or `ControlPlane` that uses a `KonnectExtension` no longer
+  rolls out briefly without the Konnect configuration (for example, the
+  cluster certificate volume and the `KONG_CLUSTER_*` environment variables)
+  after its spec changes.
+  [#7206](https://github.com/Kong/kong-operator/pull/7206)
 
 ## [v2.4.2]
 
@@ -5267,6 +5278,7 @@ leftovers from previous operator deployments in the cluster. The user needs to d
 (clusterrole, clusterrolebinding, validatingWebhookConfiguration) before
 re-installing the operator through the bundle.
 
+[unreleased]: https://github.com/Kong/kong-operator/compare/v2.4.2..release/2.4.x
 [v2.4.2]: https://github.com/Kong/kong-operator/compare/v2.4.1..v2.4.2
 [v2.4.1]: https://github.com/Kong/kong-operator/compare/v2.4.0..v2.4.1
 [v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.1..v2.4.0
