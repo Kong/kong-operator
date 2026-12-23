@@ -4,6 +4,7 @@
 
 - [Unreleased](#unreleased)
 - [v2.5.0-rapid.1.0](#v250-rapid10)
+- [v2.4.2](#v242)
 - [v2.4.1](#v241)
 - [v2.4.0](#v240)
 - [v2.4.0-rapid.3.1](#v240-rapid31)
@@ -579,6 +580,20 @@
 - `OnPremEventGateway`: a gateway whose gw-admin pod holds a newer revision
   than its status records is pushed again at a higher revision.
   [#7078](https://github.com/Kong/kong-operator/pull/7078)
+
+## [v2.4.2]
+
+> Release date: 2026-12-23
+
+### Added
+
+- On GKE, the Operator adds the Google Cloud Marketplace consumption tracking
+  label `goog-partner-solution` to the Pod templates of the workloads it creates.
+  The label uses the Konnect hybrid or Kong Software listing value, depending
+  on whether the workload consumes Konnect. Adding the label to an existing
+  Deployment's Pod template can replace its Pods during rollout.
+  [#7189](https://github.com/Kong/kong-operator/pull/7189)
+  [#7200](https://github.com/Kong/kong-operator/pull/7200)
 
 ## [v2.4.1]
 
@@ -5969,6 +5984,7 @@ re-installing the operator through the bundle.
 
 [unreleased]: https://github.com/Kong/kong-operator/compare/v2.5.0-rapid.1.0..main
 [v2.5.0-rapid.1.0]: https://github.com/Kong/kong-operator/compare/v2.4.0..v2.5.0-rapid.1.0
+[v2.4.2]: https://github.com/Kong/kong-operator/compare/v2.4.1..v2.4.2
 [v2.4.1]: https://github.com/Kong/kong-operator/compare/v2.4.0..v2.4.1
 [v2.4.0]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.1..v2.4.0
 [v2.4.0-rapid.3.1]: https://github.com/Kong/kong-operator/compare/v2.4.0-rapid.3.0..v2.4.0-rapid.3.1
