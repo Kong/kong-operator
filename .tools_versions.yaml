@@ -11,7 +11,7 @@ golangci-lint: "2.16.0"
 # renovate: datasource=github-releases depName=GoogleContainerTools/skaffold
 skaffold: "2.26.0"
 # renovate: datasource=github-releases depName=go-delve/delve
-dlv: "1.27.2"
+dlv: "1.28.0"
 # renovate: datasource=github-releases depName=gotestyourself/gotestsum
 gotestsum: "1.13.0"
 # renovate: datasource=github-releases depName=elastic/crd-ref-docs
