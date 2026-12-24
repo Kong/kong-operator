@@ -72,6 +72,26 @@ func TestHandleControlPlaneRef(t *testing.T) {
 			},
 		}
 
+		cpMirroredGroup = &konnectv1alpha2.KonnectGatewayControlPlane{
+			Namespace: "default",
+			Name:      "cp-mirrored-group",
+			Spec: konnectv1alpha2.KonnectGatewayControlPlaneSpec{
+				Source: new(commonv1alpha1.EntitySourceMirror),
+			},
+			Status: konnectv1alpha2.KonnectGatewayControlPlaneStatus{
+				KonnectEntityStatus: konnectv1alpha2.KonnectEntityStatus{
+					ID: "cp-mirrored-group-12345",
+				},
+				ClusterType: sdkkonnectcomp.ControlPlaneClusterTypeClusterTypeControlPlaneGroup,
+				Conditions: []metav1.Condition{
+					{
+						Type:   konnectv1alpha1.KonnectEntityProgrammedConditionType,
+						Status: metav1.ConditionTrue,
+					},
+				},
+			},
+		}
+
 		cpNotProgrammed = &konnectv1alpha2.KonnectGatewayControlPlane{
 			Namespace: "default",
 			Name:      "cp-not-programmed",
@@ -127,6 +147,19 @@ func TestHandleControlPlaneRef(t *testing.T) {
 					Type: configurationv1alpha1.ControlPlaneRefKonnectNamespacedRef,
 					KonnectNamespacedRef: &configurationv1alpha1.KonnectNamespacedRef{
 						Name: "cp-group",
+					},
+				},
+			},
+		}
+
+		svcCPRefMirroredGroup = &configurationv1alpha1.KongService{
+			Namespace: "default",
+			Name:      "svc-cp-mirrored-group",
+			Spec: configurationv1alpha1.KongServiceSpec{
+				ControlPlaneRef: &commonv1alpha1.ControlPlaneRef{
+					Type: configurationv1alpha1.ControlPlaneRefKonnectNamespacedRef,
+					KonnectNamespacedRef: &configurationv1alpha1.KonnectNamespacedRef{
+						Name: "cp-mirrored-group",
 					},
 				},
 			},
@@ -204,6 +237,24 @@ func TestHandleControlPlaneRef(t *testing.T) {
 					return lo.ContainsBy(svc.Status.Conditions, func(c metav1.Condition) bool {
 						return c.Type == konnectv1alpha1.ControlPlaneRefValidConditionType && c.Status == metav1.ConditionFalse
 					}), "service should have ControlPlaneRefValid set to False"
+				},
+			},
+		},
+		{
+			name: "control plane with incompatible cluster type (mirrored ControlPlane Group)",
+			ent:  svcCPRefMirroredGroup,
+			objects: []client.Object{
+				cpMirroredGroup,
+			},
+			expectResult: ctrl.Result{},
+			expectError:  false,
+			updatedEntAssertions: []func(svc *configurationv1alpha1.KongService) (ok bool, message string){
+				func(svc *configurationv1alpha1.KongService) (bool, string) {
+					return lo.ContainsBy(svc.Status.Conditions, func(c metav1.Condition) bool {
+						return c.Type == konnectv1alpha1.ControlPlaneRefValidConditionType &&
+							c.Status == metav1.ConditionFalse &&
+							c.Reason == konnectv1alpha1.ControlPlaneRefReasonInvalid
+					}), "service should have ControlPlaneRefValid set to False with Invalid reason"
 				},
 			},
 		},
