@@ -2,6 +2,9 @@ apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
   name: aigateway-settings-behavior
+  labels:
+    # Uses settings and plugins that AI Gateway versions < 2.4.0 do not support.
+    e2e.konghq.com/min-aigw-dp-version: "2.4.0"
 spec:
   description: |
     Toggle access logs and payload capture through AIGatewaySetting. Send real
