@@ -12,3 +12,5 @@ include:
   artifact: govulncheck-release-2.3.x
 - branch: release/2.4.x
   artifact: govulncheck-release-2.4.x
+- branch: release/2.5.0-rapid.1.x
+  artifact: govulncheck-release-2.5.0-rapid.1.x
