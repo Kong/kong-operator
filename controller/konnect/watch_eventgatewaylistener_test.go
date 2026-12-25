@@ -90,7 +90,7 @@ func TestNotSentRetriedAtSync(t *testing.T) {
 	r := NewKonnectEntityReconciler[configurationv1alpha1.EventGatewayListener](nil, logging.DevelopmentMode, nil,
 		WithKonnectEntitySyncPeriod[configurationv1alpha1.EventGatewayListener](42*time.Second))
 
-	res, ok := r.notSent(ops.EventGatewayListenerNotSentError{Message: "clash"})
+	res, ok := r.notSent(ops.EventGatewayNotSentError{Message: "clash"})
 	require.True(t, ok)
 	assert.Equal(t, reconcile.Result{RequeueAfter: 42 * time.Second}, res)
 

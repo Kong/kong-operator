@@ -1,0 +1,13 @@
+# The virtual cluster closed-vcluster, sent letting clients in anonymously
+# with its backend cluster, closed, sent not allowing it, can't be sent.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualCluster
+metadata:
+  name: closed-vcluster
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "False"
+        observedGeneration: ($obj.metadata.generation)
+        reason: Invalid
+        (contains(message, 'it lets clients in anonymously, which its backend cluster')): true

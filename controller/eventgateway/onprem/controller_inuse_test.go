@@ -302,7 +302,7 @@ spec:
   parentRef: {group: eventgateway.konghq.com, kind: OnPremEventGateway, name: gateway}
   apiSpec:
     name: `+name+`
-    config: {trustedCa: {type: inline, value: ca-pem}}
+    config: {trustedCa: {type: inline, value: `+quoted(pemCertificate)+`}}
 `)
 }
 
@@ -316,7 +316,7 @@ spec:
 }
 
 func (f schemaRegistryFixture) tlsSecret() *corev1.Secret {
-	return &corev1.Secret{Name: "tls", Namespace: ns, Data: map[string][]byte{"tls.crt": []byte("cert"), "tls.key": []byte("key")}}
+	return &corev1.Secret{Name: "tls", Namespace: ns, Data: map[string][]byte{"tls.crt": []byte(pemCertificate), "tls.key": []byte(pemKey)}}
 }
 
 func (f schemaRegistryFixture) tlsServer(name, bundles string, minutes int) *configurationv1alpha1.EventGatewayListenerPolicy {

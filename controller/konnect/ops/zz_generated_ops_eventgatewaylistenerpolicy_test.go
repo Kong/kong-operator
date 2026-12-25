@@ -32,7 +32,7 @@ func testGeneratedEventGatewayListenerPolicyForSDKOps() *configurationv1alpha1.E
 			APISpec: configurationv1alpha1.EventGatewayListenerPolicyAPISpec{
 				EventGatewayListenerPolicyConfig: &configurationv1alpha1.EventGatewayListenerPolicyConfig{
 					Type:                  configurationv1alpha1.EventGatewayListenerPolicyConfigTypeEventGatewayTLSListen,
-					EventGatewayTLSListen: &configurationv1alpha1.EventGatewayTLSListenerPolicy{Config: configurationv1alpha1.EventGatewayTLSListenerPolicyConfig{Certificates: []configurationv1alpha1.TLSCertificate{{Certificate: configurationv1alpha1.SensitiveDataSource{Type: configurationv1alpha1.SensitiveDataSourceTypeInline, Value: new("certificate")}, Key: configurationv1alpha1.SensitiveDataSource{Type: configurationv1alpha1.SensitiveDataSourceTypeInline, Value: new("key")}}}}},
+					EventGatewayTLSListen: &configurationv1alpha1.EventGatewayTLSListenerPolicy{Config: configurationv1alpha1.EventGatewayTLSListenerPolicyConfig{Certificates: []configurationv1alpha1.TLSCertificate{{Certificate: configurationv1alpha1.SensitiveDataSource{Type: configurationv1alpha1.SensitiveDataSourceTypeInline, Value: new("${vault.env['CERT']}")}, Key: configurationv1alpha1.SensitiveDataSource{Type: configurationv1alpha1.SensitiveDataSourceTypeInline, Value: new("${vault.env['KEY']}")}}}}},
 				},
 			},
 		},

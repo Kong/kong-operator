@@ -1,0 +1,21 @@
+# The backend cluster closed, allowing virtual clusters letting clients in
+# anonymously when allow_anonymous is Enabled.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayBackendCluster
+metadata:
+  name: closed
+spec:
+  parentRef:
+    group: eventgateway.konghq.com
+    kind: OnPremEventGateway
+    name: ($gateway_name)
+  apiSpec:
+    name: closed
+    bootstrapServers:
+      - kafka-bootstrap.kafka-shared.svc:9092
+    authentication:
+      type: anonymous
+      anonymous: {}
+    insecureAllowAnonymousVirtualClusterAuth: ($allow_anonymous)
+    tls:
+      enabled: Disabled

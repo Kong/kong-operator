@@ -224,6 +224,7 @@ func SetupCacheIndexes(ctx context.Context, mgr manager.Manager, cfg Config) err
 			index.OptionsForKonnectCloudGatewayDataPlaneGroupConfiguration(cl),
 			index.OptionsForKonnectConfigStoreSync(),
 			index.OptionsForEventGatewayListenerKonnectIDs(),
+			index.OptionsForEventGatewayVirtualClusterKonnectIDs(),
 		)
 
 		indexOptions = append(indexOptions, generatedIndexOptionsForKonnectEntities(cl)...)

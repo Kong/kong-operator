@@ -1,0 +1,10 @@
+# The backend cluster tls-backend is pushed.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayBackendCluster
+metadata:
+  name: tls-backend
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "True"
+        observedGeneration: ($obj.metadata.generation)

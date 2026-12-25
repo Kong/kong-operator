@@ -1,0 +1,17 @@
+# The virtual cluster closed-vcluster of closed, letting clients in
+# anonymously.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualCluster
+metadata:
+  name: closed-vcluster
+spec:
+  eventGatewayBackendClusterRef:
+    type: namespacedRef
+    namespacedRef:
+      name: closed
+  apiSpec:
+    name: closed-vcluster
+    dnsLabel: closed-vcluster
+    aclMode: enforce_on_gateway
+    authentication:
+      - type: anonymous

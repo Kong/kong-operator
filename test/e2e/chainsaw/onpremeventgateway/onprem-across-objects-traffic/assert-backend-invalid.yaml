@@ -1,0 +1,13 @@
+# The backend cluster backend_cluster_name, sent, no longer allowing virtual
+# clusters letting clients in anonymously while one of it does, can't be.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayBackendCluster
+metadata:
+  name: ($backend_cluster_name)
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "False"
+        observedGeneration: ($obj.metadata.generation)
+        reason: Invalid
+        (contains(message, 'allow virtual clusters letting clients in anonymously (spec.apiSpec.insecureAllowAnonymousVirtualClusterAuth), and')): true
