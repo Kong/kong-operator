@@ -1,7 +1,7 @@
 package sendconfig
 
 import (
-	"github.com/blang/semver/v4"
+	"github.com/kong/semver/v4"
 )
 
 // Config gathers parameters that are needed for sending configuration to Kong Admin APIs.

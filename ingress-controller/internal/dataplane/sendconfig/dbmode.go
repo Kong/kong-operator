@@ -10,7 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/blang/semver/v4"
 	"github.com/go-logr/logr"
 	"github.com/kong/go-database-reconciler/pkg/diff"
 	"github.com/kong/go-database-reconciler/pkg/dump"
@@ -18,12 +17,14 @@ import (
 	"github.com/kong/go-database-reconciler/pkg/state"
 	deckutils "github.com/kong/go-database-reconciler/pkg/utils"
 	"github.com/kong/go-kong/kong"
+	"github.com/kong/semver/v4"
 	"github.com/samber/mo"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/deckerrors"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/diagnostics"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/logging"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/metrics"
+	"github.com/kong/kong-operator/v2/internal/versions"
 )
 
 // UpdateStrategyDBMode implements the UpdateStrategy interface. It updates Kong's data-plane
@@ -285,7 +286,7 @@ func (s *UpdateStrategyDBMode) targetState(
 ) (*state.KongState, error) {
 	rawState, err := file.Get(ctx, targetContent, file.RenderConfig{
 		CurrentState: currentState,
-		KongVersion:  s.version,
+		KongVersion:  versions.ToBlangSemver(s.version),
 	}, s.dumpConfig, s.client)
 	if err != nil {
 		return nil, err

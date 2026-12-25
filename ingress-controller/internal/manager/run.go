@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/avast/retry-go/v5"
-	"github.com/blang/semver/v4"
 	"github.com/go-logr/logr"
 	"github.com/google/uuid"
 	"github.com/samber/mo"
@@ -48,6 +47,7 @@ import (
 	managercfg "github.com/kong/kong-operator/v2/ingress-controller/pkg/manager/config"
 	adminapidiscovery "github.com/kong/kong-operator/v2/internal/adminapi"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	operatorversions "github.com/kong/kong-operator/v2/internal/versions"
 	"github.com/kong/kong-operator/v2/modules/manager/metadata"
 )
 
@@ -157,7 +157,7 @@ func New(
 	routerFlavor := kongStartUpConfig.RouterFlavor
 	v := kongStartUpConfig.Version
 
-	kongSemVersion := semver.Version{Major: v.Major(), Minor: v.Minor(), Patch: v.Patch()}
+	kongSemVersion := operatorversions.MustFromKongVersion(v)
 
 	kongConfig := sendconfig.Config{
 		Version:                       kongSemVersion,

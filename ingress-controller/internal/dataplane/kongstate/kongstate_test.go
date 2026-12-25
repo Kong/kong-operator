@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/blang/semver/v4"
 	"github.com/go-logr/logr"
 	"github.com/go-logr/logr/testr"
 	"github.com/go-logr/zapr"
 	"github.com/google/go-cmp/cmp"
 	"github.com/kong/go-kong/kong"
+	"github.com/kong/semver/v4"
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1574,21 +1574,21 @@ func TestKongState_dropPluginsWithUnsupportedCondition(t *testing.T) {
 		},
 		{
 			name:             "gateway below cutoff drops the plugin",
-			kongVersion:      semver.Version{Major: 3, Minor: 13, Patch: 5},
+			kongVersion:      semver.MustParse("3.13.5"),
 			plugins:          []Plugin{plugin(new(condition))},
 			expectedPlugins:  []Plugin{},
 			expectedFailures: 1,
 		},
 		{
 			name:             "plugin attached to several entities is reported once",
-			kongVersion:      semver.Version{Major: 3, Minor: 13, Patch: 5},
+			kongVersion:      semver.MustParse("3.13.5"),
 			plugins:          []Plugin{plugin(new(condition)), plugin(new(condition)), plugin(new(condition))},
 			expectedPlugins:  []Plugin{},
 			expectedFailures: 1,
 		},
 		{
 			name:            "plugin without condition on a gateway below cutoff is kept",
-			kongVersion:     semver.Version{Major: 3, Minor: 13, Patch: 5},
+			kongVersion:     semver.MustParse("3.13.5"),
 			plugins:         []Plugin{plugin(nil)},
 			expectedPlugins: []Plugin{plugin(nil)},
 		},
