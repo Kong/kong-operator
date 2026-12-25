@@ -87,6 +87,7 @@ func (g *Generator) generateEntityOpsFile(
 		//   - getForUID actually calls the list SDK method (i.e. has a viable
 		//     match strategy: labels, name, match fields, or UID tag filter).
 		//     The fallback else-branch emits no SDK call and therefore no import.
+		//   - get takes the request struct of an entity with several parents
 		getForUIDNeedsOpsImport := getForUIDData != nil &&
 			!getForUIDData.SingletonByParent &&
 			!getForUIDData.ListCallStylePositional &&
@@ -97,7 +98,8 @@ func (g *Generator) generateEntityOpsFile(
 				(deleteData.DeleteAsUpdate && (deleteData.DeletePutWrapped || deleteData.DeletePutFullyWrapped)))
 		needsOpsImport := (updateData != nil && updateData.UpdateWrapped && !updateData.UpdateFullyWrapped) ||
 			deleteNeedsOpsImport ||
-			getForUIDNeedsOpsImport
+			getForUIDNeedsOpsImport ||
+			(getData != nil && getData.WrappedType != "")
 		needsClientImport := (createData != nil && createData.NeedsClient) || (updateData != nil && updateData.NeedsClient) ||
 			getData != nil
 		needsStringsImport := (createData != nil && createData.HasNestedResponseStatusFields) ||

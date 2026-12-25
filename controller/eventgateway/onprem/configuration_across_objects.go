@@ -33,6 +33,7 @@ func (c *configuration) checkAcrossObjects(ctx context.Context, cl client.Client
 		c.conflicts = map[string]string{}
 	}
 	c.leftOutAcross = map[string]bool{}
+	c.checkedAcross = map[string]string{}
 	var bcs configurationv1alpha1.EventGatewayBackendClusterList
 	if err := cl.List(ctx, &bcs, client.MatchingFields{
 		index.IndexFieldEventGatewayBackendClusterOnOnPremEventGatewayRef: client.ObjectKeyFromObject(gateway).String(),
@@ -47,6 +48,7 @@ func (c *configuration) checkAcrossObjects(ctx context.Context, cl client.Client
 		if !granted {
 			continue
 		}
+		c.checkedAcross[ownerOf("EventGatewayBackendCluster", bc)] = bc.ResourceVersion
 		var vcs configurationv1alpha1.EventGatewayVirtualClusterList
 		if err := cl.List(ctx, &vcs, client.MatchingFields{
 			index.IndexFieldEventGatewayVirtualClusterOnEventGatewayBackendClusterRef: client.ObjectKeyFromObject(bc).String(),
@@ -61,6 +63,7 @@ func (c *configuration) checkAcrossObjects(ctx context.Context, cl client.Client
 			if !granted {
 				continue
 			}
+			c.checkedAcross[ownerOf("EventGatewayVirtualCluster", vc)] = vc.ResourceVersion
 			c.checkAnonymous(bc, vc)
 			var policies configurationv1alpha1.EventGatewayVirtualClusterPolicyList
 			if err := cl.List(ctx, &policies, client.MatchingFields{
@@ -74,12 +77,20 @@ func (c *configuration) checkAcrossObjects(ctx context.Context, cl client.Client
 					return err
 				}
 				if granted {
+					c.checkedAcross[ownerOf("EventGatewayVirtualClusterPolicy", p)] = p.ResourceVersion
 					c.checkACL(vc, p)
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// checkedAcrossKinds are the kinds of the objects checkAcrossObjects judges.
+var checkedAcrossKinds = map[string]bool{
+	"EventGatewayBackendCluster":       true,
+	"EventGatewayVirtualCluster":       true,
+	"EventGatewayVirtualClusterPolicy": true,
 }
 
 // granted tells whether the object may reference its parent: one that may not

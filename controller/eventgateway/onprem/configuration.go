@@ -18,7 +18,6 @@ package onprem
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/x509"
 	"encoding/json"
@@ -47,6 +46,7 @@ import (
 	eventgatewayv1alpha1 "github.com/kong/kong-operator/v2/api/eventgateway/v1alpha1"
 	"github.com/kong/kong-operator/v2/internal/gwadmin/gwadminapi"
 	"github.com/kong/kong-operator/v2/internal/utils/crossnamespace"
+	"github.com/kong/kong-operator/v2/internal/utils/eventgatewaycheck"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
 )
 
@@ -117,6 +117,12 @@ type configuration struct {
 	// a rule across two objects (see checkAcrossObjects): they claim no
 	// unique value.
 	leftOutAcross map[string]bool
+	// checkedAcross holds, by object (see ownerOf), the resource version of
+	// the objects checkAcrossObjects judged, and changedAcross the first
+	// object added that it didn't judge as it is, e.g. created in the cache
+	// since: the configuration isn't pushed (see unchecked).
+	checkedAcross map[string]string
+	changedAcross string
 	// sent holds, by id, the entities of the last configuration of the
 	// gateway gw-admin accepted (see acceptedConfig), or nil when it accepted
 	// none.
@@ -218,7 +224,7 @@ func (c *configuration) reserve(claimants []claimant) {
 	}
 	sorted := slices.Clone(claimants)
 	slices.SortFunc(sorted, func(a, b claimant) int {
-		return cmp.Or(byCreation(a.obj, b.obj), cmp.Compare(a.kind, b.kind))
+		return eventgatewaycheck.OlderFirst(a.obj, a.kind, b.obj, b.kind)
 	})
 	active := make(map[string]bool, len(sorted))
 	byKey := make(map[string]claimant, len(sorted))
@@ -313,7 +319,7 @@ func (c *configuration) reserve(claimants []claimant) {
 		for _, cand := range out {
 			active[cand.key] = false
 			if v, ok := lost(cand); ok {
-				c.conflicts[cand.key] = fmt.Sprintf("its %s %q is already the one of %s", v.scope, cand.shown(v), owners[v])
+				c.conflicts[cand.key] = eventgatewaycheck.AlreadyTaken(v.scope, cand.shown(v), owners[v])
 			}
 		}
 	}
@@ -414,9 +420,6 @@ func sentListenersOfPolicies(set *gwadminapi.GatewayEntitySet) map[uuid.UUID]uui
 	return listeners
 }
 
-// policyNameScope is the scope of the names of the policies (see uniqueKey).
-const policyNameScope = "policy name"
-
 // policyName returns the name of a policy entity, as a unique value: Konnect
 // refuses two policies of a gateway with the same name, whatever their kind or
 // their virtual cluster or listener.
@@ -430,7 +433,7 @@ func policyName[E any](e E) []uniqueValue {
 	if name == "" {
 		return nil
 	}
-	return []uniqueValue{{scope: policyNameScope, value: name}}
+	return []uniqueValue{{scope: eventgatewaycheck.PolicyNameScope, value: name}}
 }
 
 // entityObject is the object of an entity, which reports with its
@@ -586,6 +589,18 @@ func buildConfigurationWith(
 	return cfg, nil
 }
 
+// unchecked returns a conflict when an object the checks across objects
+// didn't judge as it is was added, e.g. one the cache showed only after them:
+// it would be sent unchecked, and the configuration is built again instead.
+func (c configuration) unchecked(gateway *eventgatewayv1alpha1.OnPremEventGateway) error {
+	if c.changedAcross == "" {
+		return nil
+	}
+	return apierrors.NewConflict(
+		eventgatewayv1alpha1.GroupVersion.WithResource("onpremeventgateways").GroupResource(), gateway.Name,
+		fmt.Errorf("%s changed while the configuration was built", c.changedAcross))
+}
+
 // orderedPolicyLists returns the parents whose policy lists a chain orders, by
 // kind of policy: cluster-level and listener policies together, as their ids
 // are those of the parents, and produce and consume policies apart.
@@ -689,7 +704,7 @@ func isLive(obj client.Object) bool {
 func (k entityKind[PT, E]) uniqueValues(obj PT, e E) []uniqueValue {
 	var values []uniqueValue
 	if k.name != nil {
-		values = append(values, uniqueValue{kind: k.kind, scope: "spec.apiSpec.name", value: k.name(e)})
+		values = append(values, uniqueValue{kind: k.kind, scope: eventgatewaycheck.NameScope, value: k.name(e)})
 	}
 	if k.policy {
 		values = append(values, policyName(e)...)
@@ -778,9 +793,14 @@ func addPending[PT entityObject, E any](c *configuration, pending []pendingEntit
 		if !p.ok {
 			continue
 		}
-		if message := c.conflicts[ownerOf(k.kind, p.obj)]; message != "" {
+		key := ownerOf(k.kind, p.obj)
+		if message := c.conflicts[key]; message != "" {
 			c.excludeConflict(p.conv.status, message)
 			continue
+		}
+		if c.checkedAcross != nil && checkedAcrossKinds[k.kind] && c.changedAcross == "" &&
+			c.checkedAcross[key] != p.obj.GetResourceVersion() {
+			c.changedAcross = key
 		}
 		path, entities := k.list(p.obj)
 		index[client.ObjectKeyFromObject(p.obj)] = len(*entities)
@@ -1442,15 +1462,9 @@ func withServing(blocked error, revision int64) error {
 	return blocked
 }
 
-// byCreation orders objects from the oldest to the newest, then by name and
-// namespace: objects of several namespaces may share a name and a creation
-// second, and come from the cache in any order.
+// byCreation orders objects of a type as eventgatewaycheck.ByCreation does.
 func byCreation[PT client.Object](a, b PT) int {
-	return cmp.Or(
-		a.GetCreationTimestamp().Compare(b.GetCreationTimestamp().Time),
-		cmp.Compare(a.GetName(), b.GetName()),
-		cmp.Compare(a.GetNamespace(), b.GetNamespace()),
-	)
+	return eventgatewaycheck.ByCreation(a, b)
 }
 
 // entityID returns the id of the entity in gw-admin (see entityIDOf), or why

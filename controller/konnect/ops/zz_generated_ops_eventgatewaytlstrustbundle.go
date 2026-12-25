@@ -115,6 +115,34 @@ func deleteEventGatewayTLSTrustBundle(
 	return nil
 }
 
+// getEventGatewayTLSTrustBundle returns the entity Konnect holds for obj, or nil when Konnect
+// holds none of it. obj must have a Konnect ID.
+func getEventGatewayTLSTrustBundle(
+	ctx context.Context,
+	sdk sdkkonnectgo.EventGatewayTLSTrustBundlesSDK,
+	obj *configurationv1alpha1.EventGatewayTLSTrustBundle,
+) (*sdkkonnectcomp.TLSTrustBundle, error) {
+	parentID := obj.GetGatewayID()
+	if parentID == "" {
+		return nil, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "KonnectEventGateway", Op: GetOp}
+	}
+	id := obj.GetKonnectStatus().GetKonnectID()
+	if id == "" {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: it has no Konnect ID", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	resp, err := sdk.GetEventGatewayTLSTrustBundle(ctx, parentID, id)
+	if err != nil {
+		if ErrIsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if resp == nil || resp.TLSTrustBundle == nil {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: the response holds no entity", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	return resp.TLSTrustBundle, nil
+}
+
 func getEventGatewayTLSTrustBundleForUID(
 	ctx context.Context,
 	sdk sdkkonnectgo.EventGatewayTLSTrustBundlesSDK,
