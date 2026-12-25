@@ -501,6 +501,9 @@ AIGatewayAgentStatus defines the observed state of AIGatewayAgent.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -548,6 +551,11 @@ AIGatewayAuthStrategyAPISpec defines the API spec fields for AIGatewayAuthStrate
 
 
 
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayAuthStrategyConfigType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyconfigtype)_ | Type designates the type of configuration. |
+| `key-auth` _[AIGatewayAuthStrategyKeyAuth](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategykeyauth)_ | KeyAuth configuration. |
+| `openid-connect` _[AIGatewayAuthStrategyOpenIDConnect](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyopenidconnect)_ | OpenIDConnect configuration. |
 
 _Appears in:_
 
@@ -582,6 +590,7 @@ AIGatewayAuthStrategyConfigType represents the type of AIGatewayAuthStrategyConf
 
 _Appears in:_
 
+- [AIGatewayAuthStrategyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyapispec)
 - [AIGatewayAuthStrategyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyconfig)
 
 Allowed values:
@@ -609,6 +618,7 @@ AIGatewayAuthStrategyKeyAuth Configuration for an auth strategy.
 
 _Appears in:_
 
+- [AIGatewayAuthStrategyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyapispec)
 - [AIGatewayAuthStrategyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyconfig)
 
 #### AIGatewayAuthStrategyKeyAuthConfig
@@ -812,6 +822,7 @@ AIGatewayAuthStrategyOpenIDConnect Configuration for an auth strategy.
 
 _Appears in:_
 
+- [AIGatewayAuthStrategyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyapispec)
 - [AIGatewayAuthStrategyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategyconfig)
 
 #### AIGatewayAuthStrategyOpenIDConnectConfig
@@ -1650,6 +1661,9 @@ AIGatewayAuthStrategyStatus defines the observed state of AIGatewayAuthStrategy.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -1768,6 +1782,9 @@ AIGatewayCACertificateStatus defines the observed state of AIGatewayCACertificat
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -1884,6 +1901,9 @@ AIGatewayCertificateStatus defines the observed state of AIGatewayCertificate.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -1960,6 +1980,9 @@ AIGatewayConsumerCredentialStatus defines the observed state of AIGatewayConsume
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `consumerID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | ConsumerID is the Konnect ID of the parent Consumer. |
 | `createInputsHash` _string_ | CreateInputsHash fingerprints the resolved user-supplied request body last successfully created in Konnect, before operator metadata is added. For entities predating this field, it is initialized from current inputs as a baseline, which cannot verify the values already stored in Konnect. Readers of this resource can use the fingerprint to verify guesses of low-entropy Secret values offline. Use high-entropy secret material. |
@@ -2029,6 +2052,9 @@ AIGatewayConsumerGroupStatus defines the observed state of AIGatewayConsumerGrou
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -2064,6 +2090,9 @@ AIGatewayConsumerStatus defines the observed state of AIGatewayConsumer.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -2118,6 +2147,11 @@ AIGatewayCustomPolicyAPISpec defines the API spec fields for AIGatewayCustomPoli
 
 
 
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayCustomPolicyConfigType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyconfigtype)_ | Type designates the type of configuration. |
+| `installed` _[CreateAIGatewayCustomPolicyInstalledRequest](#aiconfiguration-konghq-com-v1alpha1-types-createaigatewaycustompolicyinstalledrequest)_ | Installed configuration. |
+| `streaming` _[CreateAIGatewayCustomPolicyStreamingRequest](#aiconfiguration-konghq-com-v1alpha1-types-createaigatewaycustompolicystreamingrequest)_ | Streaming configuration. |
 
 _Appears in:_
 
@@ -2152,6 +2186,7 @@ AIGatewayCustomPolicyConfigType represents the type of AIGatewayCustomPolicyConf
 
 _Appears in:_
 
+- [AIGatewayCustomPolicyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyapispec)
 - [AIGatewayCustomPolicyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyconfig)
 
 Allowed values:
@@ -2205,6 +2240,9 @@ AIGatewayCustomPolicyStatus defines the observed state of AIGatewayCustomPolicy.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -2258,6 +2296,9 @@ AIGatewayDataPlaneCertificateStatus defines the observed state of AIGatewayDataP
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `createInputsHash` _string_ | CreateInputsHash fingerprints the resolved user-supplied request body last successfully created in Konnect, before operator metadata is added. For entities predating this field, it is initialized from current inputs as a baseline, which cannot verify the values already stored in Konnect. Readers of this resource can use the fingerprint to verify guesses of low-entropy Secret values offline. Use high-entropy secret material. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -2273,6 +2314,13 @@ AIGatewayDatastoreAPISpec defines the API spec fields for AIGatewayDatastore.
 
 
 
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayDatastoreConfigType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfigtype)_ | Type designates the type of configuration. |
+| `redis-ce` _[RedisCEDatastore](#aiconfiguration-konghq-com-v1alpha1-types-rediscedatastore)_ | RedisCE configuration. |
+| `redis-ee` _[RedisEEDatastore](#aiconfiguration-konghq-com-v1alpha1-types-rediseedatastore)_ | RedisEE configuration. |
+| `token-vault` _[TokenVaultDatastore](#aiconfiguration-konghq-com-v1alpha1-types-tokenvaultdatastore)_ | TokenVault configuration. |
+| `vectordb` _[VectorDBDatastore](#aiconfiguration-konghq-com-v1alpha1-types-vectordbdatastore)_ | VectorDB configuration. |
 
 _Appears in:_
 
@@ -2309,6 +2357,7 @@ AIGatewayDatastoreConfigType represents the type of AIGatewayDatastoreConfig.
 
 _Appears in:_
 
+- [AIGatewayDatastoreAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreapispec)
 - [AIGatewayDatastoreConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfig)
 
 Allowed values:
@@ -2429,6 +2478,9 @@ AIGatewayDatastoreStatus defines the observed state of AIGatewayDatastore.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -2711,6 +2763,14 @@ AIGatewayMCPServerAPISpec defines the API spec fields for AIGatewayMCPServer.
 
 
 
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayMCPServerConfigType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfigtype)_ | Type designates the type of configuration. |
+| `conversion-listener` _[AIGatewayMCPServerConversionListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversionlistener)_ | ConversionListener configuration. |
+| `conversion-only` _[AIGatewayMCPServerConversionOnly](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconversiononly)_ | ConversionOnly configuration. |
+| `listener` _[AIGatewayMCPServerListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverlistener)_ | Listener configuration. |
+| `passthrough-listener` _[AIGatewayMCPServerPassthroughListener](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverpassthroughlistener)_ | PassthroughListener configuration. |
+| `upstream-server` _[AIGatewayMCPServerUpstreamServer](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverupstreamserver)_ | UpstreamServer configuration. |
 
 _Appears in:_
 
@@ -2766,6 +2826,7 @@ AIGatewayMCPServerConfigType represents the type of AIGatewayMCPServerConfig.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 Allowed values:
@@ -2802,6 +2863,7 @@ AIGatewayMCPServerConversionListener is a type alias.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 #### AIGatewayMCPServerConversionListenerAccess
@@ -2970,6 +3032,7 @@ AIGatewayMCPServerConversionOnly is a type alias.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 #### AIGatewayMCPServerListener
@@ -2995,6 +3058,7 @@ AIGatewayMCPServerListener is a type alias.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 #### AIGatewayMCPServerListenerAccess
@@ -3246,6 +3310,7 @@ AIGatewayMCPServerPassthroughListener is a type alias.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 #### AIGatewayMCPServerPassthroughListenerAccess
@@ -3485,6 +3550,9 @@ AIGatewayMCPServerStatus defines the observed state of AIGatewayMCPServer.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -3571,6 +3639,7 @@ AIGatewayMCPServerUpstreamServer is a type alias.
 
 _Appears in:_
 
+- [AIGatewayMCPServerAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverapispec)
 - [AIGatewayMCPServerConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverconfig)
 
 #### AIGatewayMCPServerUpstreamServerConfig
@@ -4085,7 +4154,20 @@ _Appears in:_
 - [AIGatewayMCPConversionTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpconversiontool)
 - [AIGatewayMCPUpstreamTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpupstreamtool)
 
+#### AIGatewayMCPToolHeaders
 
+_Underlying type:_ `[JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.33/#json-v1-apiextensions-k8s-io)`
+
+AIGatewayMCPToolHeaders The headers of the exported API.
+By default, Kong will extract the headers from API configuration.
+If the configured headers are not exactly matched, this field is required.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayMCPConversionTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpconversiontool)
 
 #### AIGatewayMCPToolParameter
 
@@ -4112,11 +4194,62 @@ _Appears in:_
 
 - [AIGatewayMCPConversionTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpconversiontool)
 
+#### AIGatewayMCPToolQuery
+
+_Underlying type:_ `[JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.33/#json-v1-apiextensions-k8s-io)`
+
+AIGatewayMCPToolQuery The query arguments of the exported API.
+If the generated query arguments are not exactly matched, this field is
+required.
 
 
 
 
+_Appears in:_
 
+- [AIGatewayMCPConversionTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpconversiontool)
+
+#### AIGatewayMCPToolRequestBody
+
+_Underlying type:_ `[JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.33/#json-v1-apiextensions-k8s-io)`
+
+AIGatewayMCPToolRequestBody The API requestBody specification defined in
+OpenAPI JSON format.
+For example,
+'{"content":{"application/x-www-form-urlencoded":{"schema":{"type":"object","properties":{"color":{"type":"array","items":{"type":"string"}}}}}}}'.
+See
+https://swagger.io/docs/specification/v3_0/describing-request-body/describing-request-body/
+for more details.
+Note that `$ref` is not supported.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayMCPConversionTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpconversiontool)
+
+#### AIGatewayMCPToolResponses
+
+_Underlying type:_ `[JSON](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.33/#json-v1-apiextensions-k8s-io)`
+
+AIGatewayMCPToolResponses The API responses specification defined in OpenAPI
+JSON format.
+This specification will be used to validate the upstream response and map it
+back to the structuredOutput.
+For example,
+'{"200":{"content":{"application/json":{"schema":{"type":"object","properties":{"result":{"type":"string"}}}}}}}}'.
+See https://swagger.io/docs/specification/v3_0/describing-responses/ for more
+details.
+Only one non-error (status code < 400) response is supported.
+Note that `$ref` is not supported.
+
+
+
+
+_Appears in:_
+
+- [AIGatewayMCPConversionTool](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpconversiontool)
 
 #### AIGatewayMCPUpstreamTool
 
@@ -4186,6 +4319,7 @@ to/from an AI Gateway model using the files, batches, and skills APIs.
 
 _Appears in:_
 
+- [AIGatewayModelAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapispec)
 - [AIGatewayModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelconfig)
 
 #### AIGatewayModelAPIConfig
@@ -4264,6 +4398,11 @@ AIGatewayModelAPISpec defines the API spec fields for AIGatewayModel.
 
 
 
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayModelConfigType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelconfigtype)_ | Type designates the type of configuration. |
+| `api` _[AIGatewayModelAPI](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapi)_ | API configuration. |
+| `model` _[AIGatewayModelModel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelmodel)_ | Model configuration. |
 
 _Appears in:_
 
@@ -4738,6 +4877,7 @@ AIGatewayModelConfigType represents the type of AIGatewayModelConfig.
 
 _Appears in:_
 
+- [AIGatewayModelAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapispec)
 - [AIGatewayModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelconfig)
 
 Allowed values:
@@ -4830,6 +4970,7 @@ to/from an AI Gateway model using generative APIs.
 
 _Appears in:_
 
+- [AIGatewayModelAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelapispec)
 - [AIGatewayModelConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelconfig)
 
 #### AIGatewayModelModelConfig
@@ -4925,6 +5066,33 @@ AIGatewayModelProviderAPISpec defines the API spec fields for AIGatewayModelProv
 
 
 
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayModelProviderConfigType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfigtype)_ | Type designates the type of configuration. |
+| `anthropic` _[AIGatewayModelProviderAnthropic](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovideranthropic)_ | Anthropic configuration. |
+| `azure` _[AIGatewayModelProviderAzure](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderazure)_ | Azure configuration. |
+| `baseten` _[AIGatewayModelProviderBaseten](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderbaseten)_ | Baseten configuration. |
+| `bedrock` _[AIGatewayModelProviderBedrock](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderbedrock)_ | Bedrock configuration. |
+| `cerebras` _[AIGatewayModelProviderCerebras](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovidercerebras)_ | Cerebras configuration. |
+| `cohere` _[AIGatewayModelProviderCohere](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovidercohere)_ | Cohere configuration. |
+| `dashscope` _[AIGatewayModelProviderDashscope](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderdashscope)_ | Dashscope configuration. |
+| `databricks` _[AIGatewayModelProviderDatabricks](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderdatabricks)_ | Databricks configuration. |
+| `deepseek` _[AIGatewayModelProviderDeepseek](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderdeepseek)_ | Deepseek configuration. |
+| `fireworks` _[AIGatewayModelProviderFireworks](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderfireworks)_ | Fireworks configuration. |
+| `gemini` _[AIGatewayModelProviderGemini](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovidergemini)_ | Gemini configuration. |
+| `huggingface` _[AIGatewayModelProviderHuggingface](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderhuggingface)_ | Huggingface configuration. |
+| `kimi` _[AIGatewayModelProviderKimi](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderkimi)_ | Kimi configuration. |
+| `llama2` _[AIGatewayModelProviderLlama2](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderllama2)_ | Llama2 configuration. |
+| `meta` _[AIGatewayModelProviderMeta](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovidermeta)_ | Meta configuration. |
+| `mistral` _[AIGatewayModelProviderMistral](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovidermistral)_ | Mistral configuration. |
+| `ollama` _[AIGatewayModelProviderOllama](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderollama)_ | Ollama configuration. |
+| `openai` _[AIGatewayModelProviderOpenai](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovideropenai)_ | Openai configuration. |
+| `sagemaker` _[AIGatewayModelProviderSagemaker](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovidersagemaker)_ | Sagemaker configuration. |
+| `togetherai` _[AIGatewayModelProviderTogetherai](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovidertogetherai)_ | Togetherai configuration. |
+| `typesafe` _[AIGatewayModelProviderTypesafe](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovidertypesafe)_ | Typesafe configuration. |
+| `vercel` _[AIGatewayModelProviderVercel](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovidervercel)_ | Vercel configuration. |
+| `vllm` _[AIGatewayModelProviderVllm](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelprovidervllm)_ | Vllm configuration. |
+| `xai` _[AIGatewayModelProviderXai](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderxai)_ | Xai configuration. |
 
 _Appears in:_
 
@@ -4949,6 +5117,7 @@ AIGatewayModelProviderAnthropic Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderAnthropicConfig
@@ -4985,6 +5154,7 @@ AIGatewayModelProviderAzure Config for Azure model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderAzureConfig
@@ -5081,6 +5251,7 @@ AIGatewayModelProviderBaseten Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderBasetenConfig
@@ -5117,6 +5288,7 @@ AIGatewayModelProviderBedrock Config for AWS model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderBedrockConfig
@@ -5191,6 +5363,7 @@ AIGatewayModelProviderCerebras Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderCerebrasConfig
@@ -5227,6 +5400,7 @@ AIGatewayModelProviderCohere Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderCohereConfig
@@ -5495,6 +5669,7 @@ AIGatewayModelProviderConfigType represents the type of AIGatewayModelProviderCo
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 Allowed values:
@@ -5545,6 +5720,7 @@ AIGatewayModelProviderDashscope Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderDashscopeConfig
@@ -5582,6 +5758,7 @@ provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderDatabricksConfig
@@ -5618,6 +5795,7 @@ AIGatewayModelProviderDeepseek Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderDeepseekConfig
@@ -5654,6 +5832,7 @@ AIGatewayModelProviderFireworks Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderFireworksConfig
@@ -5690,6 +5869,7 @@ AIGatewayModelProviderGemini Config for GCP model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderGeminiConfig
@@ -5765,6 +5945,7 @@ provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderHuggingfaceConfig
@@ -5801,6 +5982,7 @@ AIGatewayModelProviderKimi Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderKimiConfig
@@ -5844,6 +6026,7 @@ has no replacement provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderLlama2Config
@@ -5880,6 +6063,7 @@ AIGatewayModelProviderMeta Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderMetaConfig
@@ -5916,6 +6100,7 @@ AIGatewayModelProviderMistral Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderMistralConfig
@@ -5952,6 +6137,7 @@ AIGatewayModelProviderOllama Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderOllamaConfig
@@ -5988,6 +6174,7 @@ AIGatewayModelProviderOpenai Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderOpenaiConfig
@@ -6058,6 +6245,7 @@ AIGatewayModelProviderSagemaker Config for Sagemaker model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderSagemakerConfig
@@ -6139,6 +6327,9 @@ AIGatewayModelProviderStatus defines the observed state of AIGatewayModelProvide
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -6167,6 +6358,7 @@ provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderTogetheraiConfig
@@ -6203,6 +6395,7 @@ AIGatewayModelProviderTypesafe Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderTypesafeConfig
@@ -6239,6 +6432,7 @@ AIGatewayModelProviderVercel Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderVercelConfig
@@ -6275,6 +6469,7 @@ AIGatewayModelProviderVllm Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderVllmConfig
@@ -6311,6 +6506,7 @@ AIGatewayModelProviderXai Configuration for an upstream model provider.
 
 _Appears in:_
 
+- [AIGatewayModelProviderAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderapispec)
 - [AIGatewayModelProviderConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderconfig)
 
 #### AIGatewayModelProviderXaiConfig
@@ -6405,6 +6601,9 @@ AIGatewayModelStatus defines the observed state of AIGatewayModel.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -6843,6 +7042,9 @@ AIGatewayPolicyStatus defines the observed state of AIGatewayPolicy.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -7388,6 +7590,9 @@ AIGatewaySNIStatus defines the observed state of AIGatewaySNI.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -7752,6 +7957,9 @@ AIGatewaySettingStatus defines the observed state of AIGatewaySetting.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -9109,6 +9317,16 @@ AIGatewayVaultAPISpec defines the API spec fields for AIGatewayVault.
 
 
 
+| Field | Description |
+| --- | --- |
+| `type` _[AIGatewayVaultConfigType](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfigtype)_ | Type designates the type of configuration. |
+| `aws` _[AwsSecretsManagerVault](#aiconfiguration-konghq-com-v1alpha1-types-awssecretsmanagervault)_ | AwsSecretsManager configuration. |
+| `azure` _[AzureKeyVault](#aiconfiguration-konghq-com-v1alpha1-types-azurekeyvault)_ | AzureKey configuration. |
+| `conjur` _[ConjurVault](#aiconfiguration-konghq-com-v1alpha1-types-conjurvault)_ | Conjur configuration. |
+| `env` _[EnvironmentVariableVault](#aiconfiguration-konghq-com-v1alpha1-types-environmentvariablevault)_ | EnvironmentVariable configuration. |
+| `gcp` _[GoogleSecretManagerVault](#aiconfiguration-konghq-com-v1alpha1-types-googlesecretmanagervault)_ | GoogleSecretManager configuration. |
+| `hcv` _[HashiCorpVault](#aiconfiguration-konghq-com-v1alpha1-types-hashicorpvault)_ | HashiCorp configuration. |
+| `konnect` _[KonnectConfigStoreVault](#aiconfiguration-konghq-com-v1alpha1-types-konnectconfigstorevault)_ | KonnectConfigStore configuration. |
 
 _Appears in:_
 
@@ -9148,6 +9366,7 @@ AIGatewayVaultConfigType represents the type of AIGatewayVaultConfig.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 Allowed values:
@@ -9209,6 +9428,9 @@ AIGatewayVaultStatus defines the observed state of AIGatewayVault.
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions represent the current state of the resource. |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
 | `gatewayID` _[KonnectEntityRef](#aiconfiguration-konghq-com-v1alpha1-types-konnectentityref)_ | GatewayID is the Konnect ID of the parent Gateway. |
 | `sync` _[SyncStatus](#configuration-konghq-com-v1alpha1-types-syncstatus)_ | Sync contains the internal Konnect synchronization state of the entity. |
 | `observedGeneration` _int64_ | ObservedGeneration is the most recent generation observed |
@@ -9274,6 +9496,7 @@ AwsSecretsManagerVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### AwsSecretsManagerVaultConfig
@@ -9316,6 +9539,7 @@ AzureKeyVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### AzureKeyVaultConfig
@@ -9421,6 +9645,7 @@ ConjurVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### ConjurVaultConfig
@@ -9462,6 +9687,7 @@ CreateAIGatewayCustomPolicyInstalledRequest is a type alias.
 
 _Appears in:_
 
+- [AIGatewayCustomPolicyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyapispec)
 - [AIGatewayCustomPolicyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyconfig)
 
 #### CreateAIGatewayCustomPolicyStreamingRequest
@@ -9482,6 +9708,7 @@ CreateAIGatewayCustomPolicyStreamingRequest is a type alias.
 
 _Appears in:_
 
+- [AIGatewayCustomPolicyAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyapispec)
 - [AIGatewayCustomPolicyConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicyconfig)
 
 
@@ -9595,6 +9822,7 @@ EnvironmentVariableVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### EnvironmentVariableVaultConfig
@@ -9648,6 +9876,7 @@ GoogleSecretManagerVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### GoogleSecretManagerVaultConfig
@@ -9686,6 +9915,7 @@ HashiCorpVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### HashiCorpVaultAppRoleConfig
@@ -10044,6 +10274,7 @@ KonnectConfigStoreVault is a type alias.
 
 _Appears in:_
 
+- [AIGatewayVaultAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultapispec)
 - [AIGatewayVaultConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultconfig)
 
 #### KonnectConfigStoreVaultConfig
@@ -10092,7 +10323,39 @@ _Appears in:_
 - [AIGatewaySettingStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingstatus)
 - [AIGatewayVaultStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultstatus)
 
+#### KonnectEntityStatus
 
+_Underlying type:_ `KonnectEntityStatus`
+
+KonnectEntityStatus represents the status of a Konnect entity.
+
+
+
+| Field | Description |
+| --- | --- |
+| `id` _string_ | ID is the unique identifier of the Konnect entity as assigned by Konnect API. If it's unset (empty string), it means the Konnect entity hasn't been created yet. |
+| `serverURL` _string_ | ServerURL is the URL of the Konnect server in which the entity exists. |
+| `organizationID` _string_ | OrgID is ID of Konnect Org that this entity has been created in. |
+
+_Appears in:_
+
+- [AIGatewayAgentStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayagentstatus)
+- [AIGatewayAuthStrategyStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayauthstrategystatus)
+- [AIGatewayCACertificateStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycacertificatestatus)
+- [AIGatewayCertificateStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycertificatestatus)
+- [AIGatewayConsumerCredentialStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayconsumercredentialstatus)
+- [AIGatewayConsumerGroupStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayconsumergroupstatus)
+- [AIGatewayConsumerStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayconsumerstatus)
+- [AIGatewayCustomPolicyStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaycustompolicystatus)
+- [AIGatewayDataPlaneCertificateStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydataplanecertificatestatus)
+- [AIGatewayDatastoreStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastorestatus)
+- [AIGatewayMCPServerStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymcpserverstatus)
+- [AIGatewayModelProviderStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelproviderstatus)
+- [AIGatewayModelStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaymodelstatus)
+- [AIGatewayPolicyStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaypolicystatus)
+- [AIGatewaySNIStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysnistatus)
+- [AIGatewaySettingStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaysettingstatus)
+- [AIGatewayVaultStatus](#aiconfiguration-konghq-com-v1alpha1-types-aigatewayvaultstatus)
 
 #### ManagedBy
 
@@ -10280,6 +10543,7 @@ RedisCEDatastore is a type alias.
 
 _Appears in:_
 
+- [AIGatewayDatastoreAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreapispec)
 - [AIGatewayDatastoreConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfig)
 
 #### RedisCEDatastoreConfig
@@ -10324,6 +10588,7 @@ RedisEEDatastore is a type alias.
 
 _Appears in:_
 
+- [AIGatewayDatastoreAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreapispec)
 - [AIGatewayDatastoreConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfig)
 
 #### RedisEEDatastoreConfig
@@ -10571,6 +10836,7 @@ TokenVaultDatastore is a type alias.
 
 _Appears in:_
 
+- [AIGatewayDatastoreAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreapispec)
 - [AIGatewayDatastoreConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfig)
 
 #### TokenVaultDatastoreConfig
@@ -10627,6 +10893,7 @@ itself.
 
 _Appears in:_
 
+- [AIGatewayDatastoreAPISpec](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreapispec)
 - [AIGatewayDatastoreConfig](#aiconfiguration-konghq-com-v1alpha1-types-aigatewaydatastoreconfig)
 
 #### VectorDBDatastoreConfig
