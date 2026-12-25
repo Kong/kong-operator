@@ -1,0 +1,14 @@
+# The object of kind kind named name isn't sent: with the 8 labels the
+# operator adds, its 43 are one more than Konnect takes.
+apiVersion: ($api_version)
+kind: ($kind)
+metadata:
+  name: ($name)
+(@)->obj:
+  status:
+    (!id): true
+    (conditions[?type == 'Programmed']):
+      - status: 'False'
+        reason: Invalid
+        observedGeneration: ($obj.metadata.generation)
+        message: 'it has 51 labels, with the 8 the operator adds, and Konnect takes 50 at most: remove 1 of its other labels'

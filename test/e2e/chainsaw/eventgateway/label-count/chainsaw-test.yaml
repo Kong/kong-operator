@@ -1,0 +1,115 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: eventgateway-label-count
+spec:
+  description: |
+    Konnect takes at most 50 labels on an Event Gateway entity, the 8 the
+    operator adds included. An object with more isn't sent, and reports why
+    with the reason Invalid:
+
+    1. A backend cluster with 43 labels isn't created.
+    2. Once one label is removed, it is created.
+    3. A KonnectEventGateway with 43 labels isn't created.
+    4. Once one label is removed, it is created.
+
+    No data plane is needed.
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: konnect_token
+      value: (env('KONNECT_TOKEN'))
+    - name: konnect_url
+      value: (env('KONNECT_SERVER_URL') || 'eu.api.konghq.tech')
+    - name: auth_secret_name
+      value: (join('-', [($test_name), 'konnect-auth-secret']))
+    - name: auth_secret_namespace
+      value: ($namespace)
+    - name: konnect_auth_name
+      value: (join('-', [($test_name), 'konnect-api-auth']))
+    - name: konnect_auth_namespace
+      value: ($namespace)
+    - name: keg_cp_name
+      value: (join('-', [($test_name), 'keg']))
+  steps:
+    - name: Create-auth-secret
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAuthSecret.yaml
+    - name: Create-konnect-api-auth
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAPIAuthConfiguration-secretref.yaml
+    - name: Create-konnect-eventgateway
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectEventGateway.yaml
+
+    - name: 1-Backend-cluster-with-too-many-labels
+      bindings:
+        - name: api_version
+          value: configuration.konghq.com/v1alpha1
+        - name: kind
+          value: EventGatewayBackendCluster
+        - name: name
+          value: labeled
+      try:
+        - apply:
+            file: backendcluster.yaml
+        - assert:
+            file: assert-too-many.yaml
+
+    - name: 2-Backend-cluster-one-label-removed
+      bindings:
+        - name: api_version
+          value: configuration.konghq.com/v1alpha1
+        - name: kind
+          value: EventGatewayBackendCluster
+        - name: name
+          value: labeled
+      try:
+        - patch:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayBackendCluster
+              metadata:
+                name: labeled
+              spec:
+                apiSpec:
+                  labels:
+                    l-43: null
+        - assert:
+            file: assert-programmed.yaml
+
+    - name: 3-Gateway-with-too-many-labels
+      bindings:
+        - name: api_version
+          value: konnect.konghq.com/v1alpha1
+        - name: kind
+          value: KonnectEventGateway
+        - name: name
+          value: (join('-', [$test_name, 'labeled']))
+      try:
+        - apply:
+            file: gateway.yaml
+        - assert:
+            file: assert-too-many.yaml
+
+    - name: 4-Gateway-one-label-removed
+      bindings:
+        - name: api_version
+          value: konnect.konghq.com/v1alpha1
+        - name: kind
+          value: KonnectEventGateway
+        - name: name
+          value: (join('-', [$test_name, 'labeled']))
+      try:
+        - patch:
+            resource:
+              apiVersion: konnect.konghq.com/v1alpha1
+              kind: KonnectEventGateway
+              metadata:
+                name: (join('-', [$test_name, 'labeled']))
+              spec:
+                apiSpec:
+                  labels:
+                    l-43: null
+        - assert:
+            file: assert-programmed.yaml

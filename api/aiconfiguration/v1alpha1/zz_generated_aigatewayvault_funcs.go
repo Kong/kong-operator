@@ -10,6 +10,45 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *AIGatewayVault) GetKonnectLabels() map[string]string {
+	if obj.Spec.APISpec.AIGatewayVaultConfig == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.AIGatewayVaultConfig.Type {
+	case AIGatewayVaultConfigTypeAwsSecretsManager:
+		if variant := obj.Spec.APISpec.AIGatewayVaultConfig.AwsSecretsManager; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayVaultConfigTypeAzureKey:
+		if variant := obj.Spec.APISpec.AIGatewayVaultConfig.AzureKey; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayVaultConfigTypeConjur:
+		if variant := obj.Spec.APISpec.AIGatewayVaultConfig.Conjur; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayVaultConfigTypeEnvironmentVariable:
+		if variant := obj.Spec.APISpec.AIGatewayVaultConfig.EnvironmentVariable; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayVaultConfigTypeGoogleSecretManager:
+		if variant := obj.Spec.APISpec.AIGatewayVaultConfig.GoogleSecretManager; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayVaultConfigTypeHashiCorp:
+		if variant := obj.Spec.APISpec.AIGatewayVaultConfig.HashiCorp; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayVaultConfigTypeKonnectConfigStore:
+		if variant := obj.Spec.APISpec.AIGatewayVaultConfig.KonnectConfigStore; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	}
+	return nil
+}
+
 // GetKonnectStatus returns the Konnect status contained in the AIGatewayVault status.
 func (obj *AIGatewayVault) GetKonnectStatus() *konnectv1alpha2.KonnectEntityStatus {
 	return &obj.Status.KonnectEntityStatus

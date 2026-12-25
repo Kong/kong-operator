@@ -1,0 +1,57 @@
+# A KonnectEventGateway with 43 labels, test and l-02 to l-43: with the 8 the
+# operator adds, one more than the 50 Konnect takes.
+apiVersion: konnect.konghq.com/v1alpha1
+kind: KonnectEventGateway
+metadata:
+  name: (join('-', [$test_name, 'labeled']))
+spec:
+  apiSpec:
+    name: (join('-', [$test_name, 'labeled']))
+    labels:
+      # The cleanup of orphaned Konnect entities looks for this label.
+      test: ($test_name)
+      l-02: v
+      l-03: v
+      l-04: v
+      l-05: v
+      l-06: v
+      l-07: v
+      l-08: v
+      l-09: v
+      l-10: v
+      l-11: v
+      l-12: v
+      l-13: v
+      l-14: v
+      l-15: v
+      l-16: v
+      l-17: v
+      l-18: v
+      l-19: v
+      l-20: v
+      l-21: v
+      l-22: v
+      l-23: v
+      l-24: v
+      l-25: v
+      l-26: v
+      l-27: v
+      l-28: v
+      l-29: v
+      l-30: v
+      l-31: v
+      l-32: v
+      l-33: v
+      l-34: v
+      l-35: v
+      l-36: v
+      l-37: v
+      l-38: v
+      l-39: v
+      l-40: v
+      l-41: v
+      l-42: v
+      l-43: v
+  konnect:
+    authRef:
+      name: ($konnect_auth_name)
