@@ -29,7 +29,7 @@ const (
 
 const (
 	// ControlPlaneCondDeadline is the default timeout for checking on controlplane resources.
-	ControlPlaneCondDeadline = time.Minute
+	ControlPlaneCondDeadline = 2 * time.Minute
 	// ControlPlaneCondTick is the default tick for checking on controlplane resources.
 	ControlPlaneCondTick = 250 * time.Millisecond
 	// ControlPlaneSchedulingTimeLimit is the maximum amount of time to wait for

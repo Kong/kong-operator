@@ -55,15 +55,7 @@ func ApplyExtensions[t ExtendableT](ctx context.Context, cl client.Client, o t, 
 		return false, ctrl.Result{}, nil
 	}
 
-	if res, err := patch.StatusWithCondition(
-		ctx,
-		cl,
-		o,
-		kcfgconsts.ConditionType(extensionsCondition.Type),
-		extensionsCondition.Status,
-		kcfgconsts.ConditionReason(extensionsCondition.Reason),
-		extensionsCondition.Message,
-	); err != nil || !res.IsZero() {
+	if res, err := patchStatusCondition(ctx, cl, o, *extensionsCondition); err != nil || !res.IsZero() {
 		return true, res, err
 	}
 	if extensionsCondition.Status == metav1.ConditionFalse {
@@ -114,15 +106,7 @@ func ApplyExtensions[t ExtendableT](ctx context.Context, cl client.Client, o t, 
 		}
 	}
 
-	if res, err := patch.StatusWithCondition(
-		ctx,
-		cl,
-		o,
-		kcfgconsts.ConditionType(konnectExtensionApplied.Type),
-		konnectExtensionApplied.Status,
-		kcfgconsts.ConditionReason(konnectExtensionApplied.Reason),
-		konnectExtensionApplied.Message,
-	); err != nil || !res.IsZero() {
+	if res, err := patchStatusCondition(ctx, cl, o, konnectExtensionApplied); err != nil || !res.IsZero() {
 		return true, res, err
 	}
 
@@ -132,4 +116,28 @@ func ApplyExtensions[t ExtendableT](ctx context.Context, cl client.Client, o t, 
 	}
 
 	return false, ctrl.Result{}, err
+}
+
+// patchStatusCondition patches the provided condition in the status of a copy of o.
+// The API server response to the status patch carries the stored spec, which
+// would overwrite the changes that extension processors made to the spec of o
+// in memory. Only the conditions and the resource version are copied back to o,
+// so that later optimistic-lock patches in the same reconciliation don't conflict.
+func patchStatusCondition[t ExtendableT](ctx context.Context, cl client.Client, o t, condition metav1.Condition) (ctrl.Result, error) {
+	target := o.DeepCopyObject().(t)
+	res, err := patch.StatusWithCondition(
+		ctx,
+		cl,
+		target,
+		kcfgconsts.ConditionType(condition.Type),
+		condition.Status,
+		kcfgconsts.ConditionReason(condition.Reason),
+		condition.Message,
+	)
+	if err != nil || !res.IsZero() {
+		return res, err
+	}
+	o.SetConditions(target.GetConditions())
+	o.SetResourceVersion(target.GetResourceVersion())
+	return res, nil
 }

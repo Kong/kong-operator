@@ -34,6 +34,12 @@ on:
       pyxis-certification-component-id:
         required: false
         description: "The Partner Connect component ID of the operator container image. If empty, the submission is skipped"
+      slack-webhook-url:
+        required: false
+        description: "Slack webhook URL for failure notifications"
+      slack-team-id:
+        required: false
+        description: "Slack team ID to mention in failure notifications"
     inputs:
       dockerhub-push-username:
         description: "The username to push images to Docker Hub"
@@ -115,11 +121,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       # Mint a short-lived token in the job that uses it.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           client-id: ${{ vars.GH_APP__KONG_K8S__APP_ID }}
@@ -212,6 +218,8 @@ jobs:
     secrets:
       dockerhub-push-token: ${{ secrets.dockerhub-push-token }}
       dockerhub-pull-token: ${{ secrets.dockerhub-pull-token }}
+      slack-webhook-url: ${{ secrets.slack-webhook-url }}
+      slack-team-id: ${{ secrets.slack-team-id }}
     # NOTE: needs semver so that a tag rejected there (e.g. a malformed rapid
     # version) does not get images pushed.
     needs:
@@ -240,6 +248,8 @@ jobs:
     secrets:
       dockerhub-push-token: ${{ secrets.dockerhub-push-token }}
       dockerhub-pull-token: ${{ secrets.dockerhub-pull-token }}
+      slack-webhook-url: ${{ secrets.slack-webhook-url }}
+      slack-team-id: ${{ secrets.slack-team-id }}
     needs:
     - semver
     with:
@@ -284,7 +294,7 @@ jobs:
         arch: [amd64, arm64]
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -350,7 +360,7 @@ jobs:
       id-token: write # keyless cosign signing via the GitHub OIDC token
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -426,7 +436,7 @@ jobs:
       id-token: write # keyless cosign signing via the GitHub OIDC token
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -495,7 +505,7 @@ jobs:
       contents: read
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -539,7 +549,7 @@ jobs:
       id-token: write # keyless attestation via the GitHub OIDC token
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
@@ -633,7 +643,7 @@ jobs:
     name: "test-integration-current-kubernetes"
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Checkout repository
@@ -731,12 +741,12 @@ jobs:
       - test-e2e-current-kubernetes
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       # Mint the token in the same job that uses it: app tokens do not survive
       # being passed between jobs or through reusable-workflow boundaries.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           client-id: ${{ vars.GH_APP__KONG_K8S__APP_ID }}
@@ -850,12 +860,12 @@ jobs:
       - create-release-pr
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       # Mint the token in the same job that uses it: app tokens do not survive
       # being passed between jobs or through reusable-workflow boundaries.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           client-id: ${{ vars.GH_APP__KONG_K8S__APP_ID }}

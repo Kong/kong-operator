@@ -5,11 +5,11 @@ go 1.27.5
 require (
 	cloud.google.com/go/container v1.56.1
 	dario.cat/mergo v1.0.2
-	github.com/Kong/ai-deck-converter v0.50.6
+	github.com/Kong/ai-deck-converter v0.51.0
 	github.com/Kong/sdk-konnect-go v0.96.0
 	github.com/avast/retry-go/v5 v5.1.1
 	github.com/blang/semver/v4 v4.0.0
-	github.com/cenkalti/backoff/v5 v5.0.3
+	github.com/cenkalti/backoff/v7 v7.0.3
 	github.com/cert-manager/cert-manager v1.21.3
 	github.com/cloudflare/cfssl v1.7.2
 	github.com/cnf/structhash v0.0.0-20250313080605-df4c6cc74a9a
@@ -132,6 +132,7 @@ require (
 	github.com/bombsimon/logrusr/v3 v3.1.0 // indirect
 	github.com/boombuler/barcode v1.0.1-0.20190219062509-6c824513bacc // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
+	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/chai2010/gettext-go v1.0.2 // indirect
 	github.com/containerd/errdefs v1.0.0 // indirect

@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: settings-telemetry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: settings-telemetry
+  template:
+    metadata:
+      labels:
+        app: settings-telemetry
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: collector
+          image: python:3.13-alpine
+          command:
+            - python3
+            - /app/telemetry.py
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: https
+              containerPort: 8443
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: https
+              scheme: HTTPS
+          volumeMounts:
+            - name: script
+              mountPath: /app
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: settings-telemetry
+        - name: tls
+          secret:
+            secretName: settings-telemetry-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: settings-telemetry
+spec:
+  selector:
+    app: settings-telemetry
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https

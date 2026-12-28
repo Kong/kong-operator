@@ -52,7 +52,7 @@ spec:
          `KONG_OPERATOR_ENABLE_CONTROLLER_GWADMIN`.
        - MCP Server: set `KONG_OPERATOR_FEATURE_GATES` to `mcp-server`.
     3. Make sure that the cluster can pull the images that these features
-       deploy: `kong/kong-ai-gateway-dev`, `kong/kong-event-gateway` and
+       deploy: `kong/kong-ai-gateway`, `kong/kong-event-gateway` and
        `kong/kong-gw-admin-cp`. They are not in the related images of this
        bundle, so a disconnected cluster does not mirror them.
   icon:

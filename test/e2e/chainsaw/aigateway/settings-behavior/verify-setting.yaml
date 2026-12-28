@@ -1,0 +1,78 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: StepTemplate
+metadata:
+  name: verify-settings-behavior
+spec:
+  try:
+    - script:
+        env:
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: CONTROL_PLANE
+            value: ($aigw_cp_name)
+          - name: KONNECT_TOKEN
+            value: ($konnect_token)
+          - name: KONNECT_URL
+            value: ($konnect_url)
+        content: |
+          set -eu
+          id="$(kubectl -n "$NAMESPACE" get konnectaigateway "$CONTROL_PLANE" -o jsonpath='{.status.id}')"
+          test -n "$id"
+          response="$(API_PATH="/v1/ai-gateways/$id/expected-config-version" \
+            bash ../../common/scripts/konnect_api_request.sh)"
+          printf '%s\n' "$response" |
+            jq -ce --arg id "$id" '{gateway: $id, version: (.body.expected_config_version | strings | select(length > 0))}'
+        outputs:
+          - name: gateway
+            value: (json_parse($stdout).gateway)
+          - name: previous_version
+            value: (json_parse($stdout).version)
+    - apply:
+        resource:
+          apiVersion: aiconfiguration.konghq.com/v1alpha1
+          kind: AIGatewaySetting
+          metadata:
+            name: settings
+          spec:
+            aiGatewayRef:
+              namespacedRef:
+                name: ($aigw_cp_name)
+            apiSpec:
+              observability:
+                accessLogs:
+                  enabled: ($access_logs)
+                payloadCapture:
+                  enabled: ($payload_capture)
+                  samplingRule: "true"
+    - assert:
+        resource:
+          apiVersion: aiconfiguration.konghq.com/v1alpha1
+          kind: AIGatewaySetting
+          metadata:
+            name: settings
+          (status.conditions[?type == 'Programmed'].observedGeneration == [metadata.generation]): true
+          status:
+            (conditions[?type == 'Programmed']):
+              - status: "True"
+    - script:
+        env:
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: ADDRESS
+            value: (join('', [$aigw_dp_name, '-ingress.', $namespace, '.svc']))
+          - name: GATEWAY_PATH
+            value: (join('', ['/v1/ai-gateways/', $gateway]))
+          - name: PREVIOUS_VERSION
+            value: ($previous_version)
+          - name: KONNECT_TOKEN
+            value: ($konnect_token)
+          - name: KONNECT_URL
+            value: ($konnect_url)
+          - name: REQUEST_CASE
+            value: ($request_case)
+          - name: ACCESS_LOGS
+            value: ($access_logs)
+          - name: PAYLOAD_CAPTURE
+            value: ($payload_capture)
+        content: |
+          bash verify-traffic.sh

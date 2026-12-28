@@ -20,6 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	apiwatch "k8s.io/apimachinery/pkg/watch"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
@@ -41,6 +42,7 @@ import (
 	k8sresources "github.com/kong/kong-operator/v2/pkg/utils/kubernetes/resources"
 	"github.com/kong/kong-operator/v2/test/envtest"
 	"github.com/kong/kong-operator/v2/test/envtest/update"
+	"github.com/kong/kong-operator/v2/test/helpers"
 	"github.com/kong/kong-operator/v2/test/helpers/certificate"
 	"github.com/kong/kong-operator/v2/test/helpers/deploy"
 	"github.com/kong/kong-operator/v2/test/mocks/metricsmocks"
@@ -633,6 +635,45 @@ func TestDataPlaneKonnectExtension(t *testing.T) {
 						return c.Type == string(konnect2.KonnectExtensionAppliedType) && c.Status == metav1.ConditionTrue
 					}), "expected DataPlane to have KonnectExtensionApplied condition, got: %+v", dp.Status.Conditions)
 				}, waitTime, tickTime)
+
+				t.Logf("Updating the DataPlane pod template and verifying the Deployment is never updated without the KonnectExtension applied")
+				wcl, err := client.NewWithWatch(cfg, client.Options{Scheme: scheme.Get()})
+				require.NoError(t, err)
+				deploymentWatch, err := wcl.Watch(ctx, &appsv1.DeploymentList{},
+					client.InNamespace(ns.Name),
+					client.MatchingLabels{"app": dp.Name},
+				)
+				require.NoError(t, err)
+				t.Cleanup(deploymentWatch.Stop)
+				const (
+					annotationKey   = "konghq.com/test-rollout"
+					annotationValue = "1"
+				)
+				require.NoError(t, cl.Get(ctx, client.ObjectKeyFromObject(&dp), &dp))
+				oldDP := dp.DeepCopy()
+				if dp.Spec.Deployment.PodTemplateSpec.Annotations == nil {
+					dp.Spec.Deployment.PodTemplateSpec.Annotations = map[string]string{}
+				}
+				dp.Spec.Deployment.PodTemplateSpec.Annotations[annotationKey] = annotationValue
+				require.NoError(t, cl.Patch(ctx, &dp, client.MergeFrom(oldDP)))
+
+				// The first Deployment revision with the new annotation must already
+				// have the KonnectExtension configuration applied.
+				updatedDeployment := helpers.WatchFor(t, ctx, deploymentWatch, apiwatch.Modified, waitTime,
+					func(d *appsv1.Deployment) bool {
+						return d.Spec.Template.Annotations[annotationKey] == annotationValue
+					},
+					"Deployment did not get the updated pod template annotation",
+				)
+				assert.True(t,
+					lo.ContainsBy(updatedDeployment.Spec.Template.Spec.Volumes, func(v corev1.Volume) bool {
+						return v.Name == consts.KongClusterCertVolume
+					}),
+					"expected the updated Deployment to have the Kong cluster certificate volume, got: %+v", updatedDeployment.Spec.Template.Spec.Volumes,
+				)
+				updatedContainer := k8sutils.GetPodContainerByName(&updatedDeployment.Spec.Template.Spec, consts.DataPlaneProxyContainerName)
+				require.NotNil(t, updatedContainer)
+				assert.Contains(t, updatedContainer.Env, corev1.EnvVar{Name: "KONG_ROLE", Value: "data_plane"})
 			})
 
 			t.Run("DataPlane with custom volumes", func(t *testing.T) {

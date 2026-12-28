@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 
@@ -62,6 +63,8 @@ type Reconciler struct {
 // SetupWithManager sets up the controller with the Manager.
 func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) error {
 	r.eventRecorder = mgr.GetEventRecorder(controllerName)
+	// Each reconcile pulls the plugin image again, so the predicates below drop
+	// informer resyncs: they replay unchanged objects as updates.
 	return ctrl.NewControllerManagedBy(mgr).
 		WithOptions(r.ControllerOptions).
 		For(&operatorv1alpha1.KongPluginInstallation{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
@@ -73,8 +76,13 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 				CreateFunc: func(e event.CreateEvent) bool {
 					return false
 				},
+				// Only an edit to the plugin files needs a reconcile, which pulls the
+				// image again and overwrites them. Resyncs and label or annotation
+				// changes leave Data alone and are dropped.
 				UpdateFunc: func(e event.UpdateEvent) bool {
-					return true
+					oldCM, okOld := e.ObjectOld.(*corev1.ConfigMap)
+					newCM, okNew := e.ObjectNew.(*corev1.ConfigMap)
+					return okOld && okNew && !maps.Equal(oldCM.Data, newCM.Data)
 				},
 			},
 		)).
@@ -82,6 +90,7 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 			&corev1.Secret{},
 			handler.EnqueueRequestsFromMapFunc(r.listKongPluginInstallationsForSecret),
 			builder.WithPredicates(
+				predicate.ResourceVersionChangedPredicate{},
 				predicate.NewPredicateFuncs(func(obj client.Object) bool {
 					secret, ok := obj.(*corev1.Secret)
 					if !ok {
@@ -95,6 +104,7 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 			k8sutils.NewReferenceGrant(r.ReferenceGrantVersion),
 			handler.EnqueueRequestsFromMapFunc(r.listReferenceGrantsForKongPluginInstallation),
 			builder.WithPredicates(
+				predicate.GenerationChangedPredicate{},
 				ref.ReferenceGrantForSecretFrom(
 					gatewayv1.Group(operatorv1alpha1.SchemeGroupVersion.Group), kindKongPluginInstallation,
 				),
@@ -168,12 +178,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, kpi *operatorv1alpha1.KongPl
 	plugin, err := image.FetchPlugin(ctx, kpi.Spec.Image, credentialsStore)
 	if err != nil {
 		msg := fmt.Sprintf("problem with the image: %q error: %s", kpi.Spec.Image, err)
-		log.Error(logger, err, "failed to fetch plugin", "image", kpi.Spec.Image)
 		r.eventRecorder.Eventf(kpi, nil, corev1.EventTypeWarning, "PluginFetchFailed", "FetchPlugin", "%s", msg)
 		if statusErr := setStatusConditionFailedForKongPluginInstallation(ctx, r.Client, kpi, msg); statusErr != nil {
 			return ctrl.Result{}, errors.Join(err, statusErr)
 		}
-		// Returning the error makes controller-runtime requeue the request with backoff.
+		// Returning the error makes controller-runtime log it and requeue the request with backoff.
 		return ctrl.Result{}, fmt.Errorf("failed to fetch plugin from image %q: %w", kpi.Spec.Image, err)
 	}
 

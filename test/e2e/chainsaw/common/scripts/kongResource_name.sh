@@ -13,6 +13,7 @@ set -o pipefail
 #   HTTP_ROUTE_NAMESPACE: (Optional) The namespace of the HTTPRoute.
 #   ROUTE_ANNOTATION_KEY: (Optional) Annotation key used to match the route reference. Default: gateway-operator.konghq.com/hybrid-routes.
 #   EXPECTED_SERVICE_NAME: (Optional) The KongService name referenced by a KongRoute.
+#   REFERENCED_BY_ROUTE: (Optional) When "true", only select a KongService referenced by a KongRoute that matches the gateway and route annotations. Default: false.
 #   REQUIRED_CONDITION_TYPE: (Optional) Condition type that the resource must have.
 #   REQUIRED_CONDITION_STATUS: (Optional) Required condition status. Default: True.
 #   RETRY_COUNT: (Optional) Number of retries. Default: 180.
@@ -26,6 +27,7 @@ HTTP_ROUTE_NAME="${HTTP_ROUTE_NAME:-}"
 HTTP_ROUTE_NAMESPACE="${HTTP_ROUTE_NAMESPACE:-}"
 ROUTE_ANNOTATION_KEY="${ROUTE_ANNOTATION_KEY:-gateway-operator.konghq.com/hybrid-routes}"
 EXPECTED_SERVICE_NAME="${EXPECTED_SERVICE_NAME:-}"
+REFERENCED_BY_ROUTE="${REFERENCED_BY_ROUTE:-false}"
 REQUIRED_CONDITION_TYPE="${REQUIRED_CONDITION_TYPE:-}"
 REQUIRED_CONDITION_STATUS="${REQUIRED_CONDITION_STATUS:-True}"
 RETRY_COUNT="${RETRY_COUNT:-180}"
@@ -80,6 +82,39 @@ EOF
     continue
   fi
 
+  # When asked, find the KongRoute service references so the resource lookup
+  # ignores a KongService that no route points to anymore.
+  ROUTE_SERVICE_REFS="[]"
+  if [[ "$REFERENCED_BY_ROUTE" == "true" ]]; then
+    if ! ROUTES_OUTPUT=$(kubectl get kongroutes.configuration.konghq.com -n "$NAMESPACE" -o json 2>&1); then
+      if [[ $ATTEMPT -eq $RETRY_COUNT ]]; then
+        cat <<EOF
+{
+  "error": "Failed to get KongRoute resources after $RETRY_COUNT attempts",
+  "resource_type": "kongroutes.configuration.konghq.com",
+  "namespace": "$NAMESPACE",
+  "kubectl_output": $(echo "$ROUTES_OUTPUT" | jq -Rs .)
+}
+EOF
+        exit 1
+      fi
+      sleep "$RETRY_DELAY"
+      continue
+    fi
+    ROUTE_SERVICE_REFS=$(echo "$ROUTES_OUTPUT" | jq -c \
+      --arg gw "$EXPECTED_GW" \
+      --arg rt "$EXPECTED_RT" \
+      --arg route_annotation_key "$ROUTE_ANNOTATION_KEY" '
+        [
+          .items[]
+          | select(
+            (.metadata.annotations["gateway-operator.konghq.com/hybrid-gateways"] // "" | split(",") | contains([$gw]))
+            and ($rt == "" or (.metadata.annotations[$route_annotation_key] // "" | split(",") | contains([$rt])))
+          )
+          | .spec.serviceRef.namespacedRef.name // empty
+        ] | unique')
+  fi
+
   # Find resource that matches annotations
   # If route is specified, require both gateway and route annotations
   # If route is not specified, only require gateway annotation
@@ -88,6 +123,8 @@ EOF
     --arg rt "$EXPECTED_RT" \
     --arg route_annotation_key "$ROUTE_ANNOTATION_KEY" \
     --arg service "$EXPECTED_SERVICE_NAME" \
+    --arg referenced_by_route "$REFERENCED_BY_ROUTE" \
+    --argjson route_service_refs "$ROUTE_SERVICE_REFS" \
     --arg condition_type "$REQUIRED_CONDITION_TYPE" \
     --arg condition_status "$REQUIRED_CONDITION_STATUS" '
       [
@@ -96,6 +133,7 @@ EOF
           (.metadata.annotations["gateway-operator.konghq.com/hybrid-gateways"] // "" | split(",") | contains([$gw]))
           and ($rt == "" or (.metadata.annotations[$route_annotation_key] // "" | split(",") | contains([$rt])))
           and ($service == "" or .spec.serviceRef.namespacedRef.name == $service)
+          and ($referenced_by_route == "false" or (.metadata.name as $n | ($route_service_refs | index($n)) != null))
           and (
             $condition_type == ""
             or any(.status.conditions[]?; .type == $condition_type and .status == $condition_status)

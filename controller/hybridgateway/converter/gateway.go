@@ -240,7 +240,7 @@ func (c *gatewayConverter) processListenerCertificate(
 			log.Info(logger, "KongCertificate references require TLS termination", "listener", listener.Name)
 			return nil
 		}
-		cert, err := refs.ResolveListenerKongCertificate(ctx, c.Client, c.referenceGrantVersion, c.gateway, certRef)
+		cert, err := refs.ResolveListenerKongCertificate(ctx, c.Client, c.referenceGrantVersion, c.gateway, c.gateway, certRef)
 		if err != nil {
 			if invalid, ok := errors.AsType[*refs.ListenerCertificateRefError](err); ok {
 				log.Info(logger, "Listener KongCertificate reference is not resolved",
