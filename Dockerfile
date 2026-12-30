@@ -15,6 +15,7 @@ RUN --mount=type=cache,target=$GOPATH/pkg/mod \
     --mount=type=cache,target=$GOCACHE \
     --mount=type=bind,source=go.sum,target=go.sum \
     --mount=type=bind,source=go.mod,target=go.mod \
+    --mount=type=bind,source=third_party,target=third_party \
     if [ "${PREBUILT}" != "true" ]; then \
         go mod download -x; \
     fi
@@ -50,6 +51,7 @@ RUN --mount=type=bind,source=.,target=/prebuilt \
     --mount=type=cache,target=$GOCACHE \
     --mount=type=bind,source=go.sum,target=go.sum \
     --mount=type=bind,source=go.mod,target=go.mod \
+    --mount=type=bind,source=third_party,target=third_party \
     mkdir -p bin; \
     if [ "${PREBUILT}" = "true" ]; then \
         cp "/prebuilt/bin/manager-linux-${TARGETARCH}" bin/manager; \
