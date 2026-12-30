@@ -175,7 +175,6 @@ type PortalAPISpec struct {
 	// this portal.
 	// Must match an available theme name; if omitted or unrecognized, the default
 	// theme is used.
-	// Only applies when `create_default_content` is true.
 	//
 	// +optional
 	// +kubebuilder:validation:MaxLength=253

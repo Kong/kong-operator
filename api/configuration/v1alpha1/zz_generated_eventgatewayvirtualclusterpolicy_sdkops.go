@@ -114,6 +114,30 @@ func normalizeEventGatewayVirtualClusterPolicySDKOpsBoolField(value any, path []
 	}
 }
 
+// EventGatewayVirtualClusterPolicySDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var EventGatewayVirtualClusterPolicySDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"acls",
+			"config",
+			"rules",
+			"[]",
+			"resource_names",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"request_rule_validator",
+			"config",
+			"requests",
+			"[]",
+		},
+		Discriminator: "type",
+	},
+}
+
 // EventGatewayVirtualClusterPolicySDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -179,7 +203,7 @@ func (s *EventGatewayVirtualClusterPolicyAPISpec) selectedSDKOpsPayload(payload 
 	if selected == nil {
 		return nil, "", fmt.Errorf("EventGatewayVirtualClusterPolicy config payload missing for type %q", s.EventGatewayVirtualClusterPolicyConfig.Type)
 	}
-	selected = flattenSDKUnionsExceptUnder(selected, EventGatewayVirtualClusterPolicySDKOpsFreeformKeyFields, variantJSON)
+	selected = flattenSDKUnionsUnder(selected, EventGatewayVirtualClusterPolicySDKOpsUnionFlattenFields, variantJSON)
 	if selectedMap, ok := selected.(map[string]any); ok {
 		if typeValue, ok := payload["type"]; ok {
 			if _, hasType := selectedMap["type"]; !hasType {

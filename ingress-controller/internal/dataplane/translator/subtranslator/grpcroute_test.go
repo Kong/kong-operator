@@ -430,3 +430,54 @@ func TestGetGRPCRouteHostnamesAsSliceOfStringPointers(t *testing.T) {
 		})
 	}
 }
+
+func TestGetEffectiveHostnamesForGRPCRoute_ListenerSet(t *testing.T) {
+	gw := &gwtypes.Gateway{
+		TypeMeta:  gwtypes.V1GatewayTypeMeta,
+		Namespace: "infra", Name: "shared",
+		Spec: gwtypes.GatewaySpec{
+			AllowedListeners: &gwtypes.AllowedListeners{
+				Namespaces: &gwtypes.ListenerNamespaces{From: new(gwtypes.NamespacesFromAll)},
+			},
+			Listeners: []gwtypes.Listener{{Name: "gw-http", Protocol: gwtypes.HTTPProtocolType}},
+		},
+	}
+	set := &gwtypes.ListenerSet{
+		TypeMeta:  gwtypes.ListenerSetTypeMeta,
+		Namespace: "team-a", Name: "ls", Generation: 1,
+		Spec: gwtypes.ListenerSetSpec{
+			ParentRef: gwtypes.ParentGatewayReference{Name: "shared", Namespace: new(gwtypes.Namespace("infra"))},
+			Listeners: []gwtypes.ListenerEntry{
+				{Name: "grpc", Protocol: gwtypes.HTTPSProtocolType, Hostname: new(gwtypes.Hostname("set.example.com"))},
+				{Name: "grpc-other", Protocol: gwtypes.HTTPSProtocolType, Hostname: new(gwtypes.Hostname("other.example.com"))},
+			},
+		},
+		Status: gwtypes.ListenerSetStatus{
+			Conditions: []metav1.Condition{{
+				Type:               string(gwtypes.ListenerSetConditionAccepted),
+				Status:             metav1.ConditionTrue,
+				ObservedGeneration: 1,
+			}},
+		},
+	}
+	storer, err := store.NewFakeStore(store.FakeObjects{
+		Gateways:     []*gwtypes.Gateway{gw},
+		ListenerSets: []*gwtypes.ListenerSet{set},
+	})
+	require.NoError(t, err)
+
+	route := &gwtypes.GRPCRoute{
+		Namespace: "team-a", Name: "grpc",
+		Spec: gwtypes.GRPCRouteSpec{
+			CommonRouteSpec: gwtypes.CommonRouteSpec{
+				ParentRefs: []gwtypes.ParentReference{{
+					Kind:        new(gwtypes.KindListenerSet),
+					Name:        "ls",
+					SectionName: new(gwtypes.SectionName("grpc")),
+				}},
+			},
+		},
+	}
+
+	require.Equal(t, []gwtypes.Hostname{"set.example.com"}, getEffectiveHostnamesForGRPCRoute(route, storer))
+}

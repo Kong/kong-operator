@@ -108,6 +108,54 @@ func TestAIGatewayAuthStrategy_ToAIGWAuthStrategy(t *testing.T) {
 			},
 		},
 		{
+			name: "openid-connect principals.actors converted to snake_case keys and bools",
+			obj: &AIGatewayAuthStrategy{
+				Name: "ai-gw-auth-strategy-oidc-actors", Namespace: "default",
+				Spec: AIGatewayAuthStrategySpec{
+					APISpec: AIGatewayAuthStrategyAPISpec{
+						AIGatewayAuthStrategyConfig: &AIGatewayAuthStrategyConfig{
+							Type: AIGatewayAuthStrategyConfigTypeOpenIDConnect,
+							OpenIDConnect: &AIGatewayAuthStrategyOpenIDConnect{
+								Name: "my-oidc-actors",
+								Config: AIGatewayAuthStrategyOpenIDConnectConfig{
+									Principals: AIGatewayAuthStrategyOpenIDConnectConfigPrincipals{
+										Enabled: "Enabled",
+										Actors: AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActors{
+											Enabled:     "Enabled",
+											PrincipalBy: "custom",
+											Sources: []AIGatewayAuthStrategyOpenIDConnectConfigPrincipalsActorsSources{
+												{Type: "act_chain", MaxDepth: 3},
+												{Type: "claim", Claim: []string{"a", "b"}},
+												{Type: "client_id"},
+											},
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+			want: &aigw.AuthStrategy{
+				Type: "openid-connect",
+				Name: "my-oidc-actors",
+				Config: map[string]any{
+					"principals": map[string]any{
+						"enabled": true,
+						"actors": map[string]any{
+							"enabled":      true,
+							"principal_by": "custom",
+							"sources": []any{
+								map[string]any{"type": "act_chain", "max_depth": 3},
+								map[string]any{"type": "claim", "claim": []any{"a", "b"}},
+								map[string]any{"type": "client_id"},
+							},
+						},
+					},
+				},
+			},
+		},
+		{
 			// Issue #6003: the OIDC session cache's Redis and Sentinel passwords
 			// accept secretRefs like clientSecret does.
 			name: "openid-connect Redis and Sentinel passwords resolved from a Secret",

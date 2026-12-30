@@ -84,6 +84,10 @@ func ReconciliationWatchOptionsForEntity[
 		return MCPServerReconciliationWatchOptions(cl)
 	case *configurationv1alpha1.EventGatewayBackendCluster:
 		return eventGatewayBackendClusterReconciliationWatchOptions(cl)
+	case *configurationv1alpha1.EventGatewayListener:
+		return eventGatewayListenerReconciliationWatchOptions(cl)
+	case *configurationv1alpha1.EventGatewayListenerPolicy:
+		return eventGatewayListenerPolicyReconciliationWatchOptions(cl)
 	default:
 		// This handles watch options for generated entities.
 		// reconciliationWatchOptionsForEntity is generated via crd-from-oas.

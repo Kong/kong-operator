@@ -196,8 +196,17 @@ func TestEventGatewayArrayConstraints(t *testing.T) {
 		{name: "port 70000", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{int64(9092), int64(70000)}, wantErr: "an integer port must be between 1 and 65535"},
 		{name: "ports: 64", base: "listener", path: []string{"apiSpec", "ports"}, value: many(64, func(i int) any { return int64(10000 + i) })},
 		{name: "ports: 65", base: "listener", path: []string{"apiSpec", "ports"}, value: many(65, func(i int) any { return int64(10000 + i) }), wantErr: "must have at most 64 items"},
-		// String ports aren't checked.
-		{name: "string port not checked", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{"abc"}},
+		// A string port is a port or a range of ports from 1 to 65535. That a
+		// range is in order, the operator checks.
+		{name: "string ports", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{"9092", "9093-9095", "1", "65535", "9096-9096", "9095-9092"}},
+		{name: "string port 0", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{"0"}, wantErr: "spec.apiSpec.ports[0] in body should match"},
+		{name: "string port 70000", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{"9092", "70000"}, wantErr: "spec.apiSpec.ports[1] in body should match"},
+		{name: "string range to 65536", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{"9092-65536"}, wantErr: "spec.apiSpec.ports[0] in body should match"},
+		{name: "string port with a leading zero", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{"09092"}, wantErr: "spec.apiSpec.ports[0] in body should match"},
+		{name: "string port not a number", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{"abc"}, wantErr: "spec.apiSpec.ports[0] in body should match"},
+		{name: "string range open", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{"9092-"}, wantErr: "spec.apiSpec.ports[0] in body should match"},
+		{name: "string range of three", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{"9092-9093-9094"}, wantErr: "spec.apiSpec.ports[0] in body should match"},
+		{name: "string port empty", base: "listener", path: []string{"apiSpec", "ports"}, value: []any{""}, wantErr: "spec.apiSpec.ports[0] in body should match"},
 
 		{name: "TLS listener policy: valid", base: "tlsListenerPolicy"},
 		{name: "TLS certificates empty", base: "tlsListenerPolicy", path: []string{"apiSpec", "tlsServer", "config", "certificates"}, value: []any{}, wantErr: "spec.apiSpec.tlsServer.config.certificates in body should have at least 1 items"},

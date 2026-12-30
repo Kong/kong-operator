@@ -5,11 +5,11 @@ go 1.27.5
 require (
 	cloud.google.com/go/container v1.56.1
 	dario.cat/mergo v1.0.2
-	github.com/Kong/ai-deck-converter v0.46.3
-	github.com/Kong/sdk-konnect-go v0.89.0
+	github.com/Kong/ai-deck-converter v0.51.0
+	github.com/Kong/sdk-konnect-go v0.96.0
 	github.com/avast/retry-go/v5 v5.1.1
 	github.com/blang/semver/v4 v4.0.0
-	github.com/cenkalti/backoff/v5 v5.0.3
+	github.com/cenkalti/backoff/v7 v7.0.3
 	github.com/cert-manager/cert-manager v1.21.3
 	github.com/cloudflare/cfssl v1.7.2
 	github.com/cnf/structhash v0.0.0-20250313080605-df4c6cc74a9a
@@ -22,7 +22,7 @@ require (
 	github.com/gohugoio/hashstructure v1.1.0
 	github.com/google/go-cmp v0.7.0
 	github.com/google/go-containerregistry v0.22.1
-	github.com/google/pprof v0.0.0-20261207092506-5fc685c84086
+	github.com/google/pprof v0.0.0-20261213200306-ca7c90aa472b
 	github.com/google/uuid v1.6.0
 	github.com/gruntwork-io/terratest v1.0.1
 	github.com/hashicorp/go-cleanhttp v0.5.2
@@ -34,7 +34,7 @@ require (
 	github.com/kong/semver/v4 v4.0.1
 	github.com/kr/pretty v0.3.1
 	github.com/mitchellh/mapstructure v1.5.0
-	github.com/moby/moby/api v1.57.0
+	github.com/moby/moby/api v1.57.1
 	github.com/moul/pb v0.0.0-20220425114252-bca18df4138c
 	github.com/oapi-codegen/runtime v1.10.0
 	github.com/opencontainers/image-spec v1.1.1
@@ -50,22 +50,22 @@ require (
 	github.com/tonglil/buflogr v1.1.1
 	go.uber.org/goleak v1.3.0
 	go.uber.org/zap v1.28.0
-	golang.org/x/mod v0.43.0
+	golang.org/x/mod v0.44.0
 	golang.org/x/sync v0.25.0
-	golang.org/x/tools v0.53.0
+	golang.org/x/tools v0.54.0
 	google.golang.org/api v0.304.0
-	google.golang.org/grpc v1.84.0
+	google.golang.org/grpc v1.84.1
 	gopkg.in/yaml.v3 v3.0.1
-	k8s.io/api v0.37.3
-	k8s.io/apiextensions-apiserver v0.37.3
-	k8s.io/apimachinery v0.37.3
-	k8s.io/cli-runtime v0.37.3
-	k8s.io/client-go v0.37.3
+	k8s.io/api v0.37.4
+	k8s.io/apiextensions-apiserver v0.37.4
+	k8s.io/apimachinery v0.37.4
+	k8s.io/cli-runtime v0.37.4
+	k8s.io/client-go v0.37.4
 	k8s.io/klog/v2 v2.140.0
 	k8s.io/kube-openapi v0.0.0-20260821135717-be32def86098
-	k8s.io/kubectl v0.37.3
-	k8s.io/kubernetes v1.37.3
-	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
+	k8s.io/kubectl v0.37.4
+	k8s.io/kubernetes v1.37.4
+	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 	oras.land/oras-go/v2 v2.6.4
 	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/controller-tools v0.23.0
@@ -132,6 +132,7 @@ require (
 	github.com/bombsimon/logrusr/v3 v3.1.0 // indirect
 	github.com/boombuler/barcode v1.0.1-0.20190219062509-6c824513bacc // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
+	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/chai2010/gettext-go v1.0.2 // indirect
 	github.com/containerd/errdefs v1.0.0 // indirect
@@ -290,14 +291,14 @@ require (
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	go4.org/netipx v0.0.0-20231129151722-fdeea329fbba // indirect
-	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/crypto/openpgp v0.1.0-deprecated // indirect
 	golang.org/x/exp v0.0.0-20261121134650-e1094eeca1b5 // indirect
-	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
-	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	gomodules.xyz/jsonpatch/v2 v2.5.0 // indirect
 	google.golang.org/genproto v0.0.0-20261012220534-4341edf3f941 // indirect
@@ -307,11 +308,11 @@ require (
 	gopkg.in/evanphx/json-patch.v4 v4.13.0 // indirect
 	gopkg.in/inf.v0 v0.9.1 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
-	k8s.io/apiserver v0.37.3 // indirect
-	k8s.io/component-base v0.37.3 // indirect
-	k8s.io/component-helpers v0.37.3 // indirect
+	k8s.io/apiserver v0.37.4 // indirect
+	k8s.io/component-base v0.37.4 // indirect
+	k8s.io/component-helpers v0.37.4 // indirect
 	k8s.io/controller-manager v0.0.0 // indirect
-	k8s.io/streaming v0.37.3 // indirect
+	k8s.io/streaming v0.37.4 // indirect
 	sigs.k8s.io/apiserver-network-proxy/konnectivity-client v0.36.0 // indirect
 	sigs.k8s.io/gateway-api-conformance-images v0.2.0 // indirect
 	sigs.k8s.io/json v0.0.0-20260909141634-11ed52e25bc5 // indirect
@@ -326,40 +327,38 @@ require (
 // They can be updated with `./hack/update-k8sio-gomod-replace.sh` script.
 // This is a workaround for https://github.com/kong/kong-operator/issues/1384.
 replace (
-	k8s.io/api => k8s.io/api v0.37.3
-	k8s.io/apiextensions-apiserver => k8s.io/apiextensions-apiserver v0.37.3
-	k8s.io/apimachinery => k8s.io/apimachinery v0.37.3
-	k8s.io/apiserver => k8s.io/apiserver v0.37.3
-	k8s.io/cli-runtime => k8s.io/cli-runtime v0.37.3
-	k8s.io/client-go => k8s.io/client-go v0.37.3
-	k8s.io/cloud-provider => k8s.io/cloud-provider v0.37.3
-	k8s.io/cluster-bootstrap => k8s.io/cluster-bootstrap v0.37.3
-	k8s.io/code-generator => k8s.io/code-generator v0.37.3
-	k8s.io/component-base => k8s.io/component-base v0.37.3
-	k8s.io/component-helpers => k8s.io/component-helpers v0.37.3
-	k8s.io/controller-manager => k8s.io/controller-manager v0.37.3
-	k8s.io/cri-api => k8s.io/cri-api v0.37.3
-	k8s.io/cri-client => k8s.io/cri-client v0.37.3
-	k8s.io/cri-streaming => k8s.io/cri-streaming v0.37.3
-	k8s.io/csi-translation-lib => k8s.io/csi-translation-lib v0.37.3
-	k8s.io/dynamic-resource-allocation => k8s.io/dynamic-resource-allocation v0.37.3
-	k8s.io/endpointslice => k8s.io/endpointslice v0.37.3
-	k8s.io/externaljwt => k8s.io/externaljwt v0.37.3
-	k8s.io/kms => k8s.io/kms v0.37.3
-	k8s.io/kube-aggregator => k8s.io/kube-aggregator v0.37.3
-	k8s.io/kube-controller-manager => k8s.io/kube-controller-manager v0.37.3
-	k8s.io/kube-proxy => k8s.io/kube-proxy v0.37.3
-	k8s.io/kube-scheduler => k8s.io/kube-scheduler v0.37.3
-	k8s.io/kubectl => k8s.io/kubectl v0.37.3
-	k8s.io/kubelet => k8s.io/kubelet v0.37.3
+	k8s.io/api => k8s.io/api v0.37.4
+	k8s.io/apiextensions-apiserver => k8s.io/apiextensions-apiserver v0.37.4
+	k8s.io/apimachinery => k8s.io/apimachinery v0.37.4
+	k8s.io/apiserver => k8s.io/apiserver v0.37.4
+	k8s.io/cli-runtime => k8s.io/cli-runtime v0.37.4
+	k8s.io/client-go => k8s.io/client-go v0.37.4
+	k8s.io/cloud-provider => k8s.io/cloud-provider v0.37.4
+	k8s.io/cluster-bootstrap => k8s.io/cluster-bootstrap v0.37.4
+	k8s.io/code-generator => k8s.io/code-generator v0.37.4
+	k8s.io/component-base => k8s.io/component-base v0.37.4
+	k8s.io/component-helpers => k8s.io/component-helpers v0.37.4
+	k8s.io/controller-manager => k8s.io/controller-manager v0.37.4
+	k8s.io/cri-api => k8s.io/cri-api v0.37.4
+	k8s.io/cri-client => k8s.io/cri-client v0.37.4
+	k8s.io/cri-streaming => k8s.io/cri-streaming v0.37.4
+	k8s.io/csi-translation-lib => k8s.io/csi-translation-lib v0.37.4
+	k8s.io/dynamic-resource-allocation => k8s.io/dynamic-resource-allocation v0.37.4
+	k8s.io/endpointslice => k8s.io/endpointslice v0.37.4
+	k8s.io/externaljwt => k8s.io/externaljwt v0.37.4
+	k8s.io/kms => k8s.io/kms v0.37.4
+	k8s.io/kube-aggregator => k8s.io/kube-aggregator v0.37.4
+	k8s.io/kube-controller-manager => k8s.io/kube-controller-manager v0.37.4
+	k8s.io/kube-proxy => k8s.io/kube-proxy v0.37.4
+	k8s.io/kube-scheduler => k8s.io/kube-scheduler v0.37.4
+	k8s.io/kubectl => k8s.io/kubectl v0.37.4
+	k8s.io/kubelet => k8s.io/kubelet v0.37.4
 	k8s.io/legacy-cloud-providers => k8s.io/legacy-cloud-providers v0.30.14
-	k8s.io/metrics => k8s.io/metrics v0.37.3
-	k8s.io/mount-utils => k8s.io/mount-utils v0.37.3
-	k8s.io/pod-security-admission => k8s.io/pod-security-admission v0.37.3
-	k8s.io/sample-apiserver => k8s.io/sample-apiserver v0.37.3
-	k8s.io/sample-cli-plugin => k8s.io/sample-cli-plugin v0.37.3
-	k8s.io/sample-controller => k8s.io/sample-controller v0.37.3
-	k8s.io/streaming => k8s.io/streaming v0.37.3
+	k8s.io/metrics => k8s.io/metrics v0.37.4
+	k8s.io/mount-utils => k8s.io/mount-utils v0.37.4
+	k8s.io/pod-security-admission => k8s.io/pod-security-admission v0.37.4
+	k8s.io/sample-apiserver => k8s.io/sample-apiserver v0.37.4
+	k8s.io/sample-cli-plugin => k8s.io/sample-cli-plugin v0.37.4
+	k8s.io/sample-controller => k8s.io/sample-controller v0.37.4
+	k8s.io/streaming => k8s.io/streaming v0.37.4
 )
-
-replace github.com/Kong/sdk-konnect-go => github.com/Kong/sdk-konnect-go-internal v0.14.0

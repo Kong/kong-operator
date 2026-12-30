@@ -287,6 +287,12 @@ func TestInheritedTagsForRoute_ParentRefResolution(t *testing.T) {
 			expected:  nil,
 		},
 		{
+			name:      "empty group defaults to the Gateway API group",
+			objects:   []runtime.Object{tagsGateway("ns", "gw", "", "gw-tag")},
+			parentRef: gwtypes.ParentReference{Name: "gw", Group: new(gwtypes.Group(""))},
+			expected:  []string{"gw-tag"},
+		},
+		{
 			name:      "non Gateway-API group is ignored",
 			objects:   []runtime.Object{tagsGateway("ns", "gw", "", "gw-tag")},
 			parentRef: gwtypes.ParentReference{Name: "gw", Group: &otherGroup},

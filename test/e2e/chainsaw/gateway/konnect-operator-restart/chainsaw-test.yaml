@@ -1,0 +1,156 @@
+# Operator restart with a KonnectExtension on an on-prem Gateway.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: gateway-konnect-operator-restart
+spec:
+  description: |
+    An on-prem Gateway whose ControlPlane uses a KonnectExtension (Konnect
+    control plane of type CLUSTER_TYPE_K8S_INGRESS_CONTROLLER). HTTPRoutes use
+    key-auth, so each DataPlane pod answers 401. While a pod sends requests to
+    each DataPlane pod, Kong Operator is restarted 3 times:
+    1. the Gateway stays Programmed after each restart;
+    2. no DataPlane pod answers 404.
+  # Restarts the operator.
+  concurrent: false
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: gateway_name
+      value: (join('-', [($namespace), 'gateway']))
+    - name: gateway_image
+      value: (env('GATEWAY_IMAGE'))
+    - name: konnect_token
+      value: (env('KONNECT_TOKEN'))
+    - name: konnect_url
+      value: (env('KONNECT_SERVER_URL') || 'eu.api.konghq.tech')
+    # Random suffix: control plane names must be unique in the Konnect organization.
+    - name: run_id
+      value: (random('[a-z0-9]{6}'))
+    - name: cp_name
+      value: (join('-', [$namespace, 'cp', $run_id]))
+    - name: extension_name
+      value: konnect-extension
+    - name: extension_namespace
+      value: ($namespace)
+    - name: httpbin_deployment_name
+      value: httpbin
+    - name: httpbin_deployment_namespace
+      value: ($namespace)
+    - name: probe_pod
+      value: probe
+
+  steps:
+    - name: Create-konnect-auth
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAPIAuthConfiguration.yaml
+
+    - name: Create-konnect-control-plane
+      description: Create a Konnect control plane for an ingress controller.
+      try:
+        - apply:
+            resource:
+              apiVersion: konnect.konghq.com/v1alpha2
+              kind: KonnectGatewayControlPlane
+              metadata:
+                name: ($cp_name)
+                namespace: ($namespace)
+              spec:
+                createControlPlaneRequest:
+                  name: ($cp_name)
+                  cluster_type: CLUSTER_TYPE_K8S_INGRESS_CONTROLLER
+                konnect:
+                  authRef:
+                    name: (join('-', [($test_name), 'konnect-api-auth']))
+        - assert:
+            resource:
+              apiVersion: konnect.konghq.com/v1alpha2
+              kind: KonnectGatewayControlPlane
+              metadata:
+                name: ($cp_name)
+                namespace: ($namespace)
+              status:
+                (conditions[?type == 'Programmed']):
+                  - status: 'True'
+                (id != null): true
+
+    - name: Create-konnect-extension
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectExtension.yaml
+
+    - name: Create-gateway-configuration
+      description: Create an on-prem GatewayConfiguration that uses the KonnectExtension.
+      try:
+        - apply:
+            file: 01-gatewayconfiguration.yaml
+        - assert:
+            file: 01-gatewayconfiguration.yaml
+
+    - name: Create-gateway-class
+      use:
+        template: ../../common/_step_templates/apply-assert-gatewayClass.yaml
+
+    - name: Create-gateway
+      timeouts:
+        assert: 15m
+      try:
+        - apply:
+            file: 02-gateway.yaml
+        - assert:
+            file: 02-assert-gateway.yaml
+        - assert:
+            resource:
+              apiVersion: gateway-operator.konghq.com/v2beta1
+              kind: ControlPlane
+              metadata:
+                namespace: ($namespace)
+              status:
+                (conditions[?type == 'KonnectExtensionApplied']):
+                  - status: 'True'
+
+    - name: Create-httpbin-backend
+      use:
+        template: ../../common/_step_templates/apply-assert-httpbinService.yaml
+
+    - name: Create-routes-and-consumers
+      try:
+        - apply:
+            file: 03-routes.yaml
+        - assert:
+            file: 03-assert-httproute.yaml
+
+    - name: Restart-operator-while-probing
+      try:
+        - script:
+            env: &env
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: GATEWAY
+                value: ($gateway_name)
+              - name: PROBE_POD
+                value: ($probe_pod)
+            timeout: 4m
+            content: ./operator-restart.sh probe-start "$PROBE_POD" "$GATEWAY"
+        - script:
+            env: *env
+            timeout: 25m
+            content: ./operator-restart.sh restart "$GATEWAY" 3 60
+        - script:
+            env: *env
+            timeout: 2m
+            content: ./operator-restart.sh check "$PROBE_POD"
+        - assert:
+            file: 02-assert-gateway.yaml
+
+  catch:
+    - description: Capture debug snapshot on test failure.
+      script:
+        env:
+          - name: TEST_NAME
+            value: ($test.metadata.name)
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: OPERATOR_NAMESPACE
+            value: kong-system
+        content: |
+          bash ../../common/scripts/debug_snapshot.sh

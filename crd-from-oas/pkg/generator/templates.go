@@ -26,6 +26,9 @@ import (
 {{- if .NeedsCommonV1Alpha1Import}}
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 {{- end}}
+{{- if and .SkipUnchanged .SyncStatusImport}}
+	{{.SyncStatusImport.Alias}} "{{.SyncStatusImport.Path}}"
+{{- end}}
 )
 
 // {{.EntityName}} is the Schema for the {{.EntityName | lower}}s API.
@@ -318,6 +321,13 @@ type {{.EntityName}}Status struct {
 	// +kubebuilder:validation:Pattern=` + "`" + `^sha256:[0-9a-f]{64}$` + "`" + `
 	CreateInputsHash string ` + "`" + `json:"createInputsHash,omitempty"` + "`" + `
 {{- end}}
+{{- if .SkipUnchanged}}
+
+	// Sync contains the internal Konnect synchronization state of the entity.
+	//
+	// +optional
+	Sync *{{.SyncStatusType}} ` + "`" + `json:"sync,omitempty"` + "`" + `
+{{- end}}
 	// ObservedGeneration is the most recent generation observed
 	//
 	// +optional
@@ -409,6 +419,25 @@ func (obj *{{.EntityName}}) SetKonnectID(id string) {
 func (obj *{{.EntityName}}) GetKonnectID() string {
 	return obj.Status.ID
 }
+{{- if .SkipUnchanged}}
+
+// GetSyncStatus returns the internal Konnect synchronization state of the entity.
+func (obj *{{.EntityName}}) GetSyncStatus() *{{.SyncStatusType}} {
+	return obj.Status.Sync
+}
+
+// SetSyncStatus sets the internal Konnect synchronization state of the entity.
+func (obj *{{.EntityName}}) SetSyncStatus(s *{{.SyncStatusType}}) {
+	obj.Status.Sync = s
+}
+
+// IsKonnectSyncPayloadSecretBearing reports whether the payload sent to Konnect
+// for the entity can carry data read from a Kubernetes Secret. Its sync hashes
+// are keyed then, so status.sync cannot be used to guess secret values offline.
+func (obj *{{.EntityName}}) IsKonnectSyncPayloadSecretBearing() bool {
+	return {{.SyncPayloadSecretBearing}}
+}
+{{- end}}
 {{- if .NameAccessor}}
 
 // GetKonnectName returns the {{.EntityName}}'s identifying name (the Konnect
@@ -915,6 +944,23 @@ var {{$.EntityName}}SDKOpsConstFields = []sdkOpsConstField{
 {{- end}}
 }
 {{- end}}
+{{- if .UnionFlattenFields}}
+
+// {{$.EntityName}}SDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var {{$.EntityName}}SDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+{{- range .UnionFlattenFields}}
+	{
+		Path: []string{
+{{- range .Path}}
+			"{{.}}",
+{{- end}}
+		},
+		Discriminator: "{{.Discriminator}}",
+	},
+{{- end}}
+}
+{{- end}}
 {{- if .FreeformKeyFields}}
 
 // {{$.EntityName}}SDKOpsFreeformKeyFields lists free-form / map data-keyed
@@ -945,10 +991,8 @@ func (s *{{$.EntityName}}APISpec) marshalSDKOpsPayload() ([]byte, error) {
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("failed to decode {{$.EntityName}}APISpec: %w", err)
 	}
-	{{- if $.FreeformKeyFields}}
-	payload = flattenSDKUnionsExcept(payload, {{$.EntityName}}SDKOpsFreeformKeyFields)
-	{{- else}}
-	payload = flattenSDKUnions(payload)
+	{{- if $.UnionFlattenFields}}
+	payload = flattenSDKUnions(payload, {{$.EntityName}}SDKOpsUnionFlattenFields)
 	{{- end}}
 	{{- if $.DataSources}}
 	{{- if $.FreeformKeyFields}}
@@ -2186,6 +2230,23 @@ var {{$.EntityName}}SDKOpsUnionUnwrapFields = []sdkOpsUnionUnwrapField{
 {{- end}}
 }
 {{- end}}
+{{- if .UnionFlattenFields}}
+
+// {{$.EntityName}}SDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var {{$.EntityName}}SDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+{{- range .UnionFlattenFields}}
+	{
+		Path: []string{
+{{- range .Path}}
+			"{{.}}",
+{{- end}}
+		},
+		Discriminator: "{{.Discriminator}}",
+	},
+{{- end}}
+}
+{{- end}}
 {{- if .FreeformKeyFields}}
 
 // {{$.EntityName}}SDKOpsFreeformKeyFields lists free-form / map data-keyed
@@ -2256,7 +2317,7 @@ func (s *{{$.EntityName}}APISpec) selectedSDKOpsPayload(payload map[string]any) 
 
 	var selected any
 	var variant string
-	{{- if $.FreeformKeyFields}}
+	{{- if $.UnionFlattenFields}}
 	variantJSON := ""
 	{{- end}}
 	switch s.{{$.UnionTypeName}}.Type {
@@ -2264,7 +2325,7 @@ func (s *{{$.EntityName}}APISpec) selectedSDKOpsPayload(payload map[string]any) 
 	case {{$.UnionTypeName}}Type{{.FieldName}}:
 		selected = payload["{{.JSONName}}"]
 		variant = "{{.FieldName}}"
-		{{- if $.FreeformKeyFields}}
+		{{- if $.UnionFlattenFields}}
 		variantJSON = "{{.JSONName}}"
 		{{- end}}
 {{- end}}
@@ -2275,10 +2336,8 @@ func (s *{{$.EntityName}}APISpec) selectedSDKOpsPayload(payload map[string]any) 
 	if selected == nil {
 		return nil, "", fmt.Errorf("{{$.EntityName}} config payload missing for type %q", s.{{$.UnionTypeName}}.Type)
 	}
-	{{- if $.FreeformKeyFields}}
-	selected = flattenSDKUnionsExceptUnder(selected, {{$.EntityName}}SDKOpsFreeformKeyFields, variantJSON)
-	{{- else}}
-	selected = flattenSDKUnions(selected)
+	{{- if $.UnionFlattenFields}}
+	selected = flattenSDKUnionsUnder(selected, {{$.EntityName}}SDKOpsUnionFlattenFields, variantJSON)
 	{{- end}}
 	if selectedMap, ok := selected.(map[string]any); ok {
 {{- range $.References}}
@@ -3065,6 +3124,11 @@ func TestDelete{{.Entity}}_UsesGeneratedSDKOps(t *testing.T) {
 	{{.VarName}} := "{{.VarName}}-1"
 	obj.{{.IDSetter}}({{.VarName}})
 {{- end}}
+{{- if .Delete.OwnershipGetMethod}}
+	SetKonnectEntityProgrammedConditionTrue(obj)
+	obj.Generation++
+	expect{{.Entity}}OwnershipGET(sdk, obj)
+{{- end}}
 {{- if or (not .Delete.DeleteOmitsEntityID) .Delete.DeleteAsUpdate}}
 {{- if not .Delete.DeletePutOmitsEntityID}}
 	obj.SetKonnectID("{{$.FixtureName}}-id")
@@ -3138,6 +3202,9 @@ func TestDelete{{.Entity}}_PropagatesSDKError(t *testing.T) {
 	{{.VarName}} := "{{.VarName}}-1"
 	obj.{{.IDSetter}}({{.VarName}})
 {{- end}}
+{{- if .Delete.OwnershipGetMethod}}
+	expect{{.Entity}}OwnershipGET(sdk, obj)
+{{- end}}
 {{- if or (not .Delete.DeleteOmitsEntityID) .Delete.DeleteAsUpdate}}
 {{- if not .Delete.DeletePutOmitsEntityID}}
 	obj.SetKonnectID("{{$.FixtureName}}-id")
@@ -3202,6 +3269,19 @@ func TestDelete{{.Entity}}_PropagatesSDKError(t *testing.T) {
 	err := delete{{.Entity}}(ctx, sdk, obj)
 	require.ErrorContains(t, err, sdkErr.Error())
 }
+{{- if .Delete.OwnershipGetMethod}}
+
+func expect{{.Entity}}OwnershipGET(sdk *mocks.Mock{{.Delete.DeleteSDKInterface}}, obj *{{$.APIAlias}}.{{.Entity}}) {
+	sdk.EXPECT().
+		{{.Delete.OwnershipGetMethod}}(mock.Anything, obj.{{(index .Delete.Parents 0).IDGetter}}(){{range .Delete.OwnershipGetNilArgs}}, mock.Anything{{end}}).
+		Return(&sdkkonnectops.{{.Delete.OwnershipGetMethod}}Response{
+			{{.Delete.OwnershipGetRespField}}: &sdkkonnectcomp.{{.Delete.OwnershipGetRespField}}{
+				Labels: map[string]string{KubernetesUIDLabelKey: string(obj.GetUID())},
+			},
+		}, nil).
+		Once()
+}
+{{- end}}
 {{- if $.SupportsMirror}}
 
 func TestDelete{{.Entity}}_MirrorIsNoOp(t *testing.T) {
@@ -3613,9 +3693,18 @@ func update{{.Entity}}(
 	payload := req
 {{- end}}
 
+{{- if .GetByParent}}
+
+	// A singleton has no Konnect ID: the parent ID scopes the sync guard.
+	err = upsertUnlessInSync(ctx, g, "", payload,
+		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
+			resp, err := sdk.{{.GetSDKMethod}}(ctx, {{$parentID}}{{.GetNilArgs}})
+{{- else}}
+
 	err = upsertUnlessInSync(ctx, g, id, payload,
 		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
 			resp, err := sdk.{{.GetSDKMethod}}(ctx, {{$parentID}}, id)
+{{- end}}
 			if err != nil || resp == nil {
 				return nil, err
 			}
@@ -3624,6 +3713,8 @@ func update{{.Entity}}(
 		func(ctx context.Context) (*sdkkonnectcomp.{{.RespType}}, error) {
 {{- if .UpdateFullyWrapped}}
 			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, *req)
+{{- else if .GetByParent}}
+			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, {{$parentID}}, {{if .UpdateReqBodyPointer}}req{{else}}*req{{end}})
 {{- else}}
 			resp, err := sdk.{{.UpdateSDKMethod}}(ctx, sdkkonnectops.{{.UpdateSDKMethod}}Request{
 				{{.ParentIDField}}: {{$parentID}},
@@ -3739,6 +3830,20 @@ func delete{{.Entity}}(
 	}
 {{- end}}
 {{- if .DeleteAsUpdate}}
+{{- if .OwnershipGetMethod}}
+	// The parent-scoped singleton can exist before this object ever writes to it.
+	resp, readErr := sdk.{{.OwnershipGetMethod}}(ctx, {{(index .Parents 0).VarName}}{{range .OwnershipGetNilArgs}}, nil{{end}})
+	if errWrap := wrapErrIfKonnectOpFailed(readErr, DeleteOp, obj); errWrap != nil {
+		return handleDeleteError(ctx, errWrap, obj)
+	}
+	if resp == nil || resp.{{.OwnershipGetRespField}} == nil {
+		return fmt.Errorf("failed reading %s ownership before reset: %w", obj.GetTypeName(), ErrNilResponse)
+	}
+	uid := string(obj.GetUID())
+	if uid == "" || resp.{{.OwnershipGetRespField}}.Labels[KubernetesUIDLabelKey] != uid {
+		return nil
+	}
+{{- end}}
 {{- if not .DeletePutOmitsEntityID}}
 	id := obj.GetKonnectStatus().GetKonnectID()
 {{- end}}

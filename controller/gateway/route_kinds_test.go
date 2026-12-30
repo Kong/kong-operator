@@ -172,8 +172,9 @@ func TestSupportedKindsWithMissingRouteCRDs(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			cl := fake.NewClientBuilder().WithScheme(scheme.Get()).Build()
-			kinds, cond, err := getSupportedKindsWithResolvedRefsCondition(t.Context(), cl, referencegranthelpers.V1(),
-				gatewayv1.Gateway{Namespace: "default"}, 1, tc.listener, tc.installedKinds)
+			gateway := &gwtypes.Gateway{Namespace: "default"}
+			kinds, cond, _, err := getSupportedKindsWithResolvedRefsCondition(t.Context(), cl, referencegranthelpers.V1(),
+				gateway, gateway, 1, tc.listener, tc.installedKinds, nil)
 			require.NoError(t, err)
 			require.Equal(t, tc.expectedKinds, kinds)
 			require.Equal(t, tc.expectedStatus, cond.Status)
@@ -200,7 +201,7 @@ func TestListenerStatusAlwaysEncodesSupportedKinds(t *testing.T) {
 	aware.setConflicted()
 	require.NoError(t, aware.setAcceptedAndAttachedRoutes(t.Context(), cl, installed, nil))
 	aware.initProgrammedAndListenersStatus()
-	require.NoError(t, aware.setResolvedRefsAndSupportedKinds(t.Context(), cl, referencegranthelpers.V1(), installed))
+	require.NoError(t, aware.setResolvedRefsAndSupportedKinds(t.Context(), cl, referencegranthelpers.V1(), installed, nil))
 
 	raw, err := json.Marshal(gw.Status)
 	require.NoError(t, err)

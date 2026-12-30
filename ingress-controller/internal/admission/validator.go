@@ -50,6 +50,9 @@ type KongValidator interface {
 	GetReferenceIndexers() ctrlref.CacheIndexers
 	// IsReady reports whether the validator's Kong Gateway has received its first configuration.
 	IsReady() bool
+	// CanValidate reports whether the validator can reach a Kong Admin API. A validator that
+	// cannot validate accepts every entity checked against Kong without checking it.
+	CanValidate() bool
 }
 
 // AdminAPIServicesProvider provides KongHTTPValidator with Kong Admin API services that are needed to perform
@@ -170,6 +173,16 @@ func NewKongHTTPValidator(
 // a readiness check is always ready.
 func (validator KongHTTPValidator) IsReady() bool {
 	return validator.isReady == nil || validator.isReady()
+}
+
+// CanValidate reports whether the validator can reach a Kong Admin API, that is, whether it has
+// discovered at least one Kong Gateway. Without one, validation calls accept every entity.
+func (validator KongHTTPValidator) CanValidate() bool {
+	if validator.AdminAPIServicesProvider == nil {
+		return false
+	}
+	_, ok := validator.AdminAPIServicesProvider.GetPluginsService()
+	return ok
 }
 
 func (validator KongHTTPValidator) IngressClassMatcher(om *metav1.ObjectMeta) bool {

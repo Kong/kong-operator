@@ -30,6 +30,10 @@ const ControllerName = "onprem-eventgateway"
 // setupGWAdminsWithoutGateways).
 const gwAdminControllerName = ControllerName + "-gwadmin"
 
+// acceptedConfigControllerName is the name of the controller deleting the
+// last configuration accepted stored for a gateway that doesn't exist.
+const acceptedConfigControllerName = ControllerName + "-accepted-config"
+
 // annotationCleanupStarted records on a deleted gateway when its cleanup
 // started: its grace period counts from then, across restarts of the
 // operator.
@@ -127,6 +131,12 @@ const (
 	// or released.
 	eventActionHold       = "HoldEntitiesInUse"
 	eventReasonHoldFailed = "HoldEntitiesInUseFailed"
+	// eventReasonStoreFailed is the reason of the event of a gateway whose
+	// configuration gw-admin accepted couldn't be stored.
+	eventReasonStoreFailed = "StoreAcceptedConfigurationFailed"
+	// eventReasonRevisionRaised is the reason of the event of a gateway
+	// whose revision was set above a newer one a gw-admin pod held.
+	eventReasonRevisionRaised = "ConfigRevisionRaised"
 )
 
 // maxEventNoteLength bounds the notes of the events: the API server rejects

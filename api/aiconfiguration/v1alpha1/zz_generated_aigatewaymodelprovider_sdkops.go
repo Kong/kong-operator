@@ -1331,6 +1331,533 @@ var AIGatewayModelProviderSDKOpsConstFields = []sdkOpsConstField{
 	},
 }
 
+// AIGatewayModelProviderSDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var AIGatewayModelProviderSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"anthropic",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"anthropic",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"azure",
+			"config",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"azure",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"azure",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"baseten",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"baseten",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"bedrock",
+			"config",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"bedrock",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"bedrock",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"cerebras",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"cerebras",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"cohere",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"cohere",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"dashscope",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"dashscope",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"databricks",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"databricks",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"deepseek",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"deepseek",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"fireworks",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"fireworks",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"gemini",
+			"config",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"gemini",
+			"config",
+			"auth",
+			"{}",
+			"workload_identity_federation",
+		},
+		Discriminator: "source",
+	},
+	{
+		Path: []string{
+			"gemini",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"gemini",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"huggingface",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"huggingface",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"kimi",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"kimi",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"llama2",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"llama2",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"meta",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"meta",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"mistral",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"mistral",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"ollama",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"ollama",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"openai",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"openai",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"sagemaker",
+			"config",
+			"auth",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"sagemaker",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"sagemaker",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"togetherai",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"togetherai",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"typesafe",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"typesafe",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"vercel",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"vercel",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"vllm",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"vllm",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"xai",
+			"token_vault",
+			"cache",
+			"redis",
+			"cloud_authentication",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"xai",
+			"token_vault",
+			"cache",
+			"redis",
+			"port",
+		},
+		Discriminator: "type",
+	},
+}
+
 // AIGatewayModelProviderSDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -1762,7 +2289,7 @@ func (s *AIGatewayModelProviderAPISpec) selectedSDKOpsPayload(payload map[string
 	if selected == nil {
 		return nil, "", fmt.Errorf("AIGatewayModelProvider config payload missing for type %q", s.AIGatewayModelProviderConfig.Type)
 	}
-	selected = flattenSDKUnionsExceptUnder(selected, AIGatewayModelProviderSDKOpsFreeformKeyFields, variantJSON)
+	selected = flattenSDKUnionsUnder(selected, AIGatewayModelProviderSDKOpsUnionFlattenFields, variantJSON)
 	if selectedMap, ok := selected.(map[string]any); ok {
 		if typeValue, ok := payload["type"]; ok {
 			if _, hasType := selectedMap["type"]; !hasType {

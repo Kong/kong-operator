@@ -1,0 +1,16 @@
+# A policy of the listener first named policy_name, forwarding to the
+# virtual cluster by SNI when sni, else by port mapping.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayListenerPolicy
+metadata:
+  name: ($policy_name)
+spec:
+  eventGatewayListenerRef:
+    type: namespacedRef
+    namespacedRef:
+      name: first
+  apiSpec:
+    type: forwardToVirtualCluster
+    forwardToVirtualCluster:
+      name: ($policy_name)
+      config: '(($sni && `{"type": "sni", "sni": {"advertisedPort": 19092, "sniSuffix": ".placeholder.invalid", "brokerHostFormat": {"type": "shared_suffix"}}}`) || `{"type": "portMapping", "portMapping": {"bootstrapPort": "at_start", "advertisedHost": "placeholder.invalid", "destination": {"name": "clash-virtual-cluster"}}}`)'

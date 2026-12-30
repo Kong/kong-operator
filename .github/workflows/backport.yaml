@@ -8,6 +8,15 @@ on:
 permissions:
   contents: read
 
+# A labeled event handles only the label that changed, so two labels added
+# together run in parallel for their own branches. The closed event handles all
+# backport labels present at merge time.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}-${{ github.event.label.name || github.event.action }}
+  # Do not cancel a running run: re-adding a label would cancel it after the
+  # branch push and before the pull request create, leaving a branch without a PR.
+  cancel-in-progress: false
+
 jobs:
   backport:
     timeout-minutes: ${{ fromJSON(vars.GHA_DEFAULT_TIMEOUT) }}
@@ -21,17 +30,17 @@ jobs:
         github.event.action == 'closed'
         || (
           github.event.action == 'labeled'
-          && contains(github.event.label.name, 'backport')
+          && startsWith(github.event.label.name, 'backport ')
         )
       )
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       # Mint the token in the same job that uses it: app tokens do not survive
       # being passed between jobs or through reusable-workflow boundaries.
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           client-id: ${{ vars.GH_APP__KONG_K8S__APP_ID }}
@@ -45,6 +54,23 @@ jobs:
         with:
           fetch-depth: 0
           token: ${{ steps.app-token.outputs.token }}
-      - uses: korthout/backport-action@ad272ff24e4a8593bf18a951a154ae6af93b26b8 # v5.0.0
+      - name: Determine backport targets
+        id: targets
+        env:
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels) }}
+        run: |
+          if [ "$EVENT_ACTION" = "labeled" ]; then
+            labels=$(jq -n --arg label "$EVENT_LABEL" '[{name: $label}]')
+          else
+            labels="$PR_LABELS"
+          fi
+          targets=$(jq -r '[.[].name | select(test("^backport [^ ]+$")) | sub("^backport "; "")] | join(" ")' <<< "$labels")
+          echo "target_branches=$targets" >> "$GITHUB_OUTPUT"
+      - uses: korthout/backport-action@9dce6d167545b056008566103faa694b173d3b3f # v5.1.0
         with:
           github_token: ${{ steps.app-token.outputs.token }}
+          # Targets are computed per event so each run handles only its branches.
+          label_pattern: ''
+          target_branches: ${{ steps.targets.outputs.target_branches }}

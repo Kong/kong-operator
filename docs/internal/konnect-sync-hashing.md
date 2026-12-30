@@ -26,7 +26,7 @@ The sync state guard (`upsertUnlessInSync`) covers the 18 Kong Gateway configura
 - `KongCredentialHMAC`
 
 It also covers the Konnect AI Gateway and Event Gateway entity types whose generated update opts into
-`ops.skipUnchangedUpdates`. Their sync state is tracked in memory only.
+`ops.skipUnchangedUpdates`. Their sync state is persisted in `status.sync`, like Kong Gateway entities.
 See [AI Gateway Entities](#ai-gateway-entities) and [Event Gateway Entities](#event-gateway-entities).
 
 ## Two-Layer Design
@@ -127,6 +127,28 @@ When `TestEntitySyncHashesPerType` fails in CI:
   GET-verify existing entities with the N-1 scheme first, then rewrite `status.sync` to the new `SyncHashVersion` without sending a PUT.
 - **Release notes**: Any `SyncHashVersion` bump between releases must be noted in `CHANGELOG.md` so operators know to expect a one-time re-sync on upgrade.
 
+## CRDs Without `status.sync`
+
+An operator can run against CRDs that predate `status.sync`, for example after an operator upgrade without a CRD
+upgrade. The API server then prunes `status.sync` from every status write, and the operator keeps the sync state
+in the in-memory tracker only. This applies to every kind that persists `status.sync`, including the generated
+AI Gateway and Event Gateway kinds.
+
+- The record of a real PUT is committed to the in-memory tracker after the status patch that carries it succeeds.
+  A pruned `status.sync` does not make the patch fail, so the record is committed.
+- Periodic reconciles of an unchanged entity use the in-memory record: they skip the update, or verify the entity
+  with a GET, as with a CRD that has `status.sync`. A skipped update, or a verification against hashes persisted
+  with the current key, does not write status, so the operator does not retry the pruned `status.sync` write on
+  every reconcile. A verification against hashes persisted with the previous key rewrites `status.sync` once, as
+  described in [Key Rotation](#key-rotation); with a CRD without `status.sync`, that write is pruned and not
+  repeated on later reconciles.
+- After a restart or a leader change, there is no persisted record to verify, so each entity is sent to Konnect
+  once and recorded in memory again. With a current CRD, the entity would only be verified with a GET.
+
+`TestKongServiceSyncStatusWithoutCRDField` in `test/envtest/konnect-api-gw/` removes `status.sync` from the
+`KongService` CRD and covers this behavior: one PUT on the first reconcile and after each restart, then no PUT,
+GET, or status write while the entity is unchanged.
+
 ## Keyed HMAC-SHA256 Hashes
 
 `status.sync` is readable by anyone who can read the entity, which is often a wider audience than the one that can read the Secrets the entity is built from.
@@ -141,6 +163,10 @@ Only then does a keyed digest protect anything: a hash cannot expose more than t
 
 - `KongPluginBinding`: plugin configuration can be sourced from Secrets through the `KongPlugin` `configFrom` and `configPatches` fields. Neither the binding nor the `KongPlugin` contains these values.
 - `KongCertificate`: the private key can be read from a Secret through `secretRef` and `secretRefAlt`. Inline certificates are keyed too, so the hash kind of an entity does not depend on its source type.
+- Generated entities whose `skipUnchangedUpdates` update can send values read from a Secret, such as
+  `AIGatewayAuthStrategy`, `AIGatewayModelProvider`, `AIGatewayDatastore`, `AIGatewayCertificate`, `AIGatewayVault`,
+  `EventGatewayBackendCluster`, `EventGatewaySchemaRegistry`, and `EventGatewayTLSTrustBundle`. Their generated
+  `IsKonnectSyncPayloadSecretBearing` method is derived from the `dataSources` entries in `crd-from-oas/config.yaml`.
 
 The other guarded types keep unkeyed SHA-256 digests:
 
@@ -235,11 +261,18 @@ The same fallback applies to the first reconcile after a restart, where the pers
 `ops.skipUnchangedUpdates` in `crd-from-oas/config.yaml` makes the generated `update<Entity>` function take the sync guard from `UpdateGeneratedOps`:
 
 - The payload is the SDK update request, with the Kubernetes metadata labels.
-- The GET-verification reads the entity with its GET-by-ID operation. The parser extracts it from the item path.
+- For entities with an ID, the GET-verification uses the GET-by-ID operation from the item path.
 - The generator refuses the option unless the entity has a single `KonnectAIGateway` or `KonnectEventGateway` parent,
-  a GET-by-ID operation, GET and update operations returning the same schema, and no `ops.responseStatusFields`.
+  a GET-by-ID operation (or a GET on the singleton path), GET and update operations returning the same schema,
+  and no `ops.responseStatusFields`.
   For an entity whose immediate parent differs, such as an Event Gateway virtual cluster referenced by an
   `EventGatewayBackendCluster`, the config scope is the outermost ancestor (`KonnectEventGateway`).
+- A singleton without an ID, such as `AIGatewaySetting` (`/v1/ai-gateways/{gatewayId}/settings`), is read and updated
+  by its parent ID only, with the GET on its own path. The generated GET passes `nil` for the optional parameters of
+  the SDK method (the settings `view`, which defaults to the stored settings). The parent ID scopes the guard, so no
+  Konnect ID is part of the payload hash.
+  Every settings write changes the AI Gateway expected config version, even when nothing changed, so the guard is
+  what keeps a periodic reconcile from pushing a new configuration to the data planes.
 - `generatedAIGatewaySyncScope` and `generatedEventGatewaySyncScope` tell `ops.Update` which entities are guarded.
 
 ### Associations
@@ -253,10 +286,25 @@ An entity with `associations`, such as the consumer groups of `AIGatewayConsumer
 
 ### Persistence
 
-The sync state of AI Gateway and Event Gateway entities is not persisted in status. After a restart or a leader
-change, each entity is sent once more.
-Because the state never crosses operator versions, there are no golden hashes for these types and no `hashVersion`
-contract yet. Persisting the state would require both.
+The generator emits `status.sync` (`configurationv1alpha1.SyncStatus`) in the CRD of every entity that opts into
+`ops.skipUnchangedUpdates`, together with the `GetSyncStatus` and `SetSyncStatus` methods used by `ops.Update`.
+`ops.Update` reads the persisted record into the sync guard, and persists the record produced by a real PUT with the
+rest of the status. After a restart or a leader change, a persisted record is verified with a GET before it is
+trusted, exactly like a Kong Gateway entity.
+
+The generator also emits `IsKonnectSyncPayloadSecretBearing`, derived from the entity's `dataSources` entries in
+`crd-from-oas/config.yaml`. Entities whose payload reads any value from a Secret use keyed HMAC-SHA256 hashes;
+the others use unkeyed SHA-256 hashes. `isSecretBearingSyncEntity` in
+`controller/konnect/ops/configversion_hmac.go` consults the generated method.
+
+When a CRD installed in the cluster predates the generated `status.sync` field, the API server prunes it. The operator
+then falls back to the in-memory tracker: the entity is sent once after every restart instead of once per sync
+period. See [CRDs Without `status.sync`](#crds-without-statussync).
+
+The generated kinds are covered by `TestGeneratedEntitySyncHashesPerType` in
+`controller/konnect/ops/configversion_tracker_generated_hashes_test.go`. It pins the unkeyed and, for secret-bearing
+kinds, keyed hashes of every generated request and representation, and follows the same `hashVersion` migration
+contract as `TestEntitySyncHashesPerType`.
 
 ## Event Gateway Entities
 
@@ -275,8 +323,8 @@ Two kinds do not change it:
   on the periodic write path until a cheap existence check is added, together with `KonnectEventGateway`.
 - `KonnectEventGateway` itself: its periodic update is not guarded yet.
 
-The sync state is tracked in memory only, like AI Gateway entities. After a restart or a leader change, each entity
-is sent once more.
+The sync state is persisted in `status.sync`, like AI Gateway entities. After a restart or a leader change, an
+unchanged entity is verified with a GET and is not written, so it does not increment `version`.
 
 ## Event Gateway Policy Chains
 

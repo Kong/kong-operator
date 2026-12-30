@@ -9,6 +9,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/kongstate"
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/gatewayapi"
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/store"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 )
@@ -192,23 +194,20 @@ func (t *Translator) getGatewayListeningPorts(
 	prs []gwtypes.ParentReference,
 ) []gwtypes.PortNumber {
 	var gwPorts []gwtypes.PortNumber
+	lookup := store.NewParentLookup(t.storer)
 	for _, pr := range prs {
-		// When namespace is explicitly specified in the parentRef,
-		// it should be used instead of namespace of the whole Route.
-		ns := string(lo.FromPtr(pr.Namespace))
-		if ns == "" {
-			ns = routeNamespace
-		}
-		gw, err := t.storer.GetGateway(ns, string(pr.Name))
-		if err != nil {
-			continue // Skip when attached Gateway is not found.
+		// A route attaches to its direct parent only: a Gateway, or a
+		// ListenerSet whose listeners belong to its Gateway.
+		parent, ok, err := gatewayapi.ResolveRouteParent(lookup, routeNamespace, pr, true)
+		if err != nil || !ok || parent.Attachment != gatewayapi.ParentAttachmentAccepted {
+			continue
 		}
 
-		// Get explicitly referenced Gateway listening ports by ParentReference configuration.
+		// Get explicitly referenced listening ports by ParentReference configuration.
 		// If no sectionName is specified, all ports are used (according to the specification
 		// "When unspecified (empty string), this will reference the entire resource." - see
 		// https://github.com/kubernetes-sigs/gateway-api/blob/ebe9f31ef27819c3b29f698a3e9b91d279453c59/apis/v1/shared_types.go#L107).
-		gwPorts = append(gwPorts, lo.FilterMap(gw.Spec.Listeners, func(l gwtypes.Listener, _ int) (gwtypes.PortNumber, bool) {
+		gwPorts = append(gwPorts, lo.FilterMap(parent.Listeners, func(l gwtypes.Listener, _ int) (gwtypes.PortNumber, bool) {
 			if (pr.SectionName == nil || *pr.SectionName == l.Name) && protocol == l.Protocol {
 				return l.Port, true
 			}

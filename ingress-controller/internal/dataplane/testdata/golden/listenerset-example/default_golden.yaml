@@ -1,0 +1,234 @@
+_format_version: "3.0"
+certificates:
+- cert: |-
+    -----BEGIN CERTIFICATE-----
+    MIIC8DCCAdigAwIBAgIUIY0prpoHjZEEsFQS3SU5Q4MWB0owDQYJKoZIhvcNAQEL
+    BQAwGDEWMBQGA1UEAwwNYS5leGFtcGxlLmNvbTAeFw0yNjEyMDMxMDU4MzBaFw0z
+    NjExMzAxMDU4MzBaMBgxFjAUBgNVBAMMDWEuZXhhbXBsZS5jb20wggEiMA0GCSqG
+    SIb3DQEBAQUAA4IBDwAwggEKAoIBAQDQAc7ufQpxMsmJd49WsiccN144srISBOSf
+    33PaJE9R8eCwfr+ejf2XAMLWR5pWJkK0hJaap+fstORE6XW8g2LYJfFDxJ3498DG
+    Yj1qJhJpMkCosH4Tv161peKy7KMFzGm41bW9BkpPw9G0M+n658Uj7lvxhTUYj6Sq
+    +K+1GqElOL/1syIcS4B/zLwQVGgk5yEGUZKRG1OL/FtD4c94GP8TMpB3a+NSdgq8
+    a3zZmz7UMWNBOTYnlDo11QU2Zr6HBW20HbyXadfNfEKKVu5RHV00fMe1lSSCjI/1
+    Rc0IPvcgl9YIi7k75Uj50HrBC9sl5gMUokL5RK7pkzdL5thh2z+JAgMBAAGjMjAw
+    MB0GA1UdDgQWBBTzfJLaJFrH/8Loh1WW/nYU5AmYBDAPBgNVHRMBAf8EBTADAQH/
+    MA0GCSqGSIb3DQEBCwUAA4IBAQAeRnNv7A2bCvLB+NPP0XOOjBwHRIQYCTCk07Dy
+    LrtBZIlR3758yYyRvJpvPza3mMm7FNwMQKAy6fdnw6T8rBGWoo0HTIkjryIxbor9
+    ND9CASG4/XKipcCgYX+GM6qtKTdPI+Hreyszr5KyNtE8Prz69IAuBpoMhh6SrYvA
+    V+uPXjK7MTI2JLq08jJ+8qZg+yPlZTBdMAlptrdCC9C9MorQI2Dvl2q20FUn+e8Y
+    fC3QOcyIwksVEAzdAsunHDwbZEbBQr3zXMWbHHR7b73VCewdA3LWEHtkHL0C5qDX
+    t3dfurTtkNQhbVMBZKh/zjFrKFDZD0iGIzd26S80pzmU+Frx
+    -----END CERTIFICATE-----
+  id: 0e9d1cb3-4361-4f6f-9d1e-2e6a0d2f6a01
+  key: |-
+    -----BEGIN PRIVATE KEY-----
+    MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDQAc7ufQpxMsmJ
+    d49WsiccN144srISBOSf33PaJE9R8eCwfr+ejf2XAMLWR5pWJkK0hJaap+fstORE
+    6XW8g2LYJfFDxJ3498DGYj1qJhJpMkCosH4Tv161peKy7KMFzGm41bW9BkpPw9G0
+    M+n658Uj7lvxhTUYj6Sq+K+1GqElOL/1syIcS4B/zLwQVGgk5yEGUZKRG1OL/FtD
+    4c94GP8TMpB3a+NSdgq8a3zZmz7UMWNBOTYnlDo11QU2Zr6HBW20HbyXadfNfEKK
+    Vu5RHV00fMe1lSSCjI/1Rc0IPvcgl9YIi7k75Uj50HrBC9sl5gMUokL5RK7pkzdL
+    5thh2z+JAgMBAAECggEAIqkSesICQe+VDp+KFoe0JasCO89nBcKj+BHrg5+GSiDU
+    cISGWJzPc2CQltUyngVdGyh20gmFh3dzDBqc4E9CYsMby0+RhUF/cW9ATZZPfhD+
+    Hj3enFrIpNsiBe+RkK9JtJ+D254XNuhp4q294O3K91xKHNo2CUQyS70JxlNMI9/e
+    f0lMwr9GUKWcP9E+mfXIOtA7UaRBUd/J/u/Aq1HnO6pa/Oyep6j5gH50NON5xbXb
+    q5K2Y/VMob3TtnJC1BCzsZ+8ceN9JKm9YPVS8LCEZpzXPr9rRF1X57x2tsawXC3D
+    7uB7Xa+Z16vx22ig9jg/it9+q80NWbnw8NHWDBvNiQKBgQDw0/Rk8oNE5niUYPoU
+    sLFDwgNIUE0jzXiebFQGCg1hGcuDhx2byjfPrNE+wV3E+MJWQPXfXiKGAHl/uK8k
+    /wG3VDOTOEvvYwGdILxE6WZNHpY9/+3bxQRlpxSbjqTAyEt+Y9mwarzGMhT3b7BC
+    3MghYR98ia5Q86yLkMl6krONnQKBgQDdHIWw++GwhLyOnANhhrKAdQT+vLsJAMVy
+    9XLQbPcgnZ/b5yMq3hvQV18m5AG6255HHaCIvPTuVRBg8zi5cK1YbzBbhepGmlnH
+    fiV9EGHiN8rPJ6YWl0iPdNnxV+gVe2xfmT72hDjNb+NUKte5XbSqyP6kdhZbjRuZ
+    ap6eK8FL3QKBgQDPP6gvg2AiWDBmiLpOOeyjAgCvJ6Pq7rUhqNn6RIZVDMzOCOYb
+    HsA+8Vs1JVUb4HPlpIuzSSBur1Pf7UCUlvuUGFs2E5mNjmdiIDzFFRLbxTnIa0n3
+    +imZjVq3r97qpLQLNcSuBH0mFw1iDvTh5Xw49YsSMq4XrkvL47Lvz/XDJQKBgH+0
+    CHb2kxvbHfgTnVRHcnMEovTpVfDWNDO4FS7RsE1zHC/qqAILM+85dyhECce9LgYO
+    03gGAkRgdsw3zWw06rknxrsldfB/FxlD/yzjOFVqOcU5NhDYIT1RlMpyJgW6OhZg
+    sN+58ACe/aHP+LYDq+PzoDamSTVpIyaRULkztjk1AoGADQE/57MHvokRD05sXsjn
+    BtEnpMiWoxkwk5PKR9RJ3oZEQ7m4xLKXe0hoO0oaG2/zGV8U3zALEzmiGraGFXU9
+    8v9I7/RRs1Ny0rWm3lPJrAXpO+5oQxeD04nPxz/bbKME6uAGtMfIJcCaDvVJXIz+
+    AM6GOSqOhd70MGc4TCe9xqs=
+    -----END PRIVATE KEY-----
+  snis:
+  - certificate:
+      id: 0e9d1cb3-4361-4f6f-9d1e-2e6a0d2f6a01
+    name: a.example.com
+  tags:
+  - k8s-name:a-cert
+  - k8s-namespace:team-a
+  - k8s-kind:Secret
+  - k8s-uid:0e9d1cb3-4361-4f6f-9d1e-2e6a0d2f6a01
+  - k8s-version:v1
+- cert: |-
+    -----BEGIN CERTIFICATE-----
+    MIIBoTCCAQoCCQC/V5OfTXu7xDANBgkqhkiG9w0BAQsFADAVMRMwEQYDVQQDDApr
+    b25naHEuY29tMB4XDTIzMDYwMTE3NTAwOFoXDTI0MDUzMTE3NTAwOFowFTETMBEG
+    A1UEAwwKa29uZ2hxLmNvbTCBnzANBgkqhkiG9w0BAQEFAAOBjQAwgYkCgYEAuyL5
+    0o4RyWoYLQTU5wKkYXcx9nDYTn+6O6WQPcDyOfPQmm92vauBK3zNJQxnhK3pdCJs
+    /li+q2BqnBWYoFcp/DETIeOuyI43+BpARjAHntUM02sofcbTMRGA28/uCgq+46LS
+    DqPGl6LeSA1pc7muc1mEmkvklYFzQ57Gee4i5SECAwEAATANBgkqhkiG9w0BAQsF
+    AAOBgQBBvx0bdyFdWxa75R9brz8s1GYLrVmk7zCXspvy9sDy1RoaV7TnYdWxv/HU
+    9fumw+0RoSsxysQRc1iWA8qJ6y2rq3G7A3GHtIPqsDHrjoS9s9YtJo4iT4INJ3Im
+    0fB0QDr1F4F5P6TZyMu1Wjgt2CheqaZH6TLa8Em4Fz/Qrfc1Ag==
+    -----END CERTIFICATE-----
+  id: 0b7e2a0c-8b0b-4b3e-9f0e-7e8b8f6d5c02
+  key: |-
+    -----BEGIN PRIVATE KEY-----
+    MIICdQIBADANBgkqhkiG9w0BAQEFAASCAl8wggJbAgEAAoGBALsi+dKOEclqGC0E
+    1OcCpGF3MfZw2E5/ujulkD3A8jnz0Jpvdr2rgSt8zSUMZ4St6XQibP5YvqtgapwV
+    mKBXKfwxEyHjrsiON/gaQEYwB57VDNNrKH3G0zERgNvP7goKvuOi0g6jxpei3kgN
+    aXO5rnNZhJpL5JWBc0OexnnuIuUhAgMBAAECgYARpvz11Zzr6Owa4wfKOr+SyhGW
+    c5KT5QyGL9npWVgAC3Wz+6uxvInUtlMLmZ3yMA2DfPPXEjv6IoAr9QWOqmo1TDou
+    vpi7n06GlT8qOMWOpbPoR7hCCa4nlsx48q8QQ+KnnChz0AgNYtlIu9H1l1a20Hut
+    /qoEW7We/GPtbHbAAQJBAPc7wVUGtmHiFtXI2N/bdRkefk67TgytMQVU1eHIhnh8
+    glAVpuGNYcyXYoDfod/yMpIJ4To2FNgRNVaHWgfOhQECQQDBxbIvw+PKrurNIbqr
+    su/fcDJXdKZ+wfuJJX2kRQeMga0nVcqLUZV1RAPmCg0Yv+QNhovq1ouwLNsZKpe5
+    w8AhAkBDGaG4LPE1EcK21SMfZpWacq8/ORDO2faTBtphxCXS76ACkk3Pq6qed3vR
+    lGB/wmE9R5csUF9J4SnDyUqDEecBAkAvVWSeiGJ3m1zd+RRJZu9zjEuv013sbuRL
+    7y2O2BHs/6xVhH5yo943hALTybbDSfSiXTCGkBwVUA/BSQdBKJEhAkA/XSV2JTle
+    g5RhxkuDZst3K8aupwWKC4E9zug+araQknzjMh6MSl6u2+RNifRrz2kThQ3HYj0g
+    5GTyl7XJmyY/
+    -----END PRIVATE KEY-----
+  snis:
+  - certificate:
+      id: 0b7e2a0c-8b0b-4b3e-9f0e-7e8b8f6d5c02
+    name: t.example.com
+  tags:
+  - k8s-name:t-cert
+  - k8s-namespace:team-a
+  - k8s-kind:Secret
+  - k8s-uid:0b7e2a0c-8b0b-4b3e-9f0e-7e8b8f6d5c02
+  - k8s-version:v1
+services:
+- connect_timeout: 60000
+  host: tlsroute.team-a.tls.0
+  id: 04397965-8698-5a0c-ad7f-fd70edd95341
+  name: tlsroute.team-a.tls.0
+  port: 80
+  protocol: tcp
+  read_timeout: 60000
+  retries: 5
+  routes:
+  - https_redirect_status_code: 426
+    id: 99883318-9acf-5415-94ae-5251bdc379a1
+    name: tlsroute.team-a.tls.0.1
+    path_handling: v0
+    protocols:
+    - tls_passthrough
+    snis:
+    - p.example.com
+    tags:
+    - k8s-name:tls
+    - k8s-namespace:team-a
+    - k8s-kind:TLSRoute
+    - k8s-group:gateway.networking.k8s.io
+    - k8s-version:v1
+  - https_redirect_status_code: 426
+    id: ad40109a-6e3f-5cb9-b046-7b78e03c2931
+    name: tlsroute.team-a.tls.0.0
+    path_handling: v0
+    protocols:
+    - tls
+    snis:
+    - t.example.com
+    tags:
+    - k8s-name:tls
+    - k8s-namespace:team-a
+    - k8s-kind:TLSRoute
+    - k8s-group:gateway.networking.k8s.io
+    - k8s-version:v1
+  tags:
+  - k8s-name:httpbin
+  - k8s-namespace:team-a
+  - k8s-kind:Service
+  - k8s-version:v1
+  write_timeout: 60000
+- connect_timeout: 60000
+  host: httproute.team-a.a.0
+  id: 0bea74b4-98dd-5525-ad67-493e73dd77e5
+  name: httproute.team-a.a.0
+  port: 80
+  protocol: http
+  read_timeout: 60000
+  retries: 5
+  routes:
+  - hosts:
+    - a.example.com
+    https_redirect_status_code: 426
+    id: 918f12bb-a3aa-550e-8265-a3f2e418c0e5
+    name: httproute.team-a.a.0.0
+    path_handling: v0
+    preserve_host: true
+    protocols:
+    - http
+    - https
+    tags:
+    - k8s-name:a
+    - k8s-namespace:team-a
+    - k8s-kind:HTTPRoute
+    - k8s-group:gateway.networking.k8s.io
+    - k8s-version:v1
+  tags:
+  - k8s-name:httpbin
+  - k8s-namespace:team-a
+  - k8s-kind:Service
+  - k8s-version:v1
+  write_timeout: 60000
+- connect_timeout: 60000
+  host: httproute.default.gw.0
+  id: 601047fd-483b-5111-8821-31d7928ef520
+  name: httproute.default.gw.0
+  port: 80
+  protocol: http
+  read_timeout: 60000
+  retries: 5
+  routes:
+  - hosts:
+    - gw.example.com
+    https_redirect_status_code: 426
+    id: bb0344a8-5e56-56f7-89be-51f29d6754d9
+    name: httproute.default.gw.0.0
+    path_handling: v0
+    preserve_host: true
+    protocols:
+    - http
+    tags:
+    - k8s-name:gw
+    - k8s-namespace:default
+    - k8s-kind:HTTPRoute
+    - k8s-group:gateway.networking.k8s.io
+    - k8s-version:v1
+  tags:
+  - k8s-name:httpbin
+  - k8s-namespace:default
+  - k8s-kind:Service
+  - k8s-version:v1
+  write_timeout: 60000
+upstreams:
+- algorithm: round-robin
+  name: tlsroute.team-a.tls.0
+  tags:
+  - k8s-name:httpbin
+  - k8s-namespace:team-a
+  - k8s-kind:Service
+  - k8s-version:v1
+  targets:
+  - target: 10.244.0.6:80
+- algorithm: round-robin
+  name: httproute.team-a.a.0
+  tags:
+  - k8s-name:httpbin
+  - k8s-namespace:team-a
+  - k8s-kind:Service
+  - k8s-version:v1
+  targets:
+  - target: 10.244.0.6:80
+- algorithm: round-robin
+  name: httproute.default.gw.0
+  tags:
+  - k8s-name:httpbin
+  - k8s-namespace:default
+  - k8s-kind:Service
+  - k8s-version:v1
+  targets:
+  - target: 10.244.0.5:80

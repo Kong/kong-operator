@@ -92,10 +92,10 @@ func EnsureValidatingWebhookRegistration(
 	if err := os.MkdirAll(consts.DefaultAdmissionWebhookBasePath, 0o700); err != nil {
 		return nil, nil, fmt.Errorf("mkdir path %s: %w", consts.DefaultAdmissionWebhookBasePath, err)
 	}
-	if err := os.WriteFile(consts.DefaultAdmissionWebhookCertPath, cert, 0o600); err != nil {
+	if err := os.WriteFile(consts.DefaultAdmissionWebhookCertPath, cert, 0o600); err != nil { //nolint:gosec // Test helper writes certs to the webhook path that Kubernetes expects.
 		return nil, nil, fmt.Errorf("write file: %w", err)
 	}
-	if err := os.WriteFile(consts.DefaultAdmissionWebhookKeyPath, key, 0o600); err != nil {
+	if err := os.WriteFile(consts.DefaultAdmissionWebhookKeyPath, key, 0o600); err != nil { //nolint:gosec // Test helper writes certs to the webhook path that Kubernetes expects.
 		return nil, nil, fmt.Errorf("write file: %w", err)
 	}
 	cleanupCertFiles := func() {

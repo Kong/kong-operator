@@ -1,0 +1,132 @@
+# Routes need a credential (key-auth), so a proxy that has the routes answers 401.
+# The consumers stay in the configuration of the ingress controller even when
+# it has no routes.
+apiVersion: configuration.konghq.com/v1
+kind: KongPlugin
+metadata:
+  name: key-auth
+  namespace: ($namespace)
+plugin: key-auth
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: route-0
+  namespace: ($namespace)
+  annotations:
+    konghq.com/plugins: key-auth
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: ($gateway_name)
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /r0
+      backendRefs:
+        - name: ($httpbin_deployment_name)
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: route-1
+  namespace: ($namespace)
+  annotations:
+    konghq.com/plugins: key-auth
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: ($gateway_name)
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /r1
+      backendRefs:
+        - name: ($httpbin_deployment_name)
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: route-2
+  namespace: ($namespace)
+  annotations:
+    konghq.com/plugins: key-auth
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: ($gateway_name)
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /r2
+      backendRefs:
+        - name: ($httpbin_deployment_name)
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: route-3
+  namespace: ($namespace)
+  annotations:
+    konghq.com/plugins: key-auth
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: ($gateway_name)
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /r3
+      backendRefs:
+        - name: ($httpbin_deployment_name)
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: route-4
+  namespace: ($namespace)
+  annotations:
+    konghq.com/plugins: key-auth
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: ($gateway_name)
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /r4
+      backendRefs:
+        - name: ($httpbin_deployment_name)
+          port: 80
+---
+apiVersion: configuration.konghq.com/v1
+kind: KongConsumer
+metadata:
+  name: consumer-0
+  namespace: ($namespace)
+  annotations:
+    kubernetes.io/ingress.class: kong
+username: (join('-', [($namespace), 'consumer-0']))
+---
+apiVersion: configuration.konghq.com/v1
+kind: KongConsumer
+metadata:
+  name: consumer-1
+  namespace: ($namespace)
+  annotations:
+    kubernetes.io/ingress.class: kong
+username: (join('-', [($namespace), 'consumer-1']))

@@ -111,6 +111,10 @@ func TestWithControllers(t *testing.T) {
 					Name:  "GWAPI_BACKEND_TLS_POLICY",
 					State: gwtypes.ControlPlaneControllerStateEnabled,
 				},
+				{
+					Name:  "GWAPI_LISTENERSET",
+					State: gwtypes.ControlPlaneControllerStateEnabled,
+				},
 			},
 			validate: func(t *testing.T, cfg *managercfg.Config, logs *bytes.Buffer) {
 				assert.True(t, cfg.GatewayAPIGatewayController)
@@ -118,6 +122,20 @@ func TestWithControllers(t *testing.T) {
 				assert.True(t, cfg.GatewayAPIGRPCRouteController)
 				assert.True(t, cfg.GatewayAPIReferenceGrantController)
 				assert.True(t, cfg.GatewayAPIBackendTLSRouteController)
+				assert.True(t, cfg.GatewayAPIListenerSetController)
+			},
+		},
+		{
+			name: "disable ListenerSet controller",
+			controllers: []gwtypes.ControlPlaneController{
+				{
+					Name:  "GWAPI_LISTENERSET",
+					State: gwtypes.ControlPlaneControllerStateDisabled,
+				},
+			},
+			validate: func(t *testing.T, cfg *managercfg.Config, logs *bytes.Buffer) {
+				assert.False(t, cfg.GatewayAPIListenerSetController)
+				assert.NotContains(t, logs.String(), "unknown controller")
 			},
 		},
 		{
@@ -368,6 +386,7 @@ func TestManagerConfigToStatusControllers(t *testing.T) {
 				GatewayAPIBackendTLSRouteController: false,
 				GatewayAPIGRPCRouteController:       false,
 				GatewayAPIReferenceGrantController:  false,
+				GatewayAPIListenerSetController:     false,
 			},
 			expected: []gwtypes.ControlPlaneController{
 				{
@@ -440,6 +459,10 @@ func TestManagerConfigToStatusControllers(t *testing.T) {
 				},
 				{
 					Name:  ControllerNameGatewayAPIReferenceGrant,
+					State: gwtypes.ControlPlaneControllerStateDisabled,
+				},
+				{
+					Name:  ControllerNameGatewayAPIListenerSet,
 					State: gwtypes.ControlPlaneControllerStateDisabled,
 				},
 			},
@@ -524,6 +547,37 @@ func TestManagerConfigToStatusControllers(t *testing.T) {
 					Name:  ControllerNameGatewayAPIReferenceGrant,
 					State: gwtypes.ControlPlaneControllerStateDisabled,
 				},
+				{
+					Name:  ControllerNameGatewayAPIListenerSet,
+					State: gwtypes.ControlPlaneControllerStateDisabled,
+				},
+			},
+		},
+		{
+			name: "ListenerSet controller enabled",
+			config: managercfg.Config{
+				GatewayAPIListenerSetController: true,
+			},
+			expected: []gwtypes.ControlPlaneController{
+				{Name: ControllerNameIngress, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameIngressClass, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameIngressClassParameters, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameKongClusterPlugin, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameKongPlugin, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameKongConsumer, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameKongUpstreamPolicy, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameKongServiceFacade, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameKongVault, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameKongLicense, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameKongCustomEntity, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameService, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameGatewayAPIGateway, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameGatewayAPIHTTPRoute, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameGatewayAPIGRPCRoute, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameGatewayAPITLSRoute, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameGatewayAPIBackendTLSPolicy, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameGatewayAPIReferenceGrant, State: gwtypes.ControlPlaneControllerStateDisabled},
+				{Name: ControllerNameGatewayAPIListenerSet, State: gwtypes.ControlPlaneControllerStateEnabled},
 			},
 		},
 		{
@@ -604,6 +658,10 @@ func TestManagerConfigToStatusControllers(t *testing.T) {
 					Name:  ControllerNameGatewayAPIReferenceGrant,
 					State: gwtypes.ControlPlaneControllerStateDisabled,
 				},
+				{
+					Name:  ControllerNameGatewayAPIListenerSet,
+					State: gwtypes.ControlPlaneControllerStateDisabled,
+				},
 			},
 		},
 	}
@@ -669,19 +727,19 @@ func TestManagerConfigToStatusFeatureGates(t *testing.T) {
 			},
 			expected: []gwtypes.ControlPlaneFeatureGate{
 				{
-					Name:  "FillIDs",
-					State: gwtypes.FeatureGateStateEnabled,
-				},
-				{
-					Name:  "RewriteURIs",
-					State: gwtypes.FeatureGateStateDisabled,
-				},
-				{
 					Name:  "FallbackConfiguration",
 					State: gwtypes.FeatureGateStateEnabled,
 				},
 				{
+					Name:  "FillIDs",
+					State: gwtypes.FeatureGateStateEnabled,
+				},
+				{
 					Name:  "KongServiceFacade",
+					State: gwtypes.FeatureGateStateDisabled,
+				},
+				{
+					Name:  "RewriteURIs",
 					State: gwtypes.FeatureGateStateDisabled,
 				},
 			},
@@ -697,15 +755,15 @@ func TestManagerConfigToStatusFeatureGates(t *testing.T) {
 			},
 			expected: []gwtypes.ControlPlaneFeatureGate{
 				{
+					Name:  "FallbackConfiguration",
+					State: gwtypes.FeatureGateStateEnabled,
+				},
+				{
 					Name:  "FillIDs",
 					State: gwtypes.FeatureGateStateEnabled,
 				},
 				{
 					Name:  "RewriteURIs",
-					State: gwtypes.FeatureGateStateEnabled,
-				},
-				{
-					Name:  "FallbackConfiguration",
 					State: gwtypes.FeatureGateStateEnabled,
 				},
 			},
@@ -721,15 +779,15 @@ func TestManagerConfigToStatusFeatureGates(t *testing.T) {
 			},
 			expected: []gwtypes.ControlPlaneFeatureGate{
 				{
+					Name:  "FallbackConfiguration",
+					State: gwtypes.FeatureGateStateDisabled,
+				},
+				{
 					Name:  "FillIDs",
 					State: gwtypes.FeatureGateStateDisabled,
 				},
 				{
 					Name:  "RewriteURIs",
-					State: gwtypes.FeatureGateStateDisabled,
-				},
-				{
-					Name:  "FallbackConfiguration",
 					State: gwtypes.FeatureGateStateDisabled,
 				},
 			},
@@ -739,9 +797,27 @@ func TestManagerConfigToStatusFeatureGates(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := managerConfigToStatusFeatureGates(tt.config)
-			assert.ElementsMatch(t, tt.expected, result)
+			assert.Equal(t, tt.expected, result)
 		})
 	}
+
+	t.Run("order is the same on each call", func(t *testing.T) {
+		cfg := managercfg.Config{
+			FeatureGates: managercfg.FeatureGates{
+				"FillIDs":                    true,
+				"RewriteURIs":                false,
+				"FallbackConfiguration":      true,
+				"KongServiceFacade":          false,
+				"KongCustomEntity":           true,
+				"GatewayAlpha":               false,
+				"SanitizeKonnectConfigDumps": true,
+			},
+		}
+		first := managerConfigToStatusFeatureGates(cfg)
+		for range 100 {
+			require.Equal(t, first, managerConfigToStatusFeatureGates(cfg))
+		}
+	})
 }
 
 func TestWithAnonymousReports(t *testing.T) {

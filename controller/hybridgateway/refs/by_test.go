@@ -912,6 +912,31 @@ func TestGetListenersByParentRef(t *testing.T) {
 			wantErr:     true,
 			description: "should return error when gateway not found",
 		},
+		{
+			name: "empty group defaults to the Gateway API group",
+			setup: func() (client.Client, *gwtypes.HTTPRoute, gwtypes.ParentReference) {
+				gw := &gwtypes.Gateway{
+					Name: "gw", Namespace: "test-namespace",
+					Spec: gwtypes.GatewaySpec{
+						Listeners: []gwtypes.Listener{{Name: "http", Port: 80}},
+					},
+				}
+				cl := fake.NewClientBuilder().WithScheme(newTestScheme()).WithObjects(gw).Build()
+				route := &gwtypes.HTTPRoute{
+					Name:      "test-route",
+					Namespace: "test-namespace",
+				}
+				emptyGroup := gwtypes.Group("")
+				return cl, route, gwtypes.ParentReference{
+					Group: &emptyGroup,
+					Kind:  &gatewayKind,
+					Name:  "gw",
+				}
+			},
+			expected:    []gwtypes.Listener{{Name: "http", Port: 80}},
+			wantErr:     false,
+			description: "should default an empty group to the Gateway API group",
+		},
 	}
 
 	for _, tt := range tests {

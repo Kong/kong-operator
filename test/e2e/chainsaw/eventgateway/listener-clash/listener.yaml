@@ -1,0 +1,16 @@
+# A listener named listener_name of the gateway, on every address, on the
+# ports given.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayListener
+metadata:
+  name: ($listener_name)
+spec:
+  gatewayRef:
+    type: namespacedRef
+    namespacedRef:
+      name: ($keg_cp_name)
+  apiSpec:
+    name: ($listener_name)
+    addresses:
+      - "0.0.0.0"
+    ports: ($listener_ports)

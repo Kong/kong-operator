@@ -64,7 +64,7 @@ PROJECT_DIR := $(shell dirname $(abspath $(lastword $(MAKEFILE_LIST))))
 TOOLS_VERSIONS_FILE = $(PROJECT_DIR)/.tools_versions.yaml
 
 .PHONY: tools
-tools: controller-gen kustomize client-gen golangci-lint gotestsum skaffold crd-ref-docs crdify grpcurl
+tools: controller-gen kustomize client-gen golangci-lint gotestsum skaffold crd-ref-docs crdify grpcurl operator-sdk opm
 
 MISE := $(shell which mise)
 MISE_FILE := .mise.toml
@@ -103,6 +103,21 @@ mise-install-global: mise
 	@$(MISE) which $(DEP_BIN) >/dev/null 2>&1 || $(MISE) install -q $(DEP_VER)
 
 YQ = yq
+
+OPERATOR_SDK_VERSION = $(shell $(YQ) -r '.operator-sdk' < $(TOOLS_VERSIONS_FILE))
+OPERATOR_SDK = $(PROJECT_DIR)/bin/installs/github-operator-framework-operator-sdk/$(OPERATOR_SDK_VERSION)/operator-sdk
+.PHONY: operator-sdk
+operator-sdk: mise ## Download operator-sdk locally if necessary.
+	$(MAKE) mise-install TOOL_BIN=$(OPERATOR_SDK) DEP_VER=github:operator-framework/operator-sdk@$(OPERATOR_SDK_VERSION)
+
+OPM_VERSION = $(shell $(YQ) -r '.opm' < $(TOOLS_VERSIONS_FILE))
+OPM = $(PROJECT_DIR)/bin/installs/github-operator-framework-operator-registry/$(OPM_VERSION)/opm
+.PHONY: opm
+opm: mise ## Download opm locally if necessary.
+	$(MAKE) mise-install TOOL_BIN=$(OPM) DEP_VER=github:operator-framework/operator-registry@$(OPM_VERSION)
+	@# operator-registry ships raw per-platform binaries, which mise stores under
+	@# an OS-named file. Normalize to a stable path.
+	@[ -x "$(OPM)" ] || cp "$(PROJECT_DIR)/bin/installs/github-operator-framework-operator-registry/$(OPM_VERSION)/$(shell go env GOOS)" "$(OPM)" && chmod +x "$(OPM)"
 
 CONTROLLER_GEN_VERSION = $(shell $(YQ) -r '.controller-tools' < $(TOOLS_VERSIONS_FILE))
 CONTROLLER_GEN = $(PROJECT_DIR)/bin/installs/github-kubernetes-sigs-controller-tools/$(CONTROLLER_GEN_VERSION)/controller-gen
@@ -337,7 +352,7 @@ lint.markdownlint: download.markdownlint-cli2
 lint.all: lint lint.charts lint.actions lint.markdownlint
 
 .PHONY: verify
-verify: verify.go-fix verify.manifests verify.generators verify.crd-breaking-changes
+verify: verify.go-fix verify.manifests verify.generators verify.crd-breaking-changes verify.bundle
 
 .PHONY: verify.diff
 verify.diff:
@@ -373,7 +388,7 @@ API_DIR ?= api
 #   make generate && make manifests && make test.charts.golden.update
 # into a single command: make generate
 # Note: manifests is placed near the end to preserve the prior ordering (docs are generated from CRDs first).
-generate: generate.api generate.api-from-oas generate.crds generate.crd-kustomize generate.k8sio-gomod-replace generate.apitypes-funcs generate.docs generate.controllers-aigw generate.chainsaw-eventgateway-cross-namespace manifests test.charts.golden.update generate.cli-arguments-docs test.kongintegration.golden.update
+generate: generate.api generate.api-from-oas generate.crds generate.crd-kustomize generate.k8sio-gomod-replace generate.apitypes-funcs generate.docs generate.controllers-aigw generate.chainsaw-eventgateway-cross-namespace manifests generate.csv-manifests test.charts.golden.update generate.cli-arguments-docs test.kongintegration.golden.update
 
 .PHONY: generate.crds
 generate.crds: controller-gen ## Generate WebhookConfiguration and CustomResourceDefinition objects.
@@ -410,6 +425,171 @@ generate.apidocs: crd-ref-docs
 .PHONY: generate.lint-fix
 generate.lint-fix: golangci-lint
 	$(GOLANGCI_LINT) run -v --config $(GOLANGCI_LINT_CONFIG) --fix
+
+# OLM bundle generation for the Red Hat certification. The bundle is built
+# from the kustomize configuration (config/manifests aggregating config/olm),
+# not from the Helm chart. hack/verify-bundle.sh guards against the mistakes
+# operator-sdk generate bundle is known to make (see the certification spec).
+BUNDLE_PACKAGE ?= kong-operator
+BUNDLE_VERSION ?= $(VERSION)
+# GA releases go to stable and fast, rapid releases go to fast only. A
+# Subscription stays on its channel, so stable is the default for new installs.
+# A rapid bundle must also set fast as its default channel, because the default
+# channel must be one of its channels. The catalog must set the package default
+# to stable, or a rapid release changes it.
+ifneq ($(findstring -rapid.,$(BUNDLE_VERSION)),)
+BUNDLE_CHANNELS ?= fast
+BUNDLE_DEFAULT_CHANNEL ?= fast
+else
+BUNDLE_CHANNELS ?= stable,fast
+BUNDLE_DEFAULT_CHANNEL ?= stable
+endif
+# Red Hat requires the bundle to declare the OpenShift versions it supports.
+# A single version means that version and every later one.
+OPENSHIFT_VERSIONS ?= v4.21
+# Red Hat builds the published bundle image from the certified-operators
+# submission, so the bundle image is for tests only. bundle.push requires an
+# explicit BUNDLE_IMAGE in a registry that you own.
+BUNDLE_IMAGE ?= kong-operator-bundle:$(BUNDLE_VERSION)
+# The test catalog image that lists BUNDLE_IMAGE. catalog.push requires an
+# explicit CATALOG_IMAGE, for the same reason.
+CATALOG_IMAGE ?= kong-operator-catalog:$(BUNDLE_VERSION)
+# The operator image the bundle references. On releases this must be the
+# digest-pinned published -redhat image, which the release workflow passes in.
+# On PRs and local runs a tag is acceptable, with ALLOW_UNPINNED_IMAGES=true to
+# skip the pinning check for this image only; the other related images are
+# always checked.
+OPERATOR_IMAGE ?= docker.io/kong/kong-operator:$(BUNDLE_VERSION)-redhat
+ALLOW_UNPINNED_IMAGES ?= false
+
+.PHONY: generate.csv-manifests
+generate.csv-manifests: kustomize
+	KUSTOMIZE=$(KUSTOMIZE) bash scripts/generate-csv-manifests.sh
+
+.PHONY: bundle
+bundle: operator-sdk kustomize generate.csv-manifests
+	@# operator-sdk does not remove files of an earlier run, so a removed CRD
+	@# would stay in the bundle.
+	rm -rf bundle/manifests bundle/metadata bundle.Dockerfile
+	$(KUSTOMIZE) build --load-restrictor LoadRestrictionsNone config/manifests | \
+		$(OPERATOR_SDK) generate bundle --output-dir bundle --package $(BUNDLE_PACKAGE) \
+			--channels $(BUNDLE_CHANNELS) --default-channel $(BUNDLE_DEFAULT_CHANNEL) --version $(BUNDLE_VERSION)
+	@# operator-sdk's known bundle-generation mistakes (observed during the
+	@# certification prototyping): it drops webhookdefinitions and
+	@# alm-examples, replaces spec.relatedImages with entries derived from the
+	@# RELATED_IMAGE_* env vars (dropping the rest) and adds duplicate owned
+	@# entries. Restore them from the CSV base, and pin the operator image
+	@# references to OPERATOR_IMAGE. Every assignment is its own yq call:
+	@# chaining assignments with a pipe makes yq drop all but the last.
+	@# relatedImages is built in one call that restores the base entries and
+	@# appends the operator entry from OPERATOR_IMAGE. Restoring it afterwards
+	@# would put the base placeholder back and lose the pin. createdAt is set by
+	@# the generator, so it is removed to make the output reproducible. The yq
+	@# writes leave the assigned subtrees in flow style, so the CSV is
+	@# re-rendered in block style at the end to keep it readable.
+	BASE_CSV=config/manifests/bases/$(BUNDLE_PACKAGE).clusterserviceversion.yaml; \
+	CSV=bundle/manifests/$(BUNDLE_PACKAGE).clusterserviceversion.yaml; \
+	RELATED=$$($(YQ) -o json -I=0 '.spec.relatedImages' $$BASE_CSV); \
+	OPERATOR_IMAGE="$(OPERATOR_IMAGE)" RELATED="$$RELATED" $(YQ) -i \
+		'.spec.relatedImages = ((strenv(RELATED) | fromjson) + [{"image": strenv(OPERATOR_IMAGE), "name": "operator"}])' $$CSV; \
+	OPERATOR_IMAGE="$(OPERATOR_IMAGE)" $(YQ) -i \
+		'.metadata.annotations.containerImage = strenv(OPERATOR_IMAGE)' $$CSV; \
+	OPERATOR_IMAGE="$(OPERATOR_IMAGE)" $(YQ) -i \
+		'.spec.install.spec.deployments[].spec.template.spec.containers[] |= (.image = strenv(OPERATOR_IMAGE))' $$CSV; \
+	WEBHOOKDEFS=$$($(YQ) -o json -I=0 '.spec.webhookdefinitions' $$BASE_CSV) $(YQ) -i \
+		'.spec.webhookdefinitions = (strenv(WEBHOOKDEFS) | fromjson)' $$CSV; \
+	ALM=$$($(YQ) -r '.metadata.annotations.alm-examples' $$BASE_CSV) $(YQ) -i \
+		'.metadata.annotations.alm-examples = strenv(ALM)' $$CSV; \
+	OWNED=$$($(YQ) -o json -I=0 '.spec.customresourcedefinitions.owned' $$BASE_CSV) $(YQ) -i \
+		'.spec.customresourcedefinitions.owned = (strenv(OWNED) | fromjson)' $$CSV; \
+	$(YQ) -i 'del(.metadata.annotations.createdAt)' $$CSV; \
+	$(YQ) -i -P '.' $$CSV
+	# The bundled CRDs and their generated schema descriptions exceed the 1 MB
+	# compressed bundle size limit; the descriptions are most of the weight.
+	# Strip them from the bundled CRDs only: the CRDs in config/crd keep
+	# them, and the CSV descriptions cover the OperatorHub UI.
+	# Only string values are removed. Some CRDs declare a schema property named
+	# description, and deleting that would drop a real field from the schema.
+	for f in bundle/manifests/*.yaml; do \
+		[ "$$($(YQ) '.kind' $$f)" = "CustomResourceDefinition" ] || continue; \
+		$(YQ) -i 'del(.. | select((key == "description") and (tag == "!!str")))' $$f; \
+	done
+	@# Red Hat requires the OpenShift versions annotation, operator-sdk doesn't add it.
+	$(YQ) -i '.annotations["com.redhat.openshift.versions"] = "$(OPENSHIFT_VERSIONS)"' bundle/metadata/annotations.yaml
+	@grep -q "com.redhat.openshift.versions" bundle.Dockerfile || \
+		printf 'LABEL com.redhat.openshift.versions=%s\n' "$(OPENSHIFT_VERSIONS)" >> bundle.Dockerfile
+	ALLOW_UNPINNED_IMAGES=$(ALLOW_UNPINNED_IMAGES) ./hack/verify-bundle.sh
+
+# The bundle is not committed. This makes sure that the committed inputs still
+# give a bundle that passes hack/verify-bundle.sh and operator-sdk validation.
+# The operator image is a tag here: only the release pins it.
+.PHONY: verify.bundle
+verify.bundle:
+	$(MAKE) bundle ALLOW_UNPINNED_IMAGES=true
+	$(MAKE) bundle.validate
+
+.PHONY: bundle.validate
+bundle.validate: operator-sdk
+	$(OPERATOR_SDK) bundle validate ./bundle
+	$(OPERATOR_SDK) bundle validate ./bundle --select-optional suite=operatorframework
+	$(OPERATOR_SDK) bundle validate ./bundle --select-optional name=good-practices
+
+# The bundle image is for tests only, so a tag is accepted for the operator
+# image. Set OPERATOR_IMAGE to an image that the test cluster can pull.
+.PHONY: bundle.build
+bundle.build: ALLOW_UNPINNED_IMAGES = true
+bundle.build: bundle
+	docker build -f bundle.Dockerfile -t $(BUNDLE_IMAGE) .
+
+# The checks are prerequisites, so that they fail before the slow build steps.
+.PHONY: bundle.check-image
+bundle.check-image:
+	$(if $(filter file,$(origin BUNDLE_IMAGE)),$(error Set BUNDLE_IMAGE to a test registry that you own, for example BUNDLE_IMAGE=quay.io/USERNAME/kong-operator-bundle:$(BUNDLE_VERSION)))
+	@:
+
+.PHONY: catalog.check-image
+catalog.check-image:
+	$(if $(filter file,$(origin CATALOG_IMAGE)),$(error Set CATALOG_IMAGE to a test registry that you own, for example CATALOG_IMAGE=quay.io/USERNAME/kong-operator-catalog:$(BUNDLE_VERSION)))
+	@:
+
+.PHONY: bundle.push
+bundle.push: bundle.check-image bundle.build
+	docker push $(BUNDLE_IMAGE)
+
+# Test-only catalog image: Red Hat builds the real catalogs for the
+# certified-operators submissions. This is for manual OpenShift validation.
+.PHONY: catalog.build
+catalog.build: opm bundle.push
+	rm -rf catalog-test catalog-test.Dockerfile catalog-test.yaml.tmp
+	mkdir -p catalog-test
+	$(OPM) init $(BUNDLE_PACKAGE) --default-channel=$(BUNDLE_DEFAULT_CHANNEL) --output yaml > catalog-test/catalog.yaml
+	$(OPM) render ./bundle --output yaml | \
+		BUNDLE_IMAGE="$(BUNDLE_IMAGE)" $(YQ) 'select(.schema == "olm.bundle") |= (.image = strenv(BUNDLE_IMAGE))' >> catalog-test/catalog.yaml
+	BUNDLE_NAME="$$($(YQ) 'select(.schema == "olm.bundle") | .name' catalog-test/catalog.yaml)"; \
+	for channel in $$(echo "$(BUNDLE_CHANNELS)" | tr ',' ' '); do \
+		printf -- '---\nschema: olm.channel\npackage: %s\nname: %s\nentries:\n- name: %s\n' \
+			"$(BUNDLE_PACKAGE)" "$$channel" "$$BUNDLE_NAME" >> catalog-test/catalog.yaml; \
+	done
+	$(OPM) render catalog-test --migrate-level=bundle-object-to-csv-metadata --output yaml > catalog-test.yaml.tmp
+	mv catalog-test.yaml.tmp catalog-test/catalog.yaml
+	@! grep -q "olm.bundle.object" catalog-test/catalog.yaml || \
+		{ echo "catalog-test/catalog.yaml still carries olm.bundle.object"; exit 1; }
+	$(OPM) validate catalog-test
+	$(OPM) generate dockerfile catalog-test --base-image quay.io/operator-framework/opm:v$(OPM_VERSION)
+	docker build -f catalog-test.Dockerfile -t $(CATALOG_IMAGE) .
+
+.PHONY: catalog.push
+catalog.push: catalog.check-image catalog.build
+	docker push $(CATALOG_IMAGE)
+
+# Installs the operator through OLM from CATALOG_IMAGE on the cluster of the
+# current kubeconfig context and checks its webhooks. Run make catalog.push
+# first. Set PREFLIGHT to a preflight binary to also run preflight check operator.
+.PHONY: test.olm
+test.olm: catalog.check-image
+	CATALOG_IMAGE="$(CATALOG_IMAGE)" BUNDLE_IMAGE="$(BUNDLE_IMAGE)" \
+		PACKAGE="$(BUNDLE_PACKAGE)" CHANNEL="$(BUNDLE_DEFAULT_CHANNEL)" \
+		./hack/olm-validate.sh
 
 # this will generate the custom typed clients needed for end-users implementing logic in Go to use our API types.
 .PHONY: generate.clientsets

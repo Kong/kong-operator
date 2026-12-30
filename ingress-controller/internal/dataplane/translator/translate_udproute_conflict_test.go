@@ -128,12 +128,13 @@ func mkL4Listener(name string, port gatewayv1.PortNumber) l4Listener {
 			Port:     port,
 			Protocol: gatewayv1.UDPProtocolType,
 		},
-		gwStatus: []gatewayv1.ListenerStatus{mkListenerStatus(name)},
+		statuses: []gatewayv1.ListenerStatus{mkListenerStatus(name)},
 	}
 }
 
 func TestUDPRouteListenerAttachments(t *testing.T) {
 	gw := types.NamespacedName{Namespace: "gw-ns", Name: "gw"}
+	gwParent := l4Parent{kind: gwtypes.KindGateway, nn: gw}
 	listeners := []l4Listener{
 		mkL4Listener("l1", 53),
 		mkL4Listener("l2", 54),
@@ -143,7 +144,7 @@ func TestUDPRouteListenerAttachments(t *testing.T) {
 	tests := []struct {
 		name        string
 		route       *gwtypes.UDPRoute
-		gateways    map[types.NamespacedName][]l4Listener
+		gateways    map[l4Parent][]l4Listener
 		wantTargets []l4ListenerKey
 	}{
 		{
@@ -151,11 +152,11 @@ func TestUDPRouteListenerAttachments(t *testing.T) {
 			route: mkUDPRouteWithParents("app",
 				parentRef("gw-ns", "gw", "", 0),
 			),
-			gateways: map[types.NamespacedName][]l4Listener{gw: listeners},
+			gateways: map[l4Parent][]l4Listener{gwParent: listeners},
 			wantTargets: []l4ListenerKey{
-				{gateway: gw, listenerName: "l1", port: 53},
-				{gateway: gw, listenerName: "l2", port: 54},
-				{gateway: gw, listenerName: "l3", port: 55},
+				{parent: gwParent, listenerName: "l1", port: 53},
+				{parent: gwParent, listenerName: "l2", port: 54},
+				{parent: gwParent, listenerName: "l3", port: 55},
 			},
 		},
 		{
@@ -163,9 +164,9 @@ func TestUDPRouteListenerAttachments(t *testing.T) {
 			route: mkUDPRouteWithParents("app",
 				parentRef("gw-ns", "gw", "l2", 0),
 			),
-			gateways: map[types.NamespacedName][]l4Listener{gw: listeners},
+			gateways: map[l4Parent][]l4Listener{gwParent: listeners},
 			wantTargets: []l4ListenerKey{
-				{gateway: gw, listenerName: "l2", port: 54},
+				{parent: gwParent, listenerName: "l2", port: 54},
 			},
 		},
 		{
@@ -173,9 +174,9 @@ func TestUDPRouteListenerAttachments(t *testing.T) {
 			route: mkUDPRouteWithParents("app",
 				parentRef("gw-ns", "gw", "", 55),
 			),
-			gateways: map[types.NamespacedName][]l4Listener{gw: listeners},
+			gateways: map[l4Parent][]l4Listener{gwParent: listeners},
 			wantTargets: []l4ListenerKey{
-				{gateway: gw, listenerName: "l3", port: 55},
+				{parent: gwParent, listenerName: "l3", port: 55},
 			},
 		},
 		{
@@ -183,9 +184,9 @@ func TestUDPRouteListenerAttachments(t *testing.T) {
 			route: mkUDPRouteWithParents("gw-ns",
 				parentRef("", "gw", "l1", 0),
 			),
-			gateways: map[types.NamespacedName][]l4Listener{gw: listeners},
+			gateways: map[l4Parent][]l4Listener{gwParent: listeners},
 			wantTargets: []l4ListenerKey{
-				{gateway: gw, listenerName: "l1", port: 53},
+				{parent: gwParent, listenerName: "l1", port: 53},
 			},
 		},
 		{
@@ -193,7 +194,7 @@ func TestUDPRouteListenerAttachments(t *testing.T) {
 			route: mkUDPRouteWithParents("app",
 				parentRef("gw-ns", "other-gw", "", 0),
 			),
-			gateways:    map[types.NamespacedName][]l4Listener{gw: listeners},
+			gateways:    map[l4Parent][]l4Listener{gwParent: listeners},
 			wantTargets: nil,
 		},
 	}
@@ -209,9 +210,10 @@ func TestUDPRouteListenerAttachments(t *testing.T) {
 
 func TestUDPRouteListenerAttachments_Predicates(t *testing.T) {
 	gw := types.NamespacedName{Namespace: "gw-ns", Name: "gw"}
+	gwParent := l4Parent{kind: gwtypes.KindGateway, nn: gw}
 
 	notProgrammed := mkL4Listener("l1", 53)
-	notProgrammed.gwStatus[0].Conditions[0].Status = metav1.ConditionFalse
+	notProgrammed.statuses[0].Conditions[0].Status = metav1.ConditionFalse
 
 	wrongKind := mkL4Listener("l1", 53)
 	httpGroup := gatewayv1.Group(gatewayv1.GroupVersion.Group)
@@ -277,7 +279,7 @@ func TestUDPRouteListenerAttachments_Predicates(t *testing.T) {
 			route:    mkUDPRouteWithParents("gw-ns", parentRef("gw-ns", "gw", "", 0)),
 			listener: sameNamespaceOnly,
 			wantTargets: []l4ListenerKey{
-				{gateway: gw, listenerName: "l1", port: 53},
+				{parent: gwParent, listenerName: "l1", port: 53},
 			},
 		},
 		{
@@ -285,7 +287,7 @@ func TestUDPRouteListenerAttachments_Predicates(t *testing.T) {
 			route:    mkUDPRouteWithParents("app", parentRef("gw-ns", "gw", "", 0)),
 			listener: selectorRestricted,
 			wantTargets: []l4ListenerKey{
-				{gateway: gw, listenerName: "l1", port: 53},
+				{parent: gwParent, listenerName: "l1", port: 53},
 			},
 		},
 		{
@@ -304,7 +306,7 @@ func TestUDPRouteListenerAttachments_Predicates(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			gateways := map[types.NamespacedName][]l4Listener{gw: {tc.listener}}
+			gateways := map[l4Parent][]l4Listener{gwParent: {tc.listener}}
 			got := l4RouteListenerAttachments(tc.route, logr.Discard(), storer, gateways)
 			assert.ElementsMatch(t, tc.wantTargets, got)
 		})

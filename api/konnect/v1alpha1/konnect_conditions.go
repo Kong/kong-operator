@@ -28,6 +28,11 @@ const (
 	// It is set when the entity's tags (from spec or the konghq.com/tags annotation) contain
 	// tags with prefixes reserved for the Kubernetes metadata of the source object (e.g. "k8s-uid:").
 	KonnectEntityProgrammedReasonInvalidTags = "InvalidTags"
+	// KonnectEntityProgrammedReasonInvalid is the reason for the Programmed condition.
+	// It is set when the entity isn't sent to Konnect because the gateway can't run
+	// it, e.g. an Event Gateway listener on a port another listener of its gateway
+	// has. The message tells why.
+	KonnectEntityProgrammedReasonInvalid = "Invalid"
 
 	// KonnectGatewayControlPlaneProgrammedReasonFailedToSetControlPlaneGroupMembers is the reason for the Programmed
 	// condition. It is set when the control plane

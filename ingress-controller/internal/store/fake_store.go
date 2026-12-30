@@ -38,6 +38,7 @@ type FakeObjects struct {
 	GRPCRoutes         []*gwtypes.GRPCRoute
 	ReferenceGrants    []*gwtypes.ReferenceGrant
 	Gateways           []*gwtypes.Gateway
+	ListenerSets       []*gwtypes.ListenerSet
 	GatewayClasses     []*gwtypes.GatewayClass
 	BackendTLSPolicies []*gwtypes.BackendTLSPolicy
 
@@ -124,6 +125,12 @@ func NewFakeStore(
 	gatewayStore := cache.NewStore(namespacedKeyFunc)
 	for _, gw := range objects.Gateways {
 		if err := gatewayStore.Add(gw); err != nil {
+			return nil, err
+		}
+	}
+	listenerSetStore := cache.NewStore(namespacedKeyFunc)
+	for _, ls := range objects.ListenerSets {
+		if err := listenerSetStore.Add(ls); err != nil {
 			return nil, err
 		}
 	}
@@ -241,6 +248,7 @@ func NewFakeStore(
 			GRPCRoute:        grpcrouteStore,
 			ReferenceGrant:   referencegrantStore,
 			Gateway:          gatewayStore,
+			ListenerSet:      listenerSetStore,
 			GatewayClass:     gatewayClassStore,
 			BackendTLSPolicy: backendTLSPolicyStore,
 
@@ -293,6 +301,7 @@ func (objects FakeObjects) MarshalToYAML() ([]byte, error) {
 		reflect.TypeFor[*gwtypes.GRPCRoute]():                            schema.GroupVersion(gatewayv1.GroupVersion).WithKind("GRPCRoute"),
 		reflect.TypeFor[*gwtypes.ReferenceGrant]():                       schema.GroupVersion(gatewayv1beta1.GroupVersion).WithKind("ReferenceGrant"),
 		reflect.TypeFor[*gwtypes.Gateway]():                              schema.GroupVersion(gatewayv1.GroupVersion).WithKind("Gateway"),
+		reflect.TypeFor[*gwtypes.ListenerSet]():                          schema.GroupVersion(gatewayv1.GroupVersion).WithKind("ListenerSet"),
 		reflect.TypeFor[*gwtypes.GatewayClass]():                         schema.GroupVersion(gatewayv1.GroupVersion).WithKind("GatewayClass"),
 		reflect.TypeFor[*gwtypes.BackendTLSPolicy]():                     schema.GroupVersion(gatewayv1.GroupVersion).WithKind("BackendTLSPolicy"),
 		reflect.TypeFor[*configurationv1alpha1.IngressClassParameters](): configurationv1alpha1.SchemeGroupVersion.WithKind("IngressClassParameters"),
@@ -337,6 +346,7 @@ func (objects FakeObjects) MarshalToYAML() ([]byte, error) {
 	allObjects = append(allObjects, lo.ToAnySlice(objects.GRPCRoutes)...)
 	allObjects = append(allObjects, lo.ToAnySlice(objects.ReferenceGrants)...)
 	allObjects = append(allObjects, lo.ToAnySlice(objects.Gateways)...)
+	allObjects = append(allObjects, lo.ToAnySlice(objects.ListenerSets)...)
 	allObjects = append(allObjects, lo.ToAnySlice(objects.GatewayClasses)...)
 	allObjects = append(allObjects, lo.ToAnySlice(objects.BackendTLSPolicies)...)
 	allObjects = append(allObjects, lo.ToAnySlice(objects.IngressClassParametersV1alpha1)...)

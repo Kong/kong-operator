@@ -171,6 +171,13 @@ func Test_GetSupportedGatewayForParentRef(t *testing.T) {
 			wantFound: true,
 		},
 		{
+			name:      "parent ref with an empty group",
+			pRef:      gwtypes.ParentReference{Kind: kindPtr("Gateway"), Group: groupPtr(""), Name: "my-gateway"},
+			routeNS:   "default",
+			objs:      []client.Object{gateway, konnectExtension, konnectGatewayControlPlane},
+			wantFound: true,
+		},
+		{
 			name:    "gateway get generic error",
 			pRef:    gwtypes.ParentReference{Kind: kindPtr("Gateway"), Group: groupPtr(gwtypes.GroupName), Name: "my-gateway"},
 			routeNS: "default",
@@ -284,6 +291,27 @@ func Test_GetSupportedGatewayForParentRef(t *testing.T) {
 func groupPtr(s string) *gatewayv1.Group  { g := gatewayv1.Group(s); return &g }
 func kindPtr(s string) *gatewayv1.Kind    { k := gatewayv1.Kind(s); return &k }
 func nsPtr(s string) *gatewayv1.Namespace { n := gatewayv1.Namespace(s); return &n }
+
+func TestGetGatewaysByRoute(t *testing.T) {
+	gw := &gwtypes.Gateway{
+		Name: "my-gateway", Namespace: "default",
+	}
+	cl := fake.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(gw).Build()
+	route := &gwtypes.HTTPRoute{
+		Name: "route", Namespace: "default",
+		Spec: gwtypes.HTTPRouteSpec{
+			CommonRouteSpec: gwtypes.CommonRouteSpec{
+				ParentRefs: []gwtypes.ParentReference{
+					{Name: "my-gateway", Group: groupPtr(""), Kind: kindPtr("Gateway")},
+				},
+			},
+		},
+	}
+
+	gateways := GetGatewaysByRoute(context.Background(), cl, route)
+	require.Len(t, gateways, 1)
+	require.Equal(t, "my-gateway", gateways[0].Name)
+}
 
 func TestIsGatewayInKonnect(t *testing.T) {
 	ctx := context.Background()

@@ -106,7 +106,8 @@ spec:
                       initialDelaySeconds: 5
                       periodSeconds: 5
                   - name: go-echo
-                    image: kong/go-echo:latest
+                    # renovate: datasource=docker versioning=docker
+                    image: kong/go-echo:0.6.1
                     ports:
                       - containerPort: 1027
                         protocol: TCP

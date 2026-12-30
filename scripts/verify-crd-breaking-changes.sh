@@ -23,6 +23,7 @@ readonly CRD_BREAKING_CHANGES_REPORT
 # crdify cannot classify a change to a CEL validation rule, so it reports the finding as
 # `unhandled` and prints the struct diff on the lines that follow: indented lines and diff lines
 # marked with `+` or `-`. Those lines show the actual change, so they are kept with their finding.
+# crdify indents with non-breaking spaces, which `[[:space:]]` does not match in every awk.
 breaking_changes_only() {
 	awk '
 		/^- [^[:space:]]+ - / {
@@ -32,7 +33,7 @@ breaking_changes_only() {
 			}
 			next
 		}
-		keep && ($0 == "" || /^[[:space:]]/ || /^[-+]/) {
+		keep && ($0 == "" || /^[[:space:]]/ || /^[-+]/ || index($0, "\302\240") == 1) {
 			print
 			next
 		}

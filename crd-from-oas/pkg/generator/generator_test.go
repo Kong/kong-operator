@@ -740,6 +740,95 @@ func TestGenerateCRDType_NoAssociationsByDefault(t *testing.T) {
 	require.NotContains(t, content, "consumerGroups")
 }
 
+func TestGenerateCRDType_SkipUnchangedSyncStatus(t *testing.T) {
+	t.Parallel()
+
+	schema := &parser.Schema{Name: "CreateAIGatewayAuthStrategy", Properties: []*parser.Property{}}
+
+	t.Run("emits status.sync in another API group", func(t *testing.T) {
+		t.Parallel()
+		g := NewGenerator(Config{
+			APIGroup:            "aiconfiguration.konghq.com",
+			APIVersion:          "v1alpha1",
+			APIGroupPackagePath: "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1",
+			OpsConfig: map[string]*config.EntityOpsConfig{
+				"AIGatewayAuthStrategy": {SkipUnchangedUpdates: true},
+			},
+		})
+		content, err := g.generateCRDType("CreateAIGatewayAuthStrategy", schema)
+		require.NoError(t, err)
+		assert.Contains(t, content, `Sync *configurationv1alpha1.SyncStatus `+"`"+`json:"sync,omitempty"`+"`")
+		assert.Contains(t, content, `configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"`)
+	})
+
+	t.Run("uses the unqualified type in the configuration API group", func(t *testing.T) {
+		t.Parallel()
+		g := NewGenerator(Config{
+			APIGroup:            "configuration.konghq.com",
+			APIVersion:          "v1alpha1",
+			APIGroupPackagePath: "github.com/kong/kong-operator/v2/api/configuration/v1alpha1",
+			OpsConfig: map[string]*config.EntityOpsConfig{
+				"AIGatewayAuthStrategy": {SkipUnchangedUpdates: true},
+			},
+		})
+		content, err := g.generateCRDType("CreateAIGatewayAuthStrategy", schema)
+		require.NoError(t, err)
+		assert.Contains(t, content, `Sync *SyncStatus `+"`"+`json:"sync,omitempty"`+"`")
+		assert.NotContains(t, content, `configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"`)
+	})
+
+	t.Run("omits status.sync without opt-in", func(t *testing.T) {
+		t.Parallel()
+		g := NewGenerator(Config{
+			APIGroup:            "aiconfiguration.konghq.com",
+			APIVersion:          "v1alpha1",
+			APIGroupPackagePath: "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1",
+		})
+		content, err := g.generateCRDType("CreateAIGatewayAuthStrategy", schema)
+		require.NoError(t, err)
+		assert.NotContains(t, content, "Sync *")
+		assert.NotContains(t, content, "configurationv1alpha1")
+	})
+}
+
+func TestGenerateCRDFuncs_SkipUnchangedSyncStatusMethods(t *testing.T) {
+	t.Parallel()
+
+	schema := &parser.Schema{Name: "CreateAIGatewayAuthStrategy"}
+	g := NewGenerator(Config{
+		APIGroup:            "aiconfiguration.konghq.com",
+		APIVersion:          "v1alpha1",
+		APIGroupPackagePath: "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1",
+		OpsConfig: map[string]*config.EntityOpsConfig{
+			"AIGatewayAuthStrategy": {SkipUnchangedUpdates: true},
+		},
+		DataSources: map[string][]config.DataSourceConfig{
+			"AIGatewayAuthStrategy": {{Path: "spec.apiSpec.openid-connect.config.clientSecret", Type: "Secret"}},
+		},
+	})
+	content, err := g.generateCRDFuncs("CreateAIGatewayAuthStrategy", schema)
+	require.NoError(t, err)
+	assert.Contains(t, content, "func (obj *AIGatewayAuthStrategy) GetSyncStatus() *configurationv1alpha1.SyncStatus")
+	assert.Contains(t, content, "func (obj *AIGatewayAuthStrategy) SetSyncStatus(s *configurationv1alpha1.SyncStatus)")
+	assert.Contains(t, content, "func (obj *AIGatewayAuthStrategy) IsKonnectSyncPayloadSecretBearing() bool {\n\treturn true\n}")
+}
+
+func TestGenerateCRDFuncs_SkipUnchangedNotSecretBearing(t *testing.T) {
+	t.Parallel()
+
+	g := NewGenerator(Config{
+		APIGroup:            "aiconfiguration.konghq.com",
+		APIVersion:          "v1alpha1",
+		APIGroupPackagePath: "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1",
+		OpsConfig: map[string]*config.EntityOpsConfig{
+			"AIGatewayConsumer": {SkipUnchangedUpdates: true},
+		},
+	})
+	content, err := g.generateCRDFuncs("CreateAIGatewayConsumer", &parser.Schema{Name: "CreateAIGatewayConsumer"})
+	require.NoError(t, err)
+	assert.Contains(t, content, "func (obj *AIGatewayConsumer) IsKonnectSyncPayloadSecretBearing() bool {\n\treturn false\n}")
+}
+
 func TestGenerate_ReferencePathMustBeArrayOrDirectString(t *testing.T) {
 	parsedWith := func(propType string) *parser.ParsedSpec {
 		return &parser.ParsedSpec{
@@ -3855,17 +3944,16 @@ func TestGenerateSDKOps_NormalizesBooleanFields(t *testing.T) {
 	assert.NotContains(t, content, "}\n\n\n// ToCreate")
 	assert.Contains(t, content, "}\n\tvar target")
 	assert.Contains(t, content, "}\n\n// ToCreate")
-	assert.Contains(t, content, "payload = flattenSDKUnions(payload)")
+	assert.NotContains(t, content, "flattenSDKUnions(", "no union: nothing to flatten")
 	assert.Contains(t, content, "if pm, ok := payload.(map[string]any); ok {")
 	assert.Contains(t, content, "if err := normalizePortalSDKOpsBoolFields(pm); err != nil {")
 }
 
-func TestGenerateSDKOps_FlattenSkipsFreeformFields(t *testing.T) {
-	// Free-form (data-keyed) subtrees hold user data, so flattenSDKUnions must
-	// not rewrite them: its union heuristic fires on shapes like
-	// {"provider": "headroom", "headroom": {...}} inside free-form config and
-	// hoists the nested block into config, which Konnect then rejects with
-	// "unknown field" errors.
+func TestGenerateSDKOps_FlattensOnlyUnionPaths(t *testing.T) {
+	// flattenSDKUnions rewrites only the generated unions: free-form (data-keyed)
+	// subtrees and plain objects hold user data, such as
+	// {"provider": "headroom", "headroom": {...}}, which Konnect would reject
+	// with "unknown field" errors once hoisted.
 	g := NewGenerator(Config{APIVersion: "v1alpha1"})
 	schema := &parser.Schema{
 		Properties: []*parser.Property{
@@ -3878,6 +3966,14 @@ func TestGenerateSDKOps_FlattenSkipsFreeformFields(t *testing.T) {
 				Type: "object",
 				AdditionalProperties: &parser.Property{
 					Type: "object",
+				},
+			},
+			{
+				Name:          "auth",
+				Type:          "object",
+				Discriminator: "auth_method",
+				OneOf: []*parser.Property{
+					{Name: "Variant", Type: "object", Properties: []*parser.Property{{Name: "token", Type: "string"}}},
 				},
 			},
 		},
@@ -3896,8 +3992,8 @@ func TestGenerateSDKOps_FlattenSkipsFreeformFields(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Contains(t, content, "var PortalSDKOpsFreeformKeyFields = []sdkOpsFreeformKeyField")
-	assert.Contains(t, content, "payload = flattenSDKUnionsExcept(payload, PortalSDKOpsFreeformKeyFields)")
-	assert.NotContains(t, content, "payload = flattenSDKUnions(payload)")
+	assert.Contains(t, content, "var PortalSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{\n\t{\n\t\tPath: []string{\n\t\t\t\"auth\",\n\t\t},\n\t\tDiscriminator: \"authMethod\",\n\t},\n}")
+	assert.Contains(t, content, "payload = flattenSDKUnions(payload, PortalSDKOpsUnionFlattenFields)")
 }
 
 func TestGenerateSDKOps_SensitiveFreeformLeaf(t *testing.T) {
@@ -4368,8 +4464,9 @@ func TestGenerateSDKOps_NestedUnionFlattensSelectedPayload(t *testing.T) {
 
 	content, err := g.generateSDKOps("IdentityProviderRequest", schema, opsConfig)
 	require.NoError(t, err)
-	// Generic walker handles all nested union shapes — no per-field codegen.
-	assert.Contains(t, content, "payload = flattenSDKUnions(payload)")
+	// The generic walker flattens the listed unions — no per-field codegen.
+	assert.Contains(t, content, "payload = flattenSDKUnions(payload, IdentityProviderRequestSDKOpsUnionFlattenFields)")
+	assert.Contains(t, content, "Path: []string{\n\t\t\t\"config\",\n\t\t},\n\t\tDiscriminator: \"type\",")
 	assert.NotContains(t, content, `rawConfig, ok := payload["config"]`)
 	assert.NotContains(t, content, `objectConfig["type"]`)
 	assert.NotContains(t, content, `selectedConfig = objectConfig["oidc"]`)

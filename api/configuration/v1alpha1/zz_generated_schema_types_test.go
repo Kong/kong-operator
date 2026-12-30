@@ -917,32 +917,6 @@ func TestEventGatewayParsedRecordTranscodeProducePolicyCreate_MarshalEmpty(t *te
 	}
 }
 
-func TestEventGatewayParsedRecordTranscodeProtobufSchemaSourceInline_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec EventGatewayParsedRecordTranscodeProtobufSchemaSourceInline
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
-func TestEventGatewayParsedRecordTranscodeProtobufSchemaSourceReference_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
 func TestEventGatewayParsedRecordTranscodeSchemaRefDestinationConfluentFormat_MarshalEmpty(t *testing.T) {
 	t.Parallel()
 
@@ -1311,32 +1285,6 @@ func TestSchemaRegistryConfluentConfig_MarshalEmpty(t *testing.T) {
 	t.Parallel()
 
 	var spec SchemaRegistryConfluentConfig
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
-func TestSchemaRegistryReferenceByID_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec SchemaRegistryReferenceByID
-	out, err := json.Marshal(spec)
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	if got, want := string(out), "{}"; got != want {
-		t.Fatalf("empty spec must marshal to {}: got %q, want %q", got, want)
-	}
-}
-
-func TestSchemaRegistryReferenceByName_MarshalEmpty(t *testing.T) {
-	t.Parallel()
-
-	var spec SchemaRegistryReferenceByName
 	out, err := json.Marshal(spec)
 	if err != nil {
 		t.Fatalf("json.Marshal() error = %v", err)
@@ -2299,34 +2247,6 @@ func TestEventGatewayParsedRecordTranscodeConsumeConfigJSONSchemaSourceUnmarshal
 	}
 }
 
-func TestEventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "inline", payload: []byte("{\"type\":\"inline\",\"inline\":{}}")},
-		{name: "reference", payload: []byte("{\"type\":\"reference\",\"reference\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSource: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
 func TestEventGatewayParsedRecordTranscodeConsumePolicyCreateConfigUnmarshalJSON_NilReceiver(t *testing.T) {
 	t.Parallel()
 
@@ -2412,34 +2332,6 @@ func TestEventGatewayParsedRecordTranscodeProduceConfigAvroSchemaSourceUnmarshal
 	}
 }
 
-func TestEventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "inline", payload: []byte("{\"type\":\"inline\",\"inline\":{}}")},
-		{name: "reference", payload: []byte("{\"type\":\"reference\",\"reference\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSource: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
 func TestEventGatewayParsedRecordTranscodeProducePolicyCreateConfigUnmarshalJSON_NilReceiver(t *testing.T) {
 	t.Parallel()
 
@@ -2462,91 +2354,6 @@ func TestEventGatewayParsedRecordTranscodeProducePolicyCreateConfigUnmarshalJSON
 				t.Fatal("expected error for nil receiver")
 			}
 			if got, want := err.Error(), "unmarshaling EventGatewayParsedRecordTranscodeProducePolicyCreateConfig: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestEventGatewayParsedRecordTranscodeProtobufSchemaSourceUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "inline", payload: []byte("{\"type\":\"inline\",\"inline\":{}}")},
-		{name: "reference", payload: []byte("{\"type\":\"reference\",\"reference\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *EventGatewayParsedRecordTranscodeProtobufSchemaSource
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSource: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestEventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "confluent_format", payload: []byte("{\"type\":\"confluentFormat\",\"confluentFormat\":{}}")},
-		{name: "none", payload: []byte("{\"type\":\"none\",\"none\":{}}")},
-		{name: "record_header", payload: []byte("{\"type\":\"recordHeader\",\"recordHeader\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestination: nil receiver"; got != want {
-				t.Fatalf("unexpected error: got %q want %q", got, want)
-			}
-		})
-	}
-}
-
-func TestEventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryUnmarshalJSON_NilReceiver(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-	}{
-		{name: "Id", payload: []byte("{\"type\":\"id\",\"id\":{}}")},
-		{name: "Name", payload: []byte("{\"type\":\"name\",\"name\":{}}")},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target *EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry
-			err := target.UnmarshalJSON(tt.payload)
-			if err == nil {
-				t.Fatal("expected error for nil receiver")
-			}
-			if got, want := err.Error(), "unmarshaling EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistry: nil receiver"; got != want {
 				t.Fatalf("unexpected error: got %q want %q", got, want)
 			}
 		})
@@ -3787,62 +3594,6 @@ func TestEventGatewayParsedRecordTranscodeConsumeConfigJSONUnmarshalJSON_Decodes
 	}
 }
 
-func TestEventGatewayParsedRecordTranscodeConsumeConfigProtobufUnmarshalJSON_DecodesUnionFields(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-		assert  func(*testing.T, EventGatewayParsedRecordTranscodeConsumeConfigProtobuf)
-	}{
-		{
-			name:    "SchemaSource/inline",
-			payload: []byte("{\"schemaSource\":{\"type\":\"inline\",\"inline\":{}}}"),
-			assert: func(t *testing.T, target EventGatewayParsedRecordTranscodeConsumeConfigProtobuf) {
-				t.Helper()
-				if target.SchemaSource == nil {
-					t.Fatalf("SchemaSource should be allocated")
-				}
-				if got, want := target.SchemaSource.Type, EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceTypeInlin; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.SchemaSource.Inlin == nil {
-					t.Fatalf("SchemaSource.Inlin should be allocated")
-				}
-			},
-		},
-		{
-			name:    "SchemaSource/reference",
-			payload: []byte("{\"schemaSource\":{\"type\":\"reference\",\"reference\":{}}}"),
-			assert: func(t *testing.T, target EventGatewayParsedRecordTranscodeConsumeConfigProtobuf) {
-				t.Helper()
-				if target.SchemaSource == nil {
-					t.Fatalf("SchemaSource should be allocated")
-				}
-				if got, want := target.SchemaSource.Type, EventGatewayParsedRecordTranscodeConsumeConfigProtobufSchemaSourceTypeReferenc; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.SchemaSource.Referenc == nil {
-					t.Fatalf("SchemaSource.Referenc should be allocated")
-				}
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target EventGatewayParsedRecordTranscodeConsumeConfigProtobuf
-			if err := json.Unmarshal(tt.payload, &target); err != nil {
-				t.Fatalf("json.Unmarshal() error = %v", err)
-			}
-			tt.assert(t, target)
-		})
-	}
-}
-
 func TestEventGatewayParsedRecordTranscodeConsumePolicyCreateUnmarshalJSON_DecodesUnionFields(t *testing.T) {
 	t.Parallel()
 
@@ -3971,62 +3722,6 @@ func TestEventGatewayParsedRecordTranscodeProduceConfigAvroUnmarshalJSON_Decodes
 	}
 }
 
-func TestEventGatewayParsedRecordTranscodeProduceConfigProtobufUnmarshalJSON_DecodesUnionFields(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-		assert  func(*testing.T, EventGatewayParsedRecordTranscodeProduceConfigProtobuf)
-	}{
-		{
-			name:    "SchemaSource/inline",
-			payload: []byte("{\"schemaSource\":{\"type\":\"inline\",\"inline\":{}}}"),
-			assert: func(t *testing.T, target EventGatewayParsedRecordTranscodeProduceConfigProtobuf) {
-				t.Helper()
-				if target.SchemaSource == nil {
-					t.Fatalf("SchemaSource should be allocated")
-				}
-				if got, want := target.SchemaSource.Type, EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceTypeInlin; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.SchemaSource.Inlin == nil {
-					t.Fatalf("SchemaSource.Inlin should be allocated")
-				}
-			},
-		},
-		{
-			name:    "SchemaSource/reference",
-			payload: []byte("{\"schemaSource\":{\"type\":\"reference\",\"reference\":{}}}"),
-			assert: func(t *testing.T, target EventGatewayParsedRecordTranscodeProduceConfigProtobuf) {
-				t.Helper()
-				if target.SchemaSource == nil {
-					t.Fatalf("SchemaSource should be allocated")
-				}
-				if got, want := target.SchemaSource.Type, EventGatewayParsedRecordTranscodeProduceConfigProtobufSchemaSourceTypeReferenc; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.SchemaSource.Referenc == nil {
-					t.Fatalf("SchemaSource.Referenc should be allocated")
-				}
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target EventGatewayParsedRecordTranscodeProduceConfigProtobuf
-			if err := json.Unmarshal(tt.payload, &target); err != nil {
-				t.Fatalf("json.Unmarshal() error = %v", err)
-			}
-			tt.assert(t, target)
-		})
-	}
-}
-
 func TestEventGatewayParsedRecordTranscodeProducePolicyCreateUnmarshalJSON_DecodesUnionFields(t *testing.T) {
 	t.Parallel()
 
@@ -4075,110 +3770,6 @@ func TestEventGatewayParsedRecordTranscodeProducePolicyCreateUnmarshalJSON_Decod
 			t.Parallel()
 
 			var target EventGatewayParsedRecordTranscodeProducePolicyCreate
-			if err := json.Unmarshal(tt.payload, &target); err != nil {
-				t.Fatalf("json.Unmarshal() error = %v", err)
-			}
-			tt.assert(t, target)
-		})
-	}
-}
-
-func TestEventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceUnmarshalJSON_DecodesUnionFields(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		payload []byte
-		assert  func(*testing.T, EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference)
-	}{
-		{
-			name:    "SchemaRefDestination/confluent_format",
-			payload: []byte("{\"schemaRefDestination\":{\"type\":\"confluentFormat\",\"confluentFormat\":{}}}"),
-			assert: func(t *testing.T, target EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference) {
-				t.Helper()
-				if target.SchemaRefDestination == nil {
-					t.Fatalf("SchemaRefDestination should be allocated")
-				}
-				if got, want := target.SchemaRefDestination.Type, EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationTypeConfluentFormat; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.SchemaRefDestination.ConfluentFormat == nil {
-					t.Fatalf("SchemaRefDestination.ConfluentFormat should be allocated")
-				}
-			},
-		},
-		{
-			name:    "SchemaRefDestination/none",
-			payload: []byte("{\"schemaRefDestination\":{\"type\":\"none\",\"none\":{}}}"),
-			assert: func(t *testing.T, target EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference) {
-				t.Helper()
-				if target.SchemaRefDestination == nil {
-					t.Fatalf("SchemaRefDestination should be allocated")
-				}
-				if got, want := target.SchemaRefDestination.Type, EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationTypeNone; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.SchemaRefDestination.None == nil {
-					t.Fatalf("SchemaRefDestination.None should be allocated")
-				}
-			},
-		},
-		{
-			name:    "SchemaRefDestination/record_header",
-			payload: []byte("{\"schemaRefDestination\":{\"type\":\"recordHeader\",\"recordHeader\":{}}}"),
-			assert: func(t *testing.T, target EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference) {
-				t.Helper()
-				if target.SchemaRefDestination == nil {
-					t.Fatalf("SchemaRefDestination should be allocated")
-				}
-				if got, want := target.SchemaRefDestination.Type, EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRefDestinationTypeRecordHeader; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.SchemaRefDestination.RecordHeader == nil {
-					t.Fatalf("SchemaRefDestination.RecordHeader should be allocated")
-				}
-			},
-		},
-		{
-			name:    "SchemaRegistry/Id",
-			payload: []byte("{\"schemaRegistry\":{\"type\":\"id\",\"id\":{}}}"),
-			assert: func(t *testing.T, target EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference) {
-				t.Helper()
-				if target.SchemaRegistry == nil {
-					t.Fatalf("SchemaRegistry should be allocated")
-				}
-				if got, want := target.SchemaRegistry.Type, EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryTypeID; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.SchemaRegistry.ID == nil {
-					t.Fatalf("SchemaRegistry.ID should be allocated")
-				}
-			},
-		},
-		{
-			name:    "SchemaRegistry/Name",
-			payload: []byte("{\"schemaRegistry\":{\"type\":\"name\",\"name\":{}}}"),
-			assert: func(t *testing.T, target EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference) {
-				t.Helper()
-				if target.SchemaRegistry == nil {
-					t.Fatalf("SchemaRegistry should be allocated")
-				}
-				if got, want := target.SchemaRegistry.Type, EventGatewayParsedRecordTranscodeProtobufSchemaSourceReferenceSchemaRegistryTypeName; got != want {
-					t.Fatalf("unexpected type: got %q want %q", got, want)
-				}
-				if target.SchemaRegistry.Name == nil {
-					t.Fatalf("SchemaRegistry.Name should be allocated")
-				}
-			},
-		},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			var target EventGatewayParsedRecordTranscodeProtobufSchemaSourceReference
 			if err := json.Unmarshal(tt.payload, &target); err != nil {
 				t.Fatalf("json.Unmarshal() error = %v", err)
 			}

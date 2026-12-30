@@ -317,6 +317,44 @@ func TestAIGatewayModel(t *testing.T) {
 		}.RunWithConfig(t, cfg, scheme)
 	})
 
+	t.Run("gemini gcpEnvironment validation", func(t *testing.T) {
+		withGeminiEnvironment := func(env aiconfigurationv1alpha1.GCPModelConfig) *aiconfigurationv1alpha1.AIGatewayModel {
+			obj := validAIGatewayModel(ns.Name)
+			obj.Spec.APISpec.Model.Targets[0].Config = &aiconfigurationv1alpha1.AIGatewayTargetConfig{
+				Type: aiconfigurationv1alpha1.AIGatewayTargetConfigTypeGemini,
+				Gemini: &aiconfigurationv1alpha1.AIGatewayTargetGeminiConfig{
+					GcpEnvironment: env,
+				},
+			}
+			return obj
+		}
+
+		common.TestCasesGroup[*aiconfigurationv1alpha1.AIGatewayModel]{
+			{
+				// apiEndpoint is optional since AI Gateway 2.4: it is derived
+				// from locationID when unset.
+				Name:       "gcpEnvironment without apiEndpoint is valid",
+				TestObject: withGeminiEnvironment(aiconfigurationv1alpha1.GCPModelConfig{LocationID: "us-central1", ProjectID: "my-project"}),
+				Assert: func(t *testing.T, obj *aiconfigurationv1alpha1.AIGatewayModel) {
+					assert.Empty(t, obj.Spec.APISpec.Model.Targets[0].Config.Gemini.GcpEnvironment.APIEndpoint)
+				},
+			},
+			{
+				Name: "gcpEnvironment with apiEndpoint is valid",
+				TestObject: withGeminiEnvironment(aiconfigurationv1alpha1.GCPModelConfig{
+					APIEndpoint: "us-central1-aiplatform.googleapis.com",
+					LocationID:  "us-central1",
+					ProjectID:   "my-project",
+				}),
+			},
+			{
+				Name:                 "gcpEnvironment without locationID is invalid",
+				TestObject:           withGeminiEnvironment(aiconfigurationv1alpha1.GCPModelConfig{ProjectID: "my-project"}),
+				ExpectedErrorMessage: new("spec.apiSpec.model.targets[0].config.gemini.gcpEnvironment.locationID: Required value"),
+			},
+		}.RunWithConfig(t, cfg, scheme)
+	})
+
 	t.Run("targets maxItems validation", func(t *testing.T) {
 		// targets is capped to keep the CEL cost of the per-target rules
 		// within the Kubernetes per-CRD budget.

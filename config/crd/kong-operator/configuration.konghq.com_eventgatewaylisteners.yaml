@@ -4,7 +4,7 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewaylisteners.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -120,6 +120,7 @@ spec:
                       anyOf:
                       - type: integer
                       - type: string
+                      pattern: ^(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3})(-(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?$
                       x-kubernetes-int-or-string: true
                     maxItems: 64
                     minItems: 1
@@ -327,6 +328,43 @@ spec:
                   entity exists.
                 maxLength: 512
                 type: string
+              sync:
+                description: Sync contains the internal Konnect synchronization state
+                  of the entity.
+                properties:
+                  hashVersion:
+                    description: |-
+                      HashVersion identifies the hashing scheme used to compute PayloadHash and
+                      RepresentationHash. A change of hash version makes the stored hashes
+                      unverifiable, so the entity is sent to Konnect once more.
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    description: |-
+                      KeyID identifies the operator-managed key used to compute keyed
+                      HMAC-SHA256 hashes. It is derived from the key and does not reveal it.
+                      It is empty for unkeyed SHA-256 hashes.
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    description: |-
+                      PayloadHash is the canonical hash of the payload the operator last sent to
+                      Konnect for this entity.
+
+                      It is an unkeyed SHA-256 digest (sha256:), or a keyed HMAC-SHA256 digest
+                      (hmac-sha256:) for entities that can carry data read from Secrets.
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    description: |-
+                      RepresentationHash is the canonical hash of the entity representation the
+                      operator last received from Konnect.
+
+                      It is an unkeyed SHA-256 digest (sha256:), or a keyed HMAC-SHA256 digest
+                      (hmac-sha256:) for entities that can carry data read from Secrets.
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -364,6 +402,40 @@ spec:
           rule: '!has(self.spec.gatewayRef) || self.spec.gatewayRef.type == ''namespacedRef''
             || (oldSelf.hasValue() && has(oldSelf.value().spec.gatewayRef) && oldSelf.value().spec.gatewayRef
             == self.spec.gatewayRef)'
+        - fieldPath: .spec.gatewayRef
+          message: spec.gatewayRef is immutable once the listener has been created
+            in Konnect
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(self.spec.gatewayRef)
+            || !has(oldSelf.spec.gatewayRef) || self.spec.gatewayRef == oldSelf.spec.gatewayRef'
+        - fieldPath: .spec.parentRef
+          message: spec.parentRef is immutable once the listener has been created
+            in Konnect
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(self.spec.parentRef)
+            || !has(oldSelf.spec.parentRef) || self.spec.parentRef == oldSelf.spec.parentRef'
+        - fieldPath: .spec.parentRef
+          message: spec.gatewayRef can only be replaced by a spec.parentRef referencing
+            the same gateway, with the same name and namespace as spec.gatewayRef,
+            once the listener has been created in Konnect
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(self.spec.parentRef)
+            || has(oldSelf.spec.parentRef) || (has(oldSelf.spec.gatewayRef) && has(oldSelf.spec.gatewayRef.namespacedRef)
+            && self.spec.parentRef.name == oldSelf.spec.gatewayRef.namespacedRef.name
+            && (has(self.spec.parentRef.__namespace__) ? (has(oldSelf.spec.gatewayRef.namespacedRef.__namespace__)
+            && self.spec.parentRef.__namespace__ == oldSelf.spec.gatewayRef.namespacedRef.__namespace__)
+            : (!has(oldSelf.spec.gatewayRef.namespacedRef.__namespace__) || size(oldSelf.spec.gatewayRef.namespacedRef.__namespace__)
+            == 0)))'
+        - fieldPath: .spec.apiSpec.ports
+          message: 'spec.apiSpec.ports is immutable once the listener has been created
+            in Konnect: create a new listener instead'
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec)
+            || (has(self.spec.apiSpec) && has(self.spec.apiSpec.ports) == has(oldSelf.spec.apiSpec.ports)
+            && (!has(self.spec.apiSpec.ports) || self.spec.apiSpec.ports == oldSelf.spec.apiSpec.ports))'
+        - fieldPath: .spec.apiSpec.addresses
+          message: 'spec.apiSpec.addresses is immutable once the listener has been
+            created in Konnect: create a new listener instead'
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec)
+            || (has(self.spec.apiSpec) && has(self.spec.apiSpec.addresses) == has(oldSelf.spec.apiSpec.addresses)
+            && (!has(self.spec.apiSpec.addresses) || self.spec.apiSpec.addresses ==
+            oldSelf.spec.apiSpec.addresses))'
     served: true
     storage: true
     subresources:

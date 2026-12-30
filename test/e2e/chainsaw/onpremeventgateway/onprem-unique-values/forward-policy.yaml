@@ -1,0 +1,21 @@
+# A policy of the listener named policy_name, forwarding to the virtual
+# cluster by port mapping.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayListenerPolicy
+metadata:
+  name: ($policy_name)
+spec:
+  eventGatewayListenerRef:
+    type: namespacedRef
+    namespacedRef:
+      name: listener
+  apiSpec:
+    type: forwardToVirtualCluster
+    forwardToVirtualCluster:
+      name: ($policy_name)
+      config:
+        type: portMapping
+        portMapping:
+          advertisedHost: localhost
+          destination:
+            name: vcluster

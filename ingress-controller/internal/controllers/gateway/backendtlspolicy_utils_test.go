@@ -118,6 +118,84 @@ func TestGetBackendTLSPolicyAncestors(t *testing.T) {
 			},
 		},
 		{
+			name: "valid target ref, httproute with an empty parentRef group",
+			policy: gwtypes.BackendTLSPolicy{
+				ObjectMeta: metav1.ObjectMeta{
+					Namespace: "default",
+				},
+				Spec: gwtypes.BackendTLSPolicySpec{
+					TargetRefs: []gwtypes.LocalPolicyTargetReferenceWithSectionName{
+						{
+							Group: "core",
+							Kind:  "Service",
+							Name:  "example-service",
+						},
+					},
+				},
+			},
+			objects: []client.Object{
+				&gwtypes.HTTPRoute{
+					Namespace: "default",
+					Spec: gwtypes.HTTPRouteSpec{
+						Rules: []gwtypes.HTTPRouteRule{
+							{
+								BackendRefs: []gwtypes.HTTPBackendRef{
+									{
+										Group: new(gwtypes.Group("core")),
+										Kind:  new(gwtypes.Kind("Service")),
+										Name:  "example-service",
+									},
+								},
+							},
+						},
+						CommonRouteSpec: gwtypes.CommonRouteSpec{
+							ParentRefs: []gwtypes.ParentReference{
+								{
+									Group: new(gwtypes.Group("")),
+									Kind:  new(gwtypes.Kind("Gateway")),
+									Name:  "example-gateway",
+								},
+							},
+						},
+					},
+					Status: gwtypes.HTTPRouteStatus{
+						RouteStatus: gwtypes.RouteStatus{
+							Parents: []gwtypes.RouteParentStatus{
+								{
+									ControllerName: GetControllerName(),
+									ParentRef: gwtypes.ParentReference{
+										Group:     new(gwtypes.V1Group),
+										Kind:      new(gwtypes.Kind("Gateway")),
+										Name:      "example-gateway",
+										Namespace: new(gwtypes.Namespace("default")),
+									},
+									Conditions: []metav1.Condition{
+										{
+											Type:   string(gwtypes.RouteConditionResolvedRefs),
+											Status: metav1.ConditionTrue,
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+				&gwtypes.Gateway{
+					Namespace: "default",
+					Name:      "example-gateway",
+					Spec: gwtypes.GatewaySpec{
+						GatewayClassName: "example-gateway-class",
+					},
+				},
+			},
+			expected: []k8stypes.NamespacedName{
+				{
+					Namespace: "default",
+					Name:      "example-gateway",
+				},
+			},
+		},
+		{
 			name: "valid target ref, httproute without resolved refs",
 			policy: gwtypes.BackendTLSPolicy{
 				ObjectMeta: metav1.ObjectMeta{
@@ -320,6 +398,25 @@ func TestGetBackendTLSPolicyAncestors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestIndexHTTPRouteOnParentRef(t *testing.T) {
+	route := &gwtypes.HTTPRoute{
+		Namespace: "default",
+		Spec: gwtypes.HTTPRouteSpec{
+			CommonRouteSpec: gwtypes.CommonRouteSpec{
+				ParentRefs: []gwtypes.ParentReference{
+					{Name: "gw-empty-group", Group: new(gwtypes.Group("")), Kind: new(gwtypes.Kind("Gateway"))},
+					{Name: "gw-missing-group"},
+					{Name: "service", Group: new(gwtypes.Group("core")), Kind: new(gwtypes.Kind("Service"))},
+				},
+			},
+		},
+	}
+	assert.ElementsMatch(t,
+		[]string{"default/gw-empty-group", "default/gw-missing-group"},
+		indexHTTPRouteOnParentRef(route),
+	)
 }
 
 func TestSortGateways(t *testing.T) {

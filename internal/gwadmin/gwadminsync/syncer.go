@@ -183,6 +183,9 @@ type NotReadyError struct {
 	NothingToRemove bool
 	// GWAdmin is the GWAdmin, when it exists.
 	GWAdmin *operatorv1alpha1.GWAdmin
+	// PodsRunning is true when the GWAdmin doesn't exist and its gw-admin
+	// pods, not collected yet, may still serve.
+	PodsRunning bool
 }
 
 func (e NotReadyError) Error() string { return e.Message }
@@ -283,6 +286,7 @@ func (s *Syncer) Resolve(ctx context.Context, key types.NamespacedName, mode Mod
 				Message:         fmt.Sprintf("The GWAdmin %s does not exist, but its gw-admin pods are still running", key),
 				Cause:           CauseNotFound,
 				NothingToRemove: true,
+				PodsRunning:     true,
 			}
 		}
 		return nil, NotReadyError{

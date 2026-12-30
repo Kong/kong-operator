@@ -117,7 +117,7 @@ func setupManagerOptions(ctx context.Context, logger logr.Logger, c *managercfg.
 	// This is the default behavior of the controller-runtime manager.
 	// If there are configured watch namespaces, then we're watching only those namespaces.
 	if len(c.WatchNamespaces) > 0 {
-		watchNamespaces := sets.NewString(c.WatchNamespaces...)
+		watchNamespaces := c.WatchedNamespaces()
 
 		// In all other cases we are a multi-namespace setup and must watch all the
 		// c.WatchNamespaces.
@@ -126,14 +126,8 @@ func setupManagerOptions(ctx context.Context, logger logr.Logger, c *managercfg.
 		// from the watched namespaces only.
 		logger.Info("Manager set up with multiple namespaces", "namespaces", watchNamespaces)
 
-		// If ingress service has been provided the namespace for it should be
-		// watched so that controllers can see updates to the service.
-		if s, ok := c.PublishService.Get(); ok {
-			watchNamespaces.Insert(s.Namespace)
-		}
-
 		watched := make(map[string]cache.Config)
-		for _, n := range watchNamespaces.List() {
+		for _, n := range watchNamespaces.UnsortedList() {
 			watched[n] = cache.Config{}
 		}
 		managerOpts.Cache.DefaultNamespaces = watched

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
@@ -254,4 +255,70 @@ forwardToVirtualCluster:
 			},
 		}.RunWithConfig(t, cfg, scheme)
 	})
+}
+
+// TestEventGatewayListenerPolicyForwardingInKonnect checks how a forwarding
+// policy forwards can't change once it is in Konnect: it could become a
+// second one forwarding by port mapping on its listener.
+func TestEventGatewayListenerPolicyForwardingInKonnect(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	cfg, ns := envtest.Setup(t, ctx, scheme.Get())
+	const (
+		portMapping = "{type: portMapping, portMapping: {bootstrapPort: at_start, advertisedHost: localhost, destination: {name: vc}}}"
+		sni         = "{type: sni, sni: {advertisedPort: 19092, sniSuffix: .example.com, brokerHostFormat: {type: shared_suffix}}}"
+	)
+	forward := func(t *testing.T, id, config string) *configurationv1alpha1.EventGatewayListenerPolicy {
+		t.Helper()
+		obj := validListenerPolicy(ns.Name)
+		require.NoError(t, yaml.Unmarshal([]byte(`
+type: forwardToVirtualCluster
+forwardToVirtualCluster: {name: forward, config: `+config+`}
+`), &obj.Spec.APISpec))
+		// A status either way: the rule tells by status.id.
+		obj.SetKonnectID(id)
+		obj.SetConditions([]metav1.Condition{{
+			Type:               "Programmed",
+			Status:             metav1.ConditionFalse,
+			Reason:             "Invalid",
+			LastTransitionTime: metav1.Now(),
+		}})
+		return obj
+	}
+	common.TestCasesGroup[*configurationv1alpha1.EventGatewayListenerPolicy]{
+		{
+			Name:       "changing port mapping to SNI once in Konnect fails",
+			TestObject: forward(t, "policy-id", portMapping),
+			Update: func(obj *configurationv1alpha1.EventGatewayListenerPolicy) {
+				require.NoError(t, yaml.Unmarshal([]byte(`{config: `+sni+`}`), obj.Spec.APISpec.ForwardToVirtualClust))
+				obj.Spec.APISpec.ForwardToVirtualClust.Config.PortMapping = nil
+			},
+			ExpectedUpdateErrorMessage: new("spec.apiSpec.forwardToVirtualCluster.config.type is immutable once the policy has been created in Konnect: create a new policy instead"),
+		},
+		{
+			Name:       "changing SNI to port mapping once in Konnect fails",
+			TestObject: forward(t, "policy-id", sni),
+			Update: func(obj *configurationv1alpha1.EventGatewayListenerPolicy) {
+				obj.Spec.APISpec.ForwardToVirtualClust.Config.SNI = nil
+				require.NoError(t, yaml.Unmarshal([]byte(`{config: `+portMapping+`}`), obj.Spec.APISpec.ForwardToVirtualClust))
+			},
+			ExpectedUpdateErrorMessage: new("spec.apiSpec.forwardToVirtualCluster.config.type is immutable once the policy has been created in Konnect: create a new policy instead"),
+		},
+		{
+			Name:       "changing the advertised host once in Konnect passes",
+			TestObject: forward(t, "policy-id", portMapping),
+			Update: func(obj *configurationv1alpha1.EventGatewayListenerPolicy) {
+				obj.Spec.APISpec.ForwardToVirtualClust.Config.PortMapping.AdvertisedHost = "example.com"
+			},
+		},
+		{
+			Name:       "changing port mapping to SNI on one never sent passes",
+			TestObject: forward(t, "", portMapping),
+			Update: func(obj *configurationv1alpha1.EventGatewayListenerPolicy) {
+				obj.Spec.APISpec.ForwardToVirtualClust.Config.PortMapping = nil
+				require.NoError(t, yaml.Unmarshal([]byte(`{config: `+sni+`}`), obj.Spec.APISpec.ForwardToVirtualClust))
+			},
+		},
+	}.RunWithConfig(t, cfg, scheme.Get())
 }

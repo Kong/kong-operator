@@ -5,6 +5,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
+	gatewayapipkg "github.com/kong/kong-operator/v2/pkg/gatewayapi"
 )
 
 // The file is for index functions and utility functions called by index functions that apply on all supported route types in gateway APIs.
@@ -22,7 +23,7 @@ func GatewaysOnRoute[T gwtypes.SupportedRoute, TPtr gwtypes.SupportedRoutePtr[T]
 
 	for _, parentRef := range parentRefs {
 		// Only consider ParentRefs that refer to Gateways
-		if parentRef.Group != nil && *parentRef.Group != "" && *parentRef.Group != "gateway.networking.k8s.io" {
+		if gatewayapipkg.ParentRefGroup(parentRef) != gwtypes.V1Group {
 			continue
 		}
 		if parentRef.Kind != nil && *parentRef.Kind != "Gateway" {

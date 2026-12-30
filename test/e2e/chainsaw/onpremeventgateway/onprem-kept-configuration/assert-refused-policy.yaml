@@ -1,0 +1,10 @@
+# The policy gw-admin refuses tells so.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualClusterPolicy
+metadata:
+  name: acls
+status:
+  (conditions[?type == 'Programmed']):
+    - status: "False"
+      reason: Invalid
+      (contains(message, 'gw-admin refuses it')): true

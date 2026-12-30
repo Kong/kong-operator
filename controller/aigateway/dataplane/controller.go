@@ -28,6 +28,7 @@ import (
 	aiconfigurationv1alpha1 "github.com/kong/kong-operator/v2/api/aiconfiguration/v1alpha1"
 	aigatewayv1alpha1 "github.com/kong/kong-operator/v2/api/aigateway/v1alpha1"
 	shareddataplane "github.com/kong/kong-operator/v2/controller/pkg/dataplane"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	"github.com/kong/kong-operator/v2/modules/manager/logging"
 )
 
@@ -53,6 +54,11 @@ type Reconciler struct {
 	// Deployment as the KONG_LICENSE_DATA env var and reported in the
 	// LicenseValid status condition.
 	LicenseGetter shareddataplane.LicenseGetter
+
+	// Marketplace, when enabled (operator running on GKE), makes the
+	// reconciler annotate the workload based on the detected platform
+	// on the pod template of the Deployments it creates.
+	Platform platform.Labeler
 
 	// eventRecorder records Kubernetes events on AIGatewayDataPlane objects.
 	eventRecorder events.EventRecorder
@@ -84,6 +90,7 @@ func (r *Reconciler) base() *sharedReconciler {
 		EventRecorder:            r.eventRecorder,
 		LicenseGetter:            r.LicenseGetter,
 		Config:                   cfg,
+		Platform:                 r.Platform,
 	}
 }
 

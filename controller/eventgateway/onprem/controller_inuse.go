@@ -25,7 +25,6 @@ import (
 	"strings"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
@@ -145,25 +144,12 @@ func noNewUserOfDeletedEntities(ctx context.Context, cl client.Client, policy en
 }
 
 // entitiesInUse returns the entities the policies of the configuration
-// reference by object, with the policies referencing each. A policy sent as it
-// was last, a Secret it reads being gone (see entityStatus.kept), also holds
-// what that configuration references, which its spec may no longer name: built
-// holds the entities sent, by the UID of their object.
-func entitiesInUse(included []entityStatus, built map[types.UID]any) map[reportedEntity][]reportedEntity {
-	byID := map[string]reportedEntity{}
-	for _, e := range included {
-		if t := reflect.TypeOf(e.obj); isHeldKind(t) {
-			byID[entityIDKey(e.obj)] = reportedEntity{typ: t, key: client.ObjectKeyFromObject(e.obj)}
-		}
-	}
+// reference by object, with the policies referencing each.
+func entitiesInUse(included []entityStatus) map[reportedEntity][]reportedEntity {
 	inUse := map[reportedEntity][]reportedEntity{}
 	for _, e := range included {
-		policy := reportedEntity{typ: reflect.TypeOf(e.obj), key: client.ObjectKeyFromObject(e.obj)}
-		refs := heldReferencesOf(e.obj)
-		if e.kept {
-			refs = append(refs, sentReferences(built[e.obj.GetUID()], byID, policy)...)
-		}
-		for _, ref := range refs {
+		policy := reportedEntityOf(e.obj)
+		for _, ref := range heldReferencesOf(e.obj) {
 			if !slices.Contains(inUse[ref], policy) {
 				inUse[ref] = append(inUse[ref], policy)
 			}
@@ -172,16 +158,14 @@ func entitiesInUse(included []entityStatus, built map[types.UID]any) map[reporte
 	// A virtual cluster in use holds its backend cluster, for the same
 	// policies: it can't be sent without it.
 	for _, e := range included {
-		vc, ok := e.obj.(*configurationv1alpha1.EventGatewayVirtualCluster)
-		if !ok || vc.Spec.EventGatewayBackendClusterRef.NamespacedRef == nil {
+		backendCluster, ok := backendClusterRefOf(e.obj)
+		if !ok {
 			continue
 		}
-		policies := inUse[reportedEntity{typ: virtualClusterType, key: client.ObjectKeyFromObject(vc)}]
+		policies := inUse[reportedEntityOf(e.obj)]
 		if len(policies) == 0 {
 			continue
 		}
-		ref := vc.Spec.EventGatewayBackendClusterRef.NamespacedRef
-		backendCluster := reportedEntity{typ: backendClusterType, key: refKey(vc, ref.Namespace, ref.Name)}
 		for _, policy := range policies {
 			if !slices.Contains(inUse[backendCluster], policy) {
 				inUse[backendCluster] = append(inUse[backendCluster], policy)
@@ -189,6 +173,17 @@ func entitiesInUse(included []entityStatus, built map[types.UID]any) map[reporte
 		}
 	}
 	return inUse
+}
+
+// backendClusterRefOf returns the backend cluster obj references, if it is a
+// virtual cluster that references one by object.
+func backendClusterRefOf(obj client.Object) (reportedEntity, bool) {
+	vc, ok := obj.(*configurationv1alpha1.EventGatewayVirtualCluster)
+	if !ok || vc.Spec.EventGatewayBackendClusterRef.NamespacedRef == nil {
+		return reportedEntity{}, false
+	}
+	ref := vc.Spec.EventGatewayBackendClusterRef.NamespacedRef
+	return reportedEntity{typ: backendClusterType, key: refKey(vc, ref.Namespace, ref.Name)}, true
 }
 
 // sentReferences returns the held entities, of byID, the entity sent
@@ -338,7 +333,7 @@ func heldMessage(cfg configuration, e entityStatus) string {
 	if e.obj.GetDeletionTimestamp().IsZero() {
 		return ""
 	}
-	policies := cfg.entitiesInUse[reportedEntity{typ: reflect.TypeOf(e.obj), key: client.ObjectKeyFromObject(e.obj)}]
+	policies := cfg.entitiesInUse[reportedEntityOf(e.obj)]
 	if len(policies) == 0 {
 		return ""
 	}

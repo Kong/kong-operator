@@ -72,7 +72,6 @@ func (s *EventGatewayStaticKeyAPISpec) marshalSDKOpsPayload() ([]byte, error) {
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("failed to decode EventGatewayStaticKeyAPISpec: %w", err)
 	}
-	payload = flattenSDKUnionsExcept(payload, EventGatewayStaticKeySDKOpsFreeformKeyFields)
 	payload = flattenSensitiveDataExcept(payload, EventGatewayStaticKeySDKOpsFreeformKeyFields)
 	// Convert camelCase CRD wire-format keys and discriminator values to
 	// snake_case for the Konnect SDK request types.

@@ -1,0 +1,23 @@
+# A cluster policy of the virtual cluster virtual_cluster_name, with the
+# condition acls_condition.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualClusterPolicy
+metadata:
+  name: acls
+spec:
+  eventGatewayVirtualClusterRef:
+    type: namespacedRef
+    namespacedRef:
+      name: ($virtual_cluster_name)
+  apiSpec:
+    type: acls
+    acls:
+      name: acls
+      enabled: Enabled
+      condition: ($acls_condition)
+      config:
+        rules:
+          - action: allow
+            resourceType: topic
+            operations: [{name: all}]
+            resourceNames: {type: stat, stat: [{match: "*"}]}

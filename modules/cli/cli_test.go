@@ -411,6 +411,17 @@ func TestParse(t *testing.T) {
 			},
 		},
 		{
+			name: "max concurrent reconciles env var for hybrid route controllers is set",
+			envVars: map[string]string{
+				"KONG_OPERATOR_MAX_CONCURRENT_RECONCILES_HYBRID_ROUTE_CONTROLLER": "4",
+			},
+			expectedCfg: func() manager.Config {
+				cfg := expectedDefaultCfg()
+				cfg.MaxConcurrentReconcilesHybridRoute = 4
+				return cfg
+			},
+		},
+		{
 			name: "leader election env vars are set",
 			envVars: map[string]string{
 				"KONG_OPERATOR_LEADER_ELECTION_LEASE_DURATION": "20s",
@@ -540,6 +551,7 @@ func expectedDefaultCfg() manager.Config {
 		MaxConcurrentReconcilesDataPlane:         consts.DefaultMaxConcurrentReconcilesDataPlane,
 		MaxConcurrentReconcilesControlPlane:      consts.DefaultMaxConcurrentReconcilesControlPlane,
 		MaxConcurrentReconcilesGateway:           consts.DefaultMaxConcurrentReconcilesGateway,
+		MaxConcurrentReconcilesHybridRoute:       consts.DefaultMaxConcurrentReconcilesHybridRoute,
 		ClusterDomain:                            ingressmgrconfig.DefaultClusterDomain,
 		EmitKubernetesEvents:                     true,
 		IPFamily:                                 ipfamily.Auto,

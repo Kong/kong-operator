@@ -9,6 +9,7 @@ type GatewayReconciler = internal.GatewayReconciler
 type HTTPRouteReconciler = internal.HTTPRouteReconciler
 type TLSRouteReconciler = internal.TLSRouteReconciler
 type UDPRouteReconciler = internal.UDPRouteReconciler
+type ListenerSetReconciler = internal.ListenerSetReconciler
 
 func GetControllerName() gwtypes.GatewayController {
 	return internal.GetControllerName()

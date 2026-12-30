@@ -143,7 +143,7 @@ spec:
 
 	cl := newFakeClient(t, backendCluster, backendClusterSecret, duplicate, otherNamespace, notV4, missingSecret, deleting, konnect, notGranted)
 
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 
 	t.Run("the backend cluster is converted", func(t *testing.T) {
@@ -214,7 +214,6 @@ spec:
 		require.Len(t, cfg.included, 1)
 		assert.Equal(t, client.ObjectKeyFromObject(backendCluster), client.ObjectKeyFromObject(cfg.included[0].obj))
 		assertSecretRefValid(t, cfg.included[0], metav1.ConditionTrue, "The Secrets it reads are resolved")
-		assert.False(t, cfg.included[0].kept)
 		assert.Equal(t, map[types.UID]any{backendCluster.UID: cfg.entities.BackendClusters[0]}, cfg.built)
 		missing := slices.IndexFunc(cfg.excluded, func(e excludedEntity) bool { return e.obj.GetName() == "missing-secret" })
 		require.GreaterOrEqual(t, missing, 0)
@@ -226,7 +225,7 @@ spec:
 	})
 
 	t.Run("the same entities produce the same configuration", func(t *testing.T) {
-		again, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		again, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		a, err := json.Marshal(cfg.entities)
 		require.NoError(t, err)
@@ -237,46 +236,40 @@ spec:
 	})
 
 	t.Run("a Secret that doesn't exist tells how to make it visible", func(t *testing.T) {
-		cfg, err := buildConfiguration(t.Context(), newFakeClient(t, missingSecret), gateway, " (hint)", nil)
+		cfg, err := buildConfiguration(t.Context(), newFakeClient(t, missingSecret), gateway, " (hint)")
 		require.NoError(t, err)
 		require.Len(t, cfg.excluded, 1)
 		assert.True(t, strings.HasSuffix(cfg.excluded[0].message, " (hint)"), cfg.excluded[0].message)
 	})
 
-	t.Run("an entity whose Secret is gone is sent as it was last", func(t *testing.T) {
-		withSecret, err := buildConfiguration(t.Context(), newFakeClient(t, backendCluster, backendClusterSecret), gateway, "", nil)
+	t.Run("an entity whose Secret is gone stops the push, whatever was sent before", func(t *testing.T) {
+		withSecret, err := buildConfiguration(t.Context(), newFakeClient(t, backendCluster, backendClusterSecret), gateway, "")
 		require.NoError(t, err)
 		require.Len(t, withSecret.entities.BackendClusters, 1)
 
-		gone, err := buildConfiguration(t.Context(), newFakeClient(t, backendCluster), gateway, " (hint)", withSecret.built)
+		sent := withSecret.entities
+		gone, err := buildConfigurationAfter(t.Context(), newFakeClient(t, backendCluster), gateway, " (hint)", &sent)
 		require.NoError(t, err)
-		assert.Empty(t, gone.excluded)
-		assert.Equal(t, withSecret.entities.BackendClusters, gone.entities.BackendClusters)
-		assert.Equal(t, withSecret.built, gone.built, "kept for the next configuration too")
-		require.Len(t, gone.included, 1)
-		assert.True(t, gone.included[0].kept)
-		assertSecretRefValid(t, gone.included[0], metav1.ConditionFalse, "the Secret default/backend-cluster-tls doesn't exist (hint)")
+		require.Len(t, gone.excluded, 1)
+		assert.True(t, gone.excluded[0].blocks)
+		assert.Empty(t, gone.entities.BackendClusters, "it isn't sent as it was")
+		assertSecretRefValid(t, gone.excluded[0].entityStatus, metav1.ConditionFalse, "the Secret default/backend-cluster-tls doesn't exist (hint)")
+		assert.Error(t, gone.blockedPush())
 	})
 
-	t.Run("a Secret lacking the key read is reported, the entity kept as it was last", func(t *testing.T) {
-		withSecret, err := buildConfiguration(t.Context(), newFakeClient(t, backendCluster, backendClusterSecret), gateway, "", nil)
+	t.Run("a Secret lacking the key read is reported, and stops the push", func(t *testing.T) {
+		withSecret, err := buildConfiguration(t.Context(), newFakeClient(t, backendCluster, backendClusterSecret), gateway, "")
 		require.NoError(t, err)
 		noKey := backendClusterSecret.DeepCopy()
 		delete(noKey.Data, "tls.key")
 
-		withoutLast, err := buildConfiguration(t.Context(), newFakeClient(t, backendCluster, noKey), gateway, " (hint)", nil)
+		sent := withSecret.entities
+		cfg, err := buildConfigurationAfter(t.Context(), newFakeClient(t, backendCluster, noKey), gateway, " (hint)", &sent)
 		require.NoError(t, err)
-		require.Len(t, withoutLast.excluded, 1)
-		assert.Equal(t, `the Secret default/backend-cluster-tls has no key "tls.key"`, withoutLast.excluded[0].message)
-		assertSecretRefValid(t, withoutLast.excluded[0].entityStatus, metav1.ConditionFalse, `the Secret default/backend-cluster-tls has no key "tls.key"`)
-
-		kept, err := buildConfiguration(t.Context(), newFakeClient(t, backendCluster, noKey), gateway, "", withSecret.built)
-		require.NoError(t, err)
-		assert.Empty(t, kept.excluded)
-		assert.Equal(t, withSecret.entities.BackendClusters, kept.entities.BackendClusters)
-		require.Len(t, kept.included, 1)
-		assert.True(t, kept.included[0].kept)
-		assertSecretRefValid(t, kept.included[0], metav1.ConditionFalse, `the Secret default/backend-cluster-tls has no key "tls.key"`)
+		require.Len(t, cfg.excluded, 1)
+		assert.True(t, cfg.excluded[0].blocks)
+		assert.Equal(t, `the Secret default/backend-cluster-tls has no key "tls.key"`, cfg.excluded[0].message)
+		assertSecretRefValid(t, cfg.excluded[0].entityStatus, metav1.ConditionFalse, `the Secret default/backend-cluster-tls has no key "tls.key"`)
 	})
 
 	t.Run("a Secret of another namespace a KongReferenceGrant allows is read", func(t *testing.T) {
@@ -301,7 +294,7 @@ spec:
 				return cl.List(ctx, list, opts...)
 			},
 		}, bothFromSecret, grant, secret)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		assert.Equal(t, 1, grantLists)
 		assert.Empty(t, cfg.excluded)
@@ -309,7 +302,7 @@ spec:
 		assert.Equal(t, "client-cert", cfg.entities.BackendClusters[0].Tls.ClientIdentity.Certificate)
 	})
 
-	t.Run("held while being deleted, an entity whose grant is revoked is sent as it was last", func(t *testing.T) {
+	t.Run("held while being deleted, an entity whose grant is revoked", func(t *testing.T) {
 		grant := &configurationv1alpha1.KongReferenceGrant{
 			Name: "grant", Namespace: "secrets",
 			Spec: configurationv1alpha1.KongReferenceGrantSpec{
@@ -319,38 +312,43 @@ spec:
 		}
 		secret := backendClusterSecret.DeepCopy()
 		secret.Name, secret.Namespace = "tls", "secrets"
-		granted, err := buildConfiguration(t.Context(), newFakeClient(t, notGranted, grant, secret, backendClusterSecret), gateway, "", nil)
+		granted, err := buildConfiguration(t.Context(), newFakeClient(t, notGranted, grant, secret, backendClusterSecret), gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, granted.excluded)
 		require.Len(t, granted.entities.BackendClusters, 1)
 
-		// Deleted with its KongReferenceGrant, e.g. along with its namespace,
-		// while policies of the last configuration sent still use it.
+		// Deleted with its KongReferenceGrant, e.g. along with its namespace.
 		deleting := notGranted.DeepCopy()
 		deleting.SetDeletionTimestamp(new(metav1.Now()))
 		deleting.SetFinalizers([]string{FinalizerInUse})
+		sent := granted.entities
 
-		kept, err := buildConfiguration(t.Context(), newFakeClient(t, deleting, secret, backendClusterSecret), gateway, "", granted.built)
-		require.NoError(t, err)
-		assert.Empty(t, kept.excluded, "it doesn't stop the push that releases it")
-		assert.Equal(t, granted.entities.BackendClusters, kept.entities.BackendClusters)
-		require.Len(t, kept.included, 1)
-		assert.True(t, kept.included[0].kept)
-		assertSecretRefValid(t, kept.included[0], metav1.ConditionFalse,
-			"The Secrets it reads aren't read: no KongReferenceGrant allows it to read the Secret secrets/tls")
-
-		t.Run("not sent before, it is left out as any other", func(t *testing.T) {
-			cfg, err := buildConfiguration(t.Context(), newFakeClient(t, deleting, secret, backendClusterSecret), gateway, "", nil)
+		t.Run("nothing referencing it, it is left out, and doesn't stop the push that releases it", func(t *testing.T) {
+			cfg, err := buildConfigurationAfter(t.Context(), newFakeClient(t, deleting, secret, backendClusterSecret), gateway, "", &sent)
 			require.NoError(t, err)
 			require.Len(t, cfg.excluded, 1)
 			assert.Equal(t, eventgatewayv1alpha1.OnPremEntityRefNotPermittedReason, cfg.excluded[0].reason)
+			assert.False(t, cfg.excluded[0].blocks)
+			assert.Empty(t, cfg.entities.BackendClusters)
+			assert.NoError(t, cfg.blockedPush())
 		})
 
-		t.Run("not being deleted, it is left out as any other", func(t *testing.T) {
-			cfg, err := buildConfiguration(t.Context(), newFakeClient(t, notGranted, secret, backendClusterSecret), gateway, "", granted.built)
+		t.Run("a virtual cluster referencing it, it stops the push", func(t *testing.T) {
+			vc := virtualCluster("vc", deleting.Name)
+			vc.SetUID(types.UID(uuid.NewString()))
+			cfg, err := buildConfigurationAfter(t.Context(), newFakeClient(t, deleting, vc, secret, backendClusterSecret), gateway, "", &sent)
+			require.NoError(t, err)
+			blocking := excludedBlocking(cfg)
+			assert.True(t, blocking["EventGatewayBackendCluster "+deleting.Name])
+			assert.Error(t, cfg.blockedPush())
+		})
+
+		t.Run("not being deleted, it stops the push as any other", func(t *testing.T) {
+			cfg, err := buildConfiguration(t.Context(), newFakeClient(t, notGranted, secret, backendClusterSecret), gateway, "")
 			require.NoError(t, err)
 			require.Len(t, cfg.excluded, 1)
 			assert.Equal(t, eventgatewayv1alpha1.OnPremEntityRefNotPermittedReason, cfg.excluded[0].reason)
+			assert.True(t, cfg.excluded[0].blocks)
 		})
 	})
 
@@ -363,7 +361,7 @@ spec:
 				return cl.Get(ctx, key, obj, opts...)
 			},
 		}, backendCluster, backendClusterSecret)
-		_, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		_, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.ErrorContains(t, err, "failed to read a reference of EventGatewayBackendCluster default/backend-cluster")
 		require.True(t, apierrors.IsServiceUnavailable(err))
 	})
@@ -374,7 +372,7 @@ spec:
 				return errors.New("list failed")
 			},
 		})
-		_, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		_, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.ErrorContains(t, err, "failed to list the EventGatewayBackendClusters of the gateway: list failed")
 	})
 }
@@ -443,7 +441,7 @@ spec:
 `)
 
 	cl := newFakeClient(t, bundle, registry, key, keySecret, duplicateRegistry, missingSecret)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 
 	t.Run("each kind is converted, under the UID of its object, but a static key", func(t *testing.T) {
@@ -802,7 +800,7 @@ func mustPolicyID(t *testing.T, e gwadminapi.GatewayEntitySet) string {
 }
 
 // A Secret key holding an empty value can't be sent: gw-admin refuses it. It is
-// reported as a problem of the Secret, and the entity sent as it was last.
+// reported as a problem of the Secret, and stops the push.
 func TestBuildConfigurationEmptySecretValue(t *testing.T) {
 	gateway := &eventgatewayv1alpha1.OnPremEventGateway{Name: "gateway", Namespace: ns}
 	gateway.SetUID(types.UID(uuid.NewString()))
@@ -819,7 +817,7 @@ spec:
 		return &corev1.Secret{Name: "ca", Namespace: ns, Data: map[string][]byte{"ca.crt": []byte(value)}}
 	}
 
-	cfg, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, secret("")), gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, secret("")), gateway, "")
 	require.NoError(t, err)
 	require.Len(t, cfg.excluded, 1)
 	assert.True(t, cfg.excluded[0].blocks)
@@ -827,16 +825,15 @@ spec:
 	require.NotNil(t, cfg.excluded[0].secretRefValid)
 	assert.Equal(t, metav1.ConditionFalse, cfg.excluded[0].secretRefValid.Status)
 
-	t.Run("sent as it was last, once it was sent", func(t *testing.T) {
-		sent, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, secret("ca-pem")), gateway, "", nil)
+	t.Run("it stops the push once it was sent too", func(t *testing.T) {
+		sent, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, secret("ca-pem")), gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, sent.excluded)
-		kept, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, secret("")), gateway, "", sent.built)
+		after, err := buildConfigurationAfter(t.Context(), newFakeClient(t, bundle, secret("")), gateway, "", &sent.entities)
 		require.NoError(t, err)
-		require.Empty(t, kept.excluded)
-		require.Len(t, kept.included, 1)
-		assert.True(t, kept.included[0].kept)
-		assert.Equal(t, "ca-pem", kept.entities.TlsTrustBundles[0].Config.TrustedCa)
+		require.Len(t, after.excluded, 1)
+		assert.True(t, after.excluded[0].blocks)
+		assert.Empty(t, after.entities.TlsTrustBundles)
 	})
 }
 

@@ -186,7 +186,7 @@ rows:
     default: '`false`'
   - flag: '`--enable-gateway-api-experimental`'
     type: '`bool`'
-    description: "Enable the Gateway API experimental features."
+    description: "Enable the Gateway API experimental features (currently has no effect)."
     default: '`false`'
   - flag: '`--enable-hybrid-gateway-endpointslice-priority`'
     type: '`bool`'
@@ -279,6 +279,10 @@ rows:
   - flag: '`--max-concurrent-reconciles-gateway-controller`'
     type: '`uint`'
     description: "Maximum number of concurrent reconciles for Gateway controllers."
+    default: '`1`'
+  - flag: '`--max-concurrent-reconciles-hybrid-route-controller`'
+    type: '`uint`'
+    description: "Maximum number of concurrent reconciles for each Hybrid Gateway route controller (HTTPRoute, GRPCRoute, TLSRoute, TCPRoute and UDPRoute). Routes with the same backend share generated Kong entities. Increase this value only after you test it with your routes."
     default: '`1`'
   - flag: '`--max-concurrent-reconciles-konnect-controller`'
     type: '`uint`'

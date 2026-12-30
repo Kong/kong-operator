@@ -112,8 +112,8 @@ func TestPush(t *testing.T) {
 					}
 					return nil, nil
 				}}
-				outcome := newCertificateOutcome()
-				require.Error(t, r.push(t.Context(), target, pod, gwAdmin, deriveConfig(gateway, emptyConfiguration()), emptyConfiguration(), gatewayID, expected, outcome, true))
+				outcome := newPushOutcome()
+				require.Error(t, r.push(t.Context(), target, pod, gwAdmin, deriveConfig(gateway, emptyConfiguration()), emptyConfiguration(), gatewayID, expected, outcome, nil, true, false))
 				assert.Equal(t, tc.want, outcome.mayHoldEntities(pod))
 			})
 		}
@@ -124,8 +124,8 @@ func TestPush(t *testing.T) {
 			}
 			return nil, nil
 		}}
-		outcome := newCertificateOutcome()
-		require.Error(t, r.push(t.Context(), target, pod, gwAdmin, deriveConfig(gateway, emptyConfiguration()), emptyConfiguration(), gatewayID, expected, outcome, false))
+		outcome := newPushOutcome()
+		require.Error(t, r.push(t.Context(), target, pod, gwAdmin, deriveConfig(gateway, emptyConfiguration()), emptyConfiguration(), gatewayID, expected, outcome, nil, false, false))
 		assert.False(t, outcome.mayHoldEntities(pod), "not pushed the entities")
 	})
 
@@ -311,7 +311,7 @@ func TestPushCertificates(t *testing.T) {
 		client.reset()
 		withRejected.certificates[0].body.Certificate = "changed"
 		client.respond = failing(rejectedCall, http.StatusBadRequest)
-		outcome := newCertificateOutcome()
+		outcome := newPushOutcome()
 		err := r.pushOnly(t.Context(), target, pod, client, pushedConfig(first, withRejected), withRejected, firstID, []uuid.UUID{firstID}, outcome)
 		require.NoError(t, err, "the rest of the configuration doesn't depend on it")
 		assert.Equal(t, []string{
@@ -381,7 +381,7 @@ func TestRemoveGateway(t *testing.T) {
 				require.NoError(t, err)
 			}
 			if len(tc.wantCalls) > 1 {
-				assert.Equal(t, idsKey([]uuid.UUID{other}), recorded, "the expected gateways set are recorded")
+				assert.Equal(t, expectedRecord([]uuid.UUID{other}), recorded, "the expected gateways set are recorded")
 			} else {
 				assert.Empty(t, recorded, "expected gateways that may have been set by a call that failed aren't trusted")
 			}
@@ -504,16 +504,16 @@ func TestExpectedGateways(t *testing.T) {
 // pushOnly pushes as push does, with the entities.
 func (r *Reconciler) pushOnly(
 	ctx context.Context, target *gwadminsync.Target, pod gwadminsync.Pod, gwAdmin gwadminapi.ClientInterface,
-	config gatewayConfig, cfg configuration, gatewayID uuid.UUID, expected []uuid.UUID, outcome *certificateOutcome,
+	config gatewayConfig, cfg configuration, gatewayID uuid.UUID, expected []uuid.UUID, outcome *pushOutcome,
 ) error {
-	return r.push(ctx, target, pod, gwAdmin, config, cfg, gatewayID, expected, outcome, true)
+	return r.push(ctx, target, pod, gwAdmin, config, cfg, gatewayID, expected, outcome, nil, true, false)
 }
 
 // pushedConfig returns the configuration of the gateway as a reconcile pushes
 // it: with the version of its configuration (see configVersion).
 func pushedConfig(gateway *eventgatewayv1alpha1.OnPremEventGateway, cfg configuration) gatewayConfig {
 	config := deriveConfig(gateway, cfg)
-	config.Version = configVersion(gateway)
+	config.Version = configVersion(gateway.Status.ConfigRevision)
 	return config
 }
 
@@ -531,8 +531,8 @@ func TestPushCertificatesAllRejected(t *testing.T) {
 	cfg.certificates = []dataPlaneCertificate{testCertificate(certID, client.ObjectKey{Namespace: "default", Name: "cert"})}
 
 	r, gwAdmin := newPushReconciler(), &fakeGWAdminClient{respond: failing(callCertificate+" "+gatewayID.String()+"/"+certID.String(), http.StatusBadRequest)}
-	outcome := newCertificateOutcome()
-	require.NoError(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(gateway, cfg), cfg, gatewayID, []uuid.UUID{gatewayID, other}, outcome, true),
+	outcome := newPushOutcome()
+	require.NoError(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(gateway, cfg), cfg, gatewayID, []uuid.UUID{gatewayID, other}, outcome, nil, true, false),
 		"a certificate gw-admin rejects doesn't fail the push")
 	assert.Contains(t, gwAdmin.recorded(), callExpected+" "+other.String(), "the gateway isn't one the pod waits for")
 	assert.True(t, outcome.anyIncomplete(), "nor one the other gateways' pushes tell it serves")
@@ -549,12 +549,12 @@ func TestPushOlderRevision(t *testing.T) {
 	r, gwAdmin := newPushReconciler(), &fakeGWAdminClient{}
 	newer := gateway.DeepCopy()
 	newer.Status.ConfigRevision = 5
-	require.NoError(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(newer, cfg), cfg, gatewayID, []uuid.UUID{gatewayID}, nil, true))
+	require.NoError(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(newer, cfg), cfg, gatewayID, []uuid.UUID{gatewayID}, nil, nil, true, false))
 	gwAdmin.reset()
 
 	older := gateway.DeepCopy()
 	older.Status.ConfigRevision = 1
-	require.ErrorContains(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(older, cfg), cfg, gatewayID, []uuid.UUID{gatewayID}, nil, true),
+	require.ErrorContains(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(older, cfg), cfg, gatewayID, []uuid.UUID{gatewayID}, nil, nil, true, false),
 		"holds revision 5 of the gateway, newer than the one recorded, 1")
 	assert.NotContains(t, gwAdmin.recorded(), callEntities)
 }
@@ -570,8 +570,8 @@ func TestPushTransientFailure(t *testing.T) {
 	pod := gwadminsync.Pod{Name: "gw-admin-0", UID: "pod", Address: "10.0.0.1:8083"}
 	cfg := emptyConfiguration()
 	r, gwAdmin := newPushReconciler(), &fakeGWAdminClient{respond: failing(callEntities, http.StatusInternalServerError)}
-	outcome := newCertificateOutcome()
-	require.Error(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(gateway, cfg), cfg, gatewayID, []uuid.UUID{gatewayID}, outcome, true))
+	outcome := newPushOutcome()
+	require.Error(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(gateway, cfg), cfg, gatewayID, []uuid.UUID{gatewayID}, outcome, nil, true, false))
 	assert.Equal(t, []string{callGetEntities, callRegister, callEntities, callDeleteGateway}, gwAdmin.recorded(),
 		"taken off the pod, which isn't told to serve without it")
 	assert.False(t, outcome.anyIncomplete(), "the gateway isn't taken as one a pod can't be given")
@@ -601,7 +601,7 @@ func TestPushKeptOffTellsExpectedOnlyWhileNotServing(t *testing.T) {
 			pod := gwadminsync.Pod{Name: "gw-admin-0", UID: "pod", Address: "10.0.0.1:8083", Serving: tc.serving}
 			r, gwAdmin := newPushReconciler(), &fakeGWAdminClient{}
 			for range 2 {
-				require.NoError(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(gateway, cfg), cfg, gatewayID, []uuid.UUID{gatewayID, other}, nil, false))
+				require.NoError(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(gateway, cfg), cfg, gatewayID, []uuid.UUID{gatewayID, other}, nil, nil, false, false))
 			}
 			assert.Equal(t, tc.want, told(gwAdmin))
 			assert.NotContains(t, gwAdmin.recorded(), callRegister, "nothing to give: the gateway is kept off")
@@ -620,9 +620,48 @@ func TestPushKeptOffCertificatesNotHeld(t *testing.T) {
 	cfg := emptyConfiguration()
 	cfg.certificates = []dataPlaneCertificate{testCertificate(uuid.New(), client.ObjectKey{Namespace: "default", Name: "cert"})}
 	r, gwAdmin := newPushReconciler(), &fakeGWAdminClient{respond: failing(callEntities, http.StatusBadRequest)}
-	outcome := newCertificateOutcome()
-	require.Error(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(gateway, cfg), cfg, gatewayID, []uuid.UUID{gatewayID}, outcome, true))
+	outcome := newPushOutcome()
+	require.Error(t, r.push(t.Context(), target, pod, gwAdmin, pushedConfig(gateway, cfg), cfg, gatewayID, []uuid.UUID{gatewayID}, outcome, nil, true, false))
 	held, missing, _, _ := outcome.held(&gwadminsync.Target{Pods: []gwadminsync.Pod{pod}}, nil, cfg.certificates[0])
 	assert.False(t, held)
 	assert.Equal(t, []string{pod.Name}, missing)
+}
+
+// TestRefuseRecordsTheObjectsNamed checks what gw-admin refuses is recorded
+// for the object each invalid field comes from, as gw-admin reports them,
+// whatever the text of its reasons, and for the object whose entity it names
+// by id in a message with no field.
+func TestRefuseRecordsTheObjectsNamed(t *testing.T) {
+	cfg := emptyConfiguration()
+	cfg.objects["backend_clusters.0"] = "EventGatewayBackendCluster default/a"
+	cfg.objects["backend_clusters.1"] = "EventGatewayBackendCluster default/ab"
+	pod := gwadminsync.Pod{Name: "gw-admin-0"}
+
+	o := newPushOutcome()
+	o.refuse(pod, cfg, gwadminsync.ResponseError{
+		StatusCode: http.StatusBadRequest,
+		Message:    "not what is recorded",
+		Invalid: []gwadminsync.InvalidField{
+			{Field: "entities.backend_clusters.0.name", Reason: "is required; and (unique)"},
+			{Field: "entities.backend_clusters.1.bootstrap_servers", Reason: "is empty"},
+			{Field: "entities.unknown.0", Reason: "of no object"},
+		},
+	})
+	_, objects := o.refused()
+	assert.Equal(t, map[string][]string{
+		"EventGatewayBackendCluster default/a":  {"EventGatewayBackendCluster default/a (entities.backend_clusters.0.name): is required; and (unique)"},
+		"EventGatewayBackendCluster default/ab": {"EventGatewayBackendCluster default/ab (entities.backend_clusters.1.bootstrap_servers): is empty"},
+	}, objects)
+
+	// With no field, the object is the one whose entity the message names.
+	registry := newSchemaRegistryFixture(t).registry("orders", "gateway", 1)
+	id, ok := entityIDOf(registry)
+	require.True(t, ok)
+	cfg.included = []entityStatus{{obj: registry}}
+	o = newPushOutcome()
+	o.refuse(pod, cfg, gwadminsync.ResponseError{StatusCode: http.StatusBadRequest, Message: "schema registry " + id.String() + ": unreachable; try again"})
+	_, objects = o.refused()
+	assert.Equal(t, map[string][]string{
+		ownerOf("EventGatewaySchemaRegistry", registry): {"schema registry " + id.String() + ": unreachable; try again"},
+	}, objects)
 }

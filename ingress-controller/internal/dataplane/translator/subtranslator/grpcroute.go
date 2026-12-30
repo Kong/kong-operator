@@ -9,6 +9,7 @@ import (
 	"github.com/samber/lo"
 
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/dataplane/kongstate"
+	"github.com/kong/kong-operator/v2/ingress-controller/internal/gatewayapi"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/store"
 	"github.com/kong/kong-operator/v2/ingress-controller/internal/util"
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
@@ -174,51 +175,26 @@ func getEffectiveHostnamesForGRPCRoute(grpcroute *gwtypes.GRPCRoute, storer stor
 		return grpcroute.Spec.Hostnames
 	}
 
-	// If no hostnames are specified, we will use the hostname from the Gateway
-	// that the GRPCRoute is attached to.
-	namespace := grpcroute.GetNamespace()
-
+	// If no hostnames are specified, we will use the hostnames from the
+	// listeners of the parent each parentRef attaches to: a Gateway, or a
+	// ListenerSet whose listeners belong to its Gateway.
 	if grpcroute.Spec.ParentRefs == nil {
 		return nil
 	}
 
+	lookup := store.NewParentLookup(storer)
 	hostnames := make([]gwtypes.Hostname, 0)
 	for _, parentRef := range grpcroute.Spec.ParentRefs {
-		// we only care about Gateways
-		if parentRef.Kind != nil && *parentRef.Kind != "Gateway" {
+		parent, ok, err := gatewayapi.ResolveRouteParent(lookup, grpcroute.GetNamespace(), parentRef, true)
+		if err != nil || !ok || parent.Attachment != gatewayapi.ParentAttachmentAccepted {
 			continue
 		}
-
-		if parentRef.Namespace != nil {
-			namespace = string(*parentRef.Namespace)
-		}
-
-		name := string(parentRef.Name)
-
-		gateway, err := storer.GetGateway(namespace, name)
-		// As parentRef has already been validated before, the error here will not actually occur.
-		// This is where defensive programming takes place.
-		if err != nil {
-			// TODO: Add logging.
-			// https://github.com/Kong/kubernetes-ingress-controller/pull/6166#discussion_r1631250776
-			return nil
-		}
-
-		if parentRef.SectionName != nil {
-			sectionName := string(*parentRef.SectionName)
-
-			for _, listener := range gateway.Spec.Listeners {
-				if string(listener.Name) == sectionName {
-					if listener.Hostname != nil {
-						hostnames = append(hostnames, *listener.Hostname)
-					}
-				}
+		for _, listener := range parent.Listeners {
+			if parentRef.SectionName != nil && string(*parentRef.SectionName) != string(listener.Name) {
+				continue
 			}
-		} else {
-			for _, listener := range gateway.Spec.Listeners {
-				if listener.Hostname != nil {
-					hostnames = append(hostnames, *listener.Hostname)
-				}
+			if listener.Hostname != nil {
+				hostnames = append(hostnames, *listener.Hostname)
 			}
 		}
 	}

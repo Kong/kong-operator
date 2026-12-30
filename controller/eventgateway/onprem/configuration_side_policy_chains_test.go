@@ -60,7 +60,7 @@ func TestBuildProducePolicyChainOfAnotherNamespace(t *testing.T) {
 			chainGrant(chainKind, "EventGatewayVirtualCluster"),
 			chainGrant(chainKind, policyKind),
 		)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked())
 		require.Empty(t, cfg.invalidChains)
@@ -79,7 +79,7 @@ func TestBuildProducePolicyChainOfAnotherNamespace(t *testing.T) {
 		cl := newFakeClient(t, append(objects, chain,
 			chainGrant(chainKind, "EventGatewayVirtualCluster"),
 		)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NotEmpty(t, cfg.invalidChains, "no other chain owns the virtual cluster: it would keep the default order")
 		require.Len(t, cfg.excluded, 1)
@@ -95,7 +95,7 @@ func TestBuildProducePolicyChainOfAnotherNamespace(t *testing.T) {
 		cl := newFakeClient(t, append(objects, chain,
 			chainGrant(chainKind, policyKind),
 		)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked(), "a chain not let reference the virtual cluster doesn't belong to the gateway")
 		require.Empty(t, cfg.invalidChains)
@@ -124,7 +124,7 @@ func TestBuildConsumePolicyChainOfAnotherNamespace(t *testing.T) {
 		chainGrant(chainKind, "EventGatewayVirtualCluster"),
 		chainGrant(chainKind, "EventGatewayVirtualClusterConsumePolicy"),
 	)...)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	require.NoError(t, cfg.blocked())
 	require.Empty(t, cfg.invalidChains)
@@ -194,7 +194,7 @@ func TestBuildConsumePolicyChainWithParentOfAnotherNamespace(t *testing.T) {
 		grantIn(other, ns, "EventGatewayVirtualClusterConsumePolicyChain", policyKind),
 	}
 	cl := newFakeClient(t, append(append(objects, chain), grants...)...)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	require.NoError(t, cfg.blocked())
 	require.Empty(t, cfg.invalidChains)
@@ -224,7 +224,7 @@ func TestBuildConsumePolicyChainWithParentOfAnotherNamespace(t *testing.T) {
 
 	// Without the grant of the chain to the parent, the chain can't order it.
 	cl = newFakeClient(t, append(append(objects, chain), grants[:2]...)...)
-	cfg, err = buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err = buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	require.NotEmpty(t, cfg.invalidChains)
 	require.Contains(t, strings.Join(cfg.invalidChains, "; "), "no KongReferenceGrant allows it to reference the "+policyKind)

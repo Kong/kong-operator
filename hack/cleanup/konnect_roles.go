@@ -36,7 +36,7 @@ func userRolesRequestURL(baseURL, userID string, pageNumber int) (*url.URL, erro
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse base URL %s: %w", baseURL, err)
 	}
-	u = u.JoinPath("v3", "users", userID, "assigned-roles")
+	u = u.JoinPath("v3", "users", url.PathEscape(userID), "assigned-roles")
 	q := url.Values{}
 	q.Set("page[size]", strconv.Itoa(konnectUserRolesPageSize))
 	q.Set("page[number]", strconv.Itoa(pageNumber))

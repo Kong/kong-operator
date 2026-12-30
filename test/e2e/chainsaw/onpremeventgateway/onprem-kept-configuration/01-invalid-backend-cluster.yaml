@@ -1,0 +1,31 @@
+# A backend cluster of the OnPremEventGateway gateway_name that can't be
+# sent: the Secret of its client certificate doesn't exist.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayBackendCluster
+metadata:
+  name: invalid
+spec:
+  parentRef:
+    group: eventgateway.konghq.com
+    kind: OnPremEventGateway
+    name: ($gateway_name)
+  apiSpec:
+    name: invalid
+    bootstrapServers:
+      - kafka-bootstrap.kafka-shared.svc:9092
+    authentication:
+      type: anonymous
+      anonymous: {}
+    tls:
+      enabled: Enabled
+      clientIdentity:
+        certificate:
+          type: secretRef
+          secretRef:
+            name: missing
+            key: tls.crt
+        key:
+          type: secretRef
+          secretRef:
+            name: missing
+            key: tls.key

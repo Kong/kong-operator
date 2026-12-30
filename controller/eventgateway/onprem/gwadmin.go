@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -43,6 +44,12 @@ import (
 // gwAdminNotReadyError tells the GWAdmin of a gateway can't be pushed to yet.
 // It is not retried: a change of the GWAdmin, of a KongReferenceGrant of its
 // namespace, of its Secrets or of its pods triggers the gateway again.
+// gone tells the GWAdmin doesn't exist, with no pod of it left: no gw-admin
+// pod serves the gateway.
+func (e gwAdminNotReadyError) gone() bool {
+	return !e.notAllowed && e.reason == eventgatewayv1alpha1.OnPremEventGatewayGWAdminNotFoundReason && !e.podsRunning
+}
+
 type gwAdminNotReadyError struct {
 	msg string
 	// reason is the reason of the GWAdminResolved condition of the gateway:
@@ -56,6 +63,9 @@ type gwAdminNotReadyError struct {
 	notAllowed bool
 	// gwAdmin is the GWAdmin, when it exists.
 	gwAdmin *operatorv1alpha1.GWAdmin
+	// podsRunning is true when the GWAdmin doesn't exist and its gw-admin
+	// pods may still serve (see gwadminsync.NotReadyError.PodsRunning).
+	podsRunning bool
 }
 
 func (e gwAdminNotReadyError) Error() string { return e.msg }
@@ -94,6 +104,7 @@ func (r *Reconciler) resolveGWAdmin(ctx context.Context, gateway *eventgatewayv1
 		}
 		return nil, gwAdminNotReadyError{
 			msg: notReady.Message, reason: reason, nothingToRemove: notReady.NothingToRemove, gwAdmin: notReady.GWAdmin,
+			podsRunning: notReady.PodsRunning,
 		}
 	}
 	return target, err
@@ -125,7 +136,7 @@ const itemExpected = "expected"
 // A gateway the pod can't be given both is left out of them, so that it
 // doesn't keep the pod, and the other gateways it serves, from turning ready.
 // A certificate gw-admin rejects is trusted by no pod, and only reported on
-// it (see certificateOutcome): it doesn't fail the push, which the rest of the
+// it (see pushOutcome): it doesn't fail the push, which the rest of the
 // configuration doesn't depend on.
 //
 // A pod holding nothing of the gateway is given it whole, or not at all: when
@@ -138,6 +149,16 @@ const itemExpected = "expected"
 // while the push is stopped with no configuration to push: the gateway and
 // its data plane certificates are still pushed to a pod holding it, so that a
 // certificate deleted stops being trusted.
+//
+// read is what the pod held when the pods were read, before any was written
+// (see podsRead). A pod that wasn't read then, e.g. one found since, is read
+// now.
+//
+// keepNewer tells the configuration pushed is the last one gw-admin accepted,
+// in place of one that can't be pushed: a pod holding a newer revision keeps
+// it. Otherwise such a pod fails the push with a newerRevisionError: what is
+// pushed is decided before, from what every pod holds (see pushTo), so that
+// only a pod that wasn't read then can.
 func (r *Reconciler) push(
 	ctx context.Context,
 	target *gwadminsync.Target,
@@ -147,13 +168,20 @@ func (r *Reconciler) push(
 	cfg configuration,
 	gatewayID uuid.UUID,
 	expected []uuid.UUID,
-	outcome *certificateOutcome,
+	outcome *pushOutcome,
+	read *podsRead,
 	withEntities bool,
+	keepNewer bool,
 ) error {
-	held, found, err := getEntities(ctx, gwAdmin, gatewayID)
-	if err != nil {
-		return err
+	was, ok := read.of(pod)
+	if !ok {
+		was.held, was.found, was.err = getEntities(ctx, gwAdmin, gatewayID)
 	}
+	if was.err != nil {
+		return was.err
+	}
+	held, found := was.held, was.found
+	var err error
 	// holds tells the pod holds entities of the gateway, posted with the
 	// version of their configuration, which always names the operator.
 	holds := found && held.ConfigVersion != (gwadminapi.GatewayConfigVersion{})
@@ -164,6 +192,7 @@ func (r *Reconciler) push(
 		if err := offPod(ctx, gwAdmin, pod, gatewayID, found, outcome, true); err != nil {
 			return err
 		}
+		read.off(pod)
 		// Told again only while it may have lost them: a pod serving passed
 		// the readiness gate already, and keeps the gateway off on every
 		// reconcile of a gateway whose push is stopped.
@@ -184,6 +213,7 @@ func (r *Reconciler) push(
 		if offErr := offPod(ctx, gwAdmin, pod, gatewayID, true, outcome, refused); offErr != nil {
 			return errors.Join(err, offErr)
 		}
+		read.off(pod)
 		if !refused {
 			return err
 		}
@@ -212,24 +242,33 @@ func (r *Reconciler) push(
 	if err != nil {
 		return fail(err)
 	}
-	// A pod is never pushed an older revision than it holds: a keg it serves
-	// would drop its whole configuration. The gateway records an older
-	// revision than the pod holds only when its status was lost, e.g.
-	// restored from a backup: the push fails, and tells.
-	if withEntities && holds && held.ConfigVersion.DataVersion > config.Version.DataVersion {
-		return fmt.Errorf("the gw-admin pod holds revision %d of the gateway, newer than the one recorded, %d: it isn't pushed an older one",
-			held.ConfigVersion.DataVersion, config.Version.DataVersion)
+	// A pod is never pushed an older revision than it holds: gw-admin
+	// refuses it, and a keg it serves keeps the newer one it runs. A pod
+	// holding a newer revision than the last one accepted, pushed in place
+	// of a configuration that can't be, keeps it.
+	newer := withEntities && holds && held.ConfigVersion.DataVersion > config.Version.DataVersion
+	if newer && !keepNewer {
+		return newerRevisionError{held: int64(held.ConfigVersion.DataVersion), recorded: int64(config.Version.DataVersion)}
 	}
-	if withEntities && (!found || !same || held.ConfigVersion != config.Version) {
+	switch {
+	case newer || !withEntities:
+	case !found || !same || held.ConfigVersion != config.Version:
 		if err := putEntities(ctx, gwAdmin, gatewayID, config, cfg); err != nil {
 			// A call gw-admin didn't answer, or answered with a server error,
 			// may have been applied: a static key it held may be served.
 			if respErr, ok := errors.AsType[gwadminsync.ResponseError](err); !ok || respErr.StatusCode >= http.StatusInternalServerError {
 				outcome.sentEntities(pod)
 			}
+			if isRefusal(err) {
+				outcome.refuse(pod, cfg, err)
+			}
 			return fail(err)
 		}
 		holds = true
+		outcome.accept(pod)
+	default:
+		// The pod holds the entities of the revision: it accepted them.
+		outcome.accept(pod)
 	}
 	// A pod turns ready once every gateway it is told it serves has its
 	// entities and a data plane certificate there, e.g. one gw-admin
@@ -239,6 +278,8 @@ func (r *Reconciler) push(
 	if !holds || !outcome.holdsCertificate(pod, cfg.certificates) {
 		served = without(expected, gatewayID)
 		outcome.incomplete(pod)
+	} else {
+		outcome.complete(pod)
 	}
 	// The pod holds the entities now, whether or not what follows fails: a
 	// static key pushed may be served to data planes.
@@ -255,7 +296,7 @@ func (r *Reconciler) push(
 func (r *Reconciler) setExpectedOn(
 	ctx context.Context, target *gwadminsync.Target, pod gwadminsync.Pod, gwAdmin gwadminapi.ClientInterface, expected []uuid.UUID, lost bool,
 ) error {
-	if !lost && r.GWAdminSync.Recorded(target, pod, itemExpected) == idsKey(expected) {
+	if !lost && r.GWAdminSync.Recorded(target, pod, itemExpected) == expectedRecord(expected) {
 		return nil
 	}
 	return r.setExpected(ctx, target, pod, gwAdmin, expected)
@@ -276,9 +317,9 @@ func putEntities(ctx context.Context, gwAdmin gwadminapi.ClientInterface, gatewa
 // it, which is then deleted, with the certificates registered with it.
 // lasting tells the pod can't be given the gateway until its configuration
 // changes, e.g. as gw-admin refused it, rather than until the push is tried
-// again (see Reconciler.unservable).
+// again (see Reconciler.expectedFor).
 func offPod(
-	ctx context.Context, gwAdmin gwadminapi.ClientInterface, pod gwadminsync.Pod, gatewayID uuid.UUID, registered bool, outcome *certificateOutcome, lasting bool,
+	ctx context.Context, gwAdmin gwadminapi.ClientInterface, pod gwadminsync.Pod, gatewayID uuid.UUID, registered bool, outcome *pushOutcome, lasting bool,
 ) error {
 	if lasting {
 		outcome.incomplete(pod)
@@ -315,7 +356,7 @@ func without(ids []uuid.UUID, id uuid.UUID) []uuid.UUID {
 // rejects: such a certificate isn't trusted with what it held before either.
 func pushCertificates(
 	ctx context.Context, pod gwadminsync.Pod, gwAdmin gwadminapi.ClientInterface, gatewayID uuid.UUID, cfg configuration,
-	held map[uuid.UUID]gwadminapi.EventGatewayDataPlaneCertificateOnPrem, outcome *certificateOutcome,
+	held map[uuid.UUID]gwadminapi.EventGatewayDataPlaneCertificateOnPrem, outcome *pushOutcome,
 ) error {
 	if err := removeUnheld(ctx, gwAdmin, gatewayID, cfg, held, false); err != nil {
 		return err
@@ -442,11 +483,13 @@ func getCertificates(
 	return held, nil
 }
 
-// certificateOutcome is what a push tells of the data plane certificates of
-// the configuration, on each gw-admin pod it reaches: which pods hold each as
-// it is, and which rejected it, with the reason. The pods of a push are
-// pushed to at once. A nil one is told nothing.
-type certificateOutcome struct {
+// pushOutcome is what a push tells of each gw-admin pod it reaches: which
+// hold each data plane certificate of the configuration as it is, and which
+// rejected it, with the reason; which hold the entities of the revision
+// pushed, and which refused them; which can be given the gateway whole. The
+// pods of a push are pushed to at once. A nil one is told nothing, and tells
+// nothing.
+type pushOutcome struct {
 	mu sync.Mutex
 	// heldBy holds, by certificate id, the keys of the pods holding it.
 	heldBy map[uuid.UUID]map[string]bool
@@ -462,18 +505,130 @@ type certificateOutcome struct {
 	// incompleteOn holds, by key, the pods that can't be given the gateway
 	// whole, with its entities and a data plane certificate (see push).
 	incompleteOn map[string]bool
+	// acceptedOn holds, by key, the pods holding the entities of the revision
+	// pushed.
+	acceptedOn map[string]bool
+	// refusedOn holds the pods that refused the entities pushed.
+	refusedOn []gwadminsync.Pod
+	// refusedObjects holds, by object (see ownerOf), what gw-admin refuses of
+	// the entity of each object it names.
+	refusedObjects map[string][]string
 }
 
-func newCertificateOutcome() *certificateOutcome {
-	return &certificateOutcome{
+func newPushOutcome() *pushOutcome {
+	return &pushOutcome{
 		heldBy: map[uuid.UUID]map[string]bool{}, rejectedBy: map[uuid.UUID]map[string]string{},
 		failedOn: map[string]bool{}, entitiesOn: map[string]bool{}, incompleteOn: map[string]bool{},
+		acceptedOn: map[string]bool{}, refusedObjects: map[string][]string{},
 	}
+}
+
+// accept tells the pod holds the entities of the revision pushed.
+func (o *pushOutcome) accept(pod gwadminsync.Pod) {
+	if o == nil {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.acceptedOn[pod.Key()] = true
+}
+
+// holdsPushed tells the pod, by key, holds the entities of the revision
+// pushed.
+func (o *pushOutcome) holdsPushed(pod string) bool {
+	if o == nil {
+		return false
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.acceptedOn[pod]
+}
+
+// anyAccepted tells a pod holds the entities of the revision pushed.
+func (o *pushOutcome) anyAccepted() bool {
+	if o == nil {
+		return false
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return len(o.acceptedOn) > 0
+}
+
+// refuse tells the pod refused the entities pushed, with the error, and
+// records what it refuses of the objects of cfg it names. gw-admin names an
+// object by a field of its entity, which it reports apart from its message
+// (see configuration.objectOfField), or, for the errors it reports with no
+// field, by the id of its entity in the text of its message, e.g. "policy
+// <id>: invalid expression": only that second form depends on how gw-admin
+// words its message, and an object it stops naming so is no longer marked,
+// while the gateway still tells the refusal.
+func (o *pushOutcome) refuse(pod gwadminsync.Pod, cfg configuration, err error) {
+	if o == nil {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.refusedOn = append(o.refusedOn, pod)
+	respErr, ok := errors.AsType[gwadminsync.ResponseError](err)
+	if !ok {
+		return
+	}
+	record := func(owner, problem string) {
+		if !slices.Contains(o.refusedObjects[owner], problem) {
+			o.refusedObjects[owner] = append(o.refusedObjects[owner], problem)
+		}
+	}
+	// What gw-admin tells, each on its own: its invalid fields, or its
+	// message when it reports none.
+	problems := make([]string, 0, len(respErr.Invalid))
+	for _, invalid := range respErr.Invalid {
+		problem := fmt.Sprintf("%s: %s", cfg.describeField(invalid.Field), invalid.Reason)
+		problems = append(problems, problem)
+		if owner, ok := cfg.objectOfField(invalid.Field); ok {
+			record(owner, problem)
+		}
+	}
+	if len(problems) == 0 {
+		problems = append(problems, respErr.Message)
+	}
+	for _, e := range cfg.included {
+		id, ok := entityIDOf(e.obj)
+		if !ok {
+			continue
+		}
+		owner := ownerOf(reflect.TypeOf(e.obj).Elem().Name(), e.obj)
+		for _, problem := range problems {
+			if strings.Contains(problem, id.String()) {
+				record(owner, problem)
+			}
+		}
+	}
+}
+
+// refused returns the pods that refused the entities pushed, and what
+// gw-admin refuses of each object it names.
+func (o *pushOutcome) refused() ([]gwadminsync.Pod, map[string][]string) {
+	if o == nil {
+		return nil, nil
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.Clone(o.refusedOn), maps.Clone(o.refusedObjects)
+}
+
+// complete tells the pod was given the gateway whole after all.
+func (o *pushOutcome) complete(pod gwadminsync.Pod) {
+	if o == nil {
+		return
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	delete(o.incompleteOn, pod.Key())
 }
 
 // drop tells the pod holds no certificate of the gateway anymore, e.g. as the
 // gateway was deleted from it.
-func (o *certificateOutcome) drop(pod gwadminsync.Pod) {
+func (o *pushOutcome) drop(pod gwadminsync.Pod) {
 	if o == nil {
 		return
 	}
@@ -485,7 +640,7 @@ func (o *certificateOutcome) drop(pod gwadminsync.Pod) {
 }
 
 // incomplete tells the pod can't be given the gateway whole.
-func (o *certificateOutcome) incomplete(pod gwadminsync.Pod) {
+func (o *pushOutcome) incomplete(pod gwadminsync.Pod) {
 	if o == nil {
 		return
 	}
@@ -495,7 +650,10 @@ func (o *certificateOutcome) incomplete(pod gwadminsync.Pod) {
 }
 
 // anyIncomplete tells a pod can't be given the gateway whole.
-func (o *certificateOutcome) anyIncomplete() bool {
+func (o *pushOutcome) anyIncomplete() bool {
+	if o == nil {
+		return false
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return len(o.incompleteOn) > 0
@@ -504,7 +662,7 @@ func (o *certificateOutcome) anyIncomplete() bool {
 // holdsCertificate tells the pod holds one of the certificates, when there are
 // any: a gateway with none is left out of the expected gateways already (see
 // expectedFor).
-func (o *certificateOutcome) holdsCertificate(pod gwadminsync.Pod, certificates []dataPlaneCertificate) bool {
+func (o *pushOutcome) holdsCertificate(pod gwadminsync.Pod, certificates []dataPlaneCertificate) bool {
 	if o == nil || len(certificates) == 0 {
 		return true
 	}
@@ -513,8 +671,28 @@ func (o *certificateOutcome) holdsCertificate(pod gwadminsync.Pod, certificates 
 	return slices.ContainsFunc(certificates, func(cert dataPlaneCertificate) bool { return o.heldBy[cert.id][pod.Key()] })
 }
 
+// acceptedBy tells one of the pods holds the entities it was pushed.
+func (o *pushOutcome) acceptedBy(pods []gwadminsync.Pod) bool {
+	if o == nil {
+		return false
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return slices.ContainsFunc(pods, func(pod gwadminsync.Pod) bool { return o.acceptedOn[pod.Key()] })
+}
+
+// failed returns how many pods the push failed on.
+func (o *pushOutcome) failed() int {
+	if o == nil {
+		return 0
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return len(o.failedOn)
+}
+
 // fail tells the push to the pod failed.
-func (o *certificateOutcome) fail(pod gwadminsync.Pod) {
+func (o *pushOutcome) fail(pod gwadminsync.Pod) {
 	if o == nil {
 		return
 	}
@@ -524,7 +702,7 @@ func (o *certificateOutcome) fail(pod gwadminsync.Pod) {
 }
 
 // sentEntities tells the pod may hold the entities of the configuration.
-func (o *certificateOutcome) sentEntities(pod gwadminsync.Pod) {
+func (o *pushOutcome) sentEntities(pod gwadminsync.Pod) {
 	if o == nil {
 		return
 	}
@@ -534,14 +712,17 @@ func (o *certificateOutcome) sentEntities(pod gwadminsync.Pod) {
 }
 
 // mayHoldEntities tells the pod may hold the entities of the configuration.
-func (o *certificateOutcome) mayHoldEntities(pod gwadminsync.Pod) bool {
+func (o *pushOutcome) mayHoldEntities(pod gwadminsync.Pod) bool {
+	if o == nil {
+		return false
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	return o.entitiesOn[pod.Key()]
 }
 
 // hold tells the pod holds the certificate, as it is.
-func (o *certificateOutcome) hold(cert dataPlaneCertificate, pod gwadminsync.Pod) {
+func (o *pushOutcome) hold(cert dataPlaneCertificate, pod gwadminsync.Pod) {
 	if o == nil {
 		return
 	}
@@ -554,7 +735,7 @@ func (o *certificateOutcome) hold(cert dataPlaneCertificate, pod gwadminsync.Pod
 }
 
 // reject tells the pod rejected the certificate, with the error.
-func (o *certificateOutcome) reject(cert dataPlaneCertificate, pod gwadminsync.Pod, err error) {
+func (o *pushOutcome) reject(cert dataPlaneCertificate, pod gwadminsync.Pod, err error) {
 	if o == nil {
 		return
 	}
@@ -572,9 +753,12 @@ func (o *certificateOutcome) reject(cert dataPlaneCertificate, pod gwadminsync.P
 // rejected it, with the reason. A pod pending, e.g. starting, or on a node
 // cut off, serves no data plane: it gets every certificate before it turns
 // ready (see push).
-func (o *certificateOutcome) held(
+func (o *pushOutcome) held(
 	target *gwadminsync.Target, pending []gwadminsync.Pod, cert dataPlaneCertificate,
 ) (held bool, missing, unconfirmed []string, rejected map[string]string) {
+	if o == nil {
+		return false, nil, nil, nil
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	reached := 0
@@ -685,8 +869,27 @@ func (r *Reconciler) setExpected(
 	}); err != nil {
 		return err
 	}
-	r.GWAdminSync.Record(target, pod, itemExpected, idsKey(expected))
+	r.GWAdminSync.Record(target, pod, itemExpected, expectedRecord(expected))
 	return nil
+}
+
+// expectedRecord returns what is recorded of the expected gateways set on a
+// pod: never empty, so that no gateway set isn't taken for nothing recorded,
+// e.g. after a restart of the operator.
+func expectedRecord(expected []uuid.UUID) string {
+	return "set:" + idsKey(expected)
+}
+
+// newerRevisionError tells a gw-admin pod holds a newer revision of the
+// gateway than the one it records, e.g. as its status was restored from a
+// backup.
+type newerRevisionError struct {
+	held, recorded int64
+}
+
+func (e newerRevisionError) Error() string {
+	return fmt.Sprintf("the gw-admin pod holds revision %d of the gateway, newer than the one recorded, %d: it isn't pushed an older one",
+		e.held, e.recorded)
 }
 
 // uidV4 returns the UID of the object as a version 4 UUID, which gw-admin

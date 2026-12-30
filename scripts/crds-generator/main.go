@@ -14,6 +14,7 @@ import (
 	"golang.org/x/tools/go/packages"
 	apiext "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"sigs.k8s.io/controller-tools/pkg/crd"
+	crdmarkers "sigs.k8s.io/controller-tools/pkg/crd/markers"
 	"sigs.k8s.io/controller-tools/pkg/genall"
 	"sigs.k8s.io/controller-tools/pkg/loader"
 	"sigs.k8s.io/controller-tools/pkg/markers"
@@ -103,6 +104,13 @@ func main() {
 	}
 	if err := markersRegistry.Register(channelsMarkerDef); err != nil {
 		log.Fatalf("failed to register channels marker: %s", err)
+	}
+	intOrStringItemsPatternDef, err := markers.MakeDefinition(IntOrStringItemsPatternMarkerName, markers.DescribesField, IntOrStringItemsPattern(""))
+	if err != nil {
+		log.Fatalf("failed to define the integer-or-string items pattern marker: %s", err)
+	}
+	if err := markersRegistry.Register(intOrStringItemsPatternDef); err != nil {
+		log.Fatalf("failed to register the integer-or-string items pattern marker: %s", err)
 	}
 
 	// Options for writing YAML files that will make sure we do not write the CRD status field
@@ -226,6 +234,27 @@ func (m ChannelsMarker) ApplyToCRD(crd *apiext.CustomResourceDefinition, _ strin
 		crd.Annotations = map[string]string{}
 	}
 	crd.Annotations[ChannelsAnnotation] = strings.Join(m, ",")
+	return nil
+}
+
+// IntOrStringItemsPatternMarkerName names the marker of IntOrStringItemsPattern.
+const IntOrStringItemsPatternMarkerName = "kong:validation:IntOrStringItemsPattern"
+
+// IntOrStringItemsPattern is the pattern the string items of an array of
+// integers or strings must match. controller-gen refuses
+// +kubebuilder:validation:items:Pattern on such items, though the API server
+// applies a pattern to the strings among them, and it costs nothing against
+// the CEL cost budget.
+type IntOrStringItemsPattern string
+
+// ApplyToSchema sets the pattern on the items of the array.
+func (m IntOrStringItemsPattern) ApplyToSchema(_ *crdmarkers.SchemaContext, schema *apiext.JSONSchemaProps) error {
+	// The items may still reference their type, whose schema is merged in
+	// later.
+	if schema.Type != "array" || schema.Items == nil || schema.Items.Schema == nil || (!schema.Items.Schema.XIntOrString && schema.Items.Schema.Ref == nil) {
+		return fmt.Errorf("%s applies to an array of integers or strings", IntOrStringItemsPatternMarkerName)
+	}
+	schema.Items.Schema.Pattern = string(m)
 	return nil
 }
 

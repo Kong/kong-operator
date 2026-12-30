@@ -37,6 +37,7 @@ type CacheStores struct {
 	GRPCRoute                      cache.Store
 	ReferenceGrant                 cache.Store
 	Gateway                        cache.Store
+	ListenerSet                    cache.Store
 	GatewayClass                   cache.Store
 	BackendTLSPolicy               cache.Store
 	Plugin                         cache.Store
@@ -69,6 +70,7 @@ func NewCacheStores() CacheStores {
 		GRPCRoute:                      cache.NewStore(namespacedKeyFunc),
 		ReferenceGrant:                 cache.NewStore(namespacedKeyFunc),
 		Gateway:                        cache.NewStore(namespacedKeyFunc),
+		ListenerSet:                    cache.NewStore(namespacedKeyFunc),
 		GatewayClass:                   cache.NewStore(clusterWideKeyFunc),
 		BackendTLSPolicy:               cache.NewStore(namespacedKeyFunc),
 		Plugin:                         cache.NewStore(namespacedKeyFunc),
@@ -119,6 +121,8 @@ func (c CacheStores) Get(obj runtime.Object) (item interface{}, exists bool, err
 		return c.ReferenceGrant.Get(obj)
 	case *gwtypes.Gateway:
 		return c.Gateway.Get(obj)
+	case *gwtypes.ListenerSet:
+		return c.ListenerSet.Get(obj)
 	case *gwtypes.GatewayClass:
 		return c.GatewayClass.Get(obj)
 	case *gwtypes.BackendTLSPolicy:
@@ -180,6 +184,8 @@ func (c CacheStores) Add(obj runtime.Object) error {
 		return c.ReferenceGrant.Add(obj)
 	case *gwtypes.Gateway:
 		return c.Gateway.Add(obj)
+	case *gwtypes.ListenerSet:
+		return c.ListenerSet.Add(obj)
 	case *gwtypes.GatewayClass:
 		return c.GatewayClass.Add(obj)
 	case *gwtypes.BackendTLSPolicy:
@@ -241,6 +247,8 @@ func (c CacheStores) Delete(obj runtime.Object) error {
 		return c.ReferenceGrant.Delete(obj)
 	case *gwtypes.Gateway:
 		return c.Gateway.Delete(obj)
+	case *gwtypes.ListenerSet:
+		return c.ListenerSet.Delete(obj)
 	case *gwtypes.GatewayClass:
 		return c.GatewayClass.Delete(obj)
 	case *gwtypes.BackendTLSPolicy:
@@ -284,6 +292,7 @@ func (c CacheStores) ListAllStores() []cache.Store {
 		c.GRPCRoute,
 		c.ReferenceGrant,
 		c.Gateway,
+		c.ListenerSet,
 		c.GatewayClass,
 		c.BackendTLSPolicy,
 		c.Plugin,
@@ -315,6 +324,7 @@ func (c CacheStores) SupportedTypes() []client.Object {
 		&gwtypes.GRPCRoute{},
 		&gwtypes.ReferenceGrant{},
 		&gwtypes.Gateway{},
+		&gwtypes.ListenerSet{},
 		&gwtypes.GatewayClass{},
 		&gwtypes.BackendTLSPolicy{},
 		&kongv1.KongPlugin{},

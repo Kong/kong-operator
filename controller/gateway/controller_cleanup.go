@@ -58,6 +58,10 @@ func (r *Reconciler) cleanup(
 	}
 	log.Trace(logger, "gateway is marked for deletion for owned resources to be deleted")
 
+	if err := r.clearListenerSetStatusOnGatewayDelete(ctx, gateway); err != nil {
+		return false, ctrl.Result{}, err
+	}
+
 	if err := r.cleanupKonnectAPIAuthReferenceGrants(ctx, gateway); err != nil {
 		return false, ctrl.Result{}, err
 	}

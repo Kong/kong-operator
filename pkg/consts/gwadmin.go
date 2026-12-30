@@ -110,7 +110,7 @@ const (
 	// DefaultGWAdminTag is the default image tag for the gw-admin container.
 	// gw-admin requires a license (GW_ADMIN_ONPREM_LICENSE_FILE) granting the
 	// entitlements of GW_ADMIN_ONPREM_LICENSE_ENTITLEMENTS.
-	DefaultGWAdminTag = "1.0.0" // renovate: datasource=docker depName=kong/kong-gw-admin-cp
+	DefaultGWAdminTag = "1.0.1" // renovate: datasource=docker depName=kong/kong-gw-admin-cp
 	// DefaultGWAdminImage is the full default image reference for the gw-admin container.
 	DefaultGWAdminImage = DefaultGWAdminBaseImage + ":" + DefaultGWAdminTag
 

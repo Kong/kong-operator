@@ -55,9 +55,9 @@ kind: Secret
 metadata:
   labels:
     app.kubernetes.io/name: kong-operator
-    helm.sh/chart: kong-operator-1.5.0
+    helm.sh/chart: kong-operator-1.6.0-rapid.1.0
     app.kubernetes.io/instance: "chartsnap"
-    app.kubernetes.io/version: "2.4.0"
+    app.kubernetes.io/version: "2.5.0-rapid.1.0"
     a: "b"
     app.kubernetes.io/component: ko
   annotations:
@@ -81,7 +81,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewayagents.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -671,6 +671,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -689,7 +704,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewayauthstrategies.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -1908,6 +1923,9 @@ spec:
                                       type: object
                                     maxItems: 5
                                     type: array
+                                    x-kubernetes-validations:
+                                    - message: claim is required when type is claim, and not allowed for the other types
+                                      rule: 'self.all(s, s.type == ''claim'' ? (has(s.claim) && size(s.claim) > 0) : !has(s.claim))'
                                 type: object
                               directory:
                                 maxLength: 253
@@ -2923,6 +2941,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -2941,7 +2974,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaycacertificates.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -3147,6 +3180,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -3165,7 +3213,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaycertificates.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -3480,6 +3528,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -3498,7 +3561,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewayconsumercredentials.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -3739,7 +3802,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewayconsumergroups.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -3930,6 +3993,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -3948,7 +4026,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewayconsumers.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -4161,6 +4239,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -4179,7 +4272,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaycustompolicies.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -4506,6 +4599,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -4529,7 +4637,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaydataplanecertificates.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -4758,7 +4866,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaydatastores.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -5761,6 +5869,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -5782,7 +5905,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaymcpservers.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -5955,96 +6078,6 @@ spec:
                                   type: object
                                 maxItems: 1
                                 type: array
-                              defaultPromptAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
-                              defaultResourceAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
                               defaultToolAcls:
                                 properties:
                                   allow:
@@ -6201,96 +6234,6 @@ spec:
                                   type: object
                                 maxItems: 1
                                 type: array
-                              defaultPromptAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
-                              defaultResourceAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
                               defaultToolAcls:
                                 properties:
                                   allow:
@@ -6421,30 +6364,6 @@ spec:
                           cache:
                             properties:
                               discover:
-                                properties:
-                                  cacheScope:
-                                    enum:
-                                    - public
-                                    - private
-                                    maxLength: 253
-                                    type: string
-                                  ttlMs:
-                                    minimum: 0
-                                    type: integer
-                                type: object
-                              promptsList:
-                                properties:
-                                  cacheScope:
-                                    enum:
-                                    - public
-                                    - private
-                                    maxLength: 253
-                                    type: string
-                                  ttlMs:
-                                    minimum: 0
-                                    type: integer
-                                type: object
-                              resourcesList:
                                 properties:
                                   cacheScope:
                                     enum:
@@ -8587,96 +8506,6 @@ spec:
                                   type: object
                                 maxItems: 1
                                 type: array
-                              defaultPromptAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
-                              defaultResourceAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
                               defaultToolAcls:
                                 properties:
                                   allow:
@@ -8833,96 +8662,6 @@ spec:
                                   type: object
                                 maxItems: 1
                                 type: array
-                              defaultPromptAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
-                              defaultResourceAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
                               defaultToolAcls:
                                 properties:
                                   allow:
@@ -9008,30 +8747,6 @@ spec:
                           cache:
                             properties:
                               discover:
-                                properties:
-                                  cacheScope:
-                                    enum:
-                                    - public
-                                    - private
-                                    maxLength: 253
-                                    type: string
-                                  ttlMs:
-                                    minimum: 0
-                                    type: integer
-                                type: object
-                              promptsList:
-                                properties:
-                                  cacheScope:
-                                    enum:
-                                    - public
-                                    - private
-                                    maxLength: 253
-                                    type: string
-                                  ttlMs:
-                                    minimum: 0
-                                    type: integer
-                                type: object
-                              resourcesList:
                                 properties:
                                   cacheScope:
                                     enum:
@@ -10084,96 +9799,6 @@ spec:
                                   type: object
                                 maxItems: 1
                                 type: array
-                              defaultPromptAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
-                              defaultResourceAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
                               defaultToolAcls:
                                 properties:
                                   allow:
@@ -10330,96 +9955,6 @@ spec:
                                   type: object
                                 maxItems: 1
                                 type: array
-                              defaultPromptAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
-                              defaultResourceAcls:
-                                properties:
-                                  allow:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  allowWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                  deny:
-                                    items:
-                                      properties:
-                                        kind:
-                                          default: AIGatewayConsumerGroup
-                                          enum:
-                                          - AIGatewayConsumerGroup
-                                          type: string
-                                        name:
-                                          minLength: 1
-                                          type: string
-                                        namespace:
-                                          type: string
-                                      required:
-                                      - name
-                                      type: object
-                                    type: array
-                                  denyWhen:
-                                    items:
-                                      type: string
-                                    type: array
-                                type: object
                               defaultToolAcls:
                                 properties:
                                   allow:
@@ -11228,67 +10763,6 @@ spec:
                           - name
                           type: object
                         type: array
-                      prompts:
-                        items:
-                          properties:
-                            access:
-                              properties:
-                                acls:
-                                  properties:
-                                    allow:
-                                      items:
-                                        properties:
-                                          kind:
-                                            default: AIGatewayConsumerGroup
-                                            enum:
-                                            - AIGatewayConsumerGroup
-                                            type: string
-                                          name:
-                                            minLength: 1
-                                            type: string
-                                          namespace:
-                                            type: string
-                                        required:
-                                        - name
-                                        type: object
-                                      type: array
-                                    allowWhen:
-                                      items:
-                                        type: string
-                                      type: array
-                                    deny:
-                                      items:
-                                        properties:
-                                          kind:
-                                            default: AIGatewayConsumerGroup
-                                            enum:
-                                            - AIGatewayConsumerGroup
-                                            type: string
-                                          name:
-                                            minLength: 1
-                                            type: string
-                                          namespace:
-                                            type: string
-                                        required:
-                                        - name
-                                        type: object
-                                      type: array
-                                    denyWhen:
-                                      items:
-                                        type: string
-                                      type: array
-                                  type: object
-                              type: object
-                            name:
-                              maxLength: 128
-                              minLength: 1
-                              pattern: ^[A-Za-z0-9._-]+$
-                              type: string
-                          required:
-                          - access
-                          - name
-                          type: object
-                        type: array
                       rateLimiting:
                         properties:
                           limits:
@@ -11317,66 +10791,6 @@ spec:
                         required:
                         - limits
                         type: object
-                      resources:
-                        items:
-                          properties:
-                            access:
-                              properties:
-                                acls:
-                                  properties:
-                                    allow:
-                                      items:
-                                        properties:
-                                          kind:
-                                            default: AIGatewayConsumerGroup
-                                            enum:
-                                            - AIGatewayConsumerGroup
-                                            type: string
-                                          name:
-                                            minLength: 1
-                                            type: string
-                                          namespace:
-                                            type: string
-                                        required:
-                                        - name
-                                        type: object
-                                      type: array
-                                    allowWhen:
-                                      items:
-                                        type: string
-                                      type: array
-                                    deny:
-                                      items:
-                                        properties:
-                                          kind:
-                                            default: AIGatewayConsumerGroup
-                                            enum:
-                                            - AIGatewayConsumerGroup
-                                            type: string
-                                          name:
-                                            minLength: 1
-                                            type: string
-                                          namespace:
-                                            type: string
-                                        required:
-                                        - name
-                                        type: object
-                                      type: array
-                                    denyWhen:
-                                      items:
-                                        type: string
-                                      type: array
-                                  type: object
-                              type: object
-                            uri:
-                              maxLength: 2048
-                              minLength: 1
-                              type: string
-                          required:
-                          - access
-                          - uri
-                          type: object
-                        type: array
                       tokenVault:
                         properties:
                           cache:
@@ -12574,127 +11988,6 @@ spec:
                           - name
                           type: object
                         type: array
-                      prompts:
-                        items:
-                          properties:
-                            access:
-                              properties:
-                                acls:
-                                  properties:
-                                    allow:
-                                      items:
-                                        properties:
-                                          kind:
-                                            default: AIGatewayConsumerGroup
-                                            enum:
-                                            - AIGatewayConsumerGroup
-                                            type: string
-                                          name:
-                                            minLength: 1
-                                            type: string
-                                          namespace:
-                                            type: string
-                                        required:
-                                        - name
-                                        type: object
-                                      type: array
-                                    allowWhen:
-                                      items:
-                                        type: string
-                                      type: array
-                                    deny:
-                                      items:
-                                        properties:
-                                          kind:
-                                            default: AIGatewayConsumerGroup
-                                            enum:
-                                            - AIGatewayConsumerGroup
-                                            type: string
-                                          name:
-                                            minLength: 1
-                                            type: string
-                                          namespace:
-                                            type: string
-                                        required:
-                                        - name
-                                        type: object
-                                      type: array
-                                    denyWhen:
-                                      items:
-                                        type: string
-                                      type: array
-                                  type: object
-                              type: object
-                            name:
-                              maxLength: 128
-                              minLength: 1
-                              pattern: ^[A-Za-z0-9._-]+$
-                              type: string
-                          required:
-                          - access
-                          - name
-                          type: object
-                        type: array
-                      resources:
-                        items:
-                          properties:
-                            access:
-                              properties:
-                                acls:
-                                  properties:
-                                    allow:
-                                      items:
-                                        properties:
-                                          kind:
-                                            default: AIGatewayConsumerGroup
-                                            enum:
-                                            - AIGatewayConsumerGroup
-                                            type: string
-                                          name:
-                                            minLength: 1
-                                            type: string
-                                          namespace:
-                                            type: string
-                                        required:
-                                        - name
-                                        type: object
-                                      type: array
-                                    allowWhen:
-                                      items:
-                                        type: string
-                                      type: array
-                                    deny:
-                                      items:
-                                        properties:
-                                          kind:
-                                            default: AIGatewayConsumerGroup
-                                            enum:
-                                            - AIGatewayConsumerGroup
-                                            type: string
-                                          name:
-                                            minLength: 1
-                                            type: string
-                                          namespace:
-                                            type: string
-                                        required:
-                                        - name
-                                        type: object
-                                      type: array
-                                    denyWhen:
-                                      items:
-                                        type: string
-                                      type: array
-                                  type: object
-                              type: object
-                            uri:
-                              maxLength: 2048
-                              minLength: 1
-                              type: string
-                          required:
-                          - access
-                          - uri
-                          type: object
-                        type: array
                       tokenVault:
                         properties:
                           cache:
@@ -13255,6 +12548,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -13273,7 +12581,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaymodelproviders.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -27103,6 +26411,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -27121,7 +26444,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaymodels.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -27315,7 +26638,6 @@ spec:
                               algorithm:
                                 enum:
                                 - consistent-hashing
-                                - intelligent
                                 - least-connections
                                 - lowest-latency
                                 - lowest-usage
@@ -27361,489 +26683,6 @@ spec:
                                     maximum: 2147483646
                                     minimum: 1
                                     type: integer
-                                type: object
-                              intelligent:
-                                properties:
-                                  classifier:
-                                    properties:
-                                      custom:
-                                        properties:
-                                          auth:
-                                            properties:
-                                              basic:
-                                                properties:
-                                                  headers:
-                                                    items:
-                                                      properties:
-                                                        name:
-                                                          maxLength: 253
-                                                          minLength: 1
-                                                          type: string
-                                                        value:
-                                                          maxLength: 253
-                                                          type: string
-                                                      required:
-                                                      - name
-                                                      type: object
-                                                    maxItems: 1
-                                                    type: array
-                                                type: object
-                                              type:
-                                                enum:
-                                                - basic
-                                                minLength: 1
-                                                type: string
-                                            required:
-                                            - type
-                                            type: object
-                                          contextWindow:
-                                            maximum: 1048576
-                                            minimum: 4096
-                                            type: integer
-                                          format:
-                                            maxLength: 253
-                                            minLength: 1
-                                            type: string
-                                          name:
-                                            maxLength: 253
-                                            minLength: 1
-                                            type: string
-                                          timeout:
-                                            maximum: 60000
-                                            minimum: 100
-                                            type: integer
-                                          url:
-                                            maxLength: 253
-                                            minLength: 1
-                                            pattern: ^https?://[^?#@]*$
-                                            type: string
-                                        required:
-                                        - contextWindow
-                                        - name
-                                        - url
-                                        type: object
-                                      type:
-                                        enum:
-                                        - custom
-                                        minLength: 1
-                                        type: string
-                                    required:
-                                    - type
-                                    type: object
-                                  connectTimeout:
-                                    maximum: 2147483646
-                                    minimum: 1
-                                    type: integer
-                                  costQualityTradeoff:
-                                    enum:
-                                    - balanced
-                                    - cost
-                                    - quality
-                                    maxLength: 253
-                                    type: string
-                                  failTimeout:
-                                    maximum: 2147483646
-                                    minimum: 1
-                                    type: integer
-                                  failoverCriteria:
-                                    items:
-                                      type: string
-                                    type: array
-                                  maxFails:
-                                    maximum: 32767
-                                    minimum: 0
-                                    type: integer
-                                  readTimeout:
-                                    maximum: 2147483646
-                                    minimum: 1
-                                    type: integer
-                                  retries:
-                                    maximum: 32767
-                                    minimum: 0
-                                    type: integer
-                                  sessionAffinity:
-                                    properties:
-                                      enabled:
-                                        enum:
-                                        - Enabled
-                                        - Disabled
-                                        type: string
-                                      storage:
-                                        properties:
-                                          local:
-                                            type: object
-                                          redis:
-                                            properties:
-                                              cloudAuthentication:
-                                                properties:
-                                                  aws:
-                                                    properties:
-                                                      accessKeyID:
-                                                        maxLength: 253
-                                                        type: string
-                                                      assumeRoleArn:
-                                                        maxLength: 253
-                                                        type: string
-                                                      cacheName:
-                                                        maxLength: 253
-                                                        type: string
-                                                      isServerless:
-                                                        enum:
-                                                        - Enabled
-                                                        - Disabled
-                                                        type: string
-                                                      region:
-                                                        maxLength: 253
-                                                        type: string
-                                                      roleSessionName:
-                                                        maxLength: 253
-                                                        type: string
-                                                      secretAccessKey:
-                                                        properties:
-                                                          secretRef:
-                                                            properties:
-                                                              key:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              name:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              namespace:
-                                                                maxLength: 253
-                                                                type: string
-                                                            required:
-                                                            - key
-                                                            - name
-                                                            type: object
-                                                          type:
-                                                            default: inline
-                                                            enum:
-                                                            - inline
-                                                            - secretRef
-                                                            type: string
-                                                          value:
-                                                            maxLength: 4096
-                                                            type: string
-                                                        required:
-                                                        - type
-                                                        type: object
-                                                        x-kubernetes-validations:
-                                                        - message: value required when type=inline; secretRef required when type=secretRef
-                                                          rule: 'self.type == ''inline'' ? has(self.value) : has(self.secretRef)'
-                                                        - message: only one of value and secretRef can be set
-                                                          rule: '!(has(self.value) && has(self.secretRef))'
-                                                    type: object
-                                                  azure:
-                                                    properties:
-                                                      clientID:
-                                                        maxLength: 253
-                                                        type: string
-                                                      clientSecret:
-                                                        properties:
-                                                          secretRef:
-                                                            properties:
-                                                              key:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              name:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              namespace:
-                                                                maxLength: 253
-                                                                type: string
-                                                            required:
-                                                            - key
-                                                            - name
-                                                            type: object
-                                                          type:
-                                                            default: inline
-                                                            enum:
-                                                            - inline
-                                                            - secretRef
-                                                            type: string
-                                                          value:
-                                                            maxLength: 4096
-                                                            type: string
-                                                        required:
-                                                        - type
-                                                        type: object
-                                                        x-kubernetes-validations:
-                                                        - message: value required when type=inline; secretRef required when type=secretRef
-                                                          rule: 'self.type == ''inline'' ? has(self.value) : has(self.secretRef)'
-                                                        - message: only one of value and secretRef can be set
-                                                          rule: '!(has(self.value) && has(self.secretRef))'
-                                                      tenantID:
-                                                        maxLength: 253
-                                                        type: string
-                                                    type: object
-                                                  gcp:
-                                                    properties:
-                                                      serviceAccountJSON:
-                                                        properties:
-                                                          secretRef:
-                                                            properties:
-                                                              key:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              name:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              namespace:
-                                                                maxLength: 253
-                                                                type: string
-                                                            required:
-                                                            - key
-                                                            - name
-                                                            type: object
-                                                          type:
-                                                            default: inline
-                                                            enum:
-                                                            - inline
-                                                            - secretRef
-                                                            type: string
-                                                          value:
-                                                            maxLength: 4096
-                                                            type: string
-                                                        required:
-                                                        - type
-                                                        type: object
-                                                        x-kubernetes-validations:
-                                                        - message: value required when type=inline; secretRef required when type=secretRef
-                                                          rule: 'self.type == ''inline'' ? has(self.value) : has(self.secretRef)'
-                                                        - message: only one of value and secretRef can be set
-                                                          rule: '!(has(self.value) && has(self.secretRef))'
-                                                    type: object
-                                                  type:
-                                                    enum:
-                                                    - aws
-                                                    - azure
-                                                    - gcp
-                                                    minLength: 1
-                                                    type: string
-                                                required:
-                                                - type
-                                                type: object
-                                              cluster:
-                                                properties:
-                                                  maxRedirections:
-                                                    maximum: 2147483646
-                                                    minimum: 0
-                                                    type: integer
-                                                  nodes:
-                                                    items:
-                                                      properties:
-                                                        ip:
-                                                          maxLength: 253
-                                                          type: string
-                                                        port:
-                                                          maximum: 65535
-                                                          minimum: 0
-                                                          type: integer
-                                                      type: object
-                                                    type: array
-                                                type: object
-                                              connectTimeout:
-                                                maximum: 2147483646
-                                                minimum: 0
-                                                type: integer
-                                              connectionIsProxied:
-                                                enum:
-                                                - Enabled
-                                                - Disabled
-                                                type: string
-                                              database:
-                                                maximum: 2147483646
-                                                minimum: 0
-                                                type: integer
-                                              host:
-                                                maxLength: 253
-                                                type: string
-                                              keepalive:
-                                                properties:
-                                                  backlog:
-                                                    maximum: 2147483646
-                                                    minimum: 0
-                                                    type: integer
-                                                  poolSize:
-                                                    maximum: 2147483646
-                                                    minimum: 1
-                                                    type: integer
-                                                type: object
-                                              password:
-                                                properties:
-                                                  secretRef:
-                                                    properties:
-                                                      key:
-                                                        maxLength: 253
-                                                        minLength: 1
-                                                        type: string
-                                                      name:
-                                                        maxLength: 253
-                                                        minLength: 1
-                                                        type: string
-                                                      namespace:
-                                                        maxLength: 253
-                                                        type: string
-                                                    required:
-                                                    - key
-                                                    - name
-                                                    type: object
-                                                  type:
-                                                    default: inline
-                                                    enum:
-                                                    - inline
-                                                    - secretRef
-                                                    type: string
-                                                  value:
-                                                    maxLength: 4096
-                                                    type: string
-                                                required:
-                                                - type
-                                                type: object
-                                                x-kubernetes-validations:
-                                                - message: value required when type=inline; secretRef required when type=secretRef
-                                                  rule: 'self.type == ''inline'' ? has(self.value) : has(self.secretRef)'
-                                                - message: only one of value and secretRef can be set
-                                                  rule: '!(has(self.value) && has(self.secretRef))'
-                                              port:
-                                                properties:
-                                                  type:
-                                                    enum:
-                                                    - variant1
-                                                    - variant2
-                                                    minLength: 1
-                                                    type: string
-                                                  variant1:
-                                                    type: integer
-                                                  variant2:
-                                                    type: string
-                                                required:
-                                                - type
-                                                type: object
-                                              readTimeout:
-                                                maximum: 2147483646
-                                                minimum: 0
-                                                type: integer
-                                              sendTimeout:
-                                                maximum: 2147483646
-                                                minimum: 0
-                                                type: integer
-                                              sentinel:
-                                                properties:
-                                                  master:
-                                                    maxLength: 253
-                                                    type: string
-                                                  nodes:
-                                                    items:
-                                                      properties:
-                                                        host:
-                                                          maxLength: 253
-                                                          type: string
-                                                        port:
-                                                          maximum: 65535
-                                                          minimum: 0
-                                                          type: integer
-                                                      type: object
-                                                    type: array
-                                                  password:
-                                                    properties:
-                                                      secretRef:
-                                                        properties:
-                                                          key:
-                                                            maxLength: 253
-                                                            minLength: 1
-                                                            type: string
-                                                          name:
-                                                            maxLength: 253
-                                                            minLength: 1
-                                                            type: string
-                                                          namespace:
-                                                            maxLength: 253
-                                                            type: string
-                                                        required:
-                                                        - key
-                                                        - name
-                                                        type: object
-                                                      type:
-                                                        default: inline
-                                                        enum:
-                                                        - inline
-                                                        - secretRef
-                                                        type: string
-                                                      value:
-                                                        maxLength: 4096
-                                                        type: string
-                                                    required:
-                                                    - type
-                                                    type: object
-                                                    x-kubernetes-validations:
-                                                    - message: value required when type=inline; secretRef required when type=secretRef
-                                                      rule: 'self.type == ''inline'' ? has(self.value) : has(self.secretRef)'
-                                                    - message: only one of value and secretRef can be set
-                                                      rule: '!(has(self.value) && has(self.secretRef))'
-                                                  role:
-                                                    enum:
-                                                    - any
-                                                    - master
-                                                    - slave
-                                                    maxLength: 253
-                                                    type: string
-                                                  username:
-                                                    maxLength: 253
-                                                    type: string
-                                                type: object
-                                              serverName:
-                                                maxLength: 253
-                                                type: string
-                                              ssl:
-                                                enum:
-                                                - Enabled
-                                                - Disabled
-                                                type: string
-                                              sslVerify:
-                                                enum:
-                                                - Enabled
-                                                - Disabled
-                                                type: string
-                                              username:
-                                                maxLength: 253
-                                                type: string
-                                            type: object
-                                          type:
-                                            enum:
-                                            - local
-                                            - redis
-                                            minLength: 1
-                                            type: string
-                                        required:
-                                        - type
-                                        type: object
-                                      ttl:
-                                        maximum: 2147483646
-                                        minimum: 1
-                                        type: integer
-                                    type: object
-                                  slots:
-                                    maximum: 65536
-                                    minimum: 10
-                                    type: integer
-                                  version:
-                                    enum:
-                                    - v1
-                                    maxLength: 253
-                                    type: string
-                                  writeTimeout:
-                                    maximum: 2147483646
-                                    minimum: 1
-                                    type: integer
-                                required:
-                                - classifier
                                 type: object
                               least-connections:
                                 properties:
@@ -35074,7 +33913,6 @@ spec:
                               algorithm:
                                 enum:
                                 - consistent-hashing
-                                - intelligent
                                 - least-connections
                                 - lowest-latency
                                 - lowest-usage
@@ -35120,489 +33958,6 @@ spec:
                                     maximum: 2147483646
                                     minimum: 1
                                     type: integer
-                                type: object
-                              intelligent:
-                                properties:
-                                  classifier:
-                                    properties:
-                                      custom:
-                                        properties:
-                                          auth:
-                                            properties:
-                                              basic:
-                                                properties:
-                                                  headers:
-                                                    items:
-                                                      properties:
-                                                        name:
-                                                          maxLength: 253
-                                                          minLength: 1
-                                                          type: string
-                                                        value:
-                                                          maxLength: 253
-                                                          type: string
-                                                      required:
-                                                      - name
-                                                      type: object
-                                                    maxItems: 1
-                                                    type: array
-                                                type: object
-                                              type:
-                                                enum:
-                                                - basic
-                                                minLength: 1
-                                                type: string
-                                            required:
-                                            - type
-                                            type: object
-                                          contextWindow:
-                                            maximum: 1048576
-                                            minimum: 4096
-                                            type: integer
-                                          format:
-                                            maxLength: 253
-                                            minLength: 1
-                                            type: string
-                                          name:
-                                            maxLength: 253
-                                            minLength: 1
-                                            type: string
-                                          timeout:
-                                            maximum: 60000
-                                            minimum: 100
-                                            type: integer
-                                          url:
-                                            maxLength: 253
-                                            minLength: 1
-                                            pattern: ^https?://[^?#@]*$
-                                            type: string
-                                        required:
-                                        - contextWindow
-                                        - name
-                                        - url
-                                        type: object
-                                      type:
-                                        enum:
-                                        - custom
-                                        minLength: 1
-                                        type: string
-                                    required:
-                                    - type
-                                    type: object
-                                  connectTimeout:
-                                    maximum: 2147483646
-                                    minimum: 1
-                                    type: integer
-                                  costQualityTradeoff:
-                                    enum:
-                                    - balanced
-                                    - cost
-                                    - quality
-                                    maxLength: 253
-                                    type: string
-                                  failTimeout:
-                                    maximum: 2147483646
-                                    minimum: 1
-                                    type: integer
-                                  failoverCriteria:
-                                    items:
-                                      type: string
-                                    type: array
-                                  maxFails:
-                                    maximum: 32767
-                                    minimum: 0
-                                    type: integer
-                                  readTimeout:
-                                    maximum: 2147483646
-                                    minimum: 1
-                                    type: integer
-                                  retries:
-                                    maximum: 32767
-                                    minimum: 0
-                                    type: integer
-                                  sessionAffinity:
-                                    properties:
-                                      enabled:
-                                        enum:
-                                        - Enabled
-                                        - Disabled
-                                        type: string
-                                      storage:
-                                        properties:
-                                          local:
-                                            type: object
-                                          redis:
-                                            properties:
-                                              cloudAuthentication:
-                                                properties:
-                                                  aws:
-                                                    properties:
-                                                      accessKeyID:
-                                                        maxLength: 253
-                                                        type: string
-                                                      assumeRoleArn:
-                                                        maxLength: 253
-                                                        type: string
-                                                      cacheName:
-                                                        maxLength: 253
-                                                        type: string
-                                                      isServerless:
-                                                        enum:
-                                                        - Enabled
-                                                        - Disabled
-                                                        type: string
-                                                      region:
-                                                        maxLength: 253
-                                                        type: string
-                                                      roleSessionName:
-                                                        maxLength: 253
-                                                        type: string
-                                                      secretAccessKey:
-                                                        properties:
-                                                          secretRef:
-                                                            properties:
-                                                              key:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              name:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              namespace:
-                                                                maxLength: 253
-                                                                type: string
-                                                            required:
-                                                            - key
-                                                            - name
-                                                            type: object
-                                                          type:
-                                                            default: inline
-                                                            enum:
-                                                            - inline
-                                                            - secretRef
-                                                            type: string
-                                                          value:
-                                                            maxLength: 4096
-                                                            type: string
-                                                        required:
-                                                        - type
-                                                        type: object
-                                                        x-kubernetes-validations:
-                                                        - message: value required when type=inline; secretRef required when type=secretRef
-                                                          rule: 'self.type == ''inline'' ? has(self.value) : has(self.secretRef)'
-                                                        - message: only one of value and secretRef can be set
-                                                          rule: '!(has(self.value) && has(self.secretRef))'
-                                                    type: object
-                                                  azure:
-                                                    properties:
-                                                      clientID:
-                                                        maxLength: 253
-                                                        type: string
-                                                      clientSecret:
-                                                        properties:
-                                                          secretRef:
-                                                            properties:
-                                                              key:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              name:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              namespace:
-                                                                maxLength: 253
-                                                                type: string
-                                                            required:
-                                                            - key
-                                                            - name
-                                                            type: object
-                                                          type:
-                                                            default: inline
-                                                            enum:
-                                                            - inline
-                                                            - secretRef
-                                                            type: string
-                                                          value:
-                                                            maxLength: 4096
-                                                            type: string
-                                                        required:
-                                                        - type
-                                                        type: object
-                                                        x-kubernetes-validations:
-                                                        - message: value required when type=inline; secretRef required when type=secretRef
-                                                          rule: 'self.type == ''inline'' ? has(self.value) : has(self.secretRef)'
-                                                        - message: only one of value and secretRef can be set
-                                                          rule: '!(has(self.value) && has(self.secretRef))'
-                                                      tenantID:
-                                                        maxLength: 253
-                                                        type: string
-                                                    type: object
-                                                  gcp:
-                                                    properties:
-                                                      serviceAccountJSON:
-                                                        properties:
-                                                          secretRef:
-                                                            properties:
-                                                              key:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              name:
-                                                                maxLength: 253
-                                                                minLength: 1
-                                                                type: string
-                                                              namespace:
-                                                                maxLength: 253
-                                                                type: string
-                                                            required:
-                                                            - key
-                                                            - name
-                                                            type: object
-                                                          type:
-                                                            default: inline
-                                                            enum:
-                                                            - inline
-                                                            - secretRef
-                                                            type: string
-                                                          value:
-                                                            maxLength: 4096
-                                                            type: string
-                                                        required:
-                                                        - type
-                                                        type: object
-                                                        x-kubernetes-validations:
-                                                        - message: value required when type=inline; secretRef required when type=secretRef
-                                                          rule: 'self.type == ''inline'' ? has(self.value) : has(self.secretRef)'
-                                                        - message: only one of value and secretRef can be set
-                                                          rule: '!(has(self.value) && has(self.secretRef))'
-                                                    type: object
-                                                  type:
-                                                    enum:
-                                                    - aws
-                                                    - azure
-                                                    - gcp
-                                                    minLength: 1
-                                                    type: string
-                                                required:
-                                                - type
-                                                type: object
-                                              cluster:
-                                                properties:
-                                                  maxRedirections:
-                                                    maximum: 2147483646
-                                                    minimum: 0
-                                                    type: integer
-                                                  nodes:
-                                                    items:
-                                                      properties:
-                                                        ip:
-                                                          maxLength: 253
-                                                          type: string
-                                                        port:
-                                                          maximum: 65535
-                                                          minimum: 0
-                                                          type: integer
-                                                      type: object
-                                                    type: array
-                                                type: object
-                                              connectTimeout:
-                                                maximum: 2147483646
-                                                minimum: 0
-                                                type: integer
-                                              connectionIsProxied:
-                                                enum:
-                                                - Enabled
-                                                - Disabled
-                                                type: string
-                                              database:
-                                                maximum: 2147483646
-                                                minimum: 0
-                                                type: integer
-                                              host:
-                                                maxLength: 253
-                                                type: string
-                                              keepalive:
-                                                properties:
-                                                  backlog:
-                                                    maximum: 2147483646
-                                                    minimum: 0
-                                                    type: integer
-                                                  poolSize:
-                                                    maximum: 2147483646
-                                                    minimum: 1
-                                                    type: integer
-                                                type: object
-                                              password:
-                                                properties:
-                                                  secretRef:
-                                                    properties:
-                                                      key:
-                                                        maxLength: 253
-                                                        minLength: 1
-                                                        type: string
-                                                      name:
-                                                        maxLength: 253
-                                                        minLength: 1
-                                                        type: string
-                                                      namespace:
-                                                        maxLength: 253
-                                                        type: string
-                                                    required:
-                                                    - key
-                                                    - name
-                                                    type: object
-                                                  type:
-                                                    default: inline
-                                                    enum:
-                                                    - inline
-                                                    - secretRef
-                                                    type: string
-                                                  value:
-                                                    maxLength: 4096
-                                                    type: string
-                                                required:
-                                                - type
-                                                type: object
-                                                x-kubernetes-validations:
-                                                - message: value required when type=inline; secretRef required when type=secretRef
-                                                  rule: 'self.type == ''inline'' ? has(self.value) : has(self.secretRef)'
-                                                - message: only one of value and secretRef can be set
-                                                  rule: '!(has(self.value) && has(self.secretRef))'
-                                              port:
-                                                properties:
-                                                  type:
-                                                    enum:
-                                                    - variant1
-                                                    - variant2
-                                                    minLength: 1
-                                                    type: string
-                                                  variant1:
-                                                    type: integer
-                                                  variant2:
-                                                    type: string
-                                                required:
-                                                - type
-                                                type: object
-                                              readTimeout:
-                                                maximum: 2147483646
-                                                minimum: 0
-                                                type: integer
-                                              sendTimeout:
-                                                maximum: 2147483646
-                                                minimum: 0
-                                                type: integer
-                                              sentinel:
-                                                properties:
-                                                  master:
-                                                    maxLength: 253
-                                                    type: string
-                                                  nodes:
-                                                    items:
-                                                      properties:
-                                                        host:
-                                                          maxLength: 253
-                                                          type: string
-                                                        port:
-                                                          maximum: 65535
-                                                          minimum: 0
-                                                          type: integer
-                                                      type: object
-                                                    type: array
-                                                  password:
-                                                    properties:
-                                                      secretRef:
-                                                        properties:
-                                                          key:
-                                                            maxLength: 253
-                                                            minLength: 1
-                                                            type: string
-                                                          name:
-                                                            maxLength: 253
-                                                            minLength: 1
-                                                            type: string
-                                                          namespace:
-                                                            maxLength: 253
-                                                            type: string
-                                                        required:
-                                                        - key
-                                                        - name
-                                                        type: object
-                                                      type:
-                                                        default: inline
-                                                        enum:
-                                                        - inline
-                                                        - secretRef
-                                                        type: string
-                                                      value:
-                                                        maxLength: 4096
-                                                        type: string
-                                                    required:
-                                                    - type
-                                                    type: object
-                                                    x-kubernetes-validations:
-                                                    - message: value required when type=inline; secretRef required when type=secretRef
-                                                      rule: 'self.type == ''inline'' ? has(self.value) : has(self.secretRef)'
-                                                    - message: only one of value and secretRef can be set
-                                                      rule: '!(has(self.value) && has(self.secretRef))'
-                                                  role:
-                                                    enum:
-                                                    - any
-                                                    - master
-                                                    - slave
-                                                    maxLength: 253
-                                                    type: string
-                                                  username:
-                                                    maxLength: 253
-                                                    type: string
-                                                type: object
-                                              serverName:
-                                                maxLength: 253
-                                                type: string
-                                              ssl:
-                                                enum:
-                                                - Enabled
-                                                - Disabled
-                                                type: string
-                                              sslVerify:
-                                                enum:
-                                                - Enabled
-                                                - Disabled
-                                                type: string
-                                              username:
-                                                maxLength: 253
-                                                type: string
-                                            type: object
-                                          type:
-                                            enum:
-                                            - local
-                                            - redis
-                                            minLength: 1
-                                            type: string
-                                        required:
-                                        - type
-                                        type: object
-                                      ttl:
-                                        maximum: 2147483646
-                                        minimum: 1
-                                        type: integer
-                                    type: object
-                                  slots:
-                                    maximum: 65536
-                                    minimum: 10
-                                    type: integer
-                                  version:
-                                    enum:
-                                    - v1
-                                    maxLength: 253
-                                    type: string
-                                  writeTimeout:
-                                    maximum: 2147483646
-                                    minimum: 1
-                                    type: integer
-                                required:
-                                - classifier
                                 type: object
                               least-connections:
                                 properties:
@@ -38651,6 +37006,11 @@ spec:
                             required:
                             - algorithm
                             type: object
+                          listed:
+                            enum:
+                            - Enabled
+                            - Disabled
+                            type: string
                           logging:
                             properties:
                               payloads:
@@ -42801,6 +41161,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -42819,7 +41194,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaypolicies.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -43081,6 +41456,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -43101,7 +41491,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaysettings.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -43298,6 +41688,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -43318,7 +41723,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaysnis.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -43513,6 +41918,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -43531,7 +41951,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewayvaults.aiconfiguration.konghq.com
 spec:
   group: aiconfiguration.konghq.com
@@ -45057,6 +43477,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -45075,7 +43510,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigatewaydataplanes.aigateway.konghq.com
 spec:
   group: aigateway.konghq.com
@@ -49662,7 +48097,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: onpremaigateways.aigateway.konghq.com
 spec:
   group: aigateway.konghq.com
@@ -49819,7 +48254,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewaybackendclusters.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -50217,6 +48652,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -50249,7 +48699,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewaydataplanecertificates.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -50490,7 +48940,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewaylistenerpolicies.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -50928,6 +49378,9 @@ spec:
         - fieldPath: .spec.apiSpec.type
           message: 'spec.apiSpec.type is immutable once the policy has been created in Konnect: create a new policy instead'
           rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.type) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.type) && self.spec.apiSpec.type == oldSelf.spec.apiSpec.type)'
+        - fieldPath: .spec.apiSpec.forwardToVirtualCluster.config.type
+          message: 'spec.apiSpec.forwardToVirtualCluster.config.type is immutable once the policy has been created in Konnect: create a new policy instead'
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || !has(oldSelf.spec.apiSpec.forwardToVirtualCluster) || !has(oldSelf.spec.apiSpec.forwardToVirtualCluster.config) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.forwardToVirtualCluster) && has(self.spec.apiSpec.forwardToVirtualCluster.config) && self.spec.apiSpec.forwardToVirtualCluster.config.type == oldSelf.spec.apiSpec.forwardToVirtualCluster.config.type)'
     served: true
     storage: true
     subresources:
@@ -50941,7 +49394,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewaylistenerpolicychains.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -51134,7 +49587,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewaylisteners.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -51207,6 +49660,7 @@ spec:
                       anyOf:
                       - type: integer
                       - type: string
+                      pattern: ^(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3})(-(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?$
                       x-kubernetes-int-or-string: true
                     maxItems: 64
                     minItems: 1
@@ -51340,6 +49794,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -51359,6 +49828,21 @@ spec:
           message: spec.gatewayRef must use namespacedRef
           optionalOldSelf: true
           rule: '!has(self.spec.gatewayRef) || self.spec.gatewayRef.type == ''namespacedRef'' || (oldSelf.hasValue() && has(oldSelf.value().spec.gatewayRef) && oldSelf.value().spec.gatewayRef == self.spec.gatewayRef)'
+        - fieldPath: .spec.gatewayRef
+          message: spec.gatewayRef is immutable once the listener has been created in Konnect
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(self.spec.gatewayRef) || !has(oldSelf.spec.gatewayRef) || self.spec.gatewayRef == oldSelf.spec.gatewayRef'
+        - fieldPath: .spec.parentRef
+          message: spec.parentRef is immutable once the listener has been created in Konnect
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(self.spec.parentRef) || !has(oldSelf.spec.parentRef) || self.spec.parentRef == oldSelf.spec.parentRef'
+        - fieldPath: .spec.parentRef
+          message: spec.gatewayRef can only be replaced by a spec.parentRef referencing the same gateway, with the same name and namespace as spec.gatewayRef, once the listener has been created in Konnect
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(self.spec.parentRef) || has(oldSelf.spec.parentRef) || (has(oldSelf.spec.gatewayRef) && has(oldSelf.spec.gatewayRef.namespacedRef) && self.spec.parentRef.name == oldSelf.spec.gatewayRef.namespacedRef.name && (has(self.spec.parentRef.__namespace__) ? (has(oldSelf.spec.gatewayRef.namespacedRef.__namespace__) && self.spec.parentRef.__namespace__ == oldSelf.spec.gatewayRef.namespacedRef.__namespace__) : (!has(oldSelf.spec.gatewayRef.namespacedRef.__namespace__) || size(oldSelf.spec.gatewayRef.namespacedRef.__namespace__) == 0)))'
+        - fieldPath: .spec.apiSpec.ports
+          message: 'spec.apiSpec.ports is immutable once the listener has been created in Konnect: create a new listener instead'
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.ports) == has(oldSelf.spec.apiSpec.ports) && (!has(self.spec.apiSpec.ports) || self.spec.apiSpec.ports == oldSelf.spec.apiSpec.ports))'
+        - fieldPath: .spec.apiSpec.addresses
+          message: 'spec.apiSpec.addresses is immutable once the listener has been created in Konnect: create a new listener instead'
+          rule: '!has(oldSelf.status) || !has(oldSelf.status.id) || !has(oldSelf.spec.apiSpec) || (has(self.spec.apiSpec) && has(self.spec.apiSpec.addresses) == has(oldSelf.spec.apiSpec.addresses) && (!has(self.spec.apiSpec.addresses) || self.spec.apiSpec.addresses == oldSelf.spec.apiSpec.addresses))'
     served: true
     storage: true
     subresources:
@@ -51372,7 +49856,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewayschemaregistries.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -51486,7 +49970,6 @@ spec:
                             - avro
                             - json
                             - any
-                            - protobuf
                             maxLength: 253
                             minLength: 1
                             type: string
@@ -51649,6 +50132,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -51681,7 +50179,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewaystatickeys.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -51955,7 +50453,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewaytlstrustbundles.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -52181,6 +50679,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -52213,7 +50726,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewayvirtualclusterconsumepolicies.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -53250,111 +51763,8 @@ spec:
                                 - drop
                                 maxLength: 253
                                 type: string
-                              schemaSource:
-                                properties:
-                                  inline:
-                                    properties:
-                                      inline:
-                                        minLength: 1
-                                        type: string
-                                      messageName:
-                                        minLength: 1
-                                        type: string
-                                    required:
-                                    - inline
-                                    - messageName
-                                    type: object
-                                  reference:
-                                    properties:
-                                      messageName:
-                                        minLength: 1
-                                        type: string
-                                      schemaRefDestination:
-                                        properties:
-                                          confluentFormat:
-                                            type: object
-                                          none:
-                                            type: object
-                                          recordHeader:
-                                            properties:
-                                              name:
-                                                minLength: 1
-                                                type: string
-                                            type: object
-                                          type:
-                                            enum:
-                                            - confluentFormat
-                                            - none
-                                            - recordHeader
-                                            minLength: 1
-                                            type: string
-                                        required:
-                                        - type
-                                        type: object
-                                        x-kubernetes-validations:
-                                        - message: confluentFormat must be set only when type is confluentFormat
-                                          rule: '!has(self.confluentFormat) || self.type == ''confluentFormat'''
-                                        - message: none must be set only when type is none
-                                          rule: '!has(self.none) || self.type == ''none'''
-                                        - message: recordHeader must be set only when type is recordHeader
-                                          rule: '!has(self.recordHeader) || self.type == ''recordHeader'''
-                                      schemaRegistry:
-                                        properties:
-                                          id:
-                                            type: object
-                                          name:
-                                            properties:
-                                              name:
-                                                maxLength: 255
-                                                minLength: 1
-                                                type: string
-                                            required:
-                                            - name
-                                            type: object
-                                          type:
-                                            enum:
-                                            - id
-                                            - name
-                                            minLength: 1
-                                            type: string
-                                        required:
-                                        - type
-                                        type: object
-                                        x-kubernetes-validations:
-                                        - message: id must be set when type is id, and only then
-                                          rule: 'self.type == ''id'' ? has(self.id) : !has(self.id)'
-                                        - message: name must be set when type is name, and only then
-                                          rule: 'self.type == ''name'' ? has(self.name) : !has(self.name)'
-                                      subject:
-                                        minLength: 1
-                                        type: string
-                                      version:
-                                        minLength: 1
-                                        type: string
-                                    required:
-                                    - messageName
-                                    - schemaRefDestination
-                                    - schemaRegistry
-                                    - subject
-                                    - version
-                                    type: object
-                                  type:
-                                    enum:
-                                    - inline
-                                    - reference
-                                    minLength: 1
-                                    type: string
-                                required:
-                                - type
-                                type: object
-                                x-kubernetes-validations:
-                                - message: inline must be set when type is inline, and only then
-                                  rule: 'self.type == ''inline'' ? has(self.inline) : !has(self.inline)'
-                                - message: reference must be set when type is reference, and only then
-                                  rule: 'self.type == ''reference'' ? has(self.reference) : !has(self.reference)'
                             required:
                             - failureMode
-                            - schemaSource
                             type: object
                         required:
                         - outputFormat
@@ -53561,7 +51971,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewayvirtualclusterconsumepolicychains.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -53754,7 +52164,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewayvirtualclusterpolicies.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -54542,7 +52952,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewayvirtualclusterpolicychains.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -54735,7 +53145,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewayvirtualclusterproducepolicies.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -55686,111 +54096,8 @@ spec:
                                 - drop
                                 maxLength: 253
                                 type: string
-                              schemaSource:
-                                properties:
-                                  inline:
-                                    properties:
-                                      inline:
-                                        minLength: 1
-                                        type: string
-                                      messageName:
-                                        minLength: 1
-                                        type: string
-                                    required:
-                                    - inline
-                                    - messageName
-                                    type: object
-                                  reference:
-                                    properties:
-                                      messageName:
-                                        minLength: 1
-                                        type: string
-                                      schemaRefDestination:
-                                        properties:
-                                          confluentFormat:
-                                            type: object
-                                          none:
-                                            type: object
-                                          recordHeader:
-                                            properties:
-                                              name:
-                                                minLength: 1
-                                                type: string
-                                            type: object
-                                          type:
-                                            enum:
-                                            - confluentFormat
-                                            - none
-                                            - recordHeader
-                                            minLength: 1
-                                            type: string
-                                        required:
-                                        - type
-                                        type: object
-                                        x-kubernetes-validations:
-                                        - message: confluentFormat must be set only when type is confluentFormat
-                                          rule: '!has(self.confluentFormat) || self.type == ''confluentFormat'''
-                                        - message: none must be set only when type is none
-                                          rule: '!has(self.none) || self.type == ''none'''
-                                        - message: recordHeader must be set only when type is recordHeader
-                                          rule: '!has(self.recordHeader) || self.type == ''recordHeader'''
-                                      schemaRegistry:
-                                        properties:
-                                          id:
-                                            type: object
-                                          name:
-                                            properties:
-                                              name:
-                                                maxLength: 255
-                                                minLength: 1
-                                                type: string
-                                            required:
-                                            - name
-                                            type: object
-                                          type:
-                                            enum:
-                                            - id
-                                            - name
-                                            minLength: 1
-                                            type: string
-                                        required:
-                                        - type
-                                        type: object
-                                        x-kubernetes-validations:
-                                        - message: id must be set when type is id, and only then
-                                          rule: 'self.type == ''id'' ? has(self.id) : !has(self.id)'
-                                        - message: name must be set when type is name, and only then
-                                          rule: 'self.type == ''name'' ? has(self.name) : !has(self.name)'
-                                      subject:
-                                        minLength: 1
-                                        type: string
-                                      version:
-                                        minLength: 1
-                                        type: string
-                                    required:
-                                    - messageName
-                                    - schemaRefDestination
-                                    - schemaRegistry
-                                    - subject
-                                    - version
-                                    type: object
-                                  type:
-                                    enum:
-                                    - inline
-                                    - reference
-                                    minLength: 1
-                                    type: string
-                                required:
-                                - type
-                                type: object
-                                x-kubernetes-validations:
-                                - message: inline must be set when type is inline, and only then
-                                  rule: 'self.type == ''inline'' ? has(self.inline) : !has(self.inline)'
-                                - message: reference must be set when type is reference, and only then
-                                  rule: 'self.type == ''reference'' ? has(self.reference) : !has(self.reference)'
                             required:
                             - failureMode
-                            - schemaSource
                             type: object
                         required:
                         - outputFormat
@@ -55992,7 +54299,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewayvirtualclusterproducepolicychains.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -56185,7 +54492,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: eventgatewayvirtualclusters.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -56716,6 +55023,21 @@ spec:
               serverURL:
                 maxLength: 512
                 type: string
+              sync:
+                properties:
+                  hashVersion:
+                    maxLength: 16
+                    type: string
+                  keyID:
+                    pattern: ^[0-9a-f]{16}$
+                    type: string
+                  payloadHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                  representationHash:
+                    pattern: ^(sha256|hmac-sha256):[0-9a-f]{64}$
+                    type: string
+                type: object
             type: object
         type: object
         x-kubernetes-validations:
@@ -56741,7 +55063,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: ingressclassparameterses.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -56789,7 +55111,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongcacertificates.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -57034,7 +55356,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongcertificates.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -57309,7 +55631,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongclusterplugins.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -57530,7 +55852,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongconsumergroups.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -57743,7 +56065,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongconsumers.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -57976,7 +56298,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongcredentialacls.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -58167,7 +56489,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongcredentialapikeys.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -58358,7 +56680,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongcredentialbasicauths.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -58552,7 +56874,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongcredentialhmacs.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -58747,7 +57069,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongcredentialjwts.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -58962,7 +57284,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongcustomentities.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -59101,7 +57423,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongdataplaneclientcertificates.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -59295,7 +57617,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongkeys.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -59559,7 +57881,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongkeysets.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -59776,7 +58098,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konglicenses.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -59915,7 +58237,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongpluginbindings.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -60249,7 +58571,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongplugins.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -60464,7 +58786,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongreferencegrants.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -60577,7 +58899,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongroutes.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -60884,7 +59206,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongservices.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -61178,7 +59500,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongsnis.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -61375,7 +59697,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongtargets.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -61585,7 +59907,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   labels:
     gateway.networking.k8s.io/policy: direct
   name: kongupstreampolicies.configuration.konghq.com
@@ -61939,7 +60261,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongupstreams.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -62353,7 +60675,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongvaults.configuration.konghq.com
 spec:
   group: configuration.konghq.com
@@ -62614,7 +60936,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kegdataplanes.eventgateway.konghq.com
 spec:
   group: eventgateway.konghq.com
@@ -67283,7 +65605,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: onpremeventgateways.eventgateway.konghq.com
 spec:
   group: eventgateway.konghq.com
@@ -67426,7 +65748,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: aigateways.gateway-operator.konghq.com
 spec:
   group: gateway-operator.konghq.com
@@ -67686,7 +66008,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: dataplanemetricsextensions.gateway-operator.konghq.com
 spec:
   group: gateway-operator.konghq.com
@@ -67780,7 +66102,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: dataplanes.gateway-operator.konghq.com
 spec:
   group: gateway-operator.konghq.com
@@ -72565,7 +70887,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: dbbackedhybridcontrolplanes.gateway-operator.konghq.com
 spec:
   group: gateway-operator.konghq.com
@@ -72649,7 +70971,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: gwadmins.gateway-operator.konghq.com
 spec:
   group: gateway-operator.konghq.com
@@ -77087,6 +75409,42 @@ spec:
                     - message: Every port must be named
                       rule: '!has(self.ports) || self.ports.all(p, has(p.name))'
                 type: object
+              resources:
+                properties:
+                  podDisruptionBudget:
+                    properties:
+                      spec:
+                        properties:
+                          maxUnavailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                            x-kubernetes-validations:
+                            - message: maxUnavailable must be a non-negative number or a percentage from 0% to 100%.
+                              rule: 'type(self) == int ? self >= 0 : self.matches(''^(100|[0-9][0-9]?)%$'')'
+                          minAvailable:
+                            anyOf:
+                            - type: integer
+                            - type: string
+                            x-kubernetes-int-or-string: true
+                            x-kubernetes-validations:
+                            - message: minAvailable must be a non-negative number or a percentage from 0% to 100%.
+                              rule: 'type(self) == int ? self >= 0 : self.matches(''^(100|[0-9][0-9]?)%$'')'
+                          unhealthyPodEvictionPolicy:
+                            default: AlwaysAllow
+                            enum:
+                            - IfHealthyBudget
+                            - AlwaysAllow
+                            type: string
+                        type: object
+                        x-kubernetes-validations:
+                        - message: One of minAvailable and maxUnavailable must be set, and not both.
+                          rule: (has(self.minAvailable) && !has(self.maxUnavailable)) || (!has(self.minAvailable) && has(self.maxUnavailable))
+                    required:
+                    - spec
+                    type: object
+                type: object
               tls:
                 properties:
                   clientCA:
@@ -77244,7 +75602,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: kongplugininstallations.gateway-operator.konghq.com
 spec:
   group: gateway-operator.konghq.com
@@ -77260,6 +75618,10 @@ spec:
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
+    - description: How the plugin is delivered to the DataPlane
+      jsonPath: .spec.delivery
+      name: Delivery
+      type: string
     - description: The Resource is accepted
       jsonPath: .status.conditions[?(@.type=='Accepted')].status
       name: Accepted
@@ -77276,6 +75638,12 @@ spec:
             type: object
           spec:
             properties:
+              delivery:
+                default: ConfigMap
+                enum:
+                - ConfigMap
+                - ImageVolume
+                type: string
               image:
                 type: string
               imagePullSecretRef:
@@ -77303,9 +75671,18 @@ spec:
                 required:
                 - name
                 type: object
+              pullPolicy:
+                default: Always
+                enum:
+                - Always
+                type: string
             required:
             - image
             type: object
+            x-kubernetes-validations:
+            - fieldPath: .imagePullSecretRef
+              message: 'imagePullSecretRef must not be set when delivery is ImageVolume: the kubelet pulls the image with the DataPlane pod''s credentials (podTemplateSpec.spec.imagePullSecrets, its ServiceAccount, or the node''s credentials)'
+              rule: '!has(self.delivery) || self.delivery != ''ImageVolume'' || !has(self.imagePullSecretRef)'
           status:
             properties:
               conditions:
@@ -77365,7 +75742,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: watchnamespacegrants.gateway-operator.konghq.com
 spec:
   group: gateway-operator.konghq.com
@@ -77426,7 +75803,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konnectaigateways.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -77668,7 +76045,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konnectapiauthconfigurations.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -77823,7 +76200,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konnectcloudgatewaydataplanegroupconfigurations.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -78156,7 +76533,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konnectcloudgatewaynetworks.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -78363,7 +76740,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konnectcloudgatewaytransitgateways.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -78667,7 +77044,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konnectconfigstores.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -78819,7 +77196,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konnectconfigstoresyncs.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -79132,7 +77509,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konnecteventgateways.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -79321,7 +77698,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: mcpservers.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -79502,7 +77879,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: portalcustomdomains.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -79719,7 +78096,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: portalcustomizations.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -80061,7 +78438,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: portalemailconfigs.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -80233,7 +78610,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: portalidentityproviderrequests.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -80491,7 +78868,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: portalipallowlists.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -80658,7 +79035,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: portalpages.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -80883,7 +79260,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: portals.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -81164,7 +79541,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: portalteams.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -81345,7 +79722,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: mcpserverdataplanes.mcp.konghq.com
 spec:
   group: mcp.konghq.com
@@ -81924,7 +80301,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: controlplanes.gateway-operator.konghq.com
 spec:
   conversion:
@@ -86453,7 +84830,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: gatewayconfigurations.gateway-operator.konghq.com
 spec:
   conversion:
@@ -99964,7 +98341,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konnectextensions.konnect.konghq.com
 spec:
   group: konnect.konghq.com
@@ -100488,7 +98865,7 @@ metadata:
   annotations:
     helm.sh/resource-policy: keep
     kubernetes-configuration.konghq.com/channels: kong-operator
-    kubernetes-configuration.konghq.com/version: v2.4.0
+    kubernetes-configuration.konghq.com/version: v2.5.0-rapid.1.0
   name: konnectgatewaycontrolplanes.konnect.konghq.com
 spec:
   conversion:
@@ -101468,6 +99845,7 @@ rules:
   - gateway.networking.k8s.io
   resources:
   - backendtlspolicies/status
+  - listenersets/status
   verbs:
   - patch
   - update
@@ -101925,9 +100303,9 @@ kind: Deployment
 metadata:
   labels:
     app.kubernetes.io/name: kong-operator
-    helm.sh/chart: kong-operator-1.5.0
+    helm.sh/chart: kong-operator-1.6.0-rapid.1.0
     app.kubernetes.io/instance: "chartsnap"
-    app.kubernetes.io/version: "2.4.0"
+    app.kubernetes.io/version: "2.5.0-rapid.1.0"
     a: "b"
     app.kubernetes.io/component: ko
   name: chartsnap-kong-operator-controller-manager
@@ -101954,13 +100332,13 @@ spec:
       labels:
         control-plane: controller-manager
         app.kubernetes.io/name: kong-operator
-        helm.sh/chart: kong-operator-1.5.0
+        helm.sh/chart: kong-operator-1.6.0-rapid.1.0
         app.kubernetes.io/instance: "chartsnap"
-        app.kubernetes.io/version: "2.4.0"
+        app.kubernetes.io/version: "2.5.0-rapid.1.0"
         a: "b"
         app.kubernetes.io/component: ko
         app: chartsnap-kong-operator
-        version: "2.4.0"
+        version: "2.5.0-rapid.1.0"
     spec:
       containers:
       - name: manager
@@ -101985,7 +100363,7 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: metadata.name
-        image: docker.io/kong/kong-operator:2.4.0
+        image: docker.io/kong/kong-operator:2.5.0-rapid.1.0
         livenessProbe:
           httpGet:
             path: /healthz
@@ -102062,9 +100440,9 @@ kind: ValidatingWebhookConfiguration
 metadata:
   labels:
     app.kubernetes.io/name: kong-operator
-    helm.sh/chart: kong-operator-1.5.0
+    helm.sh/chart: kong-operator-1.6.0-rapid.1.0
     app.kubernetes.io/instance: "chartsnap"
-    app.kubernetes.io/version: "2.4.0"
+    app.kubernetes.io/version: "2.5.0-rapid.1.0"
     a: "b"
     app.kubernetes.io/component: ko
   name: controlplane-configuration-validations
@@ -102381,6 +100759,47 @@ spec:
       request.operation == 'CREATE' || object.spec != oldObject.spec
     name: specChanged
 ---
+# Source: kong-operator/templates/validation-policy-gwadmin.yaml
+# This file is auto-generated by KO's hack/generators/validating-policy/main.go generator.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: pdb-replicas.gwadmin.gateway-operator.konghq.com
+spec:
+  matchConstraints:
+    resourceRules:
+    - apiGroups:
+      - gateway-operator.konghq.com
+      apiVersions:
+      - v1alpha1
+      operations:
+      - CREATE
+      - UPDATE
+      resources:
+      - gwadmins
+  validations:
+  - expression: |
+      !variables.specChanged || !variables.hasPDB || variables.replicaFloor > 1
+    messageExpression: |
+      'spec.resources.podDisruptionBudget is set but the replica floor is ' + string(variables.replicaFloor) +
+      ': set spec.deployment.replicas or spec.deployment.scaling.horizontal.minReplicas to at least 2'
+    reason: Invalid
+  variables:
+  - expression: |
+      has(object.spec.resources) && has(object.spec.resources.podDisruptionBudget)
+    name: hasPDB
+  - expression: |
+      !has(object.spec.deployment) ? 1 :
+      has(object.spec.deployment.replicas) ? object.spec.deployment.replicas :
+      (has(object.spec.deployment.scaling) &&
+        has(object.spec.deployment.scaling.horizontal) &&
+        has(object.spec.deployment.scaling.horizontal.minReplicas)) ?
+        object.spec.deployment.scaling.horizontal.minReplicas : 1
+    name: replicaFloor
+  - expression: |
+      request.operation == 'CREATE' || object.spec != oldObject.spec
+    name: specChanged
+---
 # Source: kong-operator/templates/validation-policy-konnect.yaml
 # This file is auto-generated by KO's hack/generators/validating-policy/main.go generator.
 apiVersion: admissionregistration.k8s.io/v1
@@ -102488,6 +100907,17 @@ metadata:
   name: binding-pdb-replicas.gatewayconfiguration.gateway-operator.konghq.com
 spec:
   policyName: pdb-replicas.gatewayconfiguration.gateway-operator.konghq.com
+  validationActions:
+  - Warn
+  - Audit
+---
+# Source: kong-operator/templates/validation-policy-gwadmin.yaml
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: binding-pdb-replicas.gwadmin.gateway-operator.konghq.com
+spec:
+  policyName: pdb-replicas.gwadmin.gateway-operator.konghq.com
   validationActions:
   - Warn
   - Audit

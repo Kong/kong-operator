@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
@@ -388,4 +389,48 @@ func TestClientCertificateInheritsInheritedTags(t *testing.T) {
 		// service-name order), then the GatewayClasses' tags, deduplicated.
 		"gw-a", "gw-b", "gwc",
 	), merged[0].Tags)
+}
+
+func TestForParentRefs_ListenerSet(t *testing.T) {
+	gw := withTags(&gwtypes.Gateway{
+		TypeMeta:  gwtypes.V1GatewayTypeMeta,
+		Namespace: "infra", Name: "shared",
+		Spec: gwtypes.GatewaySpec{
+			AllowedListeners: &gwtypes.AllowedListeners{
+				Namespaces: &gwtypes.ListenerNamespaces{From: new(gwtypes.NamespacesFromAll)},
+			},
+			Listeners: []gwtypes.Listener{{Name: "http", Port: 80, Protocol: gwtypes.HTTPProtocolType}},
+		},
+	}, "gw-tag")
+	newSet := func(acceptedGeneration, generation int64) *gwtypes.ListenerSet {
+		return &gwtypes.ListenerSet{
+			TypeMeta:  gwtypes.ListenerSetTypeMeta,
+			Namespace: "team-a", Name: "ls", Generation: generation,
+			Spec: gwtypes.ListenerSetSpec{
+				ParentRef: gwtypes.ParentGatewayReference{Name: "shared", Namespace: new(gwtypes.Namespace("infra"))},
+				Listeners: []gwtypes.ListenerEntry{{Name: "http", Port: 80, Protocol: gwtypes.HTTPProtocolType}},
+			},
+			Status: gwtypes.ListenerSetStatus{
+				Conditions: []metav1.Condition{{
+					Type:               string(gwtypes.ListenerSetConditionAccepted),
+					Status:             metav1.ConditionTrue,
+					ObservedGeneration: acceptedGeneration,
+				}},
+			},
+		}
+	}
+	setRef := gatewayv1.ParentReference{Name: "ls", Kind: new(gatewayv1.Kind("ListenerSet"))}
+
+	s, err := store.NewFakeStore(store.FakeObjects{Gateways: []*gwtypes.Gateway{gw}, ListenerSets: []*gwtypes.ListenerSet{newSet(1, 1)}})
+	require.NoError(t, err)
+	resolver := newInheritedTagResolver(logr.Discard(), s)
+
+	tags := resolver.forParentRefs("team-a", []gatewayv1.ParentReference{setRef, gatewayParentRef("infra", "shared")})
+	assert.Equal(t, []string{"gw-tag"}, tags.Gateway, "the set's Gateway tags count once")
+
+	pending, err := store.NewFakeStore(store.FakeObjects{Gateways: []*gwtypes.Gateway{gw}, ListenerSets: []*gwtypes.ListenerSet{newSet(1, 2)}})
+	require.NoError(t, err)
+	pendingResolver := newInheritedTagResolver(logr.Discard(), pending)
+	assert.True(t, pendingResolver.forParentRefs("team-a", []gatewayv1.ParentReference{setRef}).IsEmpty(),
+		"a Pending set contributes no tag")
 }

@@ -1,0 +1,16 @@
+apiVersion: aiconfiguration.konghq.com/v1alpha1
+kind: AIGatewaySetting
+metadata:
+  name: settings
+spec:
+  aiGatewayRef:
+    namespacedRef:
+      name: ($aigw_cp_name)
+  apiSpec:
+    observability:
+      accessLogs:
+        enabled: ($setting_state)
+    budgetStatus:
+      exposed: ($setting_state)
+    accessPolicyEngine:
+      enabled: ($setting_state)

@@ -566,6 +566,57 @@ _Appears in:_
 
 - [GWAdminSpec](#gateway-operator-konghq-com-v1alpha1-types-gwadminspec)
 
+#### GWAdminPodDisruptionBudget
+
+
+GWAdminPodDisruptionBudget defines the PodDisruptionBudget of the gw-admin
+pods.
+
+
+
+| Field | Description |
+| --- | --- |
+| `spec` _[GWAdminPodDisruptionBudgetSpec](#gateway-operator-konghq-com-v1alpha1-types-gwadminpoddisruptionbudgetspec)_ | Spec defines the specification of the PodDisruptionBudget. Kong Operator sets the selector: it can't be set here. |
+
+_Appears in:_
+
+- [GWAdminResources](#gateway-operator-konghq-com-v1alpha1-types-gwadminresources)
+
+#### GWAdminPodDisruptionBudgetSpec
+
+
+GWAdminPodDisruptionBudgetSpec defines the specification of the
+PodDisruptionBudget of the gw-admin pods.<br /><br />With fewer than two gw-admin pods, a PodDisruptionBudget that keeps one
+available stops the drain of the node of the only pod.
+
+
+
+| Field | Description |
+| --- | --- |
+| `minAvailable` _*k8s.io/apimachinery/pkg/util/intstr.IntOrString_ | MinAvailable allows an eviction if at least this many of the gw-admin pods, a number or a percentage, are still available after it. This field and maxUnavailable are mutually exclusive. |
+| `maxUnavailable` _*k8s.io/apimachinery/pkg/util/intstr.IntOrString_ | MaxUnavailable allows an eviction if at most this many of the gw-admin pods, a number or a percentage, are unavailable after it. This field and minAvailable are mutually exclusive. |
+| `unhealthyPodEvictionPolicy` _[UnhealthyPodEvictionPolicyType](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.33/#unhealthypodevictionpolicytype-v1-policy)_ | UnhealthyPodEvictionPolicy tells when a pod that runs and is not Ready can be evicted. AlwaysAllow, the default, lets it be evicted at any time. IfHealthyBudget only lets it be evicted while enough pods are Ready.<br /><br />A gw-admin pod turns Ready once Kong Operator has pushed its configuration to it, and serves nothing before. With IfHealthyBudget, the drain of a node holding a pod that is not Ready waits for Kong Operator while it is down, as during the upgrade of a cluster. |
+
+_Appears in:_
+
+- [GWAdminPodDisruptionBudget](#gateway-operator-konghq-com-v1alpha1-types-gwadminpoddisruptionbudget)
+
+#### GWAdminResources
+
+
+GWAdminResources defines the resources created and managed for a GWAdmin
+on request.
+
+
+
+| Field | Description |
+| --- | --- |
+| `podDisruptionBudget` _[GWAdminPodDisruptionBudget](#gateway-operator-konghq-com-v1alpha1-types-gwadminpoddisruptionbudget)_ | PodDisruptionBudget configures the PodDisruptionBudget created for the gw-admin pods. None is created when it is not set. |
+
+_Appears in:_
+
+- [GWAdminSpec](#gateway-operator-konghq-com-v1alpha1-types-gwadminspec)
+
 #### GWAdminScaling
 
 
@@ -662,6 +713,7 @@ GWAdminSpec defines the desired state of GWAdmin.
 | `deployment` _[GWAdminDeploymentOptions](#gateway-operator-konghq-com-v1alpha1-types-gwadmindeploymentoptions)_ | Deployment configures the gw-admin Deployment. |
 | `network` _[GWAdminNetworkOptions](#gateway-operator-konghq-com-v1alpha1-types-gwadminnetworkoptions)_ | Network configures the Services in front of gw-admin. |
 | `tls` _[GWAdminTLS](#gateway-operator-konghq-com-v1alpha1-types-gwadmintls)_ | TLS configures the certificates of gw-admin. By default Kong Operator creates a certificate authority for this GWAdmin and issues and rotates every certificate from it, so nothing has to be configured. |
+| `resources` _[GWAdminResources](#gateway-operator-konghq-com-v1alpha1-types-gwadminresources)_ | Resources configures the resources Kong Operator creates and manages for gw-admin on request. |
 
 _Appears in:_
 
@@ -722,6 +774,45 @@ _Appears in:_
 
 
 
+#### KongPluginInstallationDelivery
+
+_Underlying type:_ `string`
+
+KongPluginInstallationDelivery specifies how the plugin image is delivered to the DataPlane.
+
+
+
+
+_Appears in:_
+
+- [KongPluginInstallationSpec](#gateway-operator-konghq-com-v1alpha1-types-kongplugininstallationspec)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `ConfigMap` | KongPluginInstallationDeliveryConfigMap means Kong Operator pulls the<br />image, checks that it contains handler.lua and schema.lua, stores them in<br />a ConfigMap, and mounts that ConfigMap at /opt/kong/plugins/<name>.<br /> |
+| `ImageVolume` | KongPluginInstallationDeliveryImageVolume means the DataPlane mounts the<br />image directly as a read-only Kubernetes image volume at the same path.<br />The kubelet pulls the image with the DataPlane pod's credentials, so Kong<br />Operator never fetches or stores the plugin, and the image may contain any<br />files and exceed the 1 MiB ConfigMap limit.<br /> |
+
+#### KongPluginInstallationPullPolicy
+
+_Underlying type:_ `string`
+
+KongPluginInstallationPullPolicy determines when the plugin image is pulled.
+
+
+
+
+_Appears in:_
+
+- [KongPluginInstallationSpec](#gateway-operator-konghq-com-v1alpha1-types-kongplugininstallationspec)
+
+Allowed values:
+
+| Value | Description |
+| --- | --- |
+| `Always` | KongPluginInstallationPullPolicyAlways means the plugin image is pulled every time it is<br />needed: with Delivery set to ImageVolume, the kubelet pulls it every time a DataPlane pod<br />starts, so the latest version of the image is used. With Delivery set to ConfigMap, Kong<br />Operator pulls the image itself, so this value has no effect yet.<br /> |
+
 #### KongPluginInstallationSpec
 
 
@@ -732,7 +823,9 @@ KongPluginInstallationSpec provides the information necessary to retrieve and in
 | Field | Description |
 | --- | --- |
 | `image` _string_ | The image is an OCI image URL for a packaged custom Kong plugin. |
-| `imagePullSecretRef` _*sigs.k8s.io/gateway-api/apis/v1.SecretObjectReference_ | ImagePullSecretRef is a reference to a Kubernetes Secret containing credentials necessary to pull the OCI image in Image. It must follow the format in https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry. It is optional. If the image is public, omit this field. |
+| `imagePullSecretRef` _*sigs.k8s.io/gateway-api/apis/v1.SecretObjectReference_ | ImagePullSecretRef is a reference to a Kubernetes Secret containing credentials necessary to pull the OCI image in Image. It must follow the format in https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry. It is optional. If the image is public, omit this field.<br /><br />With Delivery set to ConfigMap, Kong Operator reads the Secret itself. If namespace is not set, it defaults to the KongPluginInstallation's namespace; a Secret in another namespace requires a ReferenceGrant.<br /><br />It must not be set with Delivery set to ImageVolume. The kubelet then pulls the image with the credentials of the DataPlane's pod: its imagePullSecrets (set through the DataPlane's podTemplateSpec), its ServiceAccount, or the node's credentials. |
+| `pullPolicy` _[KongPluginInstallationPullPolicy](#gateway-operator-konghq-com-v1alpha1-types-kongplugininstallationpullpolicy)_ | PullPolicy determines when the plugin image is pulled.<br /><br />Only Always is supported for now: with Delivery set to ImageVolume, the kubelet pulls the image every time a DataPlane pod starts, so a new version of the image is picked up on the next pod restart. With Delivery set to ConfigMap, Kong Operator pulls the image itself, so the field has no effect yet. More values may be added later. |
+| `delivery` _[KongPluginInstallationDelivery](#gateway-operator-konghq-com-v1alpha1-types-kongplugininstallationdelivery)_ | Delivery specifies how the plugin image is delivered to the DataPlane.<br /><br />ConfigMap: Kong Operator pulls the image, validates that it contains only handler.lua and schema.lua, stores them in a ConfigMap, and mounts it. ImageVolume: the kubelet mounts the image as a read-only image volume at /opt/kong/plugins/<name>; any file layout and size are allowed. It needs image volume support in the cluster, on by default from Kubernetes 1.35, and in the container runtime.<br /><br />KongPluginInstallation objects require the operator to run the KongPluginInstallation controller (--enable-controller-kongplugininstallation, disabled by default): it is the only writer of the Accepted condition, which DataPlanes wait for before installing a plugin.<br /><br />Changing the delivery on an existing KongPluginInstallation is supported in both directions and rolls the DataPlane pods. When the operator runs with --enforce-config=false, delivery changes and image updates are picked up only on the next change to the DataPlane's spec. |
 
 _Appears in:_
 
@@ -748,7 +841,7 @@ KongPluginInstallationStatus defines the observed state of KongPluginInstallatio
 | Field | Description |
 | --- | --- |
 | `conditions` _[]k8s.io/apimachinery/pkg/apis/meta/v1.Condition_ | Conditions describe the current conditions of this KongPluginInstallation. |
-| `underlyingConfigMapName` _string_ | UnderlyingConfigMapName is the name of the ConfigMap that contains the plugin's content. It is set when the plugin is successfully fetched and unpacked. |
+| `underlyingConfigMapName` _string_ | UnderlyingConfigMapName is the name of the ConfigMap that contains the plugin's content. It is set when the plugin is successfully fetched and unpacked, which only happens with Delivery set to ConfigMap. It is not set with Delivery set to ImageVolume. |
 
 _Appears in:_
 

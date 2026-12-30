@@ -1646,3 +1646,9 @@ func (s fakeSchemaSvc) Validate(_ context.Context, _ kong.EntityType, _ any) (bo
 	}
 	return true, "", nil
 }
+
+func TestKongHTTPValidator_CanValidate(t *testing.T) {
+	require.False(t, KongHTTPValidator{}.CanValidate(), "no Admin API services provider")
+	require.False(t, KongHTTPValidator{AdminAPIServicesProvider: fakeServicesProvider{}}.CanValidate(), "no Kong Gateway discovered")
+	require.True(t, KongHTTPValidator{AdminAPIServicesProvider: fakeServicesProvider{pluginSvc: &fakePluginSvc{}}}.CanValidate())
+}

@@ -70,7 +70,7 @@ func DefaultHTTPClient(opts ...HTTPClientOption) *http.Client {
 				MinVersion: tls.VersionTLS12,
 			}
 		}
-		tr.TLSClientConfig.InsecureSkipVerify = true
+		tr.TLSClientConfig.InsecureSkipVerify = true //nolint:gosec // Opt-in test client option for test servers with self-signed certificates.
 	}
 	// It provides the equivalent of `curl --resolve` for the client.
 	if cfg.resolveHostTo != "" {

@@ -7,8 +7,8 @@
 # Required bindings:
 #   - cr_api_version, cr_kind, cr_resource: API version, kind and resource type of the CR.
 #   - cr_name: Name of the existing, Programmed CR.
-#   - cr_spec: Spec (an object) applied to the duplicate: the same as the
-#     existing CR's, so it has the same Konnect name.
+#   - cr_spec: Spec (an object) applied to the duplicate: with the same
+#     Konnect name as the existing CR's.
 #   - duplicate_cr_name: Name of the duplicate CR.
 #   - duplicate_cr_spec_bumped: cr_spec with a harmless change (e.g. a label
 #     value), applied afterwards to trigger another reconciliation.

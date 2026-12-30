@@ -210,6 +210,163 @@ func normalizeEventGatewayVirtualClusterConsumePolicySDKOpsBoolField(value any, 
 	}
 }
 
+// EventGatewayVirtualClusterConsumePolicySDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var EventGatewayVirtualClusterConsumePolicySDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"decrypt",
+			"config",
+			"key_sources",
+			"[]",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"decrypt_fields",
+			"config",
+			"decrypt_fields",
+			"paths",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"decrypt_fields",
+			"config",
+			"key_sources",
+			"[]",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"mask_fields",
+			"config",
+			"mask_fields",
+			"[]",
+			"paths",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"mask_fields",
+			"config",
+			"mask_fields",
+			"[]",
+			"strategy",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"mask_fields",
+			"config",
+			"mask_fields",
+			"[]",
+			"strategy",
+			"{}",
+			"domain",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"mask_fields",
+			"config",
+			"mask_fields",
+			"[]",
+			"strategy",
+			"{}",
+			"local_part",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"modify_headers",
+			"config",
+			"actions",
+			"[]",
+		},
+		Discriminator: "op",
+	},
+	{
+		Path: []string{
+			"schema_validation",
+			"config",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"schema_validation",
+			"config",
+			"{}",
+			"key",
+		},
+		Discriminator: "schemaType",
+	},
+	{
+		Path: []string{
+			"schema_validation",
+			"config",
+			"{}",
+			"schema_registry",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"schema_validation",
+			"config",
+			"{}",
+			"value",
+		},
+		Discriminator: "schemaType",
+	},
+	{
+		Path: []string{
+			"transcode",
+			"config",
+		},
+		Discriminator: "outputFormat",
+	},
+	{
+		Path: []string{
+			"transcode",
+			"config",
+			"{}",
+			"schema_source",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"transcode",
+			"config",
+			"{}",
+			"schema_source",
+			"{}",
+			"schema_ref_destination",
+		},
+		Discriminator: "type",
+	},
+	{
+		Path: []string{
+			"transcode",
+			"config",
+			"{}",
+			"schema_source",
+			"{}",
+			"schema_registry",
+		},
+		Discriminator: "type",
+	},
+}
+
 // EventGatewayVirtualClusterConsumePolicySDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -325,7 +482,7 @@ func (s *EventGatewayVirtualClusterConsumePolicyAPISpec) selectedSDKOpsPayload(p
 	if selected == nil {
 		return nil, "", fmt.Errorf("EventGatewayVirtualClusterConsumePolicy config payload missing for type %q", s.EventGatewayVirtualClusterConsumePolicyConfig.Type)
 	}
-	selected = flattenSDKUnionsExceptUnder(selected, EventGatewayVirtualClusterConsumePolicySDKOpsFreeformKeyFields, variantJSON)
+	selected = flattenSDKUnionsUnder(selected, EventGatewayVirtualClusterConsumePolicySDKOpsUnionFlattenFields, variantJSON)
 	if selectedMap, ok := selected.(map[string]any); ok {
 		if value, ok := payload["parent_policy_id"]; ok {
 			selectedMap["parent_policy_id"] = value

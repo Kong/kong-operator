@@ -3,9 +3,12 @@
 #
 # A gw-admin pod turns Ready only once every gateway it is told it serves is
 # registered there, with its entities and a data plane certificate. A gateway
-# that can't be, with no data plane certificate, a policy chain that can't be
-# applied, or a configuration gw-admin refuses, must not keep the restarted
-# pods from turning Ready: they would serve no gateway of the GWAdmin at all.
+# with no data plane certificate can't be, and is left out of those the pods
+# wait for. One whose configuration can't be pushed, with a policy chain that
+# can't be applied or a configuration gw-admin refuses, is given the last
+# configuration gw-admin accepted, which Kong Operator stored. Neither keeps
+# the restarted pods from turning Ready: they would serve no gateway of the
+# GWAdmin at all.
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -22,11 +25,10 @@ spec:
        them, which it can't be applied as: every gw-admin pod is deleted
        again, their replacements turn Ready, and keg proxies a round trip.
     3. With Kong Operator stopped, every gw-admin pod is deleted: once Kong
-       Operator runs again, nothing knows the last configuration of the
-       second gateway that could be sent. The replacements turn Ready, keg
-       proxies a round trip, and the data plane of the second gateway, refused
-       by the new pods, keeps the configuration it runs: it isn't served one
-       with no entities, which it would apply by dropping everything.
+       Operator runs again, it gives the new pods the last configuration
+       gw-admin accepted of the second gateway, which it stored. The
+       replacements turn Ready, keg proxies a round trip, and gw-admin serves
+       the data plane of the second gateway.
     4. The policy chain of the second gateway is fixed, then one of its
        policies gets a condition gw-admin can't compile: every gw-admin pod
        is deleted again, their replacements turn Ready, and keg proxies a
@@ -56,6 +58,8 @@ spec:
       value: My-New-Header
     - name: injected_header_value
       value: header_value
+    - name: work_dir
+      value: (join('', ['/tmp/onprem-e2e-', ($namespace)]))
 
   steps:
     - name: License-input
@@ -159,24 +163,52 @@ spec:
             timeout: 5m
             content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" invalid-chain hello-invalid-chain
 
-    - name: 4-Nothing-known-of-the-gateway
+    - name: 4-Operator-restarted-too
       try:
         - script:
-            env:
+            env: &other_env
               - name: NAMESPACE
                 value: ($namespace)
               - name: GWADMIN
                 value: ($gwadmin_name)
-            timeout: 6m
+              - name: OTHER_GATEWAY
+                value: ($other_gateway_name)
+              - name: WORK_DIR
+                value: ($work_dir)
+            timeout: 9m
             content: ../onprem-shared/onprem.sh gwadmin-replace-pods-operator-stopped "$NAMESPACE" "$GWADMIN" other-keg 150
+        # The new pods serve the configuration accepted of the second
+        # gateway, not an empty one.
+        - script:
+            env: *other_env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$OTHER_GATEWAY" 150 '(.entities.virtual_clusters | length) == 1'
+        # The statuses asserted next are those Kong Operator wrote once it ran
+        # again, not what was written before it stopped.
+        - script:
+            env: *other_env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh wait-operator-idle 150
         - assert:
             file: ../onprem-shared/assert-gateway-programmed.yaml
         - assert:
             file: assert-other-invalid-chain.yaml
+        # The new pods hold the second gateway: they answer its data plane.
+        - script:
+            env: *other_env
+            content: ../onprem-shared/onprem.sh save-dp-cert other-keg "$WORK_DIR/other"
+        - script:
+            env: *other_env
+            timeout: 4m
+            content: ../onprem-shared/onprem.sh expect-cp-config "$WORK_DIR/other" "$OTHER_GATEWAY" 200 150
         - script:
             env: *env
             timeout: 5m
-            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" nothing-known hello-nothing-known
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" operator-restarted hello-operator-restarted
+      cleanup:
+        - script:
+            env: *other_env
+            content: ../onprem-shared/onprem.sh remove-dir "$WORK_DIR"
 
     - name: 5-Configuration-refused
       try:

@@ -120,7 +120,7 @@ func TestInvalidEntityBlocksThePush(t *testing.T) {
 		heldVersion := f.pod().versions[f.gatewayID]
 		_, err = f.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
 		require.NoError(t, err)
-		// The pod is pushed the last configuration that could be sent, the one
+		// The pod is pushed the last configuration gw-admin accepted, the one
 		// it holds: the fake doesn't apply gw-admin's defaults, so it may be
 		// written again, the same.
 		assert.Equal(t, held, f.pod().gateways[f.gatewayID], "gw-admin keeps the policy as it was")
@@ -130,7 +130,7 @@ func TestInvalidEntityBlocksThePush(t *testing.T) {
 		programmed := condition(t, gateway.Status.Conditions, eventgatewayv1alpha1.OnPremEventGatewayProgrammedType)
 		assert.Equal(t, metav1.ConditionFalse, programmed.Status)
 		assert.Equal(t, string(eventgatewayv1alpha1.OnPremEventGatewayInvalidEntitiesReason), programmed.Reason)
-		assert.Contains(t, programmed.Message, fmt.Sprintf("gw-admin pods are pushed revision %d, the last that could be sent", revision))
+		assert.Contains(t, programmed.Message, fmt.Sprintf("gw-admin pods are pushed revision %d, the last gw-admin accepted", revision))
 		events := recordedEvents(f.recorder)
 		require.Len(t, events, 1, "a Warning tells it stopped being pushed")
 		assert.Contains(t, events[0], "Warning InvalidEntities")
@@ -143,7 +143,7 @@ func TestInvalidEntityBlocksThePush(t *testing.T) {
 			assert.Equal(t, heldVersion, f.pod().versions[f.gatewayID])
 		})
 
-		t.Run("after a restart of the operator, it is read back from a pod holding it", func(t *testing.T) {
+		t.Run("after a restart of the operator, it is the one stored", func(t *testing.T) {
 			restarted := newPushFixture(t, interceptor.Funcs{}, nil)
 			restarted.r.Client, restarted.r.GWAdminSync.Client, restarted.r.GWAdminSync.NewClient = f.cl, f.cl, f.pods.newClient
 			_, err := restarted.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
@@ -151,9 +151,9 @@ func TestInvalidEntityBlocksThePush(t *testing.T) {
 			assert.Equal(t, held, f.pod().gateways[f.gatewayID], "a pod keeps the entities it holds")
 			programmed := condition(t, read(t, f.cl, f.gateway).Status.Conditions, eventgatewayv1alpha1.OnPremEventGatewayProgrammedType)
 			assert.Equal(t, string(eventgatewayv1alpha1.OnPremEventGatewayInvalidEntitiesReason), programmed.Reason)
-			assert.Contains(t, programmed.Message, fmt.Sprintf("gw-admin pods are pushed revision %d, the last that could be sent", revision))
+			assert.Contains(t, programmed.Message, fmt.Sprintf("gw-admin pods are pushed revision %d, the last gw-admin accepted", revision))
 
-			// A pod restarted since gets it, from what was read back.
+			// A pod restarted since gets it, from what is stored.
 			f.pod().restart()
 			_, err = restarted.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
 			require.NoError(t, err)
@@ -162,16 +162,18 @@ func TestInvalidEntityBlocksThePush(t *testing.T) {
 			assert.Equal(t, heldVersion, f.pod().versions[f.gatewayID])
 		})
 
-		t.Run("after a restart of the operator, with no pod holding it, there is none", func(t *testing.T) {
+		t.Run("after a restart of the operator and of the pod, the pod gets the one stored", func(t *testing.T) {
 			f.pod().restart()
 			restarted := newPushFixture(t, interceptor.Funcs{}, nil)
 			restarted.r.Client, restarted.r.GWAdminSync.Client, restarted.r.GWAdminSync.NewClient = f.cl, f.cl, f.pods.newClient
 			_, err := restarted.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
 			require.NoError(t, err)
-			assert.Empty(t, f.pod().gateways[f.gatewayID].VirtualClusters)
+			require.Len(t, f.pod().gateways[f.gatewayID].VirtualClusters, 1)
+			assert.Len(t, f.pod().gateways[f.gatewayID].VirtualClusters[0].ProducePolicies, 1, "the policy is pushed as it was")
+			assert.Equal(t, heldVersion, f.pod().versions[f.gatewayID])
 			programmed := condition(t, read(t, f.cl, f.gateway).Status.Conditions, eventgatewayv1alpha1.OnPremEventGatewayProgrammedType)
 			assert.Equal(t, string(eventgatewayv1alpha1.OnPremEventGatewayInvalidEntitiesReason), programmed.Reason)
-			assert.Contains(t, programmed.Message, "gw-admin keeps the one it has")
+			assert.Contains(t, programmed.Message, fmt.Sprintf("gw-admin pods are pushed revision %d, the last gw-admin accepted", revision))
 		})
 	})
 
@@ -184,8 +186,9 @@ func TestInvalidEntityBlocksThePush(t *testing.T) {
 		_, err := f.r.Reconcile(t.Context(), read(t, f.cl, f.gateway))
 		require.NoError(t, err)
 		assert.False(t, entitiesPushed(f))
-		_, remembered := f.r.lastConfigs.Load(f.gateway.UID)
-		assert.False(t, remembered, "nothing is remembered")
+		accepted, err := f.r.acceptedConfigOf(t.Context(), f.gateway)
+		require.NoError(t, err)
+		assert.Nil(t, accepted, "nothing is stored")
 	})
 
 	t.Run("an entity of another namespace naming the gateway doesn't hold it back", func(t *testing.T) {

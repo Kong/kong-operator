@@ -100,16 +100,15 @@ type Reconciler struct {
 	// their GWAdmin and that every gw-admin pod was told to stop serving:
 	// they aren't told again on every change of the GWAdmin.
 	removedFromGWAdmin sync.Map
-	// lastEntities holds, by gateway UID, the entities of the last
-	// configuration recorded for the gateway, by the UID of their object (see
-	// buildConfiguration).
-	//
-	// It is kept in memory: after a restart of the operator, an entity whose
-	// Secret is gone is left out.
-	lastEntities sync.Map
-	// lastConfigs holds, by gateway UID, the last configuration of the
-	// gateway that could be sent (see lastGoodConfig). Kept in memory too.
-	lastConfigs sync.Map
+	// accepted holds, by gateway UID, the last configuration of the gateway
+	// gw-admin accepted, as this process stored or read it (see
+	// acceptedConfig): its Secret is what survives a restart.
+	accepted sync.Map
+	// refusals holds, by gateway UID, what gw-admin refused of the revision
+	// of the gateway (see refusal), until the revision changes or a push is
+	// accepted: a push waiting for its backoff reports it again. After a
+	// restart of the operator, the first push tells again.
+	refusals sync.Map
 	// inputsHashes holds, by the key of their static key, the fingerprints
 	// the controller recorded in the status of static keys, with the UID of
 	// the key, until the cache shows them: a reconcile reading a key from the
@@ -124,15 +123,15 @@ type Reconciler struct {
 	// (see recoverKeyHashes): once is enough after a start, as every push of
 	// this process records the fingerprints of the values it may give a pod.
 	keysRecovered sync.Map
-	// unservable holds, by gateway id, the gateways a gw-admin pod can't be
-	// given whole: registered, with their entities and a data plane
-	// certificate. A pod turns ready only once every gateway it is told it
-	// serves is, so the pushes leave them out of those (see expectedFor). It
-	// is the outcome of the last push of each gateway, for reasons only a
-	// change of the gateway or its entities lifts: nothing is tracked beyond
-	// it, and a gateway not pushed since the operator started is waited for,
-	// as any other.
-	unservable sync.Map
+	// servedInUse holds, by gateway UID, the entities used by what the
+	// gw-admin pods serve that isn't the configuration they were last pushed,
+	// e.g. by a pod refusing it, as the last push read them (see
+	// podsRead.inUse): they stay held until a push reads the pods again.
+	servedInUse sync.Map
+	// acceptedRecovered holds, by gateway UID, the gateways whose gw-admin
+	// pods were read since the operator started for a configuration accepted
+	// that isn't stored (see recoverAccepted).
+	acceptedRecovered sync.Map
 	// reported holds, by gateway UID, the objects whose status was last
 	// reported for the gateway (see reportDetached). Kept in memory too.
 	reported sync.Map
@@ -194,18 +193,27 @@ func (r *Reconciler) SetupWithManager(_ context.Context, mgr ctrl.Manager) error
 	b = b.Watches(&configurationv1alpha1.KongReferenceGrant{}, handler.EnqueueRequestsFromMapFunc(mapKongReferenceGrantToOnPremEventGateways(mgr.GetClient())))
 	// A change to a Secret an entity reads triggers its gateway.
 	b = b.Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(mapSecretToOnPremEventGateways(mgr.GetClient())))
+	// So does a change to the Secret of its last configuration accepted, or
+	// its deletion: the gateway writes it again.
+	b = b.Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(mapAcceptedConfigToGateway(mgr.GetClient())),
+		builder.WithPredicates(r.isAcceptedConfigSecret()))
 
 	// The deletion of a gateway triggers the other gateways of its GWAdmin:
 	// they set the gateways gw-admin serves again, without it, e.g. when it
 	// is deleted before its first reconcile, which has nothing to clean up.
+	// So does a gateway that starts or stops being Servable: they leave it
+	// out of the gateways the pods wait for, or let it in again.
 	b = b.Watches(&eventgatewayv1alpha1.OnPremEventGateway{},
 		handler.EnqueueRequestsFromMapFunc(mapGatewayToGatewaysOfItsGWAdmin(mgr.GetClient())),
-		builder.WithPredicates(onlyDeletions()))
+		builder.WithPredicates(predicate.Or(onlyDeletions(), servableChanged())))
 
 	if err := b.Complete(reconcile.AsReconciler(r.Client, r)); err != nil {
 		return err
 	}
 	if err := r.setupGWAdminsWithoutGateways(mgr); err != nil {
+		return err
+	}
+	if err := r.setupAcceptedConfigs(mgr); err != nil {
 		return err
 	}
 	return r.setupUnreachable(mgr)
@@ -251,59 +259,113 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *eventgatewayv1alpha
 		return res, err
 	}
 
-	// The revision of the configuration is recorded before it is pushed.
-	previous, _ := r.lastEntities.Load(gateway.UID)
 	secretHint := gwadminref.SecretHint(r.GWAdminSync.SecretLabelSelector)
-	// An entity of the last configuration that could be sent keeps its unique
-	// values (see reserve): it is the one the gateway records, when known.
-	var sent *gwadminapi.GatewayEntitySet
-	if known, err := r.lastGoodConfigOf(gateway); err == nil {
-		sent = &known.config.Entities
+	// The last configuration gw-admin accepted is what the gateway keeps
+	// running while its configuration can't be pushed. An entity of it keeps
+	// its unique values (see reserve).
+	accepted, storedErr := r.acceptedConfigOf(ctx, gateway)
+	if storedErr != nil {
+		if accepted == nil {
+			return requeueOnConflict(logger, ctrl.Result{}, storedErr)
+		}
+		// The Secret, deleted or changed, couldn't be written again: the
+		// gateway is pushed all the same, as when a configuration accepted
+		// can't be stored, and the error returned after the push.
+		r.event(gateway, corev1.EventTypeWarning, eventReasonStoreFailed, eventActionPushConfiguration, storedErr.Error())
 	}
-	cfg, err := buildConfigurationWith(ctx, r.Client, gateway, secretHint, asEntities(previous), sent, &r.inputsHashes)
+	var sent *gwadminapi.GatewayEntitySet
+	if accepted != nil {
+		sent = &accepted.Entities
+	}
+	// The configuration is built again once what a previous process left on
+	// the gw-admin pods is recovered: it is built from it.
+	var cfg configuration
+	build := func() (err error) {
+		cfg, err = buildConfigurationWith(ctx, r.Client, gateway, secretHint, sent, &r.inputsHashes)
+		return err
+	}
+	err := build()
 	if err != nil {
 		return requeueOnConflict(logger, ctrl.Result{}, err)
 	}
+	// The GWAdmin is resolved once, here, for what is read from its pods, the
+	// holds and the push to tell the same.
+	target, resolveErr := r.resolveGWAdmin(ctx, gateway, true)
+	notReady, isNotReady := errors.AsType[gwAdminNotReadyError](resolveErr)
+	if resolveErr != nil && !isNotReady {
+		return requeueOnConflict(logger, ctrl.Result{}, resolveErr)
+	}
+	// What the gw-admin pods hold of the gateway is read once, when first
+	// needed, before any pod is written (see podsRead).
+	var read *podsRead
+	pods := func() *podsRead {
+		if read == nil && target != nil {
+			read = r.readPods(ctx, target, gatewayID)
+		}
+		return read
+	}
 	// A static key a gw-admin pod holds with no fingerprint recorded, e.g. as
 	// the operator stopped before writing it, keeps the value the pod holds.
-	if r.recoverKeyHashes(ctx, gateway, gatewayID, cfg) {
-		if cfg, err = buildConfigurationWith(ctx, r.Client, gateway, secretHint, asEntities(previous), sent, &r.inputsHashes); err != nil {
+	if r.recoverKeyHashes(gateway, cfg, pods) {
+		if err = build(); err != nil {
 			return requeueOnConflict(logger, ctrl.Result{}, err)
 		}
 	}
-	// A configuration with entities that can't be sent isn't pushed, nor
-	// recorded: gw-admin keeps the one it has, and so do the revision and the
-	// entities an entity whose Secret is gone is kept as.
-	blocked := cfg.blockedPush()
-	var last *lastGoodConfig
-	var notPushable error
-	if blocked != nil {
-		// What the last configuration that could be sent uses stays held:
-		// gw-admin still serves it, and a policy fixed back needs it.
-		last, notPushable = r.lastGoodConfigOf(gateway)
-		if notPushable != nil {
-			// E.g. after a restart of the operator: a gw-admin pod may hold it.
-			recovered, err := r.recoverLastConfig(ctx, gateway, gatewayID, cfg)
-			if err == nil {
-				last, notPushable = recovered, nil
-			} else {
-				notPushable = fmt.Errorf("%w, and it can't be read back: %w", notPushable, err)
-			}
-		}
-		// What was sent is known once read back, e.g. after a restart of the
-		// operator: the configuration is built again after it, so that an
-		// entity never sent that conflicts with another is only left out (see
-		// excludeConflict), rather than holding back the gateway for good.
-		if notPushable == nil && cfg.sentUnknown {
-			if cfg, err = buildConfigurationWith(ctx, r.Client, gateway, secretHint, asEntities(previous), &last.config.Entities, &r.inputsHashes); err != nil {
-				return requeueOnConflict(logger, ctrl.Result{}, err)
-			}
-			blocked = cfg.blockedPush()
-		}
-		if blocked != nil && notPushable == nil {
-			cfg.entitiesInUse = mergeEntitiesInUse(cfg.entitiesInUse, last.inUse)
+	// The configuration the gateway records, which a gw-admin pod holds and
+	// the operator stopped before storing, is the last one accepted.
+	recovered, recoverErr := r.recoverAccepted(ctx, gateway, cfg, accepted, pods)
+	if recoverErr != nil {
+		// As a Secret that can't be written again: the gateway is pushed all
+		// the same, and the error returned after the push.
+		r.event(gateway, corev1.EventTypeWarning, eventReasonStoreFailed, eventActionPushConfiguration, recoverErr.Error())
+		storedErr = errors.Join(storedErr, recoverErr)
+	}
+	if recovered != nil {
+		accepted, sent = recovered, &recovered.Entities
+		if err = build(); err != nil {
+			return requeueOnConflict(logger, ctrl.Result{}, err)
 		}
 	}
+	// A configuration with an entity that can't be sent, or an invalid policy
+	// chain, isn't pushed, nor recorded: the gateway keeps, whole, the last
+	// configuration gw-admin accepted.
+	blocked := cfg.blockedPush()
+	config := deriveConfig(gateway, cfg)
+	// What the last configuration accepted uses stays held along with what
+	// the current one uses, until the current one is accepted: gw-admin still
+	// serves it, e.g. when it refuses the current one, and a policy fixed back
+	// needs it.
+	// So does what a gw-admin pod serves that is neither, e.g. a pod that
+	// can't be pushed to, which keeps the one it holds: the last push read
+	// it, or, the first time since the operator started, the pods are read
+	// for it.
+	// Not while no gw-admin pod serves the gateway: nothing runs any of it
+	// then.
+	inUse := cfg.entitiesInUse
+	notServed := isNotReady && r.notServed(gateway, notReady)
+	withAccepted := false
+	if hash, err := config.hash(); accepted != nil && (blocked != nil || err != nil || hash != accepted.Hash) {
+		withAccepted = true
+	}
+	if _, known := r.servedInUse.Load(gateway.UID); !known && !notServed {
+		if read := pods(); read != nil {
+			r.servedInUse.Store(gateway.UID, read.inUse(cfg, nil))
+		}
+	}
+	holds := func() map[reportedEntity][]reportedEntity {
+		if notServed {
+			return inUse
+		}
+		held := inUse
+		if withAccepted {
+			held = mergeEntitiesInUse(held, entitiesInUseBySent(accepted.Entities, cfg))
+		}
+		if served, ok := r.servedInUse.Load(gateway.UID); ok {
+			held = mergeEntitiesInUse(held, served.(map[reportedEntity][]reportedEntity))
+		}
+		return held
+	}
+	cfg.entitiesInUse = holds()
 	// An entity that can't be held or released doesn't hold back the
 	// configuration, nor what the status tells of it: one that changed since it
 	// was read triggers the gateway again, and an error is returned after the
@@ -317,66 +379,141 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *eventgatewayv1alpha
 			fmt.Sprintf("Entities its policies use may not be protected from deletion: %v", holdErr))
 	}
 	cfg.refreshResourceVersions(held)
-	config := deriveConfig(gateway, cfg)
 	pushing := cfg
-	switch blocked {
-	case nil:
+	// fallback is the configuration accepted a pod refusing the current one
+	// is given, when it holds nothing of the gateway.
+	var fallback *acceptedConfig
+	switch {
+	case blocked == nil:
+		// The revision of the configuration is recorded before it is pushed.
 		if err := r.recordRevision(ctx, gateway, config); err != nil {
 			return requeueOnConflict(logger, ctrl.Result{}, err)
 		}
-		// Once recorded: a configuration that isn't, e.g. on a conflict,
-		// is built again.
-		r.lastEntities.Store(gateway.UID, cfg.built)
-		// Remembered before any pod is pushed, like the revision.
-		if err := r.rememberConfig(gateway, config, cfg); err != nil {
-			return requeueOnConflict(logger, ctrl.Result{}, err)
+		config.Version = configVersion(gateway.Status.ConfigRevision)
+		if !accepted.is(gateway) {
+			fallback = accepted
 		}
-		config.Version = configVersion(gateway)
+	case accepted == nil:
+		// Nothing was accepted before: the pods are only pushed the gateway
+		// and its data plane certificates, so that one deleted stops being
+		// trusted, and keep the entities they hold. A gw-admin pod holding
+		// nothing of the gateway is kept off it, and left out of those it
+		// waits for (see push), so that it turns ready for the other gateways
+		// it serves.
+		log.Debug(logger, "the OnPremEventGateway can't be pushed, and gw-admin accepted no configuration of it before")
 	default:
-		// The pods are pushed the last configuration that could be sent,
-		// when it is the one the gateway records: those that hold it see
-		// nothing change, and one that lost it, e.g. restarted, gets it again.
-		// Otherwise, when no pod holds it either (see recoverLastConfig),
-		// they are only pushed the gateway and its data plane certificates,
-		// so that one deleted stops being trusted, and keep the entities they
-		// hold. Invalid policy chains stop the push alike. A gw-admin pod
-		// restarted holds nothing of the gateway: it gets the last
-		// configuration that could be sent, when there is one, and otherwise
-		// is kept off the gateway and left out of those it waits for (see
-		// push), so that it turns ready for the other gateways it serves.
-		if notPushable != nil {
-			log.Debug(logger, "no last configuration of the OnPremEventGateway is pushed", "reason", notPushable.Error())
-			break
-		}
-		if config, pushing, err = last.pushedAs(cfg); err != nil {
+		// The pods are pushed the last configuration accepted: those that
+		// hold it see nothing change, and one that lost it, e.g. restarted,
+		// gets it again.
+		if config, pushing, err = accepted.pushedAs(cfg); err != nil {
 			return requeueOnConflict(logger, ctrl.Result{}, err)
 		}
-		blocked = withServing(blocked, last.revision)
+		blocked = withServing(blocked, accepted.Revision)
 	}
 
 	// A static key records the fingerprint of the value the pods get, which
-	// may not be the one it reads now: an entity kept, or the last
-	// configuration pushed in place of a blocked one, has the value it had.
+	// may not be the one it reads now: the last configuration accepted, pushed
+	// in place of one that can't be, has the value it had.
 	if cfg.pushedKeyHashes, err = keyHashes(config.Entities.StaticKeys); err != nil {
 		return requeueOnConflict(logger, ctrl.Result{}, err)
 	}
-	result, pushErr, err := r.pushConfiguration(ctx, gateway, gatewayID, config, pushing, blocked)
-	if blocked != nil {
-		// The push is stopped, whatever the pods were pushed.
-		pushErr = errors.Join(blocked, pushErr)
+	var result pushResult
+	var pushErr error
+	if isNotReady {
+		result, pushErr, err = r.handleUnavailableGWAdmin(ctx, gateway, gatewayID, notReady)
+	} else {
+		result, pushErr, err = r.pushTo(ctx, target, gateway, gatewayID, config, pushing, blocked, fallback, pods)
 	}
 	if !result.done {
 		// The push has no outcome yet, e.g. the gateways of the GWAdmin
 		// couldn't be listed: it is retried, and the status is left as it is.
 		return requeueOnConflict(logger, ctrl.Result{}, err)
 	}
+	switch {
+	case result.stoppedServing:
+		// The gw-admin pods just stopped serving the gateway, which may not
+		// use its GWAdmin anymore: only what the current objects use stays
+		// held, as nothing runs the rest.
+		notServed = true
+		r.servedInUse.Delete(gateway.UID)
+	case result.servedInUse != nil:
+		// What the pods that don't hold the configuration pushed serve.
+		r.servedInUse.Store(gateway.UID, result.servedInUse)
+	}
+	if result.target == nil {
+		// Nothing is pushed with no GWAdmin to push to.
+		blocked = withServing(blocked, 0)
+	}
+	if result.onlyAccepted {
+		// The pods were given the last configuration accepted, with the
+		// values its static keys had: none holds the ones gw-admin refused.
+		if cfg.pushedKeyHashes, err = keyHashes(result.served.StaticKeys); err != nil {
+			return requeueOnConflict(logger, ctrl.Result{}, err)
+		}
+	}
+	switch {
+	case blocked != nil:
+		// The push is stopped, whatever the pods were pushed. What gw-admin
+		// refused of the revision recorded stands: it wasn't pushed again.
+		pushErr = errors.Join(blocked, pushErr)
+	case result.target == nil:
+		// There is no GWAdmin to push to.
+	case result.newest != 0:
+		// A pod holds a newer revision than the gateway records: its revision
+		// is set above it, and pushed then.
+		if jumpErr := r.jumpRevision(ctx, gateway, result.newest); jumpErr != nil {
+			return requeueOnConflict(logger, ctrl.Result{}, jumpErr)
+		}
+		log.Info(logger, "a gw-admin pod held a newer revision than the OnPremEventGateway recorded, its revision is set above it",
+			"held", result.newest, "revision", gateway.Status.ConfigRevision)
+		r.event(gateway, corev1.EventTypeNormal, eventReasonRevisionRaised, eventActionPushConfiguration,
+			fmt.Sprintf("A gw-admin pod held revision %d of the configuration, newer than the one recorded: the revision is now %d",
+				result.newest, gateway.Status.ConfigRevision))
+		return ctrl.Result{RequeueAfter: ctrlconsts.RequeueWithoutBackoff}, nil
+	default:
+		// The configuration is stored once a pod holds it and none refuses
+		// it: it is the one the gateway keeps while a later one can't be
+		// pushed, and so one every pod can be given. One a pod refuses
+		// leaves the one stored as it is: the pods left once the one that
+		// accepted it is gone may all refuse it.
+		if result.accepted && len(result.refused) == 0 && !accepted.is(gateway) {
+			storeErr := r.storeAccepted(ctx, gateway, config, cfg)
+			// One too large is remembered, not stored: it stays so until the
+			// configuration changes, and isn't tried again.
+			_, tooLarge := errors.AsType[acceptedConfigTooLargeError](storeErr)
+			if storeErr != nil {
+				r.event(gateway, corev1.EventTypeWarning, eventReasonStoreFailed, eventActionPushConfiguration, storeErr.Error())
+				if !tooLarge {
+					err = errors.Join(err, storeErr)
+					// A pod holds it: it is read back from it when the next
+					// configuration can't be pushed.
+					r.acceptedRecovered.Delete(gateway.UID)
+				}
+			}
+			if storeErr == nil || tooLarge {
+				// What only the configuration accepted before used is
+				// released, unless a pod still serves it.
+				withAccepted = false
+			}
+		}
+		pushErr = r.withRefusal(gateway, accepted, result, pushErr)
+	}
+	// What is held follows what the push told: what no pod serves anymore is
+	// released, and what one still serves is held.
+	if next := holds(); !sameInUse(next, cfg.entitiesInUse) {
+		cfg.entitiesInUse = next
+		changed, _, changeErr := r.holdEntities(ctx, gateway, next)
+		cfg.refreshResourceVersions(changed)
+		holdErr = errors.Join(holdErr, changeErr)
+	}
+	result.stopped = blocked != nil
 	if statusErr := r.reportPush(ctx, logger, gateway, result, pushErr); statusErr != nil {
 		err = errors.Join(err, statusErr)
 	}
 	if statusErr := r.reportEntities(ctx, gateway, cfg, result); statusErr != nil {
 		err = errors.Join(err, statusErr)
 	}
-	err = errors.Join(err, holdErr)
+	err = errors.Join(err, holdErr, storedErr)
 	switch {
 	case err != nil:
 	case result.retryAfter > 0:
@@ -513,44 +650,87 @@ type pushResult struct {
 	terminatingFailed bool
 	// failed tells the push, or the removal, failed now.
 	failed bool
-	// certificates tells, once pushed, which gw-admin pods hold each data
+	// stoppedServing tells no gw-admin pod serves the gateway anymore: it may
+	// not use its GWAdmin and was removed from its pods, or its GWAdmin
+	// doesn't exist.
+	stoppedServing bool
+	// outcome tells, once pushed, which gw-admin pods hold each data
 	// plane certificate of the configuration, and which rejected it. It is
 	// nil when nothing was pushed, e.g. while the push waits for its backoff.
-	certificates *certificateOutcome
+	outcome *pushOutcome
+	// accepted tells a gw-admin pod holds the entities of the revision
+	// pushed.
+	accepted bool
+	// refused are the pods that refused the entities pushed, and
+	// refusedObjects what gw-admin refuses of each object it names (see
+	// ownerOf).
+	refused        []gwadminsync.Pod
+	refusedObjects map[string][]string
+	// newest is the newest revision a pod holds beyond the one pushed, which
+	// it wasn't pushed then, or 0.
+	newest int64
+	// servedInUse are the entities used by what the pods that don't hold the
+	// configuration pushed serve (see podsRead.inUse), or nil when the pods
+	// weren't pushed.
+	servedInUse map[reportedEntity][]reportedEntity
+	// servable tells whether a gw-admin pod holding nothing of the gateway
+	// can be given it whole, or is nil when the push doesn't tell: the
+	// Servable condition of the gateway is then left as it is. notServable
+	// tells why it can't.
+	servable    *bool
+	notServable string
+	// served are the entities a gw-admin pod holds once pushed: those of the
+	// configuration pushed, or those of the last one accepted, given to the
+	// pods refusing it. It is nil when the push doesn't tell, e.g. as it
+	// reached no pod or waits for its backoff.
+	served *gwadminapi.GatewayEntitySet
+	// stopped tells the configuration can't be pushed, as an entity of it
+	// can't be sent or a policy chain is invalid.
+	stopped bool
+	// onlyAccepted tells the pods were only given the last configuration
+	// accepted: none may hold the entities of the one they refused.
+	onlyAccepted bool
 }
 
 // reachedAPod tells the entities pushed may have reached at least one gw-admin
 // pod, which may then serve them to data planes, even when the push to it
 // failed, or the push to other pods failed: those of the configuration, or,
 // when it is blocked, by invalid entities or invalid policy chains, those of
-// the last one that could be sent.
+// the last one gw-admin accepted.
 func (r pushResult) reachedAPod() bool {
-	if r.certificates == nil || r.target == nil {
+	if r.outcome == nil || r.target == nil {
 		return false
 	}
-	return slices.ContainsFunc(r.target.Pods, r.certificates.mayHoldEntities)
+	return slices.ContainsFunc(r.target.Pods, r.outcome.mayHoldEntities)
 }
 
-// pushConfiguration pushes the configuration of the gateway to every
-// gw-admin pod. It returns what it got to, even when the push failed, and
-// the error of the push, which the status of the gateway reports. Only the
-// outcome of the calls to gw-admin and the readiness of the GWAdmin are
-// errors of the push: any other error, e.g. listing the gateways of the
-// GWAdmin, is returned apart, and only retried. A configuration blocked, with
-// entities that can't be sent or invalid policy chains, isn't pushed: blocked
-// is the error of the push, once the GWAdmin is resolved, so that the status
-// still tells of it.
-func (r *Reconciler) pushConfiguration(
-	ctx context.Context, gateway *eventgatewayv1alpha1.OnPremEventGateway, gatewayID uuid.UUID, config gatewayConfig, cfg configuration,
-	blocked error,
+// notServed tells no gw-admin pod serves the gateway, whose GWAdmin can't be
+// pushed to: its GWAdmin doesn't exist, with no pod of it left, or it may not
+// use it and its pods were told to stop serving it, in this process or, as
+// its Servable condition tells, before.
+func (r *Reconciler) notServed(gateway *eventgatewayv1alpha1.OnPremEventGateway, notReady gwAdminNotReadyError) bool {
+	if !notReady.notAllowed {
+		return notReady.gone()
+	}
+	if _, removed := r.removedFromGWAdmin.Load(gateway.UID); removed {
+		return true
+	}
+	servable := apimeta.FindStatusCondition(gateway.Status.Conditions, string(eventgatewayv1alpha1.OnPremEventGatewayServableType))
+	return servable != nil && servable.Reason == string(eventgatewayv1alpha1.OnPremEventGatewayNotServedReason)
+}
+
+// pushTo pushes the configuration of the gateway to every gw-admin pod of
+// the target. It returns what it got to, even when the push failed, and the
+// error of the push, which the status of the gateway reports. Only the
+// outcome of the calls to gw-admin is an error of the push: any other error,
+// e.g. listing the gateways of the GWAdmin, is returned apart, and only
+// retried. A configuration blocked, with entities that can't be sent or
+// invalid policy chains, isn't pushed: blocked is the error of the push, so
+// that the status still tells of it.
+func (r *Reconciler) pushTo(
+	ctx context.Context, target *gwadminsync.Target, gateway *eventgatewayv1alpha1.OnPremEventGateway, gatewayID uuid.UUID,
+	config gatewayConfig, cfg configuration, blocked error, fallback *acceptedConfig, pods func() *podsRead,
 ) (result pushResult, pushErr error, err error) {
-	target, err := r.resolveGWAdmin(ctx, gateway, true)
-	if notReady, ok := errors.AsType[gwAdminNotReadyError](err); ok {
-		return r.handleUnavailableGWAdmin(ctx, gateway, gatewayID, notReady)
-	}
-	if err != nil {
-		return result, nil, err
-	}
 	expected, err := r.expectedFor(ctx, gateway, gatewayID, len(cfg.certificates) > 0)
 	if err != nil {
 		return result, nil, err
@@ -567,16 +747,30 @@ func (r *Reconciler) pushConfiguration(
 	if err != nil {
 		return result, nil, err
 	}
+	// A push stopped isn't the push of the revision: what that one failed
+	// with isn't its error.
 	inputs := pushInputs(target, gateway, expected, certificatesKey)
+	if isBlocked {
+		inputs += fmt.Sprintf(" stopped=%d", serving)
+	}
 	if wait, lastErr := r.backoff.Wait(gateway.UID, inputs, time.Now()); wait > 0 {
 		return pushResult{done: true, target: target, retryAfter: wait}, lastErr, nil
+	}
+	// What is pushed is decided from what every pod holds, read before any is
+	// written (see podsRead).
+	read := pods()
+	newest := read.newest()
+	if !isBlocked && newest > gateway.Status.ConfigRevision {
+		// A pod holds a newer revision than the gateway records: nothing is
+		// pushed, and the revision is set above it.
+		return pushResult{done: true, target: target, newest: newest}, nil, nil
 	}
 	// The terminating pods aren't pushed to, but may still serve data planes:
 	// they stop trusting the data plane certificates the configuration no
 	// longer holds as they are, as far as they can be reached within
 	// terminatingPodTimeout, not to hold the lock of the GWAdmin. One that
 	// can't be is tried again like a pod pending.
-	certificates := newCertificateOutcome()
+	outcome := newPushOutcome()
 	var terminatingFailed atomic.Bool
 	pending, pushErr := r.GWAdminSync.ForEachPod(ctx, target, slices.Concat(target.Pods, target.Terminating),
 		func(ctx context.Context, pod gwadminsync.Pod, gwAdmin gwadminapi.ClientInterface) error {
@@ -590,26 +784,73 @@ func (r *Reconciler) pushConfiguration(
 				}
 				return nil
 			}
-			err := r.push(ctx, target, pod, gwAdmin, config, cfg, gatewayID, expected, certificates, withEntities)
+			err := r.push(ctx, target, pod, gwAdmin, config, cfg, gatewayID, expected, outcome, read, withEntities, isBlocked)
 			if err != nil {
-				certificates.fail(pod)
+				outcome.fail(pod)
 			}
 			return err
 		})
-	result = pushResult{done: true, target: target, pending: pending, certificates: certificates, terminatingFailed: terminatingFailed.Load()}
+	// A pod refusing the configuration is given the last one gw-admin
+	// accepted, when it holds an older one or nothing of the gateway, e.g. one
+	// restarted: the gateway keeps it whole. Also when another pod accepted
+	// the configuration, or may hold it: that pod keeps it, and the last one
+	// accepted stays the one stored until no pod refuses the configuration.
+	refused, refusedObjects := outcome.refused()
+	held := outcome.anyAccepted()
+	accepted := !isBlocked && held
+	onlyRefused := outcome.failed() == len(refused)
+	mayHoldRefused := slices.ContainsFunc(target.Pods, outcome.mayHoldEntities)
+	var served *gwadminapi.GatewayEntitySet
+	if withEntities && held {
+		served = &config.Entities
+	}
+	givenAccepted := false
+	if fallback != nil && len(refused) > 0 {
+		fallbackConfig, pushing, err := fallback.pushedAs(cfg)
+		if err != nil {
+			return result, nil, err
+		}
+		_, fallbackErr := r.GWAdminSync.ForEachPod(ctx, target, refused,
+			func(ctx context.Context, pod gwadminsync.Pod, gwAdmin gwadminapi.ClientInterface) error {
+				return r.push(ctx, target, pod, gwAdmin, fallbackConfig, pushing, gatewayID, expected, outcome, read, true, true)
+			})
+		pushErr = errors.Join(pushErr, fallbackErr)
+		givenAccepted = fallbackErr == nil
+		if !held && outcome.acceptedBy(refused) {
+			served = &fallbackConfig.Entities
+		}
+	}
+	result = pushResult{
+		done: true, target: target, pending: pending, outcome: outcome, terminatingFailed: terminatingFailed.Load(),
+		accepted: accepted, refused: refused, refusedObjects: refusedObjects,
+		servedInUse: read.inUse(cfg, outcome.holdsPushed),
+		served:      served, onlyAccepted: served != nil && !held && !mayHoldRefused,
+	}
 	// A pod restarted can't be given the gateway whole, for a reason only a
 	// change of the gateway or its entities lifts: no data plane certificate,
 	// gw-admin rejecting them all or refusing the configuration, or none to
-	// push. The pushes of the other gateways then leave it out of those the
-	// pods serve. A push failing otherwise, e.g. on a timeout, tells nothing
-	// new: the gateway stays as it was, waited for unless known otherwise.
-	// Nor does one that reached no pod, as each is pending: the pods that
-	// weren't reached can't tell the gateway can be given them whole.
+	// push. The gateway tells in its Servable condition, and the pushes of
+	// the other gateways then leave it out of those the pods serve (see
+	// expectedFor). A pod that holds the gateway whole tells it can be given:
+	// a push failing on another one, e.g. on a timeout, or a pod pending,
+	// tells nothing against it. A push no pod of which holds it tells
+	// nothing new: the gateway stays as it was, waited for unless known
+	// otherwise.
 	switch {
-	case len(cfg.certificates) == 0 || certificates.anyIncomplete():
-		r.unservable.Store(gatewayID, struct{}{})
-	case pushErr == nil && len(pending) == 0:
-		r.unservable.Delete(gatewayID)
+	case len(cfg.certificates) == 0:
+		result.servable = new(false)
+		result.notServable = "It has no data plane certificate"
+	case outcome.anyIncomplete():
+		result.servable = new(false)
+		result.notServable = "A gw-admin pod can't be given its entities and a data plane certificate"
+	case !withEntities:
+		result.servable = new(false)
+		result.notServable = "Its configuration can't be pushed, and gw-admin accepted none of it a pod can be given"
+	case held || (givenAccepted && onlyRefused):
+		// A pod holds the gateway whole, with the configuration pushed or,
+		// refusing it, the last one accepted. One refusing it that holds
+		// nothing is told above.
+		result.servable = new(true)
 	}
 	if pushErr != nil {
 		result.retryAfter, result.failed = r.backoff.Failed(gateway.UID, inputs, pushErr, time.Now()), true
@@ -653,6 +894,7 @@ func (r *Reconciler) handleUnavailableGWAdmin(
 ) (result pushResult, pushErr error, err error) {
 	result = pushResult{done: true}
 	if !notReady.notAllowed {
+		result.stoppedServing = notReady.gone()
 		return result, notReady, nil
 	}
 	// The gateway may not use the GWAdmin, e.g. its KongReferenceGrant was
@@ -660,6 +902,7 @@ func (r *Reconciler) handleUnavailableGWAdmin(
 	// serve it either: gw-admin keeps nothing across a restart, and the
 	// gateways of the GWAdmin no longer push it.
 	if _, removed := r.removedFromGWAdmin.Load(gateway.UID); removed {
+		result.stoppedServing = true
 		return result, notReady, nil
 	}
 	target, err := r.removalTarget(ctx, gateway)
@@ -690,6 +933,7 @@ func (r *Reconciler) handleUnavailableGWAdmin(
 	}
 	r.backoff.Forget(gateway.UID)
 	r.removedFromGWAdmin.Store(gateway.UID, struct{}{})
+	result.stoppedServing = true
 	return result, notReady, nil
 }
 
@@ -736,6 +980,9 @@ func (r *Reconciler) cleanup(ctx context.Context, logger logr.Logger, gateway *e
 				"remainingGracePeriod", remaining.String(), "reason", removeErr.Error())
 			return ctrl.Result{RequeueAfter: max(min(remaining, cleanupRetryInterval), minCleanupRetryInterval)}, nil
 		}
+	}
+	if err := r.deleteAccepted(ctx, gateway); err != nil {
+		return ctrl.Result{}, err
 	}
 	_, res, err := patch.WithoutFinalizer(ctx, r.Client, gateway, FinalizerGWAdminCleanup)
 	if apierrors.IsNotFound(err) {
@@ -816,16 +1063,31 @@ func (r *Reconciler) forgetDeleted() predicate.Funcs {
 
 // forget drops what the reconciles remember of a deleted gateway.
 func (r *Reconciler) forget(uid types.UID) {
-	if id, err := uuid.Parse(string(uid)); err == nil {
-		r.unservable.Delete(id)
-	}
 	r.removedFromGWAdmin.Delete(uid)
-	r.lastEntities.Delete(uid)
-	r.lastConfigs.Delete(uid)
+	r.accepted.Delete(uid)
+	r.refusals.Delete(uid)
 	r.reported.Delete(uid)
 	r.keysRecovered.Delete(uid)
+	r.acceptedRecovered.Delete(uid)
+	r.servedInUse.Delete(uid)
 	r.backoff.Forget(uid)
 	r.pendingRetries().Forget(uid)
+}
+
+// servableChanged lets through the updates of a gateway that starts or stops
+// telling a gw-admin pod can't be given it whole: the other gateways of its
+// GWAdmin then wait for it, or no longer do (see expectedFor).
+func servableChanged() predicate.Funcs {
+	servable := func(obj client.Object) bool {
+		gateway, ok := obj.(*eventgatewayv1alpha1.OnPremEventGateway)
+		return !ok || !notServable(gateway)
+	}
+	return predicate.Funcs{
+		CreateFunc:  func(event.CreateEvent) bool { return false },
+		DeleteFunc:  func(event.DeleteEvent) bool { return false },
+		GenericFunc: func(event.GenericEvent) bool { return false },
+		UpdateFunc:  func(e event.UpdateEvent) bool { return servable(e.ObjectOld) != servable(e.ObjectNew) },
+	}
 }
 
 // onlyDeletions lets through the deletions only.

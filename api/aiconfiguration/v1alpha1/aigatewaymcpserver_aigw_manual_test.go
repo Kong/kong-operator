@@ -283,14 +283,13 @@ config:
     headers: {x-gateway: [kong]}
   server:
     forward_client_headers: true
-    # The session's strategy variants (client/redis) flatten into the session block by the
-    # SDK union semantics the Konnect payload follows: the strategy discriminator stays and
-    # the selected variant's fields (here client.secrets) land inline.
+    # session is a plain object, not a union: client.secrets stays nested, as the
+    # ai-mcp-proxy plugin requires for strategy: client.
     session:
       managed: true
       strategy: client
       session_ttl: 60
-      secrets: [s1]
+      client: {secrets: [s1]}
   sources: [flights-toolset]
 access:
   acl_attribute_type: consumer
@@ -603,88 +602,6 @@ tools:
 				},
 			}),
 			wantErr: "tools[0].access.acls.allow",
-		},
-		{
-			name: "defaultPromptAcls rejected on-prem",
-			obj: newMCPServer(&AIGatewayMCPServerConfig{
-				Type: AIGatewayMCPServerConfigTypeListener,
-				Listener: &AIGatewayMCPServerListener{
-					Name: "mcp-listener",
-					Access: &AIGatewayMCPServerListenerAccess{
-						AclAttributeType: AIGatewayMCPServerListenerAccessTypeConsumer,
-						Consumer: &AIGatewayMCPServerListenerConsumer{
-							DefaultPromptAcls: AIGatewayMCPACLs{
-								Allow: []AIGatewayACLRef{{Name: "ai-gw-consumer-group"}},
-							},
-						},
-					},
-					Config: AIGatewayMCPServerListenerConfig{Route: AIGatewayMCPServerRouteWithMatcher{Paths: []string{"/mcp"}}},
-				},
-			}),
-			wantErr: "access.defaultPromptAcls is not yet supported on OnPremAIGateway",
-		},
-		{
-			name: "defaultResourceAcls (CEL) rejected on-prem",
-			obj: newMCPServer(&AIGatewayMCPServerConfig{
-				Type: AIGatewayMCPServerConfigTypeConversionListener,
-				ConversionListener: &AIGatewayMCPServerConversionListener{
-					Name: "mcp-conversion-listener",
-					Access: &AIGatewayMCPServerConversionListenerAccess{
-						AclAttributeType: AIGatewayMCPServerConversionListenerAccessTypeOauth,
-						Oauth: &AIGatewayMCPServerListenerOauth{
-							AccessTokenClaimField: ".user.email",
-							DefaultResourceAcls: AIGatewayMCPACLs{
-								AllowWhen: []string{"has(principal)"},
-							},
-						},
-					},
-					Config: AIGatewayMCPServerConversionListenerConfig{
-						URL:   "http://upstream:8080",
-						Route: AIGatewayMCPServerRouteWithMatcher{Paths: []string{"/mcp"}},
-					},
-				},
-			}),
-			wantErr: "access.defaultResourceAcls is not yet supported on OnPremAIGateway",
-		},
-		{
-			name: "prompts rejected on-prem passthrough-listener",
-			obj: newMCPServer(&AIGatewayMCPServerConfig{
-				Type: AIGatewayMCPServerConfigTypePassthroughListener,
-				PassthroughListener: &AIGatewayMCPServerPassthroughListener{
-					Name: "flights-proxy",
-					Config: AIGatewayMCPServerWithUpstreamConfig{
-						URL:   "http://upstream:8080",
-						Route: AIGatewayMCPServerRouteWithMatcher{Paths: []string{"/mcp/flights"}},
-					},
-					Prompts: []AIGatewayMCPPrompt{{
-						Name: "summarize_flight",
-						Access: AIGatewayMCPPromptAccess{
-							Acls: AIGatewayMCPACLs{Allow: []AIGatewayACLRef{{Name: "ai-gw-consumer-group"}}},
-						},
-					}},
-				},
-			}),
-			wantErr: "prompts is not yet supported on OnPremAIGateway",
-		},
-		{
-			name: "resources rejected on-prem upstream-server",
-			obj: newMCPServer(&AIGatewayMCPServerConfig{
-				Type: AIGatewayMCPServerConfigTypeUpstreamServer,
-				UpstreamServer: &AIGatewayMCPServerUpstreamServer{
-					Name: "flights-upstream",
-					Config: AIGatewayMCPServerUpstreamServerConfig{
-						URL:   "http://upstream:8080",
-						Route: AIGatewayMCPServerRouteWithMatcher{Paths: []string{"/mcp/flights"}},
-					},
-					Resources: []AIGatewayMCPResource{{
-						URI: "file:///flights/schedule",
-						Access: AIGatewayMCPResourceAccess{
-							Acls: AIGatewayMCPACLs{Deny: []AIGatewayACLRef{{Name: "ai-gw-consumer-group"}}},
-						},
-					}},
-				},
-			}),
-			wantErr: "resources is not yet supported on OnPremAIGateway",
 		},
 	}
 

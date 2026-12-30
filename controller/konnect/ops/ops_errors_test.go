@@ -582,6 +582,11 @@ func TestErrorIsRateLimited(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "error is TooManyRequestsError",
+			err:  &sdkkonnecterrs.TooManyRequestsError{Status: 429, Title: "Too Many Requests"},
+			want: true,
+		},
+		{
 			name: "error is SDKError with 429 status code",
 			err: &sdkkonnecterrs.SDKError{
 				StatusCode: http.StatusTooManyRequests,
@@ -642,6 +647,12 @@ func TestGetRetryAfterFromRateLimitError(t *testing.T) {
 				},
 			},
 			wantDuration:      30 * time.Second,
+			wantIsRateLimited: true,
+		},
+		{
+			name:              "TooManyRequestsError returns default",
+			err:               &sdkkonnecterrs.TooManyRequestsError{Status: 429},
+			wantDuration:      DefaultRateLimitRetryAfter,
 			wantIsRateLimited: true,
 		},
 		{
@@ -712,8 +723,7 @@ func TestGetRetryAfterFromRateLimitError(t *testing.T) {
 			err:               &sdkkonnecterrs.RateLimited{Status: new(int64(429)), Title: new("Too Many Requests")},
 			wantDuration:      DefaultRateLimitRetryAfter,
 			wantIsRateLimited: true,
-		},
-		{
+		}, {
 			name: "SDKError with Retry-After header as HTTP date in the past returns default",
 			err: &sdkkonnecterrs.SDKError{
 				StatusCode: http.StatusTooManyRequests,
@@ -898,6 +908,198 @@ func TestErrorIsServerError(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			require.Equal(t, tt.want, ErrorIsServerError(tt.err))
+		})
+	}
+}
+
+func TestErrorWithTraceID(t *testing.T) {
+	traceHeader := func(id string) http.Header {
+		return http.Header{"X-Trace-Id": []string{id}}
+	}
+	sdkErr := &sdkkonnecterrs.SDKError{
+		Message: "API error occurred", StatusCode: http.StatusBadRequest, Body: `{"message":"bad"}`,
+		RawResponse: &http.Response{Header: traceHeader("0123abcd")},
+	}
+
+	tests := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{
+			name: "SDKError",
+			err:  sdkErr,
+			want: sdkErr.Error() + " (trace ID: 0123abcd)",
+		},
+		{
+			name: "typed error has no raw response",
+			err:  &sdkkonnecterrs.ForbiddenError{Title: "Forbidden", Instance: "kong:trace:1"},
+			want: (&sdkkonnecterrs.ForbiddenError{Title: "Forbidden", Instance: "kong:trace:1"}).Error(),
+		},
+		{
+			name: "response validation error",
+			err: &sdkkonnecterrs.ResponseValidationError{
+				Message:     "response did not match the declared error schema",
+				RawResponse: &http.Response{Header: traceHeader("0123abcd")},
+			},
+			want: (&sdkkonnecterrs.ResponseValidationError{
+				Message: "response did not match the declared error schema",
+			}).Error() + " (trace ID: 0123abcd)",
+		},
+		{
+			name: "wrapped error",
+			err:  fmt.Errorf("create failed: %w", sdkErr),
+			want: "create failed: " + sdkErr.Error() + " (trace ID: 0123abcd)",
+		},
+		{
+			name: "error that wraps several errors",
+			err:  fmt.Errorf("lookup failed: %w, %w", errors.New("not found"), sdkErr),
+			want: "lookup failed: not found, " + sdkErr.Error() + " (trace ID: 0123abcd)",
+		},
+		{
+			name: "response without a trace ID",
+			err:  &sdkkonnecterrs.SDKError{Message: "m", StatusCode: 500, RawResponse: &http.Response{Header: http.Header{}}},
+			want: (&sdkkonnecterrs.SDKError{Message: "m", StatusCode: 500}).Error(),
+		},
+		{
+			name: "error without a response",
+			err:  &sdkkonnecterrs.SDKError{Message: "m", StatusCode: 500},
+			want: (&sdkkonnecterrs.SDKError{Message: "m", StatusCode: 500}).Error(),
+		},
+		{
+			name: "error that is not from the SDK",
+			err:  errors.New("some other error"),
+			want: "some other error",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, errorWithTraceID(tt.err).Error())
+		})
+	}
+
+	t.Run("nil error", func(t *testing.T) {
+		require.NoError(t, errorWithTraceID(nil))
+	})
+
+	t.Run("keeps the error in the chain", func(t *testing.T) {
+		got := errorWithTraceID(fmt.Errorf("create failed: %w", sdkErr))
+		errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](got)
+		require.True(t, ok)
+		require.Same(t, sdkErr, errSDK)
+	})
+}
+
+// The trace ID is added for the logs only. The error that the function gets keeps its text
+// and its instance, because the operator returns it and writes it to the condition after
+// it cleared a copy.
+func TestErrorWithTraceIDDoesNotChangeTheError(t *testing.T) {
+	newHeader := func() http.Header {
+		return http.Header{"X-Trace-Id": []string{"0123abcd"}}
+	}
+	withTraceHeader := func(cause error) error {
+		return &sdkkonnecterrs.ResponseValidationError{
+			Message:     "response did not match the declared error schema",
+			RawResponse: &http.Response{Header: newHeader()},
+			Cause:       cause,
+		}
+	}
+	badRequest := withTraceHeader(&sdkkonnecterrs.BadRequestError{Title: "Bad Request", Instance: "kong:trace:1"})
+
+	tests := []struct {
+		name         string
+		err          error
+		wantInstance string
+	}{
+		{
+			name:         "BadRequestError",
+			err:          withTraceHeader(&sdkkonnecterrs.BadRequestError{Title: "Bad Request", Instance: "kong:trace:1"}),
+			wantInstance: "kong:trace:1",
+		},
+		{
+			name:         "ConflictError",
+			err:          withTraceHeader(&sdkkonnecterrs.ConflictError{Title: "Conflict", Instance: "kong:trace:2"}),
+			wantInstance: "kong:trace:2",
+		},
+		{
+			name:         "NotFoundError",
+			err:          withTraceHeader(&sdkkonnecterrs.NotFoundError{Title: "Not Found", Instance: "kong:trace:3"}),
+			wantInstance: "kong:trace:3",
+		},
+		{
+			name:         "BadRequestError in a deletion blocked error",
+			err:          KonnectConfigStoreNotEmptyError{ConfigStoreID: "store-id", Err: badRequest},
+			wantInstance: "kong:trace:1",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			before := tt.err.Error()
+
+			got := errorWithTraceID(tt.err)
+
+			require.Equal(t, before, tt.err.Error(), "the error must not change")
+			require.Contains(t, tt.err.Error(), tt.wantInstance, "the error must keep its instance")
+			require.Contains(t, got.Error(), "(trace ID: 0123abcd)")
+		})
+	}
+}
+
+func TestErrorWithTraceIDDoesNotAddATraceIDTwice(t *testing.T) {
+	err := &sdkkonnecterrs.SDKError{
+		Message: "API error occurred", StatusCode: http.StatusBadRequest,
+		Body:        `{"instance":"0123abcd"}`,
+		RawResponse: &http.Response{Header: http.Header{"X-Trace-Id": []string{"0123abcd"}}},
+	}
+
+	require.Equal(t, err.Error(), errorWithTraceID(err).Error())
+}
+
+func TestFailureStatusCode(t *testing.T) {
+	tests := []struct {
+		name       string
+		statusCode int
+		err        error
+		want       int
+	}{
+		{name: "keeps the status code of the caller", statusCode: http.StatusBadRequest, err: errors.New("x"), want: 400},
+		{name: "keeps the status code of the caller for a rate limit error", statusCode: 429, err: &sdkkonnecterrs.SDKError{StatusCode: 429}, want: 429},
+		{name: "RateLimited has no status code in the caller", err: &sdkkonnecterrs.RateLimited{}, want: http.StatusTooManyRequests},
+		{name: "TooManyRequestsError has no status code in the caller", err: &sdkkonnecterrs.TooManyRequestsError{}, want: http.StatusTooManyRequests},
+		{
+			name: "ForbiddenError takes the status code from the error",
+			err: fmt.Errorf(
+				"update failed: %w",
+				&sdkkonnecterrs.ForbiddenError{
+					Title:  "Forbidden",
+					Status: http.StatusForbidden,
+				},
+			),
+			want: http.StatusForbidden,
+		},
+		{
+			name: "NotFoundError takes the status code from the error",
+			err: &sdkkonnecterrs.NotFoundError{
+				Title:  "Not Found",
+				Status: http.StatusNotFound,
+			},
+			want: http.StatusNotFound,
+		},
+		{
+			name: "ResponseValidationError takes the status code from the error",
+			err: &sdkkonnecterrs.ResponseValidationError{
+				Message:    "response did not match the declared error schema",
+				StatusCode: http.StatusBadGateway,
+			},
+			want: http.StatusBadGateway,
+		},
+		{name: "KonnectCPLegacyNotFoundError returns 404", err: &sdkkonnecterrs.KonnectCPLegacyNotFoundError{}, want: http.StatusNotFound},
+		{name: "an error that is not a rate limit error stays 0", err: errors.New("x"), want: 0},
+		{name: "a nil error stays 0", want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			require.Equal(t, tt.want, failureStatusCode(tt.statusCode, tt.err))
 		})
 	}
 }

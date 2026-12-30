@@ -1,0 +1,9 @@
+# The backend cluster that can't be sent tells so.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayBackendCluster
+metadata:
+  name: invalid
+status:
+  (conditions[?type == 'Programmed']):
+    - status: "False"
+      reason: Invalid

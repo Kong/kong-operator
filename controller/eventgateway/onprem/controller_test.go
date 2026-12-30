@@ -109,6 +109,42 @@ func newPushFixture(t *testing.T, funcs interceptor.Funcs, change func(*pushFixt
 
 func (f *pushFixture) pod() *fakeGWAdminClient { return f.pods.get(testPodAddress) }
 
+// pushConfiguration resolves the GWAdmin of the gateway and pushes it the
+// configuration, as a reconcile of a gateway that isn't blocked does.
+func (r *Reconciler) pushConfiguration(
+	ctx context.Context, gateway *eventgatewayv1alpha1.OnPremEventGateway, gatewayID uuid.UUID, config gatewayConfig, cfg configuration,
+) (result pushResult, pushErr error, err error) {
+	target, err := r.resolveGWAdmin(ctx, gateway, true)
+	if notReady, ok := errors.AsType[gwAdminNotReadyError](err); ok {
+		return r.handleUnavailableGWAdmin(ctx, gateway, gatewayID, notReady)
+	}
+	if err != nil {
+		return result, nil, err
+	}
+	return r.pushTo(ctx, target, gateway, gatewayID, config, cfg, nil, nil, func() *podsRead { return r.readPods(ctx, target, gatewayID) })
+}
+
+// restartOperator replaces the reconciler with a new one, as a restart of the
+// operator does: what it kept in memory is gone.
+func (f *pushFixture) restartOperator() {
+	f.r = &Reconciler{
+		Client:        f.cl,
+		TypeConverter: testTypeConverter,
+		GWAdminSync:   &gwadminsync.Syncer{Client: f.cl, OperatorNamespace: ns, NewClient: f.pods.newClient},
+		eventRecorder: f.recorder,
+	}
+}
+
+// serveSecondPod makes the terminating pod of the GWAdmin a pod like the
+// other.
+func (f *pushFixture) serveSecondPod(t *testing.T) {
+	t.Helper()
+	slice := f.gwAdmin.EndpointSlice.DeepCopy()
+	require.NoError(t, f.cl.Get(t.Context(), client.ObjectKeyFromObject(slice), slice))
+	slice.Endpoints = []discoveryv1.Endpoint{endpoint("gw-admin-0", "10.0.0.1", false), endpoint("gw-admin-1", "10.0.0.2", false)}
+	require.NoError(t, f.cl.Update(t.Context(), slice))
+}
+
 // inAnotherNamespace moves the GWAdmin to the namespace admins, where no
 // KongReferenceGrant allows the gateway to use it.
 func inAnotherNamespace(f *pushFixture) []client.Object {
@@ -136,7 +172,7 @@ func (hangingGWAdminClient) ListEventGatewayDataPlaneCertificates(ctx context.Co
 func TestPushConfiguration(t *testing.T) {
 	t.Run("pushed to every pod", func(t *testing.T) {
 		f := newPushFixture(t, interceptor.Funcs{}, nil)
-		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 		require.NoError(t, err)
 		require.NoError(t, pushErr)
 		assert.True(t, result.done)
@@ -159,7 +195,7 @@ func TestPushConfiguration(t *testing.T) {
 	}
 	push := func(t *testing.T, f *pushFixture, cfg configuration) (pushResult, error) {
 		t.Helper()
-		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, cfg), cfg, nil)
+		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, cfg), cfg)
 		require.NoError(t, err)
 		return result, pushErr
 	}
@@ -207,13 +243,13 @@ func TestPushConfiguration(t *testing.T) {
 		restarted := newPushFixture(t, interceptor.Funcs{}, nil)
 		restarted.r.Client, restarted.r.GWAdminSync.Client, restarted.r.GWAdminSync.NewClient = f.cl, f.cl, f.pods.newClient
 		f.pod().reset()
-		result, pushErr, err := restarted.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, cfg), cfg, nil)
+		result, pushErr, err := restarted.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, cfg), cfg)
 		require.NoError(t, err)
 		require.NoError(t, pushErr)
 		assert.Equal(t, []string{callGetEntities, callListCertificates, callExpected + " " + f.gatewayID.String()}, f.pod().recorded(),
 			"what the pod holds is read: only the expected gateways, which it can't be asked for, are set again")
 		for _, cert := range cfg.certificates {
-			held, missing, _, _ := result.certificates.held(result.target, result.pending, cert)
+			held, missing, _, _ := result.outcome.held(result.target, result.pending, cert)
 			assert.True(t, held, "%v", missing)
 		}
 	})
@@ -240,9 +276,9 @@ func TestPushConfiguration(t *testing.T) {
 		result, pushErr := push(t, f, cfg)
 		require.NoError(t, pushErr, "the rest of the configuration doesn't depend on it")
 		assert.False(t, result.failed)
-		_, _, _, rejectedBy := result.certificates.held(result.target, result.pending, cfg.certificates[0])
+		_, _, _, rejectedBy := result.outcome.held(result.target, result.pending, cfg.certificates[0])
 		assert.Contains(t, rejectedBy["gw-admin-0"], "400")
-		held, _, _, _ := result.certificates.held(result.target, result.pending, cfg.certificates[1])
+		held, _, _, _ := result.outcome.held(result.target, result.pending, cfg.certificates[1])
 		assert.True(t, held)
 	})
 
@@ -266,7 +302,7 @@ func TestPushConfiguration(t *testing.T) {
 		assert.ElementsMatch(t, []uuid.UUID{kept}, ids(terminating.holds(f.gatewayID)))
 	})
 
-	t.Run("each pod is told once per reconcile, a terminating one included", func(t *testing.T) {
+	t.Run("each pod is read, then written, once per reconcile, and a terminating one told once", func(t *testing.T) {
 		f := newPushFixture(t, interceptor.Funcs{}, nil)
 		var mu sync.Mutex
 		clients := map[string]int{}
@@ -278,7 +314,7 @@ func TestPushConfiguration(t *testing.T) {
 		}
 		_, pushErr := push(t, f, withCertificates(uuid.New()))
 		require.NoError(t, pushErr)
-		assert.Equal(t, map[string]int{"https://" + testPodAddress + "/v1": 1, "https://" + testTerminatingPodAddress + "/v1": 1}, clients)
+		assert.Equal(t, map[string]int{"https://" + testPodAddress + "/v1": 2, "https://" + testTerminatingPodAddress + "/v1": 1}, clients)
 	})
 
 	t.Run("a terminating pod that can't be told doesn't fail the push: it is going away", func(t *testing.T) {
@@ -309,7 +345,7 @@ func TestPushConfiguration(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 		defer cancel()
 		cfg := withCertificates(uuid.New())
-		result, pushErr, err := f.r.pushConfiguration(ctx, f.gateway, f.gatewayID, pushedConfig(f.gateway, cfg), cfg, nil)
+		result, pushErr, err := f.r.pushConfiguration(ctx, f.gateway, f.gatewayID, pushedConfig(f.gateway, cfg), cfg)
 		require.NoError(t, err)
 		require.NoError(t, pushErr)
 		require.NoError(t, ctx.Err(), "not held as long as a pod pushed to")
@@ -334,7 +370,7 @@ func TestPushConfiguration(t *testing.T) {
 	t.Run("a pod fails", func(t *testing.T) {
 		f := newPushFixture(t, interceptor.Funcs{}, nil)
 		f.pod().respond = failing(callEntities, http.StatusBadRequest)
-		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 		require.NoError(t, err)
 		require.ErrorContains(t, pushErr, "gw-admin pod gw-admin-0: failed to push the entities of the gateway")
 		assert.True(t, result.done)
@@ -345,7 +381,7 @@ func TestPushConfiguration(t *testing.T) {
 		f := newPushFixture(t, interceptor.Funcs{}, func(f *pushFixture) []client.Object {
 			return []client.Object{f.gateway}
 		})
-		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 		require.NoError(t, err)
 		assert.True(t, result.done)
 		assert.Nil(t, result.target)
@@ -356,7 +392,7 @@ func TestPushConfiguration(t *testing.T) {
 
 	t.Run("the gateway may not use the GWAdmin: it is removed", func(t *testing.T) {
 		f := newPushFixture(t, interceptor.Funcs{}, inAnotherNamespace)
-		_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+		_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 		require.NoError(t, err)
 		notReady, ok := errors.AsType[gwAdminNotReadyError](pushErr)
 		require.True(t, ok)
@@ -369,13 +405,13 @@ func TestPushConfiguration(t *testing.T) {
 	t.Run("the gateway may not use the GWAdmin, and a pod fails to remove it", func(t *testing.T) {
 		f := newPushFixture(t, interceptor.Funcs{}, inAnotherNamespace)
 		f.pod().respond = failing(callDeleteGateway, http.StatusInternalServerError)
-		_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+		_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 		require.NoError(t, err)
 		require.ErrorContains(t, pushErr, "failed to make gw-admin stop serving the gateway: gw-admin pod gw-admin-0")
 		assert.False(t, onlyNotReady(pushErr), "retried")
 
 		f.pod().reset()
-		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 		require.NoError(t, err)
 		assert.Positive(t, result.retryAfter, "after its backoff")
 		assert.Empty(t, f.pod().recorded(), "not removed again before its backoff")
@@ -387,7 +423,7 @@ func TestPushConfiguration(t *testing.T) {
 		f := newPushFixture(t, interceptor.Funcs{}, inAnotherNamespace)
 		removed := []string{callExpected + " ", callDeleteGateway}
 		for range 2 {
-			_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+			_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 			require.NoError(t, err)
 			assert.True(t, onlyNotReady(pushErr))
 		}
@@ -395,12 +431,12 @@ func TestPushConfiguration(t *testing.T) {
 
 		grant := gwadminreftest.Grant("admins", "gateways", ns, "")
 		require.NoError(t, f.cl.Create(t.Context(), grant))
-		_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+		_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 		require.NoError(t, err)
 		require.NoError(t, pushErr)
 
 		require.NoError(t, f.cl.Delete(t.Context(), grant))
-		_, _, err = f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+		_, _, err = f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 		require.NoError(t, err)
 		// With no data plane certificate, the gateway isn't one the pod waits
 		// for to turn ready (see expectedFor).
@@ -414,7 +450,7 @@ func TestPushConfiguration(t *testing.T) {
 			return slices.DeleteFunc(objects, func(o client.Object) bool { return o == f.gwAdmin.ClientSecret })
 		})
 		for range 2 {
-			_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+			_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 			require.NoError(t, err)
 			require.ErrorContains(t, pushErr, "gw-admin can't be told to stop serving the gateway yet: The operator client certificate Secret")
 			assert.True(t, onlyNotReady(pushErr), "a change to the GWAdmin triggers it again")
@@ -435,7 +471,7 @@ func TestPushConfiguration(t *testing.T) {
 			g.gateway.Spec.GWAdminRef.Namespace = new("admins")
 			return []client.Object{g.gateway}
 		})
-		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 		require.ErrorContains(t, err, "unavailable", "an error reading the cluster is only retried")
 		assert.True(t, result.done)
 		assert.True(t, onlyNotReady(pushErr), "the status reports the gateway may not use the GWAdmin")
@@ -470,7 +506,7 @@ func TestPushConfiguration(t *testing.T) {
 	for _, tc := range transient {
 		t.Run("not pushed, only retried: "+tc.name, func(t *testing.T) {
 			f := newPushFixture(t, tc.funcs, nil)
-			result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+			result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 			require.ErrorContains(t, err, tc.want)
 			require.NoError(t, pushErr, "not an error of the push: the status doesn't report it")
 			assert.False(t, result.done)
@@ -957,9 +993,9 @@ func TestReportCertificates(t *testing.T) {
 	// e.g. an entity gw-admin rejects.
 	gateway.Status.Conditions = []metav1.Condition{{Type: "Programmed", Status: metav1.ConditionFalse, Reason: "ConfigurationPushFailed", Message: "rejected"}}
 
-	outcome := newCertificateOutcome()
+	outcome := newPushOutcome()
 	outcome.hold(dpCert, reached)
-	pushed := pushResult{done: true, target: target, pending: []gwadminsync.Pod{pending}, certificates: outcome}
+	pushed := pushResult{done: true, target: target, pending: []gwadminsync.Pod{pending}, outcome: outcome}
 	if got := report(pushed); assert.NotNil(t, got) {
 		assert.Equal(t, metav1.ConditionFalse, got.Status)
 		assert.Equal(t, "NotRegistered", got.Reason)
@@ -973,20 +1009,20 @@ func TestReportCertificates(t *testing.T) {
 		assert.Equal(t, "In the configuration of the OnPremEventGateway default/gateway, rejected by gw-admin: gw-admin pod other: failed to register: gw-admin returned 400 Bad Request: created_at", got.Message)
 	}
 
-	outcome = newCertificateOutcome()
+	outcome = newPushOutcome()
 	outcome.hold(dpCert, reached)
 	outcome.fail(other)
-	pushed.certificates = outcome
+	pushed.outcome = outcome
 	if got := report(pushed); assert.NotNil(t, got) {
 		assert.Equal(t, metav1.ConditionFalse, got.Status)
 		assert.Equal(t, "In the configuration of the OnPremEventGateway default/gateway, not confirmed on the gw-admin pods other, whose push failed", got.Message,
 			"a pod that failed may still hold it: it isn't told missing")
 	}
 
-	outcome = newCertificateOutcome()
+	outcome = newPushOutcome()
 	outcome.hold(dpCert, reached)
 	outcome.hold(dpCert, other)
-	pushed.certificates = outcome
+	pushed.outcome = outcome
 	if got := report(pushed); assert.NotNil(t, got) {
 		assert.Equal(t, metav1.ConditionTrue, got.Status, "held by every pod reached, whatever the rest of the configuration")
 		assert.Equal(t, "Programmed", got.Reason)
@@ -1007,7 +1043,7 @@ func TestReportCertificates(t *testing.T) {
 		assert.Equal(t, int64(2), got.ObservedGeneration, "at the generation it applies to")
 	}
 
-	if got := report(pushResult{done: true, target: &gwadminsync.Target{GWAdmin: target.GWAdmin, Pods: []gwadminsync.Pod{pending}}, pending: []gwadminsync.Pod{pending}, certificates: outcome}); assert.NotNil(t, got) {
+	if got := report(pushResult{done: true, target: &gwadminsync.Target{GWAdmin: target.GWAdmin, Pods: []gwadminsync.Pod{pending}}, pending: []gwadminsync.Pod{pending}, outcome: outcome}); assert.NotNil(t, got) {
 		assert.Equal(t, metav1.ConditionFalse, got.Status)
 		assert.Equal(t, "In the configuration of the OnPremEventGateway default/gateway, no gw-admin pod serves it yet", got.Message)
 	}
@@ -1066,17 +1102,25 @@ func TestReportEntities(t *testing.T) {
 	assert.Equal(t, metav1.ConditionTrue, got.Status)
 	assert.Equal(t, "Programmed", got.Reason)
 
-	t.Run("an entity whose Secret is gone is programmed with its last configuration", func(t *testing.T) {
+	t.Run("an entity gw-admin refuses tells so", func(t *testing.T) {
 		obj := read(t, cl, included)
-		cfg := configuration{included: []entityStatus{{obj: obj, kept: true, secretRefValid: secretRefValidCondition(obj, "secret not found")}}}
+		owner := ownerOf(reflect.TypeOf(obj).Elem().Name(), obj)
+		gateway.Status.ConfigRevision = 4
+		r.refusals.Store(gateway.UID, refusal{revision: 4, objects: map[string][]string{owner: {owner + " (backend_clusters.0.name): not valid"}}})
+		defer r.refusals.Delete(gateway.UID)
+		cfg := configuration{included: []entityStatus{{obj: obj, secretRefValid: secretRefValidCondition(obj, "")}}}
 		require.NoError(t, r.reportEntities(t.Context(), gateway, cfg, pushResult{}))
 		got := programmed(included)
-		assert.Equal(t, metav1.ConditionTrue, got.Status)
-		assert.Contains(t, got.Message, "its last configuration is kept")
-		got = condition(included, "SecretRefValid")
 		assert.Equal(t, metav1.ConditionFalse, got.Status)
 		assert.Equal(t, "Invalid", got.Reason)
-		assert.Equal(t, "secret not found", got.Message)
+		assert.Contains(t, got.Message, "gw-admin refuses it")
+		assert.Contains(t, got.Message, "(backend_clusters.0.name): not valid")
+
+		// Of another revision, it tells nothing.
+		gateway.Status.ConfigRevision = 5
+		cfg = configuration{included: []entityStatus{{obj: read(t, cl, included), secretRefValid: secretRefValidCondition(obj, "")}}}
+		require.NoError(t, r.reportEntities(t.Context(), gateway, cfg, pushResult{}))
+		assert.Equal(t, metav1.ConditionTrue, programmed(included).Status)
 	})
 
 	t.Run("an entity that reads no Secret anymore loses its SecretRefValid condition", func(t *testing.T) {
@@ -1223,6 +1267,17 @@ func TestPushConditions(t *testing.T) {
 	assert.Equal(t, "The GWAdmin default/gw-admin serves the gateway", pushed["GWAdminResolved"].Message)
 	assert.Equal(t, metav1.ConditionTrue, pushed["Programmed"].Status)
 	assert.Equal(t, "Pushed to 2 gw-admin pods", pushed["ConfigurationPushed"].Message)
+
+	// What told no gw-admin pod served the gateway doesn't outlive a GWAdmin
+	// that serves it: until a pod tells, it is as not told yet.
+	wasNotServed := gateway.DeepCopy()
+	apimeta.SetStatusCondition(&wasNotServed.Status.Conditions, metav1.Condition{
+		Type: "Servable", Status: metav1.ConditionFalse, Reason: string(eventgatewayv1alpha1.OnPremEventGatewayNotServedReason),
+	})
+	resolvedAgain := byType(pushConditions(wasNotServed, pushResult{done: true, target: target, pending: []gwadminsync.Pod{pod0, pod1}}, nil))
+	assert.NotContains(t, resolvedAgain, "Servable")
+	stillNotServed := byType(pushConditions(wasNotServed, pushResult{done: true}, gwAdminNotReadyError{msg: "not ready"}))
+	assert.Equal(t, string(eventgatewayv1alpha1.OnPremEventGatewayNotServedReason), stillNotServed["Servable"].Reason, "kept while no GWAdmin is resolved")
 
 	someStarting := byType(pushConditions(gateway, pushResult{done: true, target: target, pending: []gwadminsync.Pod{pod1}}, nil))
 	assert.Equal(t, metav1.ConditionTrue, someStarting["Programmed"].Status, "a pod serves the gateway")
@@ -1540,7 +1595,7 @@ func TestReconcileWarnsWhenEveryPodIsPending(t *testing.T) {
 func TestRemovalRetriedOnceItsPodsChange(t *testing.T) {
 	f := newPushFixture(t, interceptor.Funcs{}, inAnotherNamespace)
 	f.pod().respond = failing(callDeleteGateway, http.StatusInternalServerError)
-	result, _, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+	result, _, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 	require.NoError(t, err)
 	require.True(t, result.failed)
 	require.Positive(t, result.retryAfter)
@@ -1551,7 +1606,7 @@ func TestRemovalRetriedOnceItsPodsChange(t *testing.T) {
 	slice := read(t, f.cl, f.gwAdmin.EndpointSlice)
 	slice.Endpoints = []discoveryv1.Endpoint{endpoint("gw-admin-2", "10.0.0.1", false)}
 	require.NoError(t, f.cl.Update(t.Context(), slice))
-	result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration(), nil)
+	result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, emptyConfiguration()), emptyConfiguration())
 	require.NoError(t, err)
 	assert.Zero(t, result.retryAfter, "not waiting for its backoff")
 	assert.Equal(t, []string{callExpected + " ", callDeleteGateway}, f.pod().recorded())
@@ -1613,23 +1668,55 @@ func TestExpectedFor(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []uuid.UUID{otherID}, served, "with no data plane certificate, the gateway isn't waited for")
 
-	f.r.unservable.Store(otherID, struct{}{})
+	// setServable sets the Servable condition of the gateway.
+	setServable := func(gateway *eventgatewayv1alpha1.OnPremEventGateway, status metav1.ConditionStatus) {
+		t.Helper()
+		current := read(t, f.cl, gateway)
+		reason := eventgatewayv1alpha1.OnPremEventGatewayServableReason
+		if status == metav1.ConditionFalse {
+			reason = eventgatewayv1alpha1.OnPremEventGatewayNotServableReason
+		}
+		apimeta.SetStatusCondition(&current.Status.Conditions, metav1.Condition{
+			Type: string(eventgatewayv1alpha1.OnPremEventGatewayServableType), Status: status, Reason: string(reason),
+		})
+		require.NoError(t, f.cl.Status().Update(t.Context(), current))
+	}
+	// A gateway no gw-admin pod served, e.g. created before its GWAdmin, is
+	// waited for as one not pushed yet.
+	notServed := read(t, f.cl, other)
+	apimeta.SetStatusCondition(&notServed.Status.Conditions, metav1.Condition{
+		Type: string(eventgatewayv1alpha1.OnPremEventGatewayServableType), Status: metav1.ConditionFalse,
+		Reason: string(eventgatewayv1alpha1.OnPremEventGatewayNotServedReason),
+	})
+	require.NoError(t, f.cl.Status().Update(t.Context(), notServed))
+	served, err = f.r.expectedFor(t.Context(), f.gateway, f.gatewayID, true)
+	require.NoError(t, err)
+	assert.Equal(t, both, served, "one not served before is waited for")
+
+	setServable(other, metav1.ConditionFalse)
 	served, err = f.r.expectedFor(t.Context(), f.gateway, f.gatewayID, true)
 	require.NoError(t, err)
 	assert.Equal(t, []uuid.UUID{f.gatewayID}, served, "nor another one whose last push couldn't give it")
 
-	f.r.forget(other.UID)
+	// The condition is in the status: a restart of the operator tells the same.
+	f.restartOperator()
 	served, err = f.r.expectedFor(t.Context(), f.gateway, f.gatewayID, true)
 	require.NoError(t, err)
-	assert.Equal(t, both, served, "forgotten once deleted")
-	f.r.unservable.Store(f.gatewayID, struct{}{})
+	assert.Equal(t, []uuid.UUID{f.gatewayID}, served, "nor after a restart of the operator")
+
+	setServable(other, metav1.ConditionTrue)
 	served, err = f.r.expectedFor(t.Context(), f.gateway, f.gatewayID, true)
+	require.NoError(t, err)
+	assert.Equal(t, both, served, "waited for again once it can")
+
+	setServable(f.gateway, metav1.ConditionFalse)
+	served, err = f.r.expectedFor(t.Context(), read(t, f.cl, f.gateway), f.gatewayID, true)
 	require.NoError(t, err)
 	assert.Equal(t, []uuid.UUID{otherID}, served, "nor the gateway itself once its push couldn't give it, as the other pushes tell")
-	f.r.unservable.Delete(f.gatewayID)
+	setServable(f.gateway, metav1.ConditionTrue)
 
 	// Removing the gateway leaves those out too.
-	f.r.unservable.Store(otherID, struct{}{})
+	setServable(other, metav1.ConditionFalse)
 	target, err := f.r.resolveGWAdmin(t.Context(), f.gateway, false)
 	require.NoError(t, err)
 	f.pod().reset()
@@ -1637,44 +1724,66 @@ func TestExpectedFor(t *testing.T) {
 	assert.Contains(t, f.pod().recorded(), callExpected+" ", "the gateway removed, and the other one, which can't be given whole")
 }
 
-// TestPushConfigurationMarksUnservable checks the push of a gateway records
+// TestPushConfigurationTellsServable checks the push of a gateway tells
 // whether a gw-admin pod can be given it whole (see expectedFor).
-func TestPushConfigurationMarksUnservable(t *testing.T) {
+func TestPushConfigurationTellsServable(t *testing.T) {
 	f := newPushFixture(t, interceptor.Funcs{}, nil)
-	unservable := func() bool {
-		_, ok := f.r.unservable.Load(f.gatewayID)
-		return ok
-	}
-	push := func(cfg configuration) {
+	push := func(cfg configuration) pushResult {
 		t.Helper()
-		_, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, cfg), cfg, nil)
+		result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, cfg), cfg)
 		require.NoError(t, err)
 		require.NoError(t, pushErr)
+		return result
 	}
 
-	push(emptyConfiguration())
-	assert.True(t, unservable(), "with no data plane certificate")
+	result := push(emptyConfiguration())
+	require.NotNil(t, result.servable)
+	assert.False(t, *result.servable, "with no data plane certificate")
+	assert.NotEmpty(t, result.notServable)
 
 	withCertificate := emptyConfiguration()
 	withCertificate.certificates = []dataPlaneCertificate{testCertificate(uuid.New(), client.ObjectKey{Namespace: ns, Name: "cert"})}
-	push(withCertificate)
-	assert.False(t, unservable(), "with one, and its entities held by every pod")
+	result = push(withCertificate)
+	require.NotNil(t, result.servable)
+	assert.True(t, *result.servable, "with one, and its entities held by every pod")
 
-	push(emptyConfiguration())
-	require.True(t, unservable())
 	// Its only pod restarts, and doesn't listen yet: a push that reaches no
 	// pod tells nothing of it.
 	f.gwAdmin.EndpointSlice = read(t, f.cl, f.gwAdmin.EndpointSlice)
 	f.gwAdmin.EndpointSlice.Endpoints = []discoveryv1.Endpoint{gwadminsynctest.NotServing(endpoint("gw-admin-0", "10.0.0.1", false))}
 	require.NoError(t, f.cl.Update(t.Context(), f.gwAdmin.EndpointSlice))
 	f.pod().respond = func(string) (*reply, error) { return nil, connectionRefused() }
-	result, pushErr, err := f.r.pushConfiguration(t.Context(), f.gateway, f.gatewayID, pushedConfig(f.gateway, withCertificate), withCertificate, nil)
-	require.NoError(t, err)
-	require.NoError(t, pushErr)
+	result = push(withCertificate)
 	require.Len(t, result.pending, 1)
-	assert.True(t, unservable(), "kept while no pod was reached")
+	assert.Nil(t, result.servable, "left as it is while no pod was reached")
 
-	f.pod().respond = nil
-	push(withCertificate)
-	assert.False(t, unservable(), "once the pod is reached")
+	t.Run("the condition of the gateway follows, and is kept when the push doesn't tell", func(t *testing.T) {
+		servable := func(result pushResult) *metav1.Condition {
+			conds := pushConditions(f.gateway, result, nil)
+			return apimeta.FindStatusCondition(conds, string(eventgatewayv1alpha1.OnPremEventGatewayServableType))
+		}
+		target := &gwadminsync.Target{}
+		assert.Nil(t, servable(pushResult{target: target}), "none before a push tells")
+		got := servable(pushResult{target: target, servable: new(false), notServable: "It has no data plane certificate"})
+		require.NotNil(t, got)
+		assert.Equal(t, metav1.ConditionFalse, got.Status)
+		assert.Contains(t, got.Message, "It has no data plane certificate")
+		f.gateway.Status.Conditions = []metav1.Condition{*got}
+		kept := servable(pushResult{target: target})
+		require.NotNil(t, kept)
+		assert.Equal(t, metav1.ConditionFalse, kept.Status)
+		got = servable(pushResult{target: target, servable: new(true)})
+		assert.Equal(t, metav1.ConditionTrue, got.Status)
+	})
+}
+
+// TestServableConditionChangeIsWritten checks a change of the Servable
+// condition alone is a change of the status.
+func TestServableConditionChangeIsWritten(t *testing.T) {
+	servable := string(eventgatewayv1alpha1.OnPremEventGatewayServableType)
+	with := func(status metav1.ConditionStatus) eventgatewayv1alpha1.OnPremEventGatewayStatus {
+		return eventgatewayv1alpha1.OnPremEventGatewayStatus{Conditions: []metav1.Condition{{Type: servable, Status: status}}}
+	}
+	assert.True(t, sameStatus(with(metav1.ConditionTrue), with(metav1.ConditionTrue)))
+	assert.False(t, sameStatus(with(metav1.ConditionTrue), with(metav1.ConditionFalse)))
 }

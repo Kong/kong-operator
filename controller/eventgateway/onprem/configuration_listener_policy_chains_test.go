@@ -11,6 +11,7 @@ import (
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
@@ -61,6 +62,12 @@ spec:
 `)
 	policies := make([]*configurationv1alpha1.EventGatewayListenerPolicy, 0, 2)
 	objects := []client.Object{gateway, backend, vc, listener}
+	// A listener has one policy forwarding by port mapping: the other
+	// forwards by SNI.
+	configs := map[string]string{
+		"a-first":  "{type: portMapping, portMapping: {advertisedHost: localhost, destination: {name: vc}}}",
+		"z-second": "{type: sni, sni: {advertisedPort: 19092, sniSuffix: .example.com, brokerHostFormat: {type: shared_suffix}}}",
+	}
 	for i, name := range []string{"a-first", "z-second"} {
 		policy := fromYAML[configurationv1alpha1.EventGatewayListenerPolicy](t, created.Add(time.Duration(i)*time.Minute), `
 metadata: {name: `+name+`}
@@ -70,11 +77,7 @@ spec:
     type: forwardToVirtualCluster
     forwardToVirtualCluster:
       name: `+name+`
-      config:
-        type: portMapping
-        portMapping:
-          advertisedHost: localhost
-          destination: {name: vc}
+      config: `+configs[name]+`
 `)
 		policies = append(policies, policy)
 		objects = append(objects, policy)
@@ -96,7 +99,7 @@ func TestBuildListenerPolicyChainOwnership(t *testing.T) {
 	cl := newFakeClient(t, append(objects, chain)...)
 	build := func() configuration {
 		t.Helper()
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, cfg.invalidChains)
 		return cfg
@@ -198,7 +201,7 @@ func TestListenerPolicyOrderValidation(t *testing.T) {
 				tt.change(chain, policies)
 			}
 			cl := newFakeClient(t, objects...)
-			cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 			require.NoError(t, err)
 			ordered, problem, err := policyOrder(t.Context(), &cfg, cl, chain, listenerPolicyChains)
 			require.NoError(t, err)
@@ -222,7 +225,7 @@ func TestBuildListenerPolicyChainInvalidHoldsBackConfiguration(t *testing.T) {
 	gateway, chain, _, objects := listenerPolicyChainObjects(t)
 	chain.Spec.APISpec.Policies = chain.Spec.APISpec.Policies[:1]
 	cl := newFakeClient(t, append(objects, chain)...)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	require.Len(t, cfg.invalidChains, 1)
 	require.Contains(t, cfg.invalidChains[0], ns+"/chain: spec.apiSpec.policies must list every listener policy exactly once")
@@ -267,7 +270,7 @@ func TestBuildListenerPolicyChainOfAnotherNamespace(t *testing.T) {
 				chain.Spec.APISpec.Policies[i].Namespace = ns
 			}
 			cl := newFakeClient(t, append(append(objects, chain), tt.grants...)...)
-			cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 			require.NoError(t, err)
 			listener := &configurationv1alpha1.EventGatewayListener{}
 			require.NoError(t, cl.Get(t.Context(), client.ObjectKey{Namespace: ns, Name: "listener"}, listener))
@@ -303,6 +306,9 @@ func TestBuildListenerPolicyChainWithPolicyOfAnotherNamespace(t *testing.T) {
 	foreign.Name, foreign.Namespace, foreign.UID = "foreign", "other", types.UID(uuid.NewString())
 	foreign.Spec.APISpec.ForwardToVirtualClust.Name = "foreign"
 	foreign.Spec.EventGatewayListenerRef.NamespacedRef.Namespace = new(ns)
+	// It forwards by port mapping: the policy it was copied from forwards by
+	// SNI, as a listener has one policy forwarding by port mapping.
+	policies[0].Spec.APISpec.ForwardToVirtualClust.Config = policies[1].Spec.APISpec.ForwardToVirtualClust.Config.DeepCopy()
 	// Its destination, a virtual cluster of its namespace, of the backend
 	// cluster of the gateway.
 	foreignVC := fromYAML[configurationv1alpha1.EventGatewayVirtualCluster](t, foreign.CreationTimestamp.Time, `
@@ -338,7 +344,7 @@ spec:
 	}
 	chain.Spec.APISpec.Policies = append(chain.Spec.APISpec.Policies, configurationv1alpha1.EventGatewayListenerPolicyRef{Name: "foreign", Namespace: "other"})
 	cl := newFakeClient(t, append(objects, chain, foreign, foreignVC, grant, policyGrant)...)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	require.Empty(t, cfg.invalidChains)
 	require.Empty(t, cfg.excluded)
@@ -383,18 +389,19 @@ func TestBuildListenerPolicyChainExcludedParentOwnership(t *testing.T) {
 				owner.DeletionTimestamp = new(metav1.Now())
 				owner.Finalizers = []string{"test.example/finalizer"}
 			}
-			// An older listener of the same name leaves the listener out, which
-			// holds back the configuration by itself: unlike for a virtual
-			// cluster, whether the gateway pushes doesn't tell about its chain.
+			// A port range keg can't read leaves the listener out, which holds
+			// back the configuration by itself: unlike for a virtual cluster,
+			// whether the gateway pushes doesn't tell about its chain.
 			validParent := parent.DeepCopy()
 			validParent.Name, validParent.UID = "valid-listener", types.UID(uuid.NewString())
+			validParent.Spec.APISpec.Name = "valid-listener"
 			validParent.Annotations = nil
-			validParent.CreationTimestamp = metav1.NewTime(parent.CreationTimestamp.Add(-time.Hour))
+			parent.Spec.APISpec.Ports = []intstr.IntOrString{intstr.FromString("19095-19092")}
 			f := newPushFixture(t, interceptor.Funcs{}, func(f *pushFixture) []client.Object {
 				return append(append(f.gwAdmin.Objects(), f.gateway), append(objects[1:], validParent, owner, competitor)...)
 			})
 			cl := f.cl
-			cfg, err := buildConfiguration(t.Context(), cl, f.gateway, "", nil)
+			cfg, err := buildConfiguration(t.Context(), cl, f.gateway, "")
 			require.NoError(t, err)
 			require.Len(t, cfg.entities.Listeners, 1)
 			require.Equal(t, string(validParent.UID), cfg.entities.Listeners[0].Id.String())
@@ -432,7 +439,7 @@ func TestBuildListenerPolicyChainOfListenerNotPermitted(t *testing.T) {
 	listener.Annotations = map[string]string{policychain.ListenerOwnerAnnotation: stale}
 	chain.Namespace = "other"
 	cl := newFakeClient(t, append(objects, chain)...)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 	require.Empty(t, cfg.entities.Listeners)
 	require.Empty(t, cfg.invalidChains)
@@ -553,7 +560,7 @@ func TestBuildListenerPolicyChainClaimsAcrossNamespaces(t *testing.T) {
 			remote.Spec.APISpec.Policies[i].Namespace = ns
 		}
 		cl := newFakeClient(t, append(objects, remote, listenerGrant.DeepCopy(), policyGrant.DeepCopy())...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, cfg.invalidChains)
 		require.Equal(t, policychain.ClaimValue(remote), ownerOf(t, cl))
@@ -563,7 +570,7 @@ func TestBuildListenerPolicyChainClaimsAcrossNamespaces(t *testing.T) {
 		local.Namespace, local.UID, local.ResourceVersion = ns, types.UID(uuid.NewString()), ""
 		local.Spec.APISpec.Policies = []configurationv1alpha1.EventGatewayListenerPolicyRef{{Name: "a-first"}, {Name: "z-second"}}
 		require.NoError(t, cl.Create(t.Context(), local))
-		cfg, err = buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err = buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, cfg.invalidChains)
 		require.Equal(t, policychain.ClaimValue(local), ownerOf(t, cl), "the claim of a chain no longer granted is stale")
@@ -577,7 +584,7 @@ func TestBuildListenerPolicyChainClaimsAcrossNamespaces(t *testing.T) {
 		older.CreationTimestamp = metav1.NewTime(valid.CreationTimestamp.Add(-time.Hour))
 		older.Spec.APISpec.Policies = append(older.Spec.APISpec.Policies, configurationv1alpha1.EventGatewayListenerPolicyRef{Name: "elsewhere", Namespace: "other"})
 		cl := newFakeClient(t, append(objects, older, valid)...)
-		cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 		require.NoError(t, err)
 		require.Empty(t, cfg.invalidChains, "a valid chain owns the listener")
 		require.Equal(t, policychain.ClaimValue(valid), ownerOf(t, cl))

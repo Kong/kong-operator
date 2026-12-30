@@ -19,39 +19,59 @@ import (
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 )
 
-// listAttachedListenerSets returns the ListenerSets attached to the Gateway: the ones
-// whose parentRef points to the Gateway and whose namespace spec.allowedListeners of the
-// Gateway allows. It returns nil when the ListenerSet CRD is absent or the Gateway
-// allows ListenerSets from no namespaces.
-func (r *Reconciler) listAttachedListenerSets(ctx context.Context, gw *gwtypes.Gateway) ([]gatewayv1.ListenerSet, error) {
-	if !r.listenerSetInstalled || gatewayapipkg.ListenerSetNamespacesFrom(gw) == gatewayv1.NamespacesFromNone {
-		return nil, nil
+// listenerSetsTargetingGateway lists the ListenerSets whose parentRef points to the
+// Gateway and splits them: attached are the non-terminating sets the Gateway allows;
+// refused are the targeting sets that are not attached (not allowed, or terminating)
+// so the caller can clear or report their status.
+func (r *Reconciler) listenerSetsTargetingGateway(
+	ctx context.Context, gw *gwtypes.Gateway,
+) (attached, refused []gatewayv1.ListenerSet, err error) {
+	if !r.listenerSetInstalled {
+		return nil, nil, nil
 	}
 
 	var list gatewayv1.ListenerSetList
 	if err := r.List(ctx, &list); err != nil {
-		return nil, fmt.Errorf("failed to list ListenerSets: %w", err)
+		return nil, nil, fmt.Errorf("failed to list ListenerSets: %w", err)
 	}
 
-	attached := make([]gatewayv1.ListenerSet, 0, len(list.Items))
+	allowsFrom := gatewayapipkg.ListenerSetNamespacesFrom(gw) != gatewayv1.NamespacesFromNone
+	attached = make([]gatewayv1.ListenerSet, 0, len(list.Items))
+	refused = make([]gatewayv1.ListenerSet, 0, len(list.Items))
 	for i := range list.Items {
 		ls := &list.Items[i]
-		// A terminating set keeps its listeners in the list but no longer renders ports.
-		if !ls.DeletionTimestamp.IsZero() {
+		if !gatewayapipkg.ListenerSetTargetsGateway(ls, gw) {
+			// A set with an explicit empty group is refused, not dropped silently.
+			gatewayNN, names := gatewayapipkg.ListenerSetParentGatewayNN(ls)
+			if ref := ls.Spec.ParentRef; names && ref.Group != nil && *ref.Group == "" &&
+				gatewayNN.Namespace == gw.Namespace && gatewayNN.Name == gw.Name {
+				log.Error(log.GetLogger(ctx, "gateway", r.LoggingMode),
+					fmt.Errorf("ListenerSet %s/%s spec.parentRef.group %q is the core API group", ls.Namespace, ls.Name, *ref.Group),
+					fmt.Sprintf("the set is not attached to Gateway %s/%s: omit the group or set it to %s",
+						gw.Namespace, gw.Name, gatewayv1.GroupName))
+			}
 			continue
 		}
-		if !gatewayapipkg.ListenerSetTargetsGateway(ls, gw) {
+		// A terminating set keeps its listeners in the list but no longer renders ports.
+		if !ls.DeletionTimestamp.IsZero() {
+			refused = append(refused, *ls)
+			continue
+		}
+		if !allowsFrom {
+			refused = append(refused, *ls)
 			continue
 		}
 		allowed, err := r.listenerSetAllowed(ctx, gw, ls.Namespace)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if allowed {
 			attached = append(attached, *ls)
+		} else {
+			refused = append(refused, *ls)
 		}
 	}
-	return attached, nil
+	return attached, refused, nil
 }
 
 // listenerSetAllowed returns true when spec.allowedListeners of the Gateway allows

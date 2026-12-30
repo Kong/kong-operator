@@ -89,6 +89,11 @@ type opsDeleteFuncData struct {
 	// DeletePutReqBodyPointer indicates whether the update/PUT SDK method expects
 	// the request body by pointer.
 	DeletePutReqBodyPointer bool
+	// OwnershipGetMethod is set for a singleton reset that must first verify
+	// the UID label on the stored settings. The GET is keyed by the parent ID.
+	OwnershipGetMethod    string
+	OwnershipGetRespField string
+	OwnershipGetNilArgs   []struct{}
 	// SupportsMirror is true when the entity opted into Origin+Mirror. The
 	// generated delete function then early-returns a no-op for Mirror entities.
 	SupportsMirror bool
@@ -104,6 +109,9 @@ func (g *Generator) generateOpsDeleteFuncBody(
 	if !ok || deleteOp == nil {
 		return nil, nil
 	}
+	if deleteOp.RequireMatchingUID && !deleteOp.AsPUT {
+		return nil, fmt.Errorf("entity %q: ops.delete.requireMatchingUID requires ops.delete.asPUT", entityName)
+	}
 	if deleteOp.AsPUT {
 		callShape, err := g.resolveUpdateOpCallShape(entityName, schema, opsConfig)
 		if err != nil {
@@ -112,7 +120,7 @@ func (g *Generator) generateOpsDeleteFuncBody(
 		if callShape == nil {
 			return nil, fmt.Errorf("entity %q: ops.delete.asPUT requires update op", entityName)
 		}
-		return &opsDeleteFuncData{
+		data := &opsDeleteFuncData{
 			Entity:                    entityName,
 			APIAlias:                  g.config.APIGroupPackageAlias,
 			DeleteSDKInterface:        callShape.SDKInterface,
@@ -129,7 +137,23 @@ func (g *Generator) generateOpsDeleteFuncBody(
 			DeletePutBodyField:        callShape.BodyField,
 			DeletePutReqBodyPointer:   callShape.ReqBodyPointer,
 			SupportsMirror:            g.entitySupportsMirror(entityName),
-		}, nil
+		}
+		if deleteOp.RequireMatchingUID {
+			if !isSingletonNoID(schema) || len(callShape.Parents) != 1 || callShape.Wrapped || !callShape.OmitsEntityID {
+				return nil, fmt.Errorf("entity %q: ops.delete.requireMatchingUID requires a singleton PUT keyed by a single parent ID", entityName)
+			}
+			if schema.ListOperationID == "" || schema.ListSuccessResponseRef == "" {
+				return nil, fmt.Errorf("entity %q: ops.delete.requireMatchingUID requires a GET operation with a response schema on the singleton path", entityName)
+			}
+			method, n, err := singletonGetSDKCall(schema, callShape.SDKInterface)
+			if err != nil {
+				return nil, fmt.Errorf("entity %q: ops.delete.requireMatchingUID: inspect GET SDK method: %w", entityName, err)
+			}
+			data.OwnershipGetMethod = method
+			data.OwnershipGetRespField = schema.ListSuccessResponseRef
+			data.OwnershipGetNilArgs = make([]struct{}, n)
+		}
+		return data, nil
 	}
 	if schema.DeleteOperationID == "" {
 		return nil, fmt.Errorf("entity %q: missing OpenAPI operationId for delete op (no DELETE found)", entityName)

@@ -332,6 +332,18 @@ func normalizeAIGatewayVaultSDKOpsBoolField(value any, path []string) (any, erro
 	}
 }
 
+// AIGatewayVaultSDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var AIGatewayVaultSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"hcv",
+			"config",
+		},
+		Discriminator: "authMethod",
+	},
+}
+
 // AIGatewayVaultSDKOpsFreeformKeyFields lists free-form / map data-keyed
 // subtrees whose keys are user data (e.g. an HTTP header name) and must be
 // preserved verbatim rather than camelCase→snake_case renamed.
@@ -490,7 +502,7 @@ func (s *AIGatewayVaultAPISpec) selectedSDKOpsPayload(payload map[string]any) ([
 	if selected == nil {
 		return nil, "", fmt.Errorf("AIGatewayVault config payload missing for type %q", s.AIGatewayVaultConfig.Type)
 	}
-	selected = flattenSDKUnionsExceptUnder(selected, AIGatewayVaultSDKOpsFreeformKeyFields, variantJSON)
+	selected = flattenSDKUnionsUnder(selected, AIGatewayVaultSDKOpsUnionFlattenFields, variantJSON)
 	if selectedMap, ok := selected.(map[string]any); ok {
 		if typeValue, ok := payload["type"]; ok {
 			if _, hasType := selectedMap["type"]; !hasType {

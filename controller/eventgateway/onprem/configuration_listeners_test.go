@@ -101,7 +101,7 @@ spec:
 	forwardOtherNamespace.Spec.EventGatewayListenerRef.NamespacedRef.Namespace = new(ns)
 
 	cl := newFakeClient(t, bc, vc, l, lDuplicate, forward, forwardUnknown, forwardOfDuplicate, forwardOtherNamespace)
-	cfg, err := buildConfiguration(t.Context(), cl, gateway, "", nil)
+	cfg, err := buildConfiguration(t.Context(), cl, gateway, "")
 	require.NoError(t, err)
 
 	excluded := map[string]string{}
@@ -175,43 +175,27 @@ spec:
 `)
 	secret := &corev1.Secret{Name: "tls", Namespace: ns, Data: map[string][]byte{"tls.crt": []byte("cert"), "tls.key": []byte("key")}}
 
-	withSecret, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, listener, tlsServer, secret), gateway, "", nil)
+	withSecret, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, listener, tlsServer, secret), gateway, "")
 	require.NoError(t, err)
 	require.Empty(t, withSecret.excluded)
 	require.Len(t, withSecret.entities.Listeners, 1)
 	require.Len(t, withSecret.entities.Listeners[0].Policies, 1)
 
-	t.Run("its Secret gone, it is kept with the TLS trust bundles it references", func(t *testing.T) {
-		kept, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, listener, tlsServer), gateway, "", withSecret.built)
-		require.NoError(t, err)
-		assert.Empty(t, kept.excluded)
-		assert.Equal(t, withSecret.entities.Listeners, kept.entities.Listeners)
-		policy := keptStatus(t, kept, tlsServer)
-		assert.True(t, policy.kept)
-		assertSecretRefValid(t, policy, metav1.ConditionFalse, "the Secret "+ns+"/tls doesn't exist")
-	})
-
-	t.Run("its Secret gone, it is left out when a TLS trust bundle it references is gone too", func(t *testing.T) {
-		gone, err := buildConfiguration(t.Context(), newFakeClient(t, listener, tlsServer), gateway, "", withSecret.built)
+	t.Run("its Secret gone, it stops the push, whatever was sent before", func(t *testing.T) {
+		sent := withSecret.entities
+		gone, err := buildConfigurationAfter(t.Context(), newFakeClient(t, bundle, listener, tlsServer), gateway, "", &sent)
 		require.NoError(t, err)
 		require.Len(t, gone.excluded, 1)
 		assert.Equal(t, tlsServer.UID, gone.excluded[0].obj.GetUID())
-		assert.Equal(t, "it references an EventGatewayTLSTrustBundle that isn't in the configuration of the gateway", gone.excluded[0].message)
-		require.Len(t, gone.entities.Listeners, 1)
-		assert.Empty(t, gone.entities.Listeners[0].Policies)
-
-		// Its Secret still gone, it is kept again once the TLS trust bundle
-		// is back.
-		back, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, listener, tlsServer), gateway, "", gone.built)
-		require.NoError(t, err)
-		assert.Empty(t, back.excluded)
-		assert.Equal(t, withSecret.entities.Listeners, back.entities.Listeners)
-		assert.True(t, keptStatus(t, back, tlsServer).kept)
+		assert.True(t, gone.excluded[0].blocks)
+		assert.Contains(t, gone.excluded[0].message, "the Secret "+ns+"/tls doesn't exist")
+		assertSecretRefValid(t, gone.excluded[0].entityStatus, metav1.ConditionFalse, "the Secret "+ns+"/tls doesn't exist")
+		assert.Error(t, gone.blockedPush())
 	})
 }
 
-// keptStatus returns the status of the included entity of obj.
-func keptStatus(t *testing.T, cfg configuration, obj client.Object) entityStatus {
+// includedStatus returns the status of the included entity of obj.
+func includedStatus(t *testing.T, cfg configuration, obj client.Object) entityStatus {
 	t.Helper()
 	for _, e := range cfg.included {
 		if e.obj.GetUID() == obj.GetUID() {
@@ -290,7 +274,7 @@ spec:
 	vcToBC := grant(ns, tenants, "EventGatewayVirtualCluster", "EventGatewayBackendCluster")
 
 	t.Run("without a KongReferenceGrant, the policy stops the push", func(t *testing.T) {
-		cfg, err := buildConfiguration(t.Context(), newFakeClient(t, bc, vc, l, forward, vcToBC), gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), newFakeClient(t, bc, vc, l, forward, vcToBC), gateway, "")
 		require.NoError(t, err)
 		require.Error(t, cfg.blocked())
 		assert.Equal(t, map[string]string{
@@ -300,7 +284,7 @@ spec:
 
 	t.Run("with a KongReferenceGrant, it forwards to the virtual cluster", func(t *testing.T) {
 		policyToVC := grant(tenants, ns, "EventGatewayListenerPolicy", "EventGatewayVirtualCluster")
-		cfg, err := buildConfiguration(t.Context(), newFakeClient(t, bc, vc, l, forward, vcToBC, policyToVC), gateway, "", nil)
+		cfg, err := buildConfiguration(t.Context(), newFakeClient(t, bc, vc, l, forward, vcToBC, policyToVC), gateway, "")
 		require.NoError(t, err)
 		require.NoError(t, cfg.blocked())
 		require.Empty(t, cfg.excluded)

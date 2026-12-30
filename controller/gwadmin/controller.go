@@ -20,15 +20,18 @@ limitations under the License.
 package gwadmin
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -50,6 +53,7 @@ import (
 	"github.com/kong/kong-operator/v2/controller/pkg/log"
 	"github.com/kong/kong-operator/v2/controller/pkg/op"
 	controllerpkgssa "github.com/kong/kong-operator/v2/controller/pkg/ssa"
+	"github.com/kong/kong-operator/v2/internal/platform"
 	"github.com/kong/kong-operator/v2/internal/utils/gwadminref"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
 	"github.com/kong/kong-operator/v2/modules/manager/logging"
@@ -92,6 +96,11 @@ type Reconciler struct {
 	// registration time. It is used for both diff-before-apply and
 	// structured-merge-diff based PodTemplateSpec merging.
 	TypeConverter managedfields.TypeConverter
+
+	// Marketplace, when enabled (operator running on GKE), makes the
+	// reconciler annotate the workload based on the detected platform
+	// on the pod template of the Deployments it creates.
+	Platform platform.Labeler
 
 	// Now returns the current time. Defaults to time.Now.
 	Now func() time.Time
@@ -183,6 +192,7 @@ func (r *Reconciler) SetupWithManager(_ context.Context, mgr ctrl.Manager) error
 		For(&operatorv1alpha1.GWAdmin{}).
 		Owns(&appsv1.Deployment{}).
 		Owns(&autoscalingv2.HorizontalPodAutoscaler{}).
+		Owns(&policyv1.PodDisruptionBudget{}).
 		Owns(&corev1.Service{}).
 		Owns(&corev1.Secret{}).
 		// The user's license, CA and cp certificate Secrets, and Secrets taken by
@@ -236,6 +246,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 		r.warnOnFailedConditions(gw, oldStatus)
 		err = errors.Join(err, r.patchStatus(ctx, gw, oldStatus))
 	}()
+
+	// The PodDisruptionBudget follows the spec whatever the state of the
+	// rest: it needs nothing of it, and one left as it was, e.g. while the
+	// pods can't start, would keep stopping the drain of a node its GWAdmin
+	// no longer asks it to stop. Nor does it block the rest: its failure is
+	// returned once the reconcile got as far as it can.
+	budgetErr := r.ensurePodDisruptionBudget(ctx, gw)
+	defer func() { err = errors.Join(err, budgetErr) }()
 
 	deployment := &appsv1.Deployment{}
 	if err := r.Get(ctx, types.NamespacedName{Namespace: gw.Namespace, Name: gw.Name}, deployment); err != nil {
@@ -319,6 +337,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 	if err != nil {
 		return failedToApply(err)
 	}
+	// Set after the user's Pod template overlay, so that it cannot drop the
+	// platform attribution label.
+	if err := platform.SetLabelOnUnstructuredPodTemplate(ctx, r.Client,
+		client.ObjectKeyFromObject(gw), desired, r.Platform, false); err != nil {
+		return failedToApply(fmt.Errorf("failed to set platform label on Deployment for GWAdmin %s/%s: %w",
+			gw.Namespace, gw.Name, err))
+	}
 	// With horizontal scaling the HPA owns the replica count: keep the current
 	// value instead of applying minReplicas, which would revert every scale-up,
 	// and once the HPA has scaled the Deployment, do not apply it at all.
@@ -339,7 +364,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 	if _, err := hpa.Ensure(ctx, r.Client, logger, gw, gw.Name); err != nil {
 		return failedToApply(err)
 	}
-
 	// The license Secrets no GWAdmin references anymore are released once
 	// no pod mounts them: after a rollout completed with nothing new applied,
 	// so that the pods of a stalled rollout onto another Secret keep theirs.
@@ -362,6 +386,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonDependenciesNotReady, certificates.Message)
 	case !licensed:
 		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonDependenciesNotReady, conditionMessage(gw, operatorv1alpha1.GWAdminConditionTypeLicenseProvisioned))
+	case budgetErr != nil:
+		// Returned, and so retried, once the reconcile returns.
+		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonFailedToApply, budgetErr.Error())
 	case deployment == nil || applied != op.Noop || deployment.Status.ObservedGeneration < deployment.Generation:
 		setReadyCondition(gw, false, operatorv1alpha1.GWAdminReasonWaitingToBecomeReady, "Waiting for the Deployment to observe its spec")
 	default:
@@ -370,6 +397,70 @@ func (r *Reconciler) Reconcile(ctx context.Context, gw *operatorv1alpha1.GWAdmin
 
 	log.Debug(logger, "reconciliation complete for GWAdmin resource")
 	return ctrl.Result{RequeueAfter: material.requeueAfter}, nil
+}
+
+// ensurePodDisruptionBudget writes the PodDisruptionBudget a GWAdmin asks
+// for, and deletes it once the GWAdmin no longer asks for it.
+//
+// The PodDisruptionBudget of a GWAdmin is the one it controls: its controller
+// owner reference carries the UID of the GWAdmin. Its name is generated, with
+// the name of the GWAdmin as a prefix, so that it can't be the name of the
+// PodDisruptionBudget of another object, e.g. of a DataPlane, which names its
+// own after itself. It is so found by its owner, not by its name, and one the
+// GWAdmin doesn't control is never read, written or deleted.
+//
+// The spec is replaced whole, so that nothing set otherwise stays next to
+// what is asked for, e.g. minAvailable next to maxUnavailable, which
+// Kubernetes refuses.
+func (r *Reconciler) ensurePodDisruptionBudget(ctx context.Context, gw *operatorv1alpha1.GWAdmin) error {
+	key := client.ObjectKeyFromObject(gw)
+	var list policyv1.PodDisruptionBudgetList
+	if err := r.List(ctx, &list, client.InNamespace(gw.Namespace)); err != nil {
+		return fmt.Errorf("failed to list the PodDisruptionBudgets of GWAdmin %s: %w", key, err)
+	}
+	var own []policyv1.PodDisruptionBudget
+	for _, pdb := range list.Items {
+		if metav1.IsControlledBy(&pdb, gw) {
+			own = append(own, pdb)
+		}
+	}
+	desired := generatePodDisruptionBudget(gw)
+	// One is kept, the oldest: a second one is created when the first isn't
+	// read back yet.
+	slices.SortFunc(own, func(a, b policyv1.PodDisruptionBudget) int {
+		return cmp.Or(a.CreationTimestamp.Compare(b.CreationTimestamp.Time), strings.Compare(a.Name, b.Name))
+	})
+	extra := own
+	if desired != nil && len(own) > 0 {
+		extra = own[1:]
+	}
+	for _, pdb := range extra {
+		if err := r.Delete(ctx, &pdb, client.Preconditions{UID: &pdb.UID}); client.IgnoreNotFound(err) != nil {
+			return fmt.Errorf("failed to delete PodDisruptionBudget %s: %w", client.ObjectKeyFromObject(&pdb), err)
+		}
+	}
+	if desired == nil {
+		return nil
+	}
+	if len(own) == 0 {
+		if err := r.Create(ctx, desired); err != nil {
+			return fmt.Errorf("failed to create the PodDisruptionBudget of GWAdmin %s: %w", key, err)
+		}
+		return nil
+	}
+	pdb := &own[0]
+	updated, meta := k8sutils.EnsureObjectMetaIsUpdated(pdb.ObjectMeta, desired.ObjectMeta)
+	if !updated && equality.Semantic.DeepEqual(pdb.Spec, desired.Spec) {
+		return nil
+	}
+	// Patched, not updated: the disruption controller writes the status of
+	// the object, and an update would conflict with it.
+	old := pdb.DeepCopy()
+	pdb.ObjectMeta, pdb.Spec = meta, desired.Spec
+	if err := r.Patch(ctx, pdb, client.MergeFrom(old)); err != nil {
+		return fmt.Errorf("failed to update PodDisruptionBudget %s: %w", client.ObjectKeyFromObject(pdb), err)
+	}
+	return nil
 }
 
 // warnOnFailedConditions records a warning event when a condition turns

@@ -14,8 +14,15 @@ import (
 //
 // Returns nil when no matching listeners are found.
 func ProtocolsFromListeners(gw *gatewayv1.Gateway, sectionName *gatewayv1.SectionName) []string {
+	return ProtocolsFromListenerList(gw.Spec.Listeners, sectionName)
+}
+
+// ProtocolsFromListenerList derives Kong route protocol strings from a list of
+// listeners, optionally filtered by sectionName. It maps HTTP to "http" and
+// HTTPS to "https", and returns nil when no matching listener is found.
+func ProtocolsFromListenerList(listeners []gatewayv1.Listener, sectionName *gatewayv1.SectionName) []string {
 	protoSet := make(map[string]struct{})
-	for _, l := range gw.Spec.Listeners {
+	for _, l := range listeners {
 		if sectionName != nil && *sectionName != l.Name {
 			continue
 		}

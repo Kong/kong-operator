@@ -12,6 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	k8stypes "k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -53,6 +54,10 @@ type KongUpstreamPolicyReconciler struct {
 	// HTTPRouteEnabled determines whether the controller should populate the KongUpstreamPolicy's
 	// ancestor status for Services used in HTTPRoutes.
 	HTTPRouteEnabled bool
+
+	// WatchedNamespaces is the set of namespaces the cache watches. Nil means
+	// every namespace is watched.
+	WatchedNamespaces sets.Set[string]
 }
 
 // SetupWithManager sets up the controller with the Manager.

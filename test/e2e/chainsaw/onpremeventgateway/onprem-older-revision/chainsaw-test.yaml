@@ -1,0 +1,162 @@
+# An older revision of the configuration of an on-prem Event Gateway.
+#
+# Kong Operator gives a gw-admin pod the last configuration gw-admin accepted
+# whatever revision the other pods hold, e.g. one restarted while the
+# configuration can't be pushed. It relies on gw-admin and keg for an older
+# revision to be harmless: gw-admin refuses one older than the one it holds,
+# and keg keeps the revision it runs when it is served an older one.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: eventgateway-onprem-older-revision
+spec:
+  description: |
+    An OnPremEventGateway whose data plane proxies with a consume policy
+    setting a header:
+    1. gw-admin refuses the entities it holds at an older revision, and keeps
+       the ones it holds.
+    2. gw-admin is made to serve an older revision, setting another value, as
+       a pod restarted and given it does: the data plane keeps the revision
+       it runs, and sets the value it did.
+    3. gw-admin is given a newer revision, setting a third value: the data
+       plane takes it, so it was served what gw-admin held all along.
+
+  bindings:
+    - name: gwadmin_name
+      value: gw-admin
+    - name: gateway_name
+      value: gateway
+    - name: keg_dp_name
+      value: keg
+    - name: backend_cluster_name
+      value: backend
+    - name: virtual_cluster_name
+      value: vcluster
+    - name: listener_name
+      value: listener
+    - name: listener_policy_name
+      value: forward
+    - name: consume_policy_name
+      value: modify-headers
+
+    - name: injected_header_key
+      value: My-New-Header
+    - name: injected_header_value
+      value: header_value
+    - name: older_header_value
+      value: older_value
+    - name: newer_header_value
+      value: newer_value
+
+  steps:
+    - name: License-input
+      use:
+        template: ../../common/_step_templates/apply-gwadmin-license.yaml
+    - name: Create-onprem-event-gateway
+      description: |
+        Create the GWAdmin, the OnPremEventGateway, its KegDataPlane and its
+        entities, and check the data plane sets the header.
+      try:
+        - apply:
+            file: ../onprem-shared/gateway.yaml
+        - apply:
+            file: ../onprem-shared/keg-dataplane.yaml
+        - apply:
+            file: ../onprem-shared/entities.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-dataplane-ready.yaml
+        - assert:
+            file: ../onprem-shared/assert-consume-policy-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-listener-policy-programmed.yaml
+        - script:
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: HEADER_KEY
+                value: ($injected_header_key)
+              - name: HEADER_VALUE
+                value: ($injected_header_value)
+              - name: KEG_DP
+                value: ($keg_dp_name)
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" current current-record
+
+    - name: 1-gw-admin-refuses-an-older-revision
+      try:
+        - script:
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: GATEWAY
+                value: ($gateway_name)
+            content: ../onprem-shared/onprem.sh gwadmin-refuses-older "$GATEWAY"
+
+    - name: 2-keg-keeps-the-revision-it-runs
+      description: |
+        gw-admin serves an older revision for 30 seconds, several times the
+        interval the data plane asks for its configuration at.
+      try:
+        - script:
+            timeout: 3m
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: GATEWAY
+                value: ($gateway_name)
+              - name: KEG_DP
+                value: ($keg_dp_name)
+              - name: OLDER_VALUE
+                value: ($older_header_value)
+            content: ../onprem-shared/onprem.sh keg-keeps-revision "$KEG_DP" "$GATEWAY" "$OLDER_VALUE" 30
+        - script:
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: HEADER_KEY
+                value: ($injected_header_key)
+              - name: HEADER_VALUE
+                value: ($injected_header_value)
+              - name: KEG_DP
+                value: ($keg_dp_name)
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" kept kept-record
+
+    - name: 3-keg-takes-a-newer-revision
+      description: |
+        Two revisions above the older one gw-admin holds, so one above the one
+        the data plane runs.
+      try:
+        - script:
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: GATEWAY
+                value: ($gateway_name)
+              - name: NEWER_VALUE
+                value: ($newer_header_value)
+            content: ../onprem-shared/onprem.sh gwadmin-serve-revision "$GATEWAY" 2 "$NEWER_VALUE"
+        - script:
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: HEADER_KEY
+                value: ($injected_header_key)
+              - name: HEADER_VALUE
+                value: ($newer_header_value)
+              - name: KEG_DP
+                value: ($keg_dp_name)
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" newer newer-record
+
+  catch:
+    - description: Capture debug snapshot on test failure.
+      script:
+        env:
+          - name: TEST_NAME
+            value: eventgateway-onprem-older-revision
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: OPERATOR_NAMESPACE
+            value: kong-system
+        content: |
+          bash ../../common/scripts/debug_snapshot.sh

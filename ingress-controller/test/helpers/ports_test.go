@@ -39,8 +39,13 @@ func TestGetFreePort(t *testing.T) {
 					<-ch
 					p := GetFreePort(t)
 
-					// NOTE: simply net.Listen() and net.Close() was not yielding expected test results.
+					// GetFreePort only proves the port was free at check time. Another goroutine's HTTP client
+					// can take the port as an ephemeral source port before we bind it, so retry with a fresh port.
 					l, err := net.Listen("tcp", fmt.Sprintf("localhost:%d", p))
+					for retry := 0; err != nil && retry < 10; retry++ {
+						p = GetFreePort(t)
+						l, err = net.Listen("tcp", fmt.Sprintf("localhost:%d", p))
+					}
 					if !assert.NoError(t, err) {
 						return
 					}

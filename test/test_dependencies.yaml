@@ -1,30 +1,30 @@
 e2e:
   gke:
     # renovate: datasource=custom.gke-rapid depName=gke versioning=semver
-    - '1.37.3'
+    - '1.37.4'
 
 integration:
   helm:
     # renovate: datasource=helm depName=kong registryUrl=https://charts.konghq.com versioning=helm
-    kong: '3.4.1'
+    kong: '3.4.2'
   # renovate: datasource=docker depName=kong versioning=docker
   kong-oss: '3.9.5'
   # renovate: datasource=docker depName=kong/kong-gateway versioning=docker
-  kong-ee: '3.16.0.4'
+  kong-ee: '3.16.0.5'
 
 kongintegration:
   # renovate: datasource=docker depName=kong versioning=docker
   kong-oss: '3.9.5'
   # renovate: datasource=docker depName=kong/kong-gateway versioning=docker
-  kong-ee: '3.16.0.4'
+  kong-ee: '3.16.0.5'
   aigw-dp:
-    image: kong/kong-ai-gateway-dev
-    # renovate: datasource=docker depName=kong/kong-ai-gateway-dev versioning=docker
-    tag: '2.4.0-rc.2'
+    image: kong/kong-ai-gateway
+    # renovate: datasource=docker depName=kong/kong-ai-gateway versioning=docker
+    tag: '2.4.1'
 
 envtests:
   # renovate: datasource=docker depName=kong/kong-gateway versioning=docker
-  kong-ee: '3.16.0.4'
+  kong-ee: '3.16.0.5'
   # This is a version of Kong Gateway that does not support sticky sessions,
   # all versions >= 3.11.0 support sticky sessions.
   kong-without-sticky-sessions: '3.9.1'
@@ -33,11 +33,11 @@ chainsaw:
   kong-ee:
     image: kong/kong-gateway
     # renovate: datasource=docker depName=kong/kong-gateway versioning=docker
-    tag: '3.16.0.4'
+    tag: '3.16.0.5'
   aigw-dp:
-    image: kong/kong-ai-gateway-dev
-    # renovate: datasource=docker depName=kong/kong-ai-gateway-dev versioning=docker
-    tag: '2.4.0-rc.2'
+    image: kong/kong-ai-gateway
+    # renovate: datasource=docker depName=kong/kong-ai-gateway versioning=docker
+    tag: '2.4.1'
   keg-dp:
     image: kong/kong-event-gateway
     # renovate: datasource=docker depName=kong/kong-event-gateway versioning=docker
@@ -45,4 +45,4 @@ chainsaw:
   gw-admin:
     image: kong/kong-gw-admin-cp
     # renovate: datasource=docker depName=kong/kong-gw-admin-cp versioning=docker
-    tag: '1.0.0'
+    tag: '1.0.1'

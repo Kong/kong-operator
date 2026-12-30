@@ -105,6 +105,17 @@ func normalizePortalCustomDomainSDKOpsBoolField(value any, path []string) (any, 
 	}
 }
 
+// PortalCustomDomainSDKOpsUnionFlattenFields lists the discriminated unions whose
+// nested CRD shape is flattened into the Konnect SDK's shape.
+var PortalCustomDomainSDKOpsUnionFlattenFields = []sdkOpsUnionFlattenField{
+	{
+		Path: []string{
+			"ssl",
+		},
+		Discriminator: "type",
+	},
+}
+
 func (s *PortalCustomDomainAPISpec) marshalSDKOpsPayload() ([]byte, error) {
 	data, err := json.Marshal(s)
 	if err != nil {
@@ -114,7 +125,7 @@ func (s *PortalCustomDomainAPISpec) marshalSDKOpsPayload() ([]byte, error) {
 	if err := json.Unmarshal(data, &payload); err != nil {
 		return nil, fmt.Errorf("failed to decode PortalCustomDomainAPISpec: %w", err)
 	}
-	payload = flattenSDKUnions(payload)
+	payload = flattenSDKUnions(payload, PortalCustomDomainSDKOpsUnionFlattenFields)
 	// Convert camelCase CRD wire-format keys and discriminator values to
 	// snake_case for the Konnect SDK request types.
 	payload = renameKeysToSDK(payload)

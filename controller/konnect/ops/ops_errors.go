@@ -342,11 +342,148 @@ func ErrorIsRateLimited(err error) bool {
 		return true
 	}
 
+	if _, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
+		return true
+	}
+
 	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
 		return errSDK.StatusCode == http.StatusTooManyRequests
 	}
 
 	return false
+}
+
+// failureStatusCode returns the status code for the failure metric of an operation.
+// It uses the status code from the caller when it is set. Otherwise it reads the
+// status code from the SDK error. For a rate limit error without a status code, it
+// returns 429.
+func failureStatusCode(statusCode int, err error) int {
+	if statusCode != 0 {
+		return statusCode
+	}
+
+	if statusCode := sdkErrorStatusCode(err); statusCode != 0 {
+		return statusCode
+	}
+
+	if ErrorIsRateLimited(err) {
+		return http.StatusTooManyRequests
+	}
+
+	return 0
+}
+
+// sdkErrorStatusCode returns the HTTP status code of the SDK error in err's chain,
+// or 0 when the error has no status code.
+func sdkErrorStatusCode(err error) int {
+	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
+		return errSDK.StatusCode
+	}
+	if errValidation, ok := errors.AsType[*sdkkonnecterrs.ResponseValidationError](err); ok {
+		return errValidation.StatusCode
+	}
+	if errRateLimited, ok := errors.AsType[*sdkkonnecterrs.RateLimited](err); ok && errRateLimited.Status != nil {
+		return int(*errRateLimited.Status)
+	}
+	if errTooManyRequests, ok := errors.AsType[*sdkkonnecterrs.TooManyRequestsError](err); ok {
+		return int(errTooManyRequests.Status)
+	}
+	if errBadRequest, ok := errors.AsType[*sdkkonnecterrs.BadRequestError](err); ok {
+		return int(errBadRequest.Status)
+	}
+	if errConflict, ok := errors.AsType[*sdkkonnecterrs.ConflictError](err); ok {
+		return int(errConflict.Status)
+	}
+	if errNotFound, ok := errors.AsType[*sdkkonnecterrs.NotFoundError](err); ok {
+		return int(errNotFound.Status)
+	}
+	if errUnauthorized, ok := errors.AsType[*sdkkonnecterrs.UnauthorizedError](err); ok {
+		return int(errUnauthorized.Status)
+	}
+	if errForbidden, ok := errors.AsType[*sdkkonnecterrs.ForbiddenError](err); ok {
+		return int(errForbidden.Status)
+	}
+	if errGone, ok := errors.AsType[*sdkkonnecterrs.GoneError](err); ok {
+		return int(errGone.Status)
+	}
+	if errPreconditionFailed, ok := errors.AsType[*sdkkonnecterrs.PreconditionFailed](err); ok && errPreconditionFailed.Status != nil {
+		return int(*errPreconditionFailed.Status)
+	}
+	if errUnsupportedMediaType, ok := errors.AsType[*sdkkonnecterrs.UnsupportedMediaTypeError](err); ok {
+		return int(errUnsupportedMediaType.Status)
+	}
+	if errNotImplemented, ok := errors.AsType[*sdkkonnecterrs.NotImplementedError](err); ok {
+		return int(errNotImplemented.Status)
+	}
+	if errSlugConflict, ok := errors.AsType[*sdkkonnecterrs.APISlugConflict](err); ok {
+		return int(errSlugConflict.Status)
+	}
+	if errInternal, ok := errors.AsType[*sdkkonnecterrs.InternalError](err); ok {
+		return int(errInternal.Status)
+	}
+	if errInternalServer, ok := errors.AsType[*sdkkonnecterrs.InternalServerError](err); ok {
+		return int(errInternalServer.Status)
+	}
+	if errServiceUnavailable, ok := errors.AsType[*sdkkonnecterrs.ServiceUnavailable](err); ok {
+		return int(errServiceUnavailable.Status)
+	}
+	if errNotAvailable, ok := errors.AsType[*sdkkonnecterrs.NotAvailableError](err); ok {
+		return int(errNotAvailable.Status)
+	}
+	if _, ok := errors.AsType[*sdkkonnecterrs.KonnectCPLegacyNotFoundError](err); ok {
+		return http.StatusNotFound
+	}
+
+	return 0
+}
+
+// rawResponseOf returns the raw HTTP response of the Konnect API error in err's chain,
+// or nil when err has no raw response. Only SDKError and ResponseValidationError keep
+// the raw response. The typed SDK errors do not carry it.
+func rawResponseOf(err error) *http.Response {
+	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok {
+		return errSDK.RawResponse
+	}
+	if errValidation, ok := errors.AsType[*sdkkonnecterrs.ResponseValidationError](err); ok {
+		return errValidation.RawResponse
+	}
+
+	return nil
+}
+
+// rateLimitHeader returns the headers of the raw HTTP response of a rate limit error, or nil.
+func rateLimitHeader(err error) http.Header {
+	resp := rawResponseOf(err) //nolint:bodyclose // The SDK already closed the body.
+	if resp == nil {
+		return nil
+	}
+
+	return resp.Header
+}
+
+// traceIDHeader is the response header with the trace ID of a request.
+const traceIDHeader = "X-Trace-Id"
+
+// traceIDOf returns the trace ID in the x-trace-id header of the response, or an empty string.
+func traceIDOf(resp *http.Response) string {
+	if resp == nil {
+		return ""
+	}
+
+	return resp.Header.Get(traceIDHeader)
+}
+
+// errorWithTraceID adds the trace ID of the response to the text of the error.
+// A user can give it to support. It returns the error as it is without a trace ID,
+// or when its text already has it. It does not change err.
+// Use it for the logs only. The trace ID differs on each response.
+func errorWithTraceID(err error) error {
+	traceID := traceIDOf(rawResponseOf(err)) //nolint:bodyclose // The SDK already closed the body.
+	if traceID == "" || strings.Contains(err.Error(), traceID) {
+		return err
+	}
+
+	return fmt.Errorf("%w (trace ID: %s)", err, traceID)
 }
 
 // ErrorIsServerError returns true if the provided error is a Konnect 5xx server error.
@@ -391,8 +528,8 @@ func GetRetryAfterFromRateLimitError(err error) (time.Duration, bool) {
 		return 0, false
 	}
 
-	if errSDK, ok := errors.AsType[*sdkkonnecterrs.SDKError](err); ok && errSDK.RawResponse != nil {
-		if retryAfter := errSDK.RawResponse.Header.Get("Retry-After"); retryAfter != "" {
+	if header := rateLimitHeader(err); header != nil {
+		if retryAfter := header.Get("Retry-After"); retryAfter != "" {
 			// Try parsing as seconds (integer)
 			if seconds, parseErr := strconv.ParseInt(retryAfter, 10, 64); parseErr == nil && seconds > 0 {
 				return time.Duration(seconds) * time.Second, true

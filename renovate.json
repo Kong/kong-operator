@@ -53,13 +53,28 @@
   },
   "customManagers": [
     {
-      "description": "Match dependencies in config/samples/.*.yaml that are properly annotated with `# renovate: datasource={} versioning={}.`",
+      "description": "Match container images in config/samples, chainsaw tests and the chart's helm test templates that are annotated with `# renovate: datasource={} versioning={}` on the line above an `image: <name>:<tag>` (or chainsaw binding `value: <name>:<tag>`) line.",
       "customType": "regex",
       "fileMatch": [
-        "^config/samples/.*\\.yaml$"
+        "^config/samples/.*\\.yaml$",
+        "^test/e2e/chainsaw/.+\\.ya?ml$",
+        "^charts/kong-operator/templates/tests/.+\\.ya?ml$"
       ],
       "matchStrings": [
-        "#\\s+renovate:\\s+datasource=(?<datasource>.*)\\s+versioning=(?<versioning>.*?)\\n.+image:\\s+(?<depName>.+?):(?<currentValue>.+)"
+        "#\\s+renovate:\\s+datasource=(?<datasource>\\S+)\\s+versioning=(?<versioning>\\S+)[^\\n]*\\n.+(?:image|value):\\s+['\"]?(?<depName>[^'\"\\s]+?):(?<currentValue>[^'\"\\s]+)"
+      ]
+    },
+    {
+      "description": "Match full container image references (`\"<name>:<tag>\"`) in Go test helpers that are annotated with a trailing `// renovate: datasource={} [versioning={}]` comment.",
+      "customType": "regex",
+      "fileMatch": [
+        "^pkg/utils/test/consts\\.go$",
+        "^ingress-controller/test/consts\\.go$",
+        "^ingress-controller/test/helpers/ktf\\.go$",
+        "^ingress-controller/test/kongintegration/containers/.+\\.go$"
+      ],
+      "matchStrings": [
+        "\"(?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[\\w.-]+)\",?\\s+//\\s+renovate:\\s+datasource=(?<datasource>\\S+)(\\s+versioning=(?<versioning>\\S+))?"
       ]
     },
     {
@@ -233,6 +248,28 @@
       "groupSlug": "golang"
     },
     {
+      "description": "No release-age delay for Go and golang.org/x/*, on all branches. Go security releases publish stdlib and x/* CVEs to the vuln DB at release time, and govulncheck fails everywhere until both are bumped, so any delay just extends that window. Both are published by the Go team.",
+      "matchManagers": ["gomod", "dockerfile"],
+      "matchPackageNames": ["go", "golang", "golang.org/x/**"],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "On main, ship the Go toolchain together with golang.org/x/* in one PR, without waiting for the weekday-morning window. separateMinorPatch would otherwise split the group (x/* bumps are minor, Go releases are patch). New Go minors are proposed here too; release branches stay patch-only through the release/* rules below.",
+      "matchBaseBranches": ["main"],
+      "matchManagers": ["gomod", "dockerfile"],
+      "matchPackageNames": ["go", "golang", "golang.org/x/**"],
+      "separateMinorPatch": false,
+      "schedule": ["at any time"]
+    },
+    {
+      "description": "On main, bump the go directive in go.mod. govulncheck reads the Go version from it (go-version-file), and Renovate leaves it alone by default (https://docs.renovatebot.com/modules/manager/gomod/).",
+      "matchBaseBranches": ["main"],
+      "matchManagers": ["gomod"],
+      "matchDepNames": ["go"],
+      "matchDepTypes": ["golang"],
+      "rangeStrategy": "bump"
+    },
+    {
       "description": "Group all go.opentelemetry.io/* module updates (otel core/sdk, contrib, auto, exporters, ...) into one PR: govulncheck fails unless every vulnerable module is fixed together",
       "matchManagers": ["gomod"],
       "matchPackageNames": ["go.opentelemetry.io/**"],
@@ -248,6 +285,27 @@
       ],
       "groupName": "kubernetes-testing-framework",
       "groupSlug": "kubernetes-testing-framework"
+    },
+    {
+      "description": "Group the third-party and Kong test/example workload images (samples, chainsaw, helm test, Go test helpers) into one PR",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["docker"],
+      "matchDepNames": [
+        "kong/httpbin",
+        "kong/go-echo",
+        "registry.k8s.io/e2e-test-images/agnhost",
+        "hasura/graphql-engine",
+        "nginx",
+        "postgres"
+      ],
+      "groupName": "test images",
+      "groupSlug": "test-images"
+    },
+    {
+      "description": "Keep test PostgreSQL on 16.x: the oldest Kong Gateway releases under test support PostgreSQL only up to 16",
+      "matchDatasources": ["docker"],
+      "matchDepNames": ["postgres"],
+      "allowedVersions": "/^16\\./"
     },
     {
       "description": "Strip kustomize/ version prefix",
@@ -270,13 +328,6 @@
       "description": "Disable updates of the root module in submodules (e.g. crd-from-oas/go.mod)",
       "matchManagers": ["gomod"],
       "matchDepNames": ["/^github\\.com\\/kong\\/kong-operator/"],
-      "enabled": false
-    },
-    {
-      "description": "Disable sdk-konnect-go require bumps: go.mod replaces it with sdk-konnect-go-internal, which Renovate bumps through the replace directive",
-      "matchManagers": ["gomod"],
-      "matchDepTypes": ["require"],
-      "matchPackageNames": ["github.com/Kong/sdk-konnect-go", "github.com/kong/sdk-konnect-go"],
       "enabled": false
     },
     {
@@ -342,11 +393,12 @@
       "enabled": true
     },
     {
-      "description": "On release branches, group every enabled update (Go module patches + golang toolchain/image) into a single PR so govulncheck sees all security fixes together. Must be the last rule so it overrides the family groups above on release branches.",
+      "description": "On release branches, group every enabled update (Go module patches + golang toolchain/image and digests) into a single PR so govulncheck sees all security fixes together. separateMinorPatch is disabled because a digest update is not a patch, so the global setting would put the digest in a branch of its own. Must be the last rule so it overrides the family groups above on release branches.",
       "matchBaseBranches": ["release/*"],
       "matchManagers": ["gomod", "dockerfile"],
       "groupName": "release-branch-updates",
-      "groupSlug": "release-branch-updates"
+      "groupSlug": "release-branch-updates",
+      "separateMinorPatch": false
     }
   ]
 }

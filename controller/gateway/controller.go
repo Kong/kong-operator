@@ -40,7 +40,6 @@ import (
 	operatorv2beta1 "github.com/kong/kong-operator/v2/api/gateway-operator/v2beta1"
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
 	konnectv1alpha2 "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
-	hybridgatewaywatch "github.com/kong/kong-operator/v2/controller/hybridgateway/watch"
 	"github.com/kong/kong-operator/v2/controller/pkg/extensions"
 	extensionserrors "github.com/kong/kong-operator/v2/controller/pkg/extensions/errors"
 	extensionskonnect "github.com/kong/kong-operator/v2/controller/pkg/extensions/konnect"
@@ -163,7 +162,7 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 	if r.KonnectEnabled {
 		blder.Watches(
 			&configurationv1alpha1.KongCertificate{},
-			handler.EnqueueRequestsFromMapFunc(hybridgatewaywatch.MapGatewayForKongCertificate(r.Client)),
+			handler.EnqueueRequestsFromMapFunc(r.listGatewaysForKongCertificate),
 		).Owns(&configurationv1alpha1.KongSNI{})
 		// Watch for changes in KonnectExtension objects that are referenced by GatewayConfigurations used by Gateways objects.
 		// They may trigger reconciliation of DataPlane resources.
@@ -188,7 +187,7 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 	}
 
 	// Detect whether the cluster serves the ListenerSet CRD: the Gateway lists the
-	// ListenerSets attached to it only when it does. ListenerSets are not watched.
+	// ListenerSets attached to it, and they are watched, only when it does.
 	r.listenerSetInstalled, err = k8sutils.CRDExists(r.RESTMapper(), schema.GroupVersionResource{
 		Group:    gatewayv1.GroupVersion.Group,
 		Version:  "v1",
@@ -197,7 +196,60 @@ func (r *Reconciler) SetupWithManager(ctx context.Context, mgr ctrl.Manager) err
 	if err != nil {
 		return fmt.Errorf("failed to check if ListenerSet CRD exists: %w", err)
 	}
-	if !r.listenerSetInstalled {
+	if r.listenerSetInstalled {
+		// The Gateway never reads a ListenerSet status: status-only updates do not wake
+		// it. A terminating set is skipped when the effective listeners are built, and
+		// deletion bumps generation (apiserver), so that update already wakes the Gateway.
+		blder.Watches(
+			&gatewayv1.ListenerSet{},
+			handler.EnqueueRequestsFromMapFunc(r.listGatewaysForListenerSet),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+		)
+		if err := r.setupListenerSetController(mgr); err != nil {
+			return fmt.Errorf("failed to set up ListenerSet controller: %w", err)
+		}
+		// Routes targeting a ListenerSet change the attachedRoutes of the set's
+		// listeners, which the parent Gateway reconciler writes.
+		blder.Watches(
+			&gatewayv1.HTTPRoute{},
+			handler.EnqueueRequestsFromMapFunc(r.listGatewaysForListenerSetRoute),
+			builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+		)
+		if r.installedRouteKinds.has("TLSRoute") {
+			blder.Watches(
+				&gatewayv1.TLSRoute{},
+				handler.EnqueueRequestsFromMapFunc(r.listGatewaysForListenerSetRoute),
+				builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+			)
+		}
+		if r.installedRouteKinds.has("GRPCRoute") {
+			blder.Watches(
+				&gatewayv1.GRPCRoute{},
+				handler.EnqueueRequestsFromMapFunc(r.listGatewaysForListenerSetRoute),
+				builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+			)
+		}
+		if r.installedRouteKinds.has("UDPRoute") {
+			blder.Watches(
+				&gwtypes.UDPRoute{},
+				handler.EnqueueRequestsFromMapFunc(r.listGatewaysForListenerSetRoute),
+				builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+			)
+		}
+		if r.installedRouteKinds.has("TCPRoute") {
+			blder.Watches(
+				&gatewayv1.TCPRoute{},
+				handler.EnqueueRequestsFromMapFunc(r.listGatewaysForListenerSetRoute),
+				builder.WithPredicates(predicate.GenerationChangedPredicate{}),
+			)
+		}
+		// A ReferenceGrant with from.kind=ListenerSet affects the status of the
+		// ListenerSets of the parent Gateway, which the Gateway reconciler writes.
+		blder.Watches(
+			k8sutils.NewReferenceGrant(r.ReferenceGrantVersion),
+			handler.EnqueueRequestsFromMapFunc(r.listGatewaysForListenerSetReferenceGrant),
+			builder.WithPredicates(ref.ReferenceGrantForSecretFrom(gatewayv1.GroupName, "ListenerSet")))
+	} else {
 		log.Info(mgr.GetLogger(), "ListenerSet CRD not found in cluster, ListenerSets are ignored")
 	}
 
@@ -314,15 +366,20 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	gwConditionAware.setConflicted()
 	// The effective listener list reads the Conflicted conditions that setConflicted()
 	// has just computed. It is built once and also drives DataPlane provisioning below.
-	sets, err := r.listAttachedListenerSets(ctx, gateway)
+	attached, refused, err := r.listenerSetsTargetingGateway(ctx, gateway)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
+	sets := attached
 	inUse, err := r.kongPortsInUse(ctx, gateway)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	effective := buildEffectiveListeners(gateway, sets, inUse)
+	refsByListener, err := r.resolveListenerSetListenerRefs(ctx, gateway, sets)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	effective := buildEffectiveListenersWithRefs(gateway, sets, inUse, refsByListener)
 	if err = gwConditionAware.setAcceptedAndAttachedRoutes(
 		ctx, r.Client, r.installedRouteKinds, portUnavailableGatewayListeners(effective),
 	); err != nil {
@@ -330,7 +387,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	}
 
 	gwConditionAware.initProgrammedAndListenersStatus()
-	if err := gwConditionAware.setResolvedRefsAndSupportedKinds(ctx, r.Client, r.ReferenceGrantVersion, r.installedRouteKinds); err != nil {
+	if err := gwConditionAware.setResolvedRefsAndSupportedKinds(ctx, r.Client, r.ReferenceGrantVersion, r.installedRouteKinds, r.WatchNamespaces); err != nil {
 		return ctrl.Result{}, err
 	}
 	// Validate the infrastructure.parametersRef early. If it references an
@@ -349,6 +406,15 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 		}
 	}
 	acceptedCondition, _ := k8sutils.GetCondition(kcfgconsts.ConditionType(gatewayv1.GatewayConditionAccepted), gwConditionAware)
+	if r.listenerSetInstalled {
+		if acceptedCondition.Status == metav1.ConditionTrue {
+			gateway.Status.AttachedListenerSets = new(countAcceptedListenerSets(sets, effective))
+		} else {
+			// The per-set controller reports ParentNotAccepted on the sets; the Gateway
+			// accepts none of them.
+			gateway.Status.AttachedListenerSets = new(int32(0))
+		}
+	}
 	// If the static Gateway API conditions (Accepted, ResolvedRefs, Conflicted) changed, we need to update the Gateway status
 	if gatewayStatusNeedsUpdate(oldGwConditionsAware, gwConditionAware) {
 		// Requeue will be triggered by the update of the gateway status.
@@ -373,6 +439,15 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	if err != nil {
 		return ctrl.Result{}, err
 	}
+	isHybridGateway := gwconfigutils.IsGatewayHybrid(gatewayConfig)
+	setStatuses, err := r.buildListenerSetStatusPlan(ctx, sets, refused, effective, listenerSetRoutesEnabled(gatewayConfig))
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if err := r.writeListenerSetStatuses(ctx, setStatuses,
+		listenerSetProgrammedSignal(k8sutils.HasConditionTrue(kcfggateway.DataPlaneReadyType, gwConditionAware), isHybridGateway)); err != nil {
+		return requeueOnConflict(err)
+	}
 	if err := r.ensureKonnectAPIAuthReferenceGrant(ctx, gateway, gatewayConfig); err != nil {
 		if apierrors.IsConflict(err) {
 			return ctrl.Result{Requeue: true}, nil
@@ -381,7 +456,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	}
 
 	var konnectExtension *konnectv1alpha2.KonnectExtension
-	isHybridGateway := gwconfigutils.IsGatewayHybrid(gatewayConfig)
 	if isHybridGateway {
 		log.Trace(logger, "Hybrid Gateway provisioning")
 		konnectControlPlane, cpReady := r.provisionKonnectGatewayControlPlane(ctx, logger, gateway, gwc.GatewayClass, gatewayConfig)
@@ -509,6 +583,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 			// programmed. Preserved listener statuses would otherwise keep
 			// Programmed=True while the DataPlane is down.
 			gwConditionAware.setListenersProgrammedPending()
+			if err := r.writeListenerSetStatuses(ctx, setStatuses,
+				listenerSetProgrammedSignal(false, isHybridGateway)); err != nil {
+				return requeueOnConflict(err)
+			}
 			// requeue will be triggered by the update of the dataplane status
 			if err := r.patchStatus(ctx, gateway, oldGateway); err != nil {
 				return requeueOnConflict(err)
@@ -621,6 +699,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	// This solves the problem of intermittent failures due to incomplete configuration
 	// being sent to DataPlane.
 	gwConditionAware.setListenersStatus(metav1.ConditionTrue)
+	if err := r.writeListenerSetStatuses(ctx, setStatuses,
+		listenerSetProgrammedSignal(k8sutils.HasConditionTrue(kcfggateway.DataPlaneReadyType, gwConditionAware), isHybridGateway)); err != nil {
+		return requeueOnConflict(err)
+	}
 	if isHybridGateway {
 		if err := gwConditionAware.setKongCertificateListenersStatus(ctx, r.Client); err != nil {
 			return ctrl.Result{}, err
@@ -644,11 +726,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 
 			conditionOld, foundOld := k8sutils.GetCondition(kcfggateway.ControlPlaneReadyType, oldGwConditionsAware)
 			if !foundOld || conditionOld.Status == metav1.ConditionTrue {
-				gwConditionAware.setProgrammed(metav1.ConditionFalse)
+				keepProgrammed := keepProgrammedWhileControlPlaneStarts(oldGwConditionsAware, gwConditionAware)
+				if !keepProgrammed {
+					gwConditionAware.setProgrammed(metav1.ConditionFalse)
+				}
 				if err := r.patchStatus(ctx, gateway, oldGateway); err != nil {
 					return requeueOnConflict(err)
 				}
-				log.Debug(logger, "controlplane not ready yet")
+				log.Debug(logger, "controlplane not ready yet", "keepProgrammed", keepProgrammed)
 			}
 			return ctrl.Result{}, nil // requeue will be triggered by the update of the controlplane status
 		}
@@ -687,6 +772,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *gwtypes.Gateway) (c
 	}
 
 	gwConditionAware.setProgrammed(metav1.ConditionTrue)
+	if err := r.writeListenerSetStatuses(ctx, setStatuses,
+		listenerSetProgrammedSignal(true, isHybridGateway)); err != nil {
+		return requeueOnConflict(err)
+	}
 	if isHybridGateway {
 		if err := gwConditionAware.setKongCertificateListenersStatus(ctx, r.Client); err != nil {
 			return ctrl.Result{}, err

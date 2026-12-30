@@ -1,0 +1,202 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: aigateway-settings-lifecycle
+spec:
+  description: |
+    Exercise Konnect's settings singleton on an isolated AI Gateway with a 2.4 control
+    and data plane. Check stored values across create, update and deletion, and verify
+    the data plane reports applying a new configuration after the settings change.
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: konnect_token
+      value: (env('KONNECT_TOKEN'))
+    - name: konnect_url
+      value: (env('KONNECT_SERVER_URL') || 'eu.api.konghq.tech')
+    - name: auth_secret_name
+      value: (join('-', [$test_name, 'konnect-auth-secret']))
+    - name: auth_secret_namespace
+      value: ($namespace)
+    - name: konnect_auth_name
+      value: (join('-', [$test_name, 'konnect-api-auth']))
+    - name: konnect_auth_namespace
+      value: ($namespace)
+    - name: aigw_cp_name
+      value: (join('-', [$test_name, 'cp']))
+    - name: aigw_cp_namespace
+      value: ($namespace)
+    - name: aigw_dp_name
+      value: (join('-', [$test_name, 'dp']))
+    - name: aigw_dp_image
+      value: (env('AIGW_DP_IMAGE'))
+  steps:
+    - name: Create-auth-secret
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAuthSecret.yaml
+    - name: Create-konnect-api-auth
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAPIAuthConfiguration-secretref.yaml
+    - name: Create-isolated-2-4-control-plane
+      bindings:
+        - name: auth_name
+          value: ($konnect_auth_name)
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAIGateway.yaml
+        with:
+          bindings:
+            - name: min_runtime_version
+              value: "2.4"
+    - name: Create-2-4-data-plane
+      bindings:
+        - name: namespace
+          value: ($namespace)
+      use:
+        template: ../../common/_step_templates/apply-assert-aigatewayDataPlane.yaml
+    - name: Verify-settings-lifecycle
+      try:
+        - script:
+            env:
+              - name: RESOURCE_TYPE
+                value: konnectaigateways.konnect.konghq.com
+              - name: RESOURCE_NAME
+                value: ($aigw_cp_name)
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: FIELD
+                value: .status.id
+            content: |
+              bash ../../common/scripts/get_resource_field.sh
+            outputs:
+              - name: gateway_path
+                value: (join('', ['/v1/ai-gateways/', json_parse($stdout).value]))
+        - description: Confirm Konnect retained the 2.4 minimum runtime and capture any initial configuration version.
+          script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: GATEWAY_PATH
+                value: ($gateway_path)
+            content: |
+              set -e
+              API_PATH="$GATEWAY_PATH" EXPECTED_JQ='.min_runtime_version == "2.4"' \
+                bash ../../common/scripts/konnect_api_request.sh >/dev/null
+              API_PATH="$GATEWAY_PATH/expected-config-version" EXPECTED_STATUS=200,404 \
+                bash ../../common/scripts/konnect_api_request.sh
+            outputs:
+              - name: initial_version
+                value: (json_parse($stdout).body.expected_config_version || '')
+        - apply:
+            bindings:
+              - name: setting_state
+                value: Enabled
+            file: settings.yaml
+        - assert:
+            resource:
+              apiVersion: aiconfiguration.konghq.com/v1alpha1
+              kind: AIGatewaySetting
+              metadata:
+                name: settings
+              (status.conditions[?type == 'Programmed'].observedGeneration == [metadata.generation]): true
+              status:
+                (conditions[?type == 'Programmed']):
+                  - status: "True"
+                (id == null): true
+        - description: Read all three enabled values from stored settings, not the effective defaults.
+          script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: API_PATH
+                value: (join('', [$gateway_path, '/settings?view=stored']))
+              - name: EXPECTED_JQ
+                value: >-
+                  .observability.access_logs.enabled == true
+                  and .budget_status.exposed == true
+                  and .access_policy_engine.enabled == true
+            content: |
+              bash ../../common/scripts/konnect_api_request.sh
+        - description: Require a new configuration and a 2.4 node that reports applying it.
+          script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: GATEWAY_PATH
+                value: ($gateway_path)
+              - name: INITIAL_VERSION
+                value: ($initial_version)
+            content: |
+              set -euo pipefail
+              new_version="$(API_PATH="$GATEWAY_PATH/expected-config-version" \
+                EXPECTED_JQ='(.expected_config_version | strings | length) > 0 and .expected_config_version != $ENV.INITIAL_VERSION' \
+                bash ../../common/scripts/konnect_api_request.sh |
+                jq -er '.body.expected_config_version')"
+              API_PATH="$GATEWAY_PATH/nodes" WANT_VERSION="$new_version" \
+                EXPECTED_JQ='any(.data[]; (.version | startswith("2.4.")) and .config_version == $ENV.WANT_VERSION)' \
+                bash ../../common/scripts/konnect_api_request.sh
+        - apply:
+            bindings:
+              - name: setting_state
+                value: Disabled
+            file: settings.yaml
+        - assert:
+            resource:
+              apiVersion: aiconfiguration.konghq.com/v1alpha1
+              kind: AIGatewaySetting
+              metadata:
+                name: settings
+              (status.conditions[?type == 'Programmed'].observedGeneration == [metadata.generation]): true
+              status:
+                (conditions[?type == 'Programmed']):
+                  - status: "True"
+                (id == null): true
+        - description: Read all three explicitly disabled values from stored settings.
+          script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: API_PATH
+                value: (join('', [$gateway_path, '/settings?view=stored']))
+              - name: EXPECTED_JQ
+                value: >-
+                  .observability.access_logs.enabled == false
+                  and .budget_status.exposed == false
+                  and .access_policy_engine.enabled == false
+            content: |
+              bash ../../common/scripts/konnect_api_request.sh
+        - delete:
+            ref:
+              apiVersion: aiconfiguration.konghq.com/v1alpha1
+              kind: AIGatewaySetting
+              name: settings
+        - error:
+            resource:
+              apiVersion: aiconfiguration.konghq.com/v1alpha1
+              kind: AIGatewaySetting
+              metadata:
+                name: settings
+        - description: Verify the singleton still exists but no longer stores overrides or ownership.
+          script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: API_PATH
+                value: (join('', [$gateway_path, '/settings?view=stored']))
+              - name: EXPECTED_JQ
+                value: >-
+                  (.observability == null or .observability == {})
+                  and (.budget_status == null or .budget_status == {})
+                  and (.access_policy_engine == null or .access_policy_engine == {})
+                  and .labels["k8s-uid"] == null
+            content: |
+              bash ../../common/scripts/konnect_api_request.sh

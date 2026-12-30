@@ -1,7 +1,9 @@
 package controlplane
 
 import (
+	"cmp"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/go-logr/logr"
@@ -218,6 +220,9 @@ const (
 	// ControllerNameGatewayAPIReferenceGrant identifies the controller for managing
 	// Gateway API ReferenceGrant resources.
 	ControllerNameGatewayAPIReferenceGrant = "GWAPI_REFERENCE_GRANT"
+	// ControllerNameGatewayAPIListenerSet identifies the controller for managing
+	// Gateway API ListenerSet resources.
+	ControllerNameGatewayAPIListenerSet = "GWAPI_LISTENERSET"
 )
 
 // WithGatewayAPIControllersDisabled disables all Gateway API controllers.
@@ -231,6 +236,7 @@ func WithGatewayAPIControllersDisabled() managercfg.Opt {
 		c.GatewayAPITCPRouteController = false
 		c.GatewayAPITLSRouteController = false
 		c.GatewayAPIBackendTLSRouteController = false
+		c.GatewayAPIListenerSetController = false
 	}
 }
 
@@ -289,6 +295,8 @@ func WithControllers(logger logr.Logger, controllers []gwtypes.ControlPlaneContr
 				setOpt(&c.GatewayAPIBackendTLSRouteController, controller.State)
 			case ControllerNameGatewayAPIReferenceGrant:
 				setOpt(&c.GatewayAPIReferenceGrantController, controller.State)
+			case ControllerNameGatewayAPIListenerSet:
+				setOpt(&c.GatewayAPIListenerSetController, controller.State)
 			default:
 				// If the controller is not recognized, we can log it or handle it as needed.
 				log.Info(logger, "unknown controller", "controller", controller.Name, "state", controller.State)
@@ -398,6 +406,11 @@ func managerConfigToStatusControllers(
 		State: boolToControllerState(cfg.GatewayAPIReferenceGrantController),
 	})
 
+	controllers = append(controllers, gwtypes.ControlPlaneController{
+		Name:  ControllerNameGatewayAPIListenerSet,
+		State: boolToControllerState(cfg.GatewayAPIListenerSetController),
+	})
+
 	return controllers
 }
 
@@ -416,6 +429,11 @@ func managerConfigToStatusFeatureGates(
 			State: state,
 		})
 	}
+	// Map iteration order is random. Without a fixed order, each reconcile
+	// writes a new status and triggers the next reconcile.
+	slices.SortFunc(featureGates, func(a, b gwtypes.ControlPlaneFeatureGate) int {
+		return cmp.Compare(a.Name, b.Name)
+	})
 
 	return featureGates
 }

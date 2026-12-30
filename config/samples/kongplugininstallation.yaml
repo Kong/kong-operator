@@ -1,0 +1,23 @@
+# A KongPluginInstallation makes a custom Kong plugin, packaged as an OCI
+# image, available to DataPlanes. Reference it from a DataPlane's (or Gateway's)
+# pluginsToInstall and configure it with a KongPlugin.
+#
+# Note: the KongPluginInstallation controller is disabled by default. Run the
+# operator with --enable-controller-kongplugininstallation for the resource to
+# be reconciled and get its Accepted condition.
+apiVersion: gateway-operator.konghq.com/v1alpha1
+kind: KongPluginInstallation
+metadata:
+  name: kongplugininstallation-example
+spec:
+  # OCI image of the packaged custom plugin.
+  image: kong/plugin-example:1.0.0
+  # Optional: reference to a Secret with credentials for pulling a private image.
+  # Only valid with delivery set to (or defaulted to) ConfigMap.
+  # imagePullSecretRef:
+  #   name: registry-credentials
+  # How the plugin is delivered to the DataPlane. Defaults to ConfigMap, where
+  # the operator pulls the image, extracts handler.lua and schema.lua, and
+  # mounts them via a ConfigMap. ImageVolume mounts the image directly as a
+  # read-only Kubernetes image volume instead (requires Kubernetes 1.35+).
+  delivery: ConfigMap

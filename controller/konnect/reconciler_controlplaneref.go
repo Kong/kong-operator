@@ -78,19 +78,25 @@ func handleControlPlaneRef[T constraints.SupportedKonnectEntityType, TEnt constr
 	// Only CLUSTER_TYPE_CONTROL_PLANE is supported.
 	// The configuration in control plane group type are read only so they are unsupported to attach entities to them:
 	// https://docs.konghq.com/konnect/gateway-manager/control-plane-groups/#limitations
-	if cp.GetKonnectClusterType() != nil &&
-		(*cp.GetKonnectClusterType() == sdkkonnectcomp.CreateControlPlaneRequestClusterTypeClusterTypeControlPlaneGroup &&
-			// We don't allow attaching to control plane group type as they are read only
-			// and don't have the configuration that can be used by the entities,
-			// but we want to allow attaching KongDataPlaneClientCertificate to them
-			// as they are used for CP/DP mTLS.
-			ent.GetObjectKind().GroupVersionKind().GroupKind().Kind != "KongDataPlaneClientCertificate") {
+	// Prefer status.clusterType, because mirrored control planes have no spec.createControlPlaneRequest.
+	clusterType := cp.Status.ClusterType
+	if clusterType == "" {
+		if ct := cp.GetKonnectClusterType(); ct != nil {
+			clusterType = sdkkonnectcomp.ControlPlaneClusterType(*ct)
+		}
+	}
+	if clusterType == sdkkonnectcomp.ControlPlaneClusterTypeClusterTypeControlPlaneGroup &&
+		// We don't allow attaching to control plane group type as they are read only
+		// and don't have the configuration that can be used by the entities,
+		// but we want to allow attaching KongDataPlaneClientCertificate to them
+		// as they are used for CP/DP mTLS.
+		ent.GetObjectKind().GroupVersionKind().GroupKind().Kind != "KongDataPlaneClientCertificate" {
 		if res, errStatus := patch.StatusWithCondition(
 			ctx, cl, ent,
 			konnectv1alpha1.ControlPlaneRefValidConditionType,
 			metav1.ConditionFalse,
 			konnectv1alpha1.ControlPlaneRefReasonInvalid,
-			fmt.Sprintf("Attaching to ControlPlane %s with cluster type %s is not supported", cpnn, *cp.GetKonnectClusterType()),
+			fmt.Sprintf("Attaching to ControlPlane %s with cluster type %s is not supported", cpnn, clusterType),
 		); errStatus != nil || !res.IsZero() {
 			return res, errStatus
 		}

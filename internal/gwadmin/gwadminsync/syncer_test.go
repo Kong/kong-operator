@@ -83,7 +83,7 @@ func TestResolve(t *testing.T) {
 			change: func(f *gwadminsynctest.GWAdmin) []client.Object { return []client.Object{f.EndpointSlice} },
 			wantNotReady: &NotReadyError{
 				Message: "The GWAdmin default/gw-admin does not exist, but its gw-admin pods are still running",
-				Cause:   CauseNotFound, NothingToRemove: true,
+				Cause:   CauseNotFound, NothingToRemove: true, PodsRunning: true,
 			},
 		},
 		{

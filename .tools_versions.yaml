@@ -1,11 +1,15 @@
 # renovate: datasource=github-tags depName=kubernetes/code-generator
-code-generator: "0.37.3"
+code-generator: "0.37.4"
 # renovate: datasource=github-releases depName=kubernetes-sigs/controller-tools
 controller-tools: "0.23.0"
+# renovate: datasource=github-releases depName=operator-framework/operator-sdk
+operator-sdk: "1.42.3"
+# renovate: datasource=github-releases depName=operator-framework/operator-registry
+opm: "1.74.0"
 # renovate: datasource=github-releases depName=golangci/golangci-lint
-golangci-lint: "2.15.0"
+golangci-lint: "2.16.0"
 # renovate: datasource=github-releases depName=GoogleContainerTools/skaffold
-skaffold: "2.25.0"
+skaffold: "2.26.0"
 # renovate: datasource=github-releases depName=go-delve/delve
 dlv: "1.27.2"
 # renovate: datasource=github-releases depName=gotestyourself/gotestsum
@@ -48,7 +52,7 @@ chartsnap: "0.6.0"
 # renovate: datasource=github-releases depName=stackrox/kube-linter
 kube-linter: "0.8.3"
 # renovate: datasource=github-releases depName=cert-manager/cert-manager
-cert-manager: "1.21.3"
+cert-manager: "1.22.0"
 # renovate: datasource=github-releases depName=kyverno/chainsaw
 chainsaw: "v0.2.15"
 # renovate: datasource=github-releases depName=fullstorydev/grpcurl

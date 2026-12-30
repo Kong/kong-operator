@@ -131,121 +131,121 @@ func (s *SensitiveDataSource) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, (*plain)(s))
 }
 
-// flattenSDKUnions recursively flattens nested discriminated-union shapes.
-// Object-valued members are rewritten from {"<disc>": "X", "X": {...}}
-// to {"<disc>": "X", ...}, while scalar and array members are rewritten to
-// the bare selected payload. Both forms match the Konnect SDK request types.
-func flattenSDKUnions(v any) any {
-	return flattenSDKUnionsWalk(v, nil)
+// sdkOpsUnionFlattenField marks a discriminated union whose CRD value has the
+// nested shape {"<Discriminator>": "X", "X": <member>}. Path segments are
+// snake_case keys; "[]" descends into every array element and "{}" matches
+// any map key, including a union's member key.
+type sdkOpsUnionFlattenField struct {
+	Path          []string
+	Discriminator string
 }
 
-// flattenSDKUnionsExcept is flattenSDKUnions, but leaves every subtree at or
-// under a free-form path in fields untouched (see sdkOpsFreeformKeyField):
-// free-form config is user data that Konnect accepts as-is, so the
-// discriminated-union heuristic must never rewrite it, nor rewrite any map
-// holding such a subtree (a sibling string value naming the free-form key
-// would otherwise delete the subtree and hoist its contents).
-func flattenSDKUnionsExcept(v any, fields []sdkOpsFreeformKeyField) any {
-	paths := make([][]string, 0, len(fields))
-	for _, f := range fields {
-		paths = append(paths, f.Path)
-	}
-	return flattenSDKUnionsWalk(v, paths)
+// flattenSDKUnions flattens the discriminated unions at fields into the
+// Konnect SDK request shape: an object member is rewritten from
+// {"<disc>": "X", "X": {...}} to {"<disc>": "X", ...}, and a scalar or array
+// member to the bare selected value.
+func flattenSDKUnions(v any, fields []sdkOpsUnionFlattenField) any {
+	return flattenSDKUnionsWalk(v, fields)
 }
 
-// flattenSDKUnionsExceptUnder is flattenSDKUnionsExcept for root-union
-// entities, whose free-form paths are prefixed with the selected variant's
-// JSON name (they are shared with the full-payload-scope renameKeysToSDKExcept
-// walk); the prefix is stripped so the paths apply within the variant payload
-// selected by selectedSDKOpsPayload.
-func flattenSDKUnionsExceptUnder(v any, fields []sdkOpsFreeformKeyField, variant string) any {
-	paths := make([][]string, 0, len(fields))
+// flattenSDKUnionsUnder is flattenSDKUnions for root-union entities, whose
+// union paths are prefixed with the selected variant's JSON name; the prefix
+// is stripped so the paths apply within the variant payload selected by
+// selectedSDKOpsPayload.
+func flattenSDKUnionsUnder(v any, fields []sdkOpsUnionFlattenField, variant string) any {
+	sub := make([]sdkOpsUnionFlattenField, 0, len(fields))
 	for _, f := range fields {
 		if len(f.Path) > 1 && f.Path[0] == variant {
-			paths = append(paths, f.Path[1:])
+			sub = append(sub, sdkOpsUnionFlattenField{Path: f.Path[1:], Discriminator: f.Discriminator})
 		}
 	}
-	return flattenSDKUnionsWalk(v, paths)
+	return flattenSDKUnionsWalk(v, sub)
 }
 
-func flattenSDKUnionsWalk(v any, paths [][]string) any {
+func flattenSDKUnionsWalk(v any, fields []sdkOpsUnionFlattenField) any {
+	if len(fields) == 0 {
+		return v
+	}
 	switch x := v.(type) {
 	case map[string]any:
-		protected := false
 		for k, val := range x {
-			// Paths use snake_case segments (they are shared with the
-			// post-rename renameKeysToSDKExcept walk); camelToSnakeCase is
-			// idempotent on already-snake keys, so this matches both the
-			// pre-rename and post-rename pipelines.
-			sub, atLeaf := advanceFreeformKeyPaths(paths, camelToSnakeCase(k))
-			if atLeaf {
-				// Free-form subtree: user data. Rewriting this map could
-				// delete or clobber it, so skip the union rewrite.
-				protected = true
+			// Paths use snake_case segments; camelToSnakeCase is idempotent
+			// on already-snake keys, so this matches both the pre-rename and
+			// post-rename pipelines.
+			if sub := advanceSDKUnionFlattenFields(fields, camelToSnakeCase(k)); len(sub) > 0 {
+				x[k] = flattenSDKUnionsWalk(val, sub)
+			}
+		}
+		for _, f := range fields {
+			if len(f.Path) != 0 {
 				continue
 			}
-			x[k] = flattenSDKUnionsWalk(val, sub)
-		}
-		_, discriminatorValue, inner, ok := nestedSDKUnionMember(x)
-		if !ok || protected {
-			return x
-		}
-		innerMap, ok := inner.(map[string]any)
-		if !ok {
-			if len(x) == 2 {
-				return inner
+			if flattened, ok := flattenSDKUnion(x, f.Discriminator); ok {
+				return flattened
 			}
-			return x
-		}
-		delete(x, discriminatorValue)
-		for k, vv := range innerMap {
-			if _, isString := vv.(string); isString && x[k] == vv {
-				continue
-			}
-			x[k] = vv
 		}
 		return x
 	case []any:
-		sub, _ := advanceFreeformKeyPaths(paths, "[]")
-		for i, val := range x {
-			x[i] = flattenSDKUnionsWalk(val, sub)
+		if sub := advanceSDKUnionFlattenFields(fields, "[]"); len(sub) > 0 {
+			for i, val := range x {
+				x[i] = flattenSDKUnionsWalk(val, sub)
+			}
 		}
 		return x
 	}
 	return v
 }
 
-func nestedSDKUnionMember(object map[string]any) (string, string, any, bool) {
-	preferred := []string{"type", "op", "kind", "mode"}
-	for _, key := range preferred {
-		if value, inner, ok := nestedSDKUnionMemberForKey(object, key); ok {
-			return key, value, inner, true
+// advanceSDKUnionFlattenFields returns the fields whose path head matches
+// seg, with that head removed.
+func advanceSDKUnionFlattenFields(fields []sdkOpsUnionFlattenField, seg string) []sdkOpsUnionFlattenField {
+	var tails []sdkOpsUnionFlattenField
+	for _, f := range fields {
+		if len(f.Path) == 0 {
+			continue
 		}
-	}
-	for key := range object {
-		if value, inner, ok := nestedSDKUnionMemberForKey(object, key); ok {
-			return key, value, inner, true
+		if head := f.Path[0]; head != seg && (head != "{}" || seg == "[]") {
+			continue
 		}
+		tails = append(tails, sdkOpsUnionFlattenField{Path: f.Path[1:], Discriminator: f.Discriminator})
 	}
-	return "", "", nil, false
+	return tails
 }
 
-func nestedSDKUnionMemberForKey(object map[string]any, key string) (string, any, bool) {
-	discriminatorValue, ok := object[key].(string)
-	if !ok || discriminatorValue == "" {
-		return "", nil, false
+// flattenSDKUnion flattens the union x, whose discriminator is discriminator.
+// Both are matched in their CRD (camelCase) and SDK (snake_case) forms: the
+// root-union pipeline flattens after renameKeysToSDK.
+func flattenSDKUnion(x map[string]any, discriminator string) (any, bool) {
+	discriminatorKey := discriminator
+	value, ok := x[discriminatorKey].(string)
+	if !ok {
+		discriminatorKey = camelToSnakeCase(discriminator)
+		value, ok = x[discriminatorKey].(string)
 	}
-	// A discriminator must point at a *different* sibling member. A field whose
-	// value names itself (e.g. {"certificate":"certificate"}) is plain data, not
-	// a union wrapper.
-	if discriminatorValue == key {
-		return "", nil, false
+	if !ok || value == "" || value == discriminatorKey {
+		return nil, false
 	}
-	inner, ok := object[discriminatorValue]
-	if !ok || inner == nil {
-		return "", nil, false
+	memberKey := value
+	member, ok := x[memberKey]
+	if !ok {
+		memberKey = camelToSnakeCase(value)
+		member, ok = x[memberKey]
 	}
-	return discriminatorValue, inner, true
+	if !ok || member == nil {
+		return nil, false
+	}
+	memberMap, ok := member.(map[string]any)
+	if !ok {
+		if len(x) == 2 {
+			return member, true
+		}
+		return nil, false
+	}
+	delete(x, memberKey)
+	for k, vv := range memberMap {
+		x[k] = vv
+	}
+	return x, true
 }
 
 // flattenSensitiveData recursively replaces any SensitiveDataSource (or

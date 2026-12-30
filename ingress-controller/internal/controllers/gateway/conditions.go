@@ -6,7 +6,6 @@ import (
 	"github.com/samber/lo"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	gatewayv1 "sigs.k8s.io/gateway-api/apis/v1"
 
 	gwtypes "github.com/kong/kong-operator/v2/internal/types"
 )
@@ -95,8 +94,6 @@ func ensureParentsProgrammedCondition[
 
 	statusChanged := false
 	for _, g := range gateways {
-		gateway := g.gateway
-
 		parentRefKey := routeParentStatusKey(route, g)
 		parentStatus, ok := parentStatuses[parentRefKey]
 		if ok {
@@ -111,10 +108,10 @@ func ensureParentsProgrammedCondition[
 			// add a new parent if the parent is not found in status.
 			newParentStatus := gwtypes.RouteParentStatus{
 				ParentRef: gwtypes.ParentReference{
-					Namespace: new(gwtypes.Namespace(gateway.Namespace)),
-					Name:      gwtypes.ObjectName(gateway.Name),
-					Kind:      new(gwtypes.Kind("Gateway")),
-					Group:     new(gwtypes.Group(gatewayv1.GroupName)),
+					Namespace: new(gwtypes.Namespace(g.GetNamespace())),
+					Name:      gwtypes.ObjectName(g.GetName()),
+					Kind:      new(gwtypes.Kind(g.GetKind())),
+					Group:     new(gwtypes.V1Group),
 					// We don't need to check whether the listener matches route's spec
 					// because that should already be done via getSupportedGatewayForRoute
 					// at this point.

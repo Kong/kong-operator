@@ -1,0 +1,13 @@
+# The OnPremEventGateway gateway_name can't be pushed, as an object of it
+# can't be sent: its gw-admin pods are pushed the last configuration gw-admin
+# accepted.
+apiVersion: eventgateway.konghq.com/v1alpha1
+kind: OnPremEventGateway
+metadata:
+  name: ($gateway_name)
+status:
+  (conditions[?type == 'Programmed']):
+    - status: "False"
+      reason: InvalidEntities
+      (contains(message, 'the last gw-admin accepted')): true
+      (contains(message, 'EventGatewayBackendCluster')): true

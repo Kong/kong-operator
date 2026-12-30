@@ -610,6 +610,39 @@ func TestFakeStoreGateway(t *testing.T) {
 	assert.Len(routes, 2, "expect two Gateways")
 }
 
+func TestFakeStore_ListenerSets(t *testing.T) {
+	listenerSets := []*gwtypes.ListenerSet{
+		{
+			Name:      "a",
+			Namespace: "team-a",
+			Spec: gwtypes.ListenerSetSpec{
+				ParentRef: gwtypes.ParentGatewayReference{Name: "gw"},
+			},
+		},
+		{
+			Name:      "b",
+			Namespace: "team-b",
+			Spec: gwtypes.ListenerSetSpec{
+				ParentRef: gwtypes.ParentGatewayReference{Name: "gw"},
+			},
+		},
+	}
+	store, err := NewFakeStore(FakeObjects{ListenerSets: listenerSets})
+	require.NoError(t, err)
+	require.NotNil(t, store)
+
+	listed, err := store.ListListenerSets()
+	require.NoError(t, err)
+	assert.ElementsMatch(t, listenerSets, listed)
+
+	got, err := store.GetListenerSet("team-a", "a")
+	require.NoError(t, err)
+	require.Equal(t, listenerSets[0], got)
+
+	_, err = store.GetListenerSet("team-a", "missing")
+	require.ErrorAs(t, err, &NotFoundError{})
+}
+
 func TestFakeStore_KongUpstreamPolicy(t *testing.T) {
 	fakeObjects := FakeObjects{
 		KongUpstreamPolicies: []*configurationv1beta1.KongUpstreamPolicy{

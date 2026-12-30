@@ -5,6 +5,7 @@ import (
 )
 
 type (
+	AllowedListeners       = gatewayv1.AllowedListeners
 	AllowedRoutes          = gatewayv1.AllowedRoutes
 	BackendObjectReference = gatewayv1.BackendObjectReference
 	BackendRef             = gatewayv1.BackendRef
@@ -33,10 +34,18 @@ type (
 	HTTPRouteStatus        = gatewayv1.HTTPRouteStatus
 	Kind                   = gatewayv1.Kind
 	Listener               = gatewayv1.Listener
+	ListenerEntry          = gatewayv1.ListenerEntry
+	ListenerEntryStatus    = gatewayv1.ListenerEntryStatus
+	ListenerNamespaces     = gatewayv1.ListenerNamespaces
+	ListenerSet            = gatewayv1.ListenerSet
+	ListenerSetList        = gatewayv1.ListenerSetList
+	ListenerSetSpec        = gatewayv1.ListenerSetSpec
+	ListenerSetStatus      = gatewayv1.ListenerSetStatus
 	LocalObjectReference   = gatewayv1.LocalObjectReference
 	Namespace              = gatewayv1.Namespace
 	ObjectName             = gatewayv1.ObjectName
 	ParametersReference    = gatewayv1.ParametersReference
+	ParentGatewayReference = gatewayv1.ParentGatewayReference
 	ParentReference        = gatewayv1.ParentReference
 	PortNumber             = gatewayv1.PortNumber
 	ReferenceGrant         = gatewayv1.ReferenceGrant
@@ -90,6 +99,7 @@ const (
 	HTTPRouteFilterRequestHeaderModifier  = gatewayv1.HTTPRouteFilterRequestHeaderModifier
 	ListenerConditionProgrammed           = gatewayv1.ListenerConditionProgrammed
 	NamespacesFromAll                     = gatewayv1.NamespacesFromAll
+	NamespacesFromNone                    = gatewayv1.NamespacesFromNone
 	NamespacesFromSame                    = gatewayv1.NamespacesFromSame
 	NamespacesFromSelector                = gatewayv1.NamespacesFromSelector
 	RouteConditionAccepted                = gatewayv1.RouteConditionAccepted
@@ -100,6 +110,7 @@ const (
 	RouteReasonNoMatchingListenerHostname = gatewayv1.RouteReasonNoMatchingListenerHostname
 	RouteReasonNoMatchingParent           = gatewayv1.RouteReasonNoMatchingParent
 	RouteReasonNotAllowedByListeners      = gatewayv1.RouteReasonNotAllowedByListeners
+	RouteReasonPending                    = gatewayv1.RouteReasonPending
 	RouteReasonRefNotPermitted            = gatewayv1.RouteReasonRefNotPermitted
 	RouteReasonResolvedRefs               = gatewayv1.RouteReasonResolvedRefs
 	RouteReasonUnsupportedValue           = gatewayv1.RouteReasonUnsupportedValue
@@ -193,6 +204,7 @@ const (
 	ListenerReasonRefNotPermitted         = gatewayv1.ListenerReasonRefNotPermitted
 	ListenerReasonResolvedRefs            = gatewayv1.ListenerReasonResolvedRefs
 	ListenerReasonUnsupportedProtocol     = gatewayv1.ListenerReasonUnsupportedProtocol
+	ListenerSetConditionAccepted          = gatewayv1.ListenerSetConditionAccepted
 	PathMatchExact                        = gatewayv1.PathMatchExact
 	PathMatchPathPrefix                   = gatewayv1.PathMatchPathPrefix
 	PathMatchRegularExpression            = gatewayv1.PathMatchRegularExpression
@@ -209,6 +221,12 @@ const (
 const (
 	// V1Group is the Gateway API group as a typed Group.
 	V1Group = Group(GroupName)
+
+	// KindGateway is the Gateway API Gateway kind as a typed Kind.
+	KindGateway Kind = "Gateway"
+
+	// KindListenerSet is the Gateway API ListenerSet kind as a typed Kind.
+	KindListenerSet Kind = "ListenerSet"
 
 	// TLSVerifyDepthKey is the key used to store the tls verify depth.
 	// This is used in the BackendTLSPolicy options.
