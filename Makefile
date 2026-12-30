@@ -158,10 +158,10 @@ gotestsum: mise ## Download gotestsum locally if necessary.
 	$(MAKE) mise-install TOOL_BIN=$(GOTESTSUM) DEP_VER=github:gotestyourself/gotestsum@$(GOTESTSUM_VERSION)
 
 CRD_REF_DOCS_VERSION = $(shell $(YQ) -r '.crd-ref-docs' < $(TOOLS_VERSIONS_FILE))
-CRD_REF_DOCS = $(PROJECT_DIR)/bin/installs/github-elastic-crd-ref-docs/$(CRD_REF_DOCS_VERSION)/crd-ref-docs
+CRD_REF_DOCS = $(PROJECT_DIR)/bin/installs/github-weicheng-wang1-crd-ref-docs/$(CRD_REF_DOCS_VERSION)/crd-ref-docs
 .PHONY: crd-ref-docs
 crd-ref-docs: mise ## Download crd-ref-docs locally if necessary.
-	$(MAKE) mise-install TOOL_BIN=$(CRD_REF_DOCS) DEP_VER=github:elastic/crd-ref-docs@$(CRD_REF_DOCS_VERSION)
+	$(MAKE) mise-install TOOL_BIN=$(CRD_REF_DOCS) DEP_VER=github:WeichengWang1/crd-ref-docs@$(CRD_REF_DOCS_VERSION)
 
 CRDIFY_VERSION = $(shell $(YQ) -r '.crdify' < $(TOOLS_VERSIONS_FILE))
 CRDIFY = $(PROJECT_DIR)/bin/installs/go-sigs-k8s-io-crdify/$(CRDIFY_VERSION)/bin/crdify

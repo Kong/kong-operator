@@ -14,8 +14,9 @@ skaffold: "2.26.0"
 dlv: "1.27.2"
 # renovate: datasource=github-releases depName=gotestyourself/gotestsum
 gotestsum: "1.13.0"
-# renovate: datasource=github-releases depName=elastic/crd-ref-docs
-crd-ref-docs: "0.3.0"
+# Temporary fork until elastic/crd-ref-docs includes the fix for Kong/kong-operator#7013.
+# renovate: datasource=github-releases depName=WeichengWang1/crd-ref-docs
+crd-ref-docs: "0.3.0-kong.2"
 # renovate: datasource=github-releases depName=kubernetes-sigs/crdify
 crdify: "0.6.0"
 # renovate: datasource=github-releases depName=kubernetes-sigs/controller-runtime
