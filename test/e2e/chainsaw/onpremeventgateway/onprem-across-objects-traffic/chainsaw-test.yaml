@@ -1,0 +1,162 @@
+# keg across a configuration Kong Operator doesn't push: an object that would
+# make keg refuse the whole configuration stops the push, and keg keeps
+# proxying with the last configuration it took. Once it is fixed, keg takes
+# the next configuration: had it been sent the one it refuses, it would take
+# no update anymore.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: eventgateway-onprem-across-objects-traffic
+spec:
+  description: |
+    A KegDataPlane of an OnPremEventGateway, Ready, proxying to an anonymous
+    virtual cluster. Records are produced through keg, each with a new
+    connection, while:
+    1. the backend cluster, sent, is switched to disallow anonymous virtual
+       clusters, and a trust bundle whose CA isn't PEM is added: both stop
+       the push, as keg would refuse the whole configuration;
+    2. not one record fails, and every one is consumed with the header;
+    3. once both are fixed, the push goes on, and keg runs the next
+       configuration: a new value of the header the consume policy injects.
+  bindings:
+    - name: gwadmin_name
+      value: gw-admin
+    - name: gateway_name
+      value: gateway
+    - name: keg_dp_name
+      value: keg
+    - name: backend_cluster_name
+      value: backend
+    - name: virtual_cluster_name
+      value: vcluster
+    - name: listener_name
+      value: listener
+    - name: listener_policy_name
+      value: forward
+    - name: consume_policy_name
+      value: modify-headers
+    - name: injected_header_key
+      value: My-New-Header
+    - name: injected_header_value
+      value: header_value
+
+  steps:
+    - name: License-input
+      use:
+        template: ../../common/_step_templates/apply-gwadmin-license.yaml
+    - name: 1-Data-plane-ready
+      try:
+        - apply:
+            file: ../onprem-shared/gateway.yaml
+        - apply:
+            file: ../onprem-shared/keg-dataplane.yaml
+        - apply:
+            file: ../onprem-shared/entities.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-dataplane-ready.yaml
+        - assert:
+            file: ../onprem-shared/assert-consume-policy-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-listener-policy-programmed.yaml
+        - script:
+            env: &env
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: KEG_DP
+                value: ($keg_dp_name)
+              - name: HEADER_KEY
+                value: ($injected_header_key)
+              - name: HEADER_VALUE
+                value: ($injected_header_value)
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" before-block hello-before-block
+
+    - name: 2-Push-stopped-keg-keeps-proxying
+      try:
+        - script:
+            env: *env
+            timeout: 4m
+            content: ../onprem-shared/onprem.sh traffic-start traffic "$KEG_DP" while-blocked
+        - patch:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayBackendCluster
+              metadata:
+                name: ($backend_cluster_name)
+              spec:
+                apiSpec:
+                  insecureAllowAnonymousVirtualClusterAuth: Disabled
+        - assert:
+            file: assert-backend-invalid.yaml
+        - assert:
+            file: assert-gateway-blocked.yaml
+            bindings:
+              - name: blocked_by_kind
+                value: EventGatewayBackendCluster
+              - name: blocked_by
+                value: ($backend_cluster_name)
+        - apply:
+            file: trust-bundle.yaml
+        - assert:
+            file: assert-trust-bundle-invalid.yaml
+        # A new connection while the push is stopped.
+        - script:
+            env: *env
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" while-blocked-roundtrip hello-while-blocked
+        - script:
+            env: *env
+            timeout: 3m
+            content: ../onprem-shared/onprem.sh traffic-check traffic
+
+    - name: 3-Fixed-keg-takes-the-next-configuration
+      try:
+        - patch:
+            resource:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayBackendCluster
+              metadata:
+                name: ($backend_cluster_name)
+              spec:
+                apiSpec:
+                  insecureAllowAnonymousVirtualClusterAuth: Enabled
+        - delete:
+            file: trust-bundle.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - apply:
+            file: ../onprem-shared/entities.yaml
+            bindings:
+              - name: injected_header_value
+                value: after-fix
+        - assert:
+            file: ../onprem-shared/assert-consume-policy-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: KEG_DP
+                value: ($keg_dp_name)
+              - name: HEADER_KEY
+                value: ($injected_header_key)
+              - name: HEADER_VALUE
+                value: after-fix
+            timeout: 5m
+            content: ../onprem-shared/onprem.sh roundtrip "$KEG_DP" after-fix hello-after-fix
+
+  catch:
+    - description: Capture debug snapshot on test failure.
+      script:
+        env:
+          - name: TEST_NAME
+            value: ($test.metadata.name)
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: OPERATOR_NAMESPACE
+            value: kong-system
+        content: |
+          bash ../../common/scripts/debug_snapshot.sh

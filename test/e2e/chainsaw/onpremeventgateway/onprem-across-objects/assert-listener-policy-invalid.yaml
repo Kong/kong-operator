@@ -1,0 +1,14 @@
+# The listener policy listener-tls can't be sent: the certificate of its
+# Secret isn't PEM.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayListenerPolicy
+metadata:
+  name: listener-tls
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "False"
+        observedGeneration: ($obj.metadata.generation)
+        reason: Invalid
+        (contains(message, 'spec.apiSpec.tlsServer.config.certificates[0].certificate isn')): true
+        (contains(message, 'it holds no PEM certificate')): true

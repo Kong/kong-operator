@@ -149,7 +149,7 @@ spec:
   parentRef: {group: eventgateway.konghq.com, kind: OnPremEventGateway, name: gateway}
   apiSpec:
     name: bundle
-    config: {trustedCa: {type: inline, value: ca-pem}}
+    config: {trustedCa: {type: inline, value: `+quoted(pemCertificate)+`}}
 `)
 	listener := fromYAML[configurationv1alpha1.EventGatewayListener](t, created, `
 metadata: {name: listener}
@@ -173,7 +173,7 @@ spec:
           mode: required
           tlsTrustBundles: [{name: bundle}]
 `)
-	secret := &corev1.Secret{Name: "tls", Namespace: ns, Data: map[string][]byte{"tls.crt": []byte("cert"), "tls.key": []byte("key")}}
+	secret := &corev1.Secret{Name: "tls", Namespace: ns, Data: map[string][]byte{"tls.crt": []byte(pemCertificate), "tls.key": []byte(pemKey)}}
 
 	withSecret, err := buildConfiguration(t.Context(), newFakeClient(t, bundle, listener, tlsServer, secret), gateway, "")
 	require.NoError(t, err)

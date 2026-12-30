@@ -28,6 +28,11 @@ func createEventGatewayBackendCluster(
 	if err != nil {
 		return fmt.Errorf("failed creating %s SDK request: %w", obj.GetTypeName(), err)
 	}
+	// The request is checked as it is sent: it holds the values of the
+	// Secrets the object reads.
+	if err := checkEventGatewayBackendClusterCreateRequest(req); err != nil {
+		return err
+	}
 	req.Labels = WithKubernetesMetadataLabels(obj, req.Labels)
 
 	resp, err := sdk.CreateEventGatewayBackendCluster(ctx, parentID, req)
@@ -57,6 +62,11 @@ func updateEventGatewayBackendCluster(
 	req, err := obj.ToUpdateBackendClusterRequest(ctx, cl)
 	if err != nil {
 		return fmt.Errorf("failed building %s SDK update request: %w", obj.GetTypeName(), err)
+	}
+	// The request is checked as it is sent: it holds the values of the
+	// Secrets the object reads.
+	if err := checkEventGatewayBackendClusterUpdateRequest(req); err != nil {
+		return err
 	}
 	req.Labels = WithKubernetesMetadataLabels(obj, req.Labels)
 	payload := req
@@ -105,6 +115,34 @@ func deleteEventGatewayBackendCluster(
 		return handleDeleteError(ctx, errWrap, obj)
 	}
 	return nil
+}
+
+// getEventGatewayBackendCluster returns the entity Konnect holds for obj, or nil when Konnect
+// holds none of it. obj must have a Konnect ID.
+func getEventGatewayBackendCluster(
+	ctx context.Context,
+	sdk sdkkonnectgo.EventGatewayBackendClustersSDK,
+	obj *configurationv1alpha1.EventGatewayBackendCluster,
+) (*sdkkonnectcomp.BackendCluster, error) {
+	parentID := obj.GetGatewayID()
+	if parentID == "" {
+		return nil, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "KonnectEventGateway", Op: GetOp}
+	}
+	id := obj.GetKonnectStatus().GetKonnectID()
+	if id == "" {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: it has no Konnect ID", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	resp, err := sdk.GetEventGatewayBackendCluster(ctx, parentID, id)
+	if err != nil {
+		if ErrIsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if resp == nil || resp.BackendCluster == nil {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: the response holds no entity", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	return resp.BackendCluster, nil
 }
 
 func getEventGatewayBackendClusterForUID(

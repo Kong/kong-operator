@@ -1,0 +1,17 @@
+# A trust bundle whose CA isn't PEM: Konnect accepts it, and keg refuses the
+# whole configuration once a listener uses it.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayTLSTrustBundle
+metadata:
+  name: not-pem
+spec:
+  gatewayRef:
+    type: namespacedRef
+    namespacedRef:
+      name: ($keg_cp_name)
+  apiSpec:
+    name: not-pem
+    config:
+      trustedCa:
+        type: inline
+        value: not a certificate

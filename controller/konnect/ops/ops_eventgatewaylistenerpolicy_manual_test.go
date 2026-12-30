@@ -336,8 +336,8 @@ func testEventGatewayListenerPolicy() *configurationv1alpha1.EventGatewayListene
 						Config: configurationv1alpha1.EventGatewayTLSListenerPolicyConfig{
 							Certificates: []configurationv1alpha1.TLSCertificate{
 								{
-									Certificate: configurationv1alpha1.SensitiveDataSource{Type: configurationv1alpha1.SensitiveDataSourceTypeInline, Value: new("-----BEGIN CERTIFICATE-----test-----END CERTIFICATE-----")},
-									Key:         configurationv1alpha1.SensitiveDataSource{Type: configurationv1alpha1.SensitiveDataSourceTypeInline, Value: new("-----BEGIN PRIVATE KEY-----test-----END PRIVATE KEY-----")},
+									Certificate: configurationv1alpha1.SensitiveDataSource{Type: configurationv1alpha1.SensitiveDataSourceTypeInline, Value: new("${vault.env['CERT']}")},
+									Key:         configurationv1alpha1.SensitiveDataSource{Type: configurationv1alpha1.SensitiveDataSourceTypeInline, Value: new("${vault.env['KEY']}")},
 								},
 							},
 							ClientAuthentication: configurationv1alpha1.EventGatewayTLSListenerPolicyConfigClientAuthentication{

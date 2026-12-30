@@ -354,7 +354,7 @@ func TestCheckEventGatewayListener(t *testing.T) {
 			}
 			require.Error(t, err)
 			assert.Equal(t, tc.want, err.Error())
-			assert.ErrorAs(t, err, new(EventGatewayListenerNotSentError))
+			assert.ErrorAs(t, err, new(EventGatewayNotSentError))
 		})
 	}
 }
@@ -534,7 +534,7 @@ func TestEventGatewayListenerNotSent(t *testing.T) {
 		l := listenerObject(t, "a", `["0.0.0.0"]`, `["19095-19092"]`, 1)
 		recorder := &countingRecorder{}
 		_, err := Create(t.Context(), sdkwrappermocks.NewMockSDKWrapperWithT(t), newListenerClient(l), recorder, l)
-		require.ErrorAs(t, err, new(EventGatewayListenerNotSentError))
+		require.ErrorAs(t, err, new(EventGatewayNotSentError))
 		c := programmed(t, l)
 		assert.Equal(t, metav1.ConditionFalse, c.Status)
 		assert.Equal(t, konnectv1alpha1.KonnectEntityProgrammedReasonInvalid, c.Reason)
@@ -558,7 +558,7 @@ func TestEventGatewayListenerNotSent(t *testing.T) {
 }
 
 // TestEventGatewayListenerCheckFailed checks a listener whose check fails,
-// reading the cluster, reports it, and records no Konnect create.
+// reading the cluster, returns the error, and records no Konnect create.
 func TestEventGatewayListenerCheckFailed(t *testing.T) {
 	t.Parallel()
 	l := listenerObject(t, "a", `["0.0.0.0"]`, `[19092]`, 1)
@@ -573,7 +573,7 @@ func TestEventGatewayListenerCheckFailed(t *testing.T) {
 	}
 	recorder := &countingRecorder{}
 	_, err := Create(t.Context(), sdkwrappermocks.NewMockSDKWrapperWithT(t), builder.Build(), recorder, l)
-	require.ErrorContains(t, err, "failed to check whether it can be created")
+	require.ErrorContains(t, err, "failed to check whether it can be sent")
 	require.ErrorContains(t, err, "the cache is unavailable")
 	assert.False(t, IsNotSent(err))
 	assert.Zero(t, recorder.operations)

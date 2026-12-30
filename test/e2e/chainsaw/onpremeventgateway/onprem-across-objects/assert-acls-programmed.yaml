@@ -1,0 +1,10 @@
+# The ACL policy acls is pushed.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualClusterPolicy
+metadata:
+  name: acls
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "True"
+        observedGeneration: ($obj.metadata.generation)

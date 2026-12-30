@@ -1,0 +1,10 @@
+# The virtual cluster vcluster is pushed.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualCluster
+metadata:
+  name: vcluster
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "True"
+        observedGeneration: ($obj.metadata.generation)

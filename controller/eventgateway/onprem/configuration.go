@@ -113,6 +113,10 @@ type configuration struct {
 	// conflicts holds, by object (see ownerOf), why an object can't have its
 	// unique values (see reserve).
 	conflicts map[string]string
+	// leftOutAcross holds, by object (see ownerOf), the objects left out for
+	// a rule across two objects (see checkAcrossObjects): they claim no
+	// unique value.
+	leftOutAcross map[string]bool
 	// sent holds, by id, the entities of the last configuration of the
 	// gateway gw-admin accepted (see acceptedConfig), or nil when it accepted
 	// none.
@@ -206,7 +210,8 @@ func ownerOf(kind string, obj client.Object) string {
 // age: it can't be in without them, and they can't have the value while it
 // has it. Ties go to the claimant whose values all go to claimants having all
 // theirs, so that a value is taken from a claimant out anyway rather than
-// given to it.
+// given to it. One left out for a rule across two objects (see
+// checkAcrossObjects) claims nothing.
 func (c *configuration) reserve(claimants []claimant) {
 	if c.conflicts == nil {
 		c.conflicts = map[string]string{}
@@ -218,7 +223,7 @@ func (c *configuration) reserve(claimants []claimant) {
 	active := make(map[string]bool, len(sorted))
 	byKey := make(map[string]claimant, len(sorted))
 	for _, cand := range sorted {
-		active[cand.key] = true
+		active[cand.key] = !c.leftOutAcross[cand.key]
 		byKey[cand.key] = cand
 	}
 	for _, cand := range sorted {
@@ -524,6 +529,9 @@ func buildConfigurationWith(
 		keyInputs:     map[types.UID]keyInputs{},
 
 		inputsHashes: inputsHashes,
+	}
+	if err := cfg.checkAcrossObjects(ctx, cl, gateway); err != nil {
+		return configuration{}, err
 	}
 	backendClusters, err := cfg.addGatewayEntities(ctx, cl, gateway)
 	if err != nil {

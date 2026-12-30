@@ -93,7 +93,7 @@ spec:
   parentRef: {group: eventgateway.konghq.com, kind: OnPremEventGateway, name: gateway}
   apiSpec:
     name: `+apiName+`
-    config: {trustedCa: {type: inline, value: ca-pem}}
+    config: {trustedCa: {type: inline, value: `+quoted(pemCertificate)+`}}
 `)
 }
 

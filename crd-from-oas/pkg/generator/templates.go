@@ -3474,6 +3474,13 @@ func create{{.Entity}}(
 	if err != nil {
 		return fmt.Errorf("failed creating %s SDK request: %w", obj.GetTypeName(), err)
 	}
+{{- if .CheckRequest}}
+	// The request is checked as it is sent: it holds the values of the
+	// Secrets the object reads.
+	if err := check{{.Entity}}CreateRequest(req); err != nil {
+		return err
+	}
+{{- end}}
 {{- $reqBody := "req"}}{{if and .CreateFullyWrapped .CreateBodyField}}{{$reqBody = printf "req.%s" .CreateBodyField}}{{end}}
 {{- if .LabelsUnionTargets}}
 {{- template "labelsUnionInject" (labelsUnionInject "req" .LabelsUnionTargets $.HasTags $.LabelsPointer)}}
@@ -3640,6 +3647,13 @@ func update{{.Entity}}(
 	if err != nil {
 		return fmt.Errorf("failed building %s SDK update request: %w", obj.GetTypeName(), err)
 	}
+{{- if .CheckRequest}}
+	// The request is checked as it is sent: it holds the values of the
+	// Secrets the object reads.
+	if err := check{{.Entity}}UpdateRequest(req); err != nil {
+		return err
+	}
+{{- end}}
 {{- if .LabelsUnionTargets}}
 {{- template "labelsUnionInject" (labelsUnionInject "req" .LabelsUnionTargets $.HasTags $.LabelsPointer)}}
 {{- else}}

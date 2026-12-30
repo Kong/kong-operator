@@ -489,6 +489,40 @@ func TestHandleParentRef_EventGatewayVirtualCluster(t *testing.T) {
 			wantRequeue:    true,
 		},
 		{
+			// Konnect holds it, without its last edit: the child is sent
+			// against what Konnect holds, e.g. fixed to let the edit be sent.
+			name: "parent in Konnect, its edit not sent for being invalid",
+			setupParent: func(o client.Object) {
+				bc := o.(*configurationv1alpha1.EventGatewayBackendCluster)
+				bc.Status.Conditions = []metav1.Condition{{
+					Type:               string(konnectv1alpha1.KonnectEntityProgrammedConditionType),
+					Status:             metav1.ConditionFalse,
+					Reason:             konnectv1alpha1.KonnectEntityProgrammedReasonInvalid,
+					LastTransitionTime: metav1.Now(),
+				}}
+			},
+			wantCondStatus:   metav1.ConditionTrue,
+			wantCondReason:   configurationv1alpha1.EventGatewayBackendClusterRefReasonValid,
+			wantResultIsZero: true,
+			wantParentID:     parentID,
+		},
+		{
+			name: "parent invalid, not in Konnect",
+			setupParent: func(o client.Object) {
+				bc := o.(*configurationv1alpha1.EventGatewayBackendCluster)
+				bc.Status.Conditions = []metav1.Condition{{
+					Type:               string(konnectv1alpha1.KonnectEntityProgrammedConditionType),
+					Status:             metav1.ConditionFalse,
+					Reason:             konnectv1alpha1.KonnectEntityProgrammedReasonInvalid,
+					LastTransitionTime: metav1.Now(),
+				}}
+				bc.Status.KonnectEntityStatus = configurationv1alpha1.KonnectEntityStatus{}
+			},
+			wantCondStatus: metav1.ConditionFalse,
+			wantCondReason: configurationv1alpha1.EventGatewayBackendClusterRefReasonNotProgrammed,
+			wantRequeue:    true,
+		},
+		{
 			name: "parent has no Konnect ID",
 			setupParent: func(o client.Object) {
 				bc := o.(*configurationv1alpha1.EventGatewayBackendCluster)

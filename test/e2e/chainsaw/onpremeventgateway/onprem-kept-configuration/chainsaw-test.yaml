@@ -12,7 +12,8 @@ metadata:
 spec:
   description: |
     A KegDataPlane of an OnPremEventGateway whose GWAdmin runs 2 gw-admin
-    replicas, Ready, proxying a round trip.
+    replicas, Ready, proxying a round trip, through a virtual cluster
+    enforcing ACLs with a cluster policy.
     1. The gateway gets a backend cluster reading a Secret that doesn't exist:
        the gateway tells it is kept on the last configuration gw-admin
        accepted, which is stored, and the backend cluster tells it can't be
@@ -66,7 +67,7 @@ spec:
     - name: injected_header_value
       value: header_value
     - name: acls_condition
-      value: "{{ context.topic.name != 'none' }}"
+      value: "{{ context.auth.type != 'none' }}"
 
   steps:
     - name: License-input
@@ -80,6 +81,8 @@ spec:
             file: ../onprem-shared/keg-dataplane.yaml
         - apply:
             file: ../onprem-shared/entities.yaml
+        - patch:
+            file: 03-vcluster-enforcing-acls.yaml
         - apply:
             file: 02-acls.yaml
         - assert:
@@ -172,7 +175,7 @@ spec:
               # A bare identifier where a string belongs: gw-admin refuses
               # the expression, which the CRD can't check.
               - name: acls_condition
-                value: "{{ context.topic.name == not_a_topic }}"
+                value: "{{ context.auth.type == not_a_type }}"
         - assert:
             file: assert-gateway-kept-refused.yaml
         - assert:
@@ -191,7 +194,7 @@ spec:
         - script:
             env: *env
             timeout: 3m
-            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 150 '(.entities.listeners | length) == 1 and (.entities.virtual_clusters | length) == 1 and (tostring | contains("context.topic.name != ")) and (tostring | contains("not_a_topic") | not)'
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 150 '(.entities.listeners | length) == 1 and (.entities.virtual_clusters | length) == 1 and (tostring | contains("context.auth.type != ")) and (tostring | contains("not_a_type") | not)'
         - script:
             env: *env
             timeout: 3m
@@ -224,7 +227,7 @@ spec:
         - script:
             env: *env
             timeout: 3m
-            content: ../onprem-shared/onprem.sh wait-gwadmin-pods-entities "$GATEWAY" 150 '(.entities.listeners | length) == 1 and (.entities.virtual_clusters | length) == 1 and (tostring | contains("context.topic.name != ")) and (tostring | contains("not_a_topic") | not)'
+            content: ../onprem-shared/onprem.sh wait-gwadmin-pods-entities "$GATEWAY" 150 '(.entities.listeners | length) == 1 and (.entities.virtual_clusters | length) == 1 and (tostring | contains("context.auth.type != ")) and (tostring | contains("not_a_type") | not)'
         - script:
             env: *env
             timeout: 3m
@@ -274,7 +277,7 @@ spec:
             file: 02-acls.yaml
             bindings:
               - name: acls_condition
-                value: "{{ context.topic.name != 'nothing' }}"
+                value: "{{ context.auth.type != 'nothing' }}"
         - script:
             env: *env
             timeout: 4m

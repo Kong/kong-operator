@@ -51,6 +51,7 @@ type updateOpCallShape struct {
 // opsUpdateFuncData holds template data for a single update<Entity> function.
 type opsUpdateFuncData struct {
 	Entity             string
+	CheckRequest       bool
 	APIAlias           string
 	UpdateSDKInterface string
 	UpdateSDKMethod    string
@@ -383,6 +384,7 @@ func (g *Generator) generateOpsUpdateFuncBody(
 		UpdateOmitsEntityID:           callShape.OmitsEntityID,
 		UpdateReqBodyPointer:          callShape.ReqBodyPointer,
 		UpdateReqMethod:               callShape.ReqMethod,
+		CheckRequest:                  opsConfig.CheckRequest,
 		UpdateReqType:                 callShape.ReqType,
 		UpdateSDKInterface:            callShape.SDKInterface,
 		UpdateSDKMethod:               callShape.SDKMethod,

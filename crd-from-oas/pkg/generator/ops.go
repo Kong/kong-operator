@@ -38,8 +38,8 @@ func hasNestedResponseStatusFields(fields []config.ResponseStatusFieldConfig) bo
 }
 
 // generateEntityOpsFile emits a zz_generated_ops_<entity>.go file containing
-// create<Entity>, update<Entity>, delete<Entity>, and get<Entity>ForUID
-// functions (whichever are configured). It returns the file plus metadata for
+// create<Entity>, update<Entity>, delete<Entity>, get<Entity> and
+// get<Entity>ForUID functions (whichever are configured). It returns the file plus metadata for
 // each dispatcher.
 func (g *Generator) generateEntityOpsFile(
 	entityName string,
@@ -66,13 +66,18 @@ func (g *Generator) generateEntityOpsFile(
 		return entityOpsFileResult{}, fmt.Errorf("failed getForUID op for %s: %w", entityName, err)
 	}
 
+	getData, err := g.generateOpsGetFuncBody(entityName, schema, opsConfig)
+	if err != nil {
+		return entityOpsFileResult{}, fmt.Errorf("failed get op for %s: %w", entityName, err)
+	}
+
 	manualGetForUID := g.config.ManualGetForUIDEntities[entityName] && opsConfig != nil && opsConfig.SDK != nil
-	if createData == nil && updateData == nil && deleteData == nil && getForUIDData == nil && !manualGetForUID {
+	if createData == nil && updateData == nil && deleteData == nil && getForUIDData == nil && getData == nil && !manualGetForUID {
 		return entityOpsFileResult{}, nil
 	}
 
 	var file *GeneratedFile
-	if createData != nil || updateData != nil || deleteData != nil || getForUIDData != nil {
+	if createData != nil || updateData != nil || deleteData != nil || getForUIDData != nil || getData != nil {
 		// Determine whether we need the sdkkonnectops import. The package is only
 		// referenced when:
 		//   - update uses a wrapped request struct (UpdateWrapped, not UpdateFullyWrapped)
@@ -93,7 +98,8 @@ func (g *Generator) generateEntityOpsFile(
 		needsOpsImport := (updateData != nil && updateData.UpdateWrapped && !updateData.UpdateFullyWrapped) ||
 			deleteNeedsOpsImport ||
 			getForUIDNeedsOpsImport
-		needsClientImport := (createData != nil && createData.NeedsClient) || (updateData != nil && updateData.NeedsClient)
+		needsClientImport := (createData != nil && createData.NeedsClient) || (updateData != nil && updateData.NeedsClient) ||
+			getData != nil
 		needsStringsImport := (createData != nil && createData.HasNestedResponseStatusFields) ||
 			(updateData != nil && updateData.HasNestedResponseStatusFields)
 		needsJSONImport := createData != nil && createData.RespRootUnion != nil
@@ -103,8 +109,9 @@ func (g *Generator) generateEntityOpsFile(
 			!strings.HasSuffix(deleteData.DeletePutReqImportPath, "/operations") {
 			extraImportSet[deleteData.DeletePutReqImportPath] = sdkImportAlias(deleteData.DeletePutReqImportPath)
 		}
-		if updateData != nil && updateData.SkipUnchanged {
-			// The guarded update returns the SDK components representation of the entity.
+		if (updateData != nil && updateData.SkipUnchanged) || getData != nil {
+			// The guarded update and the get return the SDK components
+			// representation of the entity.
 			const componentsPath = "github.com/Kong/sdk-konnect-go/models/components"
 			extraImportSet[componentsPath] = sdkImportAlias(componentsPath)
 		}
@@ -164,6 +171,14 @@ func (g *Generator) generateEntityOpsFile(
 		if deleteData != nil {
 			deleteTmpl := template.Must(template.New("opsdeletefunc").Parse(opsDeleteFuncTemplate))
 			if err := deleteTmpl.Execute(&content, deleteData); err != nil {
+				return entityOpsFileResult{}, err
+			}
+		}
+
+		// Render get function body.
+		if getData != nil {
+			getTmpl := template.Must(template.New("opsgetfunc").Parse(opsGetFuncTemplate))
+			if err := getTmpl.Execute(&content, getData); err != nil {
 				return entityOpsFileResult{}, err
 			}
 		}

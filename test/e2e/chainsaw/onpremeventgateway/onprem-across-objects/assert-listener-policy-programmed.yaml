@@ -1,0 +1,10 @@
+# The listener policy listener-tls is pushed.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayListenerPolicy
+metadata:
+  name: listener-tls
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "True"
+        observedGeneration: ($obj.metadata.generation)

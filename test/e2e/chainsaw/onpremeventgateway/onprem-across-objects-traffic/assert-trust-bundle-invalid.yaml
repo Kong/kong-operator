@@ -1,0 +1,13 @@
+# The trust bundle not-pem can't be sent: its CA isn't PEM.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayTLSTrustBundle
+metadata:
+  name: not-pem
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: "False"
+        observedGeneration: ($obj.metadata.generation)
+        reason: Invalid
+        (contains(message, 'spec.apiSpec.config.trustedCa')): true
+        (contains(message, 'it holds no PEM certificate')): true

@@ -3,7 +3,6 @@ package ops
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -33,61 +32,6 @@ import (
 // KongReferenceGrant is never sent, and claims nothing; one in Konnect whose
 // KongReferenceGrant is revoked stays there, and keeps its claim.
 
-// EventGatewayListenerNotSentError tells why a listener or a listener policy
-// isn't sent to Konnect.
-type EventGatewayListenerNotSentError struct {
-	Message string
-}
-
-func (e EventGatewayListenerNotSentError) Error() string {
-	return e.Message
-}
-
-// IsNotSent tells whether the error is the one of a listener or a listener
-// policy not sent to Konnect.
-func IsNotSent(err error) bool {
-	_, ok := errors.AsType[EventGatewayListenerNotSentError](err)
-	return ok
-}
-
-// createChecked creates the listener or the listener policy with create, if
-// check finds it can be.
-func createChecked[T *configurationv1alpha1.EventGatewayListener | *configurationv1alpha1.EventGatewayListenerPolicy](
-	ctx context.Context, cl client.Client, obj T, check func(context.Context, client.Client, T) error, create func() error,
-) error {
-	err := check(ctx, cl, obj)
-	switch {
-	case err == nil:
-		return create()
-	case IsNotSent(err):
-		return err
-	default:
-		return eventGatewayListenerCheckError{err: err}
-	}
-}
-
-// eventGatewayListenerCheckError tells the check of a listener or a listener
-// policy failed, reading the cluster: nothing was sent to Konnect, and it is
-// checked again.
-type eventGatewayListenerCheckError struct {
-	err error
-}
-
-func (e eventGatewayListenerCheckError) Error() string {
-	return "failed to check whether it can be created: " + e.err.Error()
-}
-
-func (e eventGatewayListenerCheckError) Unwrap() error {
-	return e.err
-}
-
-// isCheckFailed tells whether the error is the one of a failed check of a
-// listener or a listener policy.
-func isCheckFailed(err error) bool {
-	_, ok := errors.AsType[eventGatewayListenerCheckError](err)
-	return ok
-}
-
 // checkEventGatewayListener returns why the listener, not in Konnect, can't be
 // created: its ports aren't ports keg reads, or it has a port on an
 // overlapping address of another listener of its gateway that comes first.
@@ -96,7 +40,7 @@ func checkEventGatewayListener(ctx context.Context, cl client.Client, l *configu
 		return nil
 	}
 	if _, err := listenerports.Parse(l.Spec.APISpec.Ports); err != nil {
-		return EventGatewayListenerNotSentError{Message: err.Error()}
+		return EventGatewayNotSentError{Message: err.Error()}
 	}
 	listeners, err := EventGatewayListenersOfGateway(ctx, cl, l)
 	if err != nil {
@@ -131,7 +75,7 @@ func checkEventGatewayListener(ctx context.Context, cl client.Client, l *configu
 			if !found {
 				return nil
 			}
-			return EventGatewayListenerNotSentError{Message: fmt.Sprintf("its port %q is already the one of %s", clash, owner)}
+			return EventGatewayNotSentError{Message: fmt.Sprintf("its port %q is already the one of %s", clash, owner)}
 		}
 		if !found {
 			claims = append(claims, claim{owner: nameOf(l, "EventGatewayListener", obj), listener: next})
@@ -158,7 +102,7 @@ func checkEventGatewayListenerPolicy(ctx context.Context, cl client.Client, p *c
 	if len(ordered) == 0 || ordered[0].GetUID() == p.GetUID() {
 		return nil
 	}
-	return EventGatewayListenerNotSentError{Message: fmt.Sprintf("its port mapping forwarding on the EventGatewayListener %q is already the one of %s",
+	return EventGatewayNotSentError{Message: fmt.Sprintf("its port mapping forwarding on the EventGatewayListener %q is already the one of %s",
 		policyListenerName(p), nameOf(p, "EventGatewayListenerPolicy", ordered[0]))}
 }
 

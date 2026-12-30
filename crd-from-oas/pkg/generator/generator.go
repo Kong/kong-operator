@@ -8266,6 +8266,12 @@ func shouldSkipSDKOpsTestField(prop *parser.Property, method sdkOpsMethod) bool 
 	return strings.HasPrefix(method.MethodName, "ToUpdate") && prop.Name == "type"
 }
 
+// opHasRequestBody tells whether the op sends a request body, which the
+// entity converts its spec to: delete and get don't.
+func opHasRequestBody(opName string) bool {
+	return opName != "delete" && opName != "get"
+}
+
 func buildSDKOpsMethodNames(opsConfig *config.EntityOpsConfig) (map[string]string, error) {
 	methodNames := make(map[string]string)
 	if opsConfig == nil {
@@ -8276,7 +8282,7 @@ func buildSDKOpsMethodNames(opsConfig *config.EntityOpsConfig) (map[string]strin
 	pathCounts := make(map[string]int)
 	opNames := make([]string, 0, len(opsConfig.Ops))
 	for opName := range opsConfig.Ops {
-		if opName == "delete" {
+		if !opHasRequestBody(opName) {
 			continue
 		}
 		opNames = append(opNames, opName)
@@ -8342,8 +8348,8 @@ func (g *Generator) buildSDKOpsMethods(opsConfig *config.EntityOpsConfig) ([]*sd
 	sort.Strings(opNames)
 
 	for _, opName := range opNames {
-		// Delete ops have no request body type — skip SDK method generation.
-		if opName == "delete" {
+		// Delete and get ops have no request body type: no SDK method.
+		if !opHasRequestBody(opName) {
 			continue
 		}
 		opCfg := opsConfig.Ops[opName]

@@ -1,0 +1,364 @@
+# Rules across two entities of an OnPremEventGateway, and certificates that
+# must be PEM: a virtual cluster letting clients in anonymously needs a
+# backend cluster allowing it, an ACL policy a virtual cluster enforcing ACLs.
+# Of the two, the one that changed since it was sent is left out: never sent,
+# it is only left out, and the rest is still pushed to gw-admin; sent, it
+# stops the push, and gw-admin keeps what it was sent.
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: eventgateway-onprem-across-objects
+spec:
+  description: |
+    1. A backend cluster allowing anonymous virtual clusters, and an anonymous
+       virtual cluster with aclMode passthrough, are sent to gw-admin.
+    2. An ACL policy of the virtual cluster, never sent, is only left out, and
+       the gateway stays Programmed.
+    3. The virtual cluster switched to enforce_on_gateway, the ACL policy is
+       pushed.
+    4. The virtual cluster switched back to passthrough stops the push, and
+       gw-admin keeps it enforcing ACLs. Switched back, the push goes on.
+    5. The backend cluster switched to disallow anonymous virtual clusters
+       stops the push, and gw-admin keeps it allowing them. Switched back,
+       the push goes on.
+    6. A trust bundle whose CA isn't PEM stops the push. Deleted, the push
+       goes on.
+    7. An anonymous virtual cluster, never sent, on a backend cluster
+       disallowing it, is only left out, and the gateway stays Programmed.
+       The backend cluster switched to allow it, the virtual cluster is
+       pushed.
+    8. A listener certificate from a Secret is pushed. The Secret overwritten
+       with a certificate that isn't PEM stops the push; put back, the push
+       goes on.
+    9. A backend cluster whose CA bundle isn't PEM is pushed with TLS
+       disabled, which keg ignores it with. TLS enabled, it stops the push.
+       Deleted, the push goes on.
+    10. The virtual cluster switched to passthrough again stops the push.
+        Its ACL policy deleted, the virtual cluster is pushed.
+  bindings:
+    - name: gwadmin_name
+      value: gw-admin
+    - name: gateway_name
+      value: gateway
+    - name: work_dir
+      value: (join('', ['/tmp/onprem-e2e-', ($namespace)]))
+
+  steps:
+    - name: License-input
+      use:
+        template: ../../common/_step_templates/apply-gwadmin-license.yaml
+
+    - name: 1-Entities-sent
+      try:
+        - apply:
+            file: ../onprem-shared/gateway.yaml
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: passthrough
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: &env
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: GATEWAY
+                value: ($gateway_name)
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.backend_clusters | map(.name)) == ["backend"] and (.entities.virtual_clusters | map(.name)) == ["vcluster"]'
+
+    - name: 2-ACL-policy-on-passthrough-left-out
+      try:
+        - apply:
+            file: acls.yaml
+        - assert:
+            file: assert-acls-left-out.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.virtual_clusters[0].cluster_policies | length) == 0'
+
+    - name: 3-Virtual-cluster-enforcing-ACLs
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: enforce_on_gateway
+        - assert:
+            file: assert-acls-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.virtual_clusters[0].cluster_policies | map(.name)) == ["acls"]'
+
+    - name: 4-Sent-virtual-cluster-switched-to-passthrough
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: passthrough
+        - assert:
+            file: assert-vcluster-invalid.yaml
+        - assert:
+            file: assert-gateway-blocked.yaml
+            bindings:
+              - name: blocked_by_kind
+                value: EventGatewayVirtualCluster
+              - name: blocked_by
+                value: vcluster
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '.entities.virtual_clusters[0].acl_mode == "enforce_on_gateway" and (.entities.virtual_clusters[0].cluster_policies | length) == 1'
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: enforce_on_gateway
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+
+    - name: 5-Sent-backend-cluster-disallowing-anonymous
+      try:
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Disabled
+        - assert:
+            file: assert-backend-invalid.yaml
+        - assert:
+            file: assert-gateway-blocked.yaml
+            bindings:
+              - name: blocked_by_kind
+                value: EventGatewayBackendCluster
+              - name: blocked_by
+                value: backend
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '.entities.backend_clusters[0].insecure_allow_anonymous_virtual_cluster_auth == true'
+        - apply:
+            file: backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+
+    - name: 6-Trust-bundle-not-PEM
+      try:
+        - apply:
+            file: trust-bundle.yaml
+        - assert:
+            file: assert-trust-bundle-invalid.yaml
+        - assert:
+            file: assert-gateway-blocked.yaml
+            bindings:
+              - name: blocked_by_kind
+                value: EventGatewayTLSTrustBundle
+              - name: blocked_by
+                value: not-pem
+        - delete:
+            file: trust-bundle.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.tls_trust_bundles | length) == 0 and (.entities.virtual_clusters[0].cluster_policies | length) == 1'
+
+    - name: 7-Anonymous-virtual-cluster-never-sent-left-out
+      try:
+        - apply:
+            file: closed-backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Disabled
+        - apply:
+            file: closed-vcluster.yaml
+        - assert:
+            file: assert-closed-vcluster-left-out.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.backend_clusters | map(.name) | sort) == ["backend", "closed"] and (.entities.virtual_clusters | map(.name)) == ["vcluster"]'
+        - apply:
+            file: closed-backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - assert:
+            file: assert-closed-vcluster-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.virtual_clusters | map(.name) | sort) == ["closed-vcluster", "vcluster"]'
+        - delete:
+            file: closed-vcluster.yaml
+        - delete:
+            file: closed-backend.yaml
+            bindings:
+              - name: allow_anonymous
+                value: Enabled
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.backend_clusters | map(.name)) == ["backend"] and (.entities.virtual_clusters | map(.name)) == ["vcluster"]'
+
+    - name: 8-Listener-certificate-from-a-Secret
+      try:
+        - script:
+            env: &cert_env
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: WORK_DIR
+                value: ($work_dir)
+            content: ../../gwadmin/gwadmin-shared/gwadmin.sh gen-ca listener-ca "$WORK_DIR/listener-ca"
+        - script:
+            env: *cert_env
+            content: ../../gwadmin/gwadmin-shared/gwadmin.sh put-server-cert listener-tls "$WORK_DIR/listener-ca" listener.example "$WORK_DIR/listener"
+        - apply:
+            file: listener.yaml
+        - assert:
+            file: assert-listener-policy-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.listeners[0].policies | map(.name)) == ["listener-tls"]'
+        - apply:
+            file: listener-tls-not-pem.yaml
+        - assert:
+            file: assert-listener-policy-invalid.yaml
+        - assert:
+            file: assert-gateway-blocked.yaml
+            bindings:
+              - name: blocked_by_kind
+                value: EventGatewayListenerPolicy
+              - name: blocked_by
+                value: listener-tls
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.listeners[0].policies | map(.name)) == ["listener-tls"]'
+        - script:
+            env: *cert_env
+            content: ../../gwadmin/gwadmin-shared/gwadmin.sh put-server-cert listener-tls "$WORK_DIR/listener-ca" listener.example "$WORK_DIR/listener"
+        - assert:
+            file: assert-listener-policy-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - delete:
+            file: listener.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.listeners | length) == 0'
+      cleanup:
+        # Holds a CA key: removed whatever the outcome of the test.
+        - script:
+            env: *cert_env
+            content: ../onprem-shared/onprem.sh remove-dir "$WORK_DIR"
+
+    - name: 9-Backend-cluster-CA-bundle-not-PEM
+      try:
+        - apply:
+            file: tls-backend.yaml
+            bindings:
+              - name: tls_enabled
+                value: Disabled
+        - assert:
+            file: assert-tls-backend-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.backend_clusters | map(.name) | sort) == ["backend", "tls-backend"]'
+        - apply:
+            file: tls-backend.yaml
+            bindings:
+              - name: tls_enabled
+                value: Enabled
+        - assert:
+            file: assert-tls-backend-invalid.yaml
+        - assert:
+            file: assert-gateway-blocked.yaml
+            bindings:
+              - name: blocked_by_kind
+                value: EventGatewayBackendCluster
+              - name: blocked_by
+                value: tls-backend
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.backend_clusters[] | select(.name == "tls-backend") | .tls.enabled) == false'
+        - delete:
+            file: tls-backend.yaml
+            bindings:
+              - name: tls_enabled
+                value: Enabled
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '(.entities.backend_clusters | map(.name)) == ["backend"]'
+
+    - name: 10-Pair-fixed-by-deleting-the-ACL-policy
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: acl_mode
+                value: passthrough
+        - assert:
+            file: assert-vcluster-invalid.yaml
+        - assert:
+            file: assert-gateway-blocked.yaml
+            bindings:
+              - name: blocked_by_kind
+                value: EventGatewayVirtualCluster
+              - name: blocked_by
+                value: vcluster
+        - delete:
+            file: acls.yaml
+        - assert:
+            file: assert-vcluster-programmed.yaml
+        - assert:
+            file: ../onprem-shared/assert-gateway-programmed.yaml
+        - script:
+            env: *env
+            timeout: 90s
+            content: ../onprem-shared/onprem.sh wait-gwadmin-entities "$GATEWAY" 60 '.entities.virtual_clusters[0].acl_mode == "passthrough" and (.entities.virtual_clusters[0].cluster_policies | length) == 0'
+
+  catch:
+    - description: Capture debug snapshot on test failure.
+      script:
+        env:
+          - name: TEST_NAME
+            value: ($test.metadata.name)
+          - name: NAMESPACE
+            value: ($namespace)
+          - name: OPERATOR_NAMESPACE
+            value: kong-system
+        content: |
+          bash ../../common/scripts/debug_snapshot.sh

@@ -1,0 +1,9 @@
+# The virtual cluster virtual_cluster_name enforcing ACLs: an ACL policy of a
+# virtual cluster with aclMode passthrough is never sent.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualCluster
+metadata:
+  name: ($virtual_cluster_name)
+spec:
+  apiSpec:
+    aclMode: enforce_on_gateway

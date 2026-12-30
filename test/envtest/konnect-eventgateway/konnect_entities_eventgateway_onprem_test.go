@@ -3,6 +3,7 @@ package konnecteventgateway
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -28,10 +29,17 @@ import (
 	"github.com/kong/kong-operator/v2/test/envtest"
 	"github.com/kong/kong-operator/v2/test/envtest/consts"
 	"github.com/kong/kong-operator/v2/test/helpers/asserts"
+	"github.com/kong/kong-operator/v2/test/helpers/certificate"
 	"github.com/kong/kong-operator/v2/test/helpers/deploy"
 	"github.com/kong/kong-operator/v2/test/mocks/metricsmocks"
 	"github.com/kong/kong-operator/v2/test/mocks/sdkmocks"
 )
+
+// testCA is a self-signed CA certificate, as PEM.
+var testCA = func() string {
+	cert, _ := certificate.MustGenerateCertPEMFormat(certificate.WithCATrue())
+	return string(cert)
+}()
 
 const onPremParentRef = `
   parentRef:
@@ -232,7 +240,7 @@ spec:`+onPremParentRef+`
   apiSpec:
     name: `+name+`
     config:
-      trustedCa: {type: inline, value: ca-pem-data}
+      trustedCa: {type: inline, value: `+strconv.Quote(testCA)+`}
 `)
 }
 

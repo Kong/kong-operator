@@ -40,7 +40,7 @@ spec:
   eventGatewayBackendClusterRef: {type: namespacedRef, namespacedRef: {name: backend}}
   apiSpec:
     name: vc
-    aclMode: passthrough
+    aclMode: enforce_on_gateway
     authentication: [{type: anonymous}]
     dnsLabel: vc
 `)

@@ -33,7 +33,7 @@ spec:
   apiSpec:
     name: other-vcluster
     dnsLabel: other-vcluster
-    aclMode: passthrough
+    aclMode: enforce_on_gateway
     authentication:
       - type: anonymous
 ---

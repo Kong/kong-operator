@@ -5,6 +5,7 @@ package ops
 import (
 	"context"
 	"fmt"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
 	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
@@ -102,6 +103,34 @@ func deleteEventGatewayVirtualCluster(
 		return handleDeleteError(ctx, errWrap, obj)
 	}
 	return nil
+}
+
+// getEventGatewayVirtualCluster returns the entity Konnect holds for obj, or nil when Konnect
+// holds none of it. obj must have a Konnect ID.
+func getEventGatewayVirtualCluster(
+	ctx context.Context,
+	sdk sdkkonnectgo.EventGatewayVirtualClustersSDK,
+	obj *configurationv1alpha1.EventGatewayVirtualCluster,
+) (*sdkkonnectcomp.VirtualCluster, error) {
+	parentID := obj.GetGatewayID()
+	if parentID == "" {
+		return nil, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "EventGatewayBackendCluster", Op: GetOp}
+	}
+	id := obj.GetKonnectStatus().GetKonnectID()
+	if id == "" {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: it has no Konnect ID", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	resp, err := sdk.GetEventGatewayVirtualCluster(ctx, parentID, id)
+	if err != nil {
+		if ErrIsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if resp == nil || resp.VirtualCluster == nil {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: the response holds no entity", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	return resp.VirtualCluster, nil
 }
 
 func getEventGatewayVirtualClusterForUID(

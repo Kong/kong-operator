@@ -22,6 +22,7 @@ import (
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
 	konnectv1alpha2 "github.com/kong/kong-operator/v2/api/konnect/v1alpha2"
 	"github.com/kong/kong-operator/v2/pkg/consts"
+	"github.com/kong/kong-operator/v2/test/helpers/certificate"
 	"github.com/kong/kong-operator/v2/test/mocks/sdkmocks"
 )
 
@@ -602,6 +603,7 @@ func EventGatewayBackendCluster(
 ) *configurationv1alpha1.EventGatewayBackendCluster {
 	t.Helper()
 	name := "backend-cluster-" + randomSuffix()
+	cert, key := certificate.MustGenerateCertPEMFormat()
 	obj := configurationv1alpha1.EventGatewayBackendCluster{
 		Name: name,
 		Spec: configurationv1alpha1.EventGatewayBackendClusterSpec{
@@ -617,17 +619,19 @@ func EventGatewayBackendCluster(
 					Anonymous: &configurationv1alpha1.BackendClusterAuthenticationAnonymous{},
 				},
 				BootstrapServers: []string{"broker.example.com:9092"},
-				Name:             configurationv1alpha1.BackendClusterName(name),
+				// The virtual clusters of the tests let clients in anonymously.
+				InsecureAllowAnonymousVirtualClusterAuth: "Enabled",
+				Name:                                     configurationv1alpha1.BackendClusterName(name),
 				TLS: configurationv1alpha1.BackendClusterTLS{
 					Enabled: "Disabled",
 					ClientIdentity: configurationv1alpha1.BackendClusterTLSClientIdentity{
 						Certificate: configurationv1alpha1.SensitiveDataSource{
 							Type:  configurationv1alpha1.SensitiveDataSourceTypeInline,
-							Value: new("dummy-cert"),
+							Value: new(string(cert)),
 						},
 						Key: configurationv1alpha1.SensitiveDataSource{
 							Type:  configurationv1alpha1.SensitiveDataSourceTypeInline,
-							Value: new("dummy-key"),
+							Value: new(string(key)),
 						},
 					},
 				},

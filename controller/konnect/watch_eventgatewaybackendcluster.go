@@ -18,7 +18,8 @@ import (
 // options of EventGatewayBackendCluster, and a watch of the listener policies:
 // Konnect refuses to delete a backend cluster while listener policies forward
 // to one of its virtual clusters, so the backend cluster is reconciled again
-// once they stop, rather than on the fixed period of a blocked deletion.
+// once they stop, rather than on the fixed period of a blocked deletion. The
+// virtual clusters are watched too (see watchVirtualClustersOfBackendClusters).
 func eventGatewayBackendClusterReconciliationWatchOptions(cl client.Client) []func(*ctrl.Builder) *ctrl.Builder {
 	return append(EventGatewayBackendClusterReconciliationWatchOptions(cl),
 		func(b *ctrl.Builder) *ctrl.Builder {
@@ -28,6 +29,7 @@ func eventGatewayBackendClusterReconciliationWatchOptions(cl client.Client) []fu
 				builder.WithPredicates(referrerChanged()),
 			)
 		},
+		watchVirtualClustersOfBackendClusters(cl),
 	)
 }
 

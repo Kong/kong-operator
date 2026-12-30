@@ -307,13 +307,15 @@ func buildOpsControllerRootUnionFixture(entityName string, schema *parser.Schema
 
 	switch entityName {
 	case "EventGatewayListenerPolicy":
+		// The certificate and the key are template expressions: the request
+		// is checked, and they would have to be PEM otherwise.
 		return &opsControllerRootUnionFixture{
 			UnionTypeName:   "EventGatewayListenerPolicyConfig",
 			TypeConstName:   "EventGatewayListenerPolicyConfigTypeEventGatewayTLSListen",
 			VariantField:    "EventGatewayTLSListen",
 			VariantTypeName: "EventGatewayTLSListenerPolicy",
 			VariantValue: fmt.Sprintf(
-				`&%[1]s.EventGatewayTLSListenerPolicy{Config: %[1]s.EventGatewayTLSListenerPolicyConfig{Certificates: []%[1]s.TLSCertificate{{Certificate: %[1]s.SensitiveDataSource{Type: %[1]s.SensitiveDataSourceTypeInline, Value: new("certificate")}, Key: %[1]s.SensitiveDataSource{Type: %[1]s.SensitiveDataSourceTypeInline, Value: new("key")}}}}}`,
+				`&%[1]s.EventGatewayTLSListenerPolicy{Config: %[1]s.EventGatewayTLSListenerPolicyConfig{Certificates: []%[1]s.TLSCertificate{{Certificate: %[1]s.SensitiveDataSource{Type: %[1]s.SensitiveDataSourceTypeInline, Value: new("${vault.env['CERT']}")}, Key: %[1]s.SensitiveDataSource{Type: %[1]s.SensitiveDataSourceTypeInline, Value: new("${vault.env['KEY']}")}}}}}`,
 				apiAlias,
 			),
 		}
