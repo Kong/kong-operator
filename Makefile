@@ -1127,6 +1127,11 @@ CHAINSAW_SELECTOR ?=
 # Gateway API installs). The recipe expands this variable unquoted, so values
 # containing shell metacharacters (e.g. regex `(|)`) must be passed pre-quoted.
 CHAINSAW_TEST_FLAGS ?=
+# AIGW_DP_EFFECTIVE_VERSION, when set, is the semver of the AIGatewayDataPlane
+# image under test. When not set, it is parsed from the tag of AIGW_DP_IMAGE.
+# Tests labeled e2e.konghq.com/min-aigw-dp-version with a newer version are
+# skipped (see test/e2e/chainsaw/common/scripts/aigw_version_selector.sh).
+AIGW_DP_EFFECTIVE_VERSION ?=
 
 .PHONY: test.e2e.chainsaw.gwadmin-license
 test.e2e.chainsaw.gwadmin-license: ## Check GW_ADMIN_LICENSE_FILE without contacting Kubernetes.
@@ -1146,13 +1151,17 @@ test.e2e.chainsaw.prereq.uninstall:
 
 .PHONY: test.e2e.chainsaw
 test.e2e.chainsaw: chainsaw grpcurl ## Run chainsaw e2e tests.
-	GATEWAY_IMAGE=$(shell $(YQ) -r '.chainsaw.kong-ee | .image + ":" + .tag' < $(TEST_DEPENDENCIES_FILE)) \
-	AIGW_DP_IMAGE=$(or $(AIGW_DP_IMAGE),$(shell $(YQ) -r '.chainsaw.aigw-dp | .image + ":" + .tag' < $(TEST_DEPENDENCIES_FILE))) \
-	KEG_DP_IMAGE=$(shell $(YQ) -r '.chainsaw.keg-dp | .image + ":" + .tag' < $(TEST_DEPENDENCIES_FILE)) \
-	GW_ADMIN_IMAGE=$(or $(GW_ADMIN_IMAGE),$(shell $(YQ) -r '.chainsaw.gw-admin | .image + ":" + .tag' < $(TEST_DEPENDENCIES_FILE))) \
-	GRPCURL_BIN=$(GRPCURL) \
-		$(CHAINSAW) test --config $(CHAINSAW_CONFIG) --quiet --test-dir $(CHAINSAW_TEST_DIR) $(CHAINSAW_TEST_FLAGS) \
-		$(if $(CHAINSAW_SELECTOR),--selector '$(CHAINSAW_SELECTOR)')
+	export GATEWAY_IMAGE=$(shell $(YQ) -r '.chainsaw.kong-ee | .image + ":" + .tag' < $(TEST_DEPENDENCIES_FILE)) \
+		AIGW_DP_IMAGE=$(or $(AIGW_DP_IMAGE),$(shell $(YQ) -r '.chainsaw.aigw-dp | .image + ":" + .tag' < $(TEST_DEPENDENCIES_FILE))) \
+		KEG_DP_IMAGE=$(shell $(YQ) -r '.chainsaw.keg-dp | .image + ":" + .tag' < $(TEST_DEPENDENCIES_FILE)) \
+		GW_ADMIN_IMAGE=$(or $(GW_ADMIN_IMAGE),$(shell $(YQ) -r '.chainsaw.gw-admin | .image + ":" + .tag' < $(TEST_DEPENDENCIES_FILE))) \
+		GRPCURL_BIN=$(GRPCURL); \
+	version_selector="$$(AIGW_DP_EFFECTIVE_VERSION='$(AIGW_DP_EFFECTIVE_VERSION)' YQ='$(YQ)' \
+		bash $(PROJECT_DIR)/test/e2e/chainsaw/common/scripts/aigw_version_selector.sh $(CHAINSAW_TEST_DIR))"; \
+	user_selector='$(CHAINSAW_SELECTOR)'; \
+	selector="$${user_selector}$${user_selector:+$${version_selector:+,}}$${version_selector}"; \
+	$(CHAINSAW) test --config $(CHAINSAW_CONFIG) --quiet --test-dir $(CHAINSAW_TEST_DIR) $(CHAINSAW_TEST_FLAGS) \
+		$${selector:+--selector "$$selector"}
 
 NCPU := $(shell getconf _NPROCESSORS_ONLN)
 GO_TEST_PARALLEL := $(if $(GO_TEST_PARALLEL),$(GO_TEST_PARALLEL),$(NCPU))

@@ -13,6 +13,13 @@ on:
         type: string
         required: false
         default: ""
+      aigw-dp-effective-version:
+        description: "Effective semantic version of the AIGatewayDataPlane image. If
+          not given, parsed from the image tag. Tests that require a newer version are
+          skipped."
+        type: string
+        required: false
+        default: ""
       suites:
         description: "JSON array of matrix entries ({suite, dir, selector, ip_family}) to run: suite names the entry, dir is the directory of its tests under test/e2e/chainsaw (default: suite), selector the labels of the tests to run (default: all)."
         type: string
@@ -252,6 +259,7 @@ jobs:
         KONNECT_SERVER_URL: ${{ vars.KONNECT_TESTS_ENABLED == 'true' && 'us.api.konghq.tech' || '' }}
         TEST_ID: ${{ env.TEST_ID }}
         AIGW_DP_IMAGE: ${{ inputs.aigw-dp-image }}
+        AIGW_DP_EFFECTIVE_VERSION: ${{ inputs.aigw-dp-effective-version }}
         CHAINSAW_TEST_DIR: test/e2e/chainsaw/${{ matrix.dir || matrix.suite }}
         CHAINSAW_SELECTOR: ${{ matrix.selector }}
         EXPECTED_DEFAULT_STREAM_LISTEN: ${{ matrix.ip_family == 'ipv6' && '[::]:8899 ssl reuseport' || '0.0.0.0:8899 ssl reuseport' }}

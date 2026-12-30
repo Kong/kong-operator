@@ -112,10 +112,14 @@ jobs:
         # Dispatch through gh so each matrix leg spaces its dispatch; a reusable workflow cannot sleep between tags.
         run: |
           set -euo pipefail
-          echo "Triggering validation for ${AIGATEWAY_IMAGE_REPO}:${TAG}"
+          # The effective version drops the pre-release suffix, e.g. 2.4.0-rc.1 -> 2.4.0.
+          # Tags always match AIGATEWAY_RC_TAG_REGEX, so the suffix starts at the first '-'.
+          effective_version="${TAG%%-*}"
+          echo "Triggering validation for ${AIGATEWAY_IMAGE_REPO}:${TAG} (effective version ${effective_version})"
           gh workflow run validate_aigateway_dp_image.yaml --ref "${REF}" \
             -f aigateway-image-repo="${AIGATEWAY_IMAGE_REPO}" \
             -f aigateway-image-tag="${TAG}" \
+            -f aigateway-effective-version="${effective_version}" \
             -f send-slack-notification=true
 
           if (( JOB_INDEX + 1 < JOB_TOTAL )); then

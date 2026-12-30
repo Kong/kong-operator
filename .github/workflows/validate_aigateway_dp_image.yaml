@@ -15,6 +15,12 @@ on:
         type: string
         required: true
         default: "latest"
+      aigateway-effective-version:
+        description: Effective semantic version of the AIGateway dataplane Docker image.
+          If not given, parsed from the image tag. Tests that require a newer version
+          are skipped.
+        type: string
+        required: false
       send-slack-notification:
         description: Whether to send the result of the validation tests to Slack.
         type: boolean
@@ -86,6 +92,7 @@ jobs:
       node_image_version: ${{ needs.resolve-k8s-version.outputs.latest }}
       aigw-dp-image: ${{ format('{0}:{1}', github.event.inputs.aigateway-image-repo,
         github.event.inputs.aigateway-image-tag) }}
+      aigw-dp-effective-version: ${{ github.event.inputs.aigateway-effective-version }}
       suites: '[{"suite": "aigateway"}, {"suite": "onpremaigateway"}]'
 
   notify-on-slack:

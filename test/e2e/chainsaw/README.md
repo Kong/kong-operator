@@ -160,6 +160,37 @@ the same command. The server must be dedicated to these tests: they replace its
 served gateways and configuration. Live licensed contract validation still
 requires a valid issued license and a configured server.
 
+### Tests that need a minimum AI Gateway version
+
+Chainsaw's `spec.skip` accepts only a fixed boolean, so a test cannot compare
+versions by itself. A test that needs features of a newer AI Gateway data plane
+declares the minimum version with a label instead:
+
+```yaml
+metadata:
+  name: aigateway-settings-lifecycle
+  labels:
+    e2e.konghq.com/min-aigw-dp-version: "2.4.0"
+```
+
+`make test.e2e.chainsaw` runs
+[`aigw_version_selector.sh`](common/scripts/aigw_version_selector.sh) before
+chainsaw. If the AIGatewayDataPlane image under test is older than a test's
+minimum version, the script adds a label selector that skips the test, and
+`CHAINSAW_SELECTOR` is combined with it. The script logs the skipped tests, and
+in CI it lists them in the job summary.
+
+The script reads the version under test from `AIGW_DP_EFFECTIVE_VERSION`. When
+that is not set, it takes the version from the tag of `AIGW_DP_IMAGE`. Only
+`MAJOR.MINOR.PATCH` is compared, so `2.4.0-rc.1` counts as `2.4.0`. If the tag
+contains no version, for example `latest`, all tests run. To skip tests for
+such an image, set the version explicitly:
+
+```bash
+make test.e2e.chainsaw CHAINSAW_TEST_DIR=./test/e2e/chainsaw/aigateway \
+  AIGW_DP_IMAGE=kong/kong-ai-gateway-dev:latest AIGW_DP_EFFECTIVE_VERSION=2.3.0
+```
+
 ## Global Configuration
 
 The [.chainsaw.yaml](.chainsaw.yaml) file centralizes default timeouts and settings for all tests. Individual tests inherit these defaults unless they override them.

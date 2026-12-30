@@ -6,7 +6,7 @@ version="$(API_PATH="$GATEWAY_PATH/expected-config-version" \
   EXPECTED_JQ='(.expected_config_version | strings | length) > 0 and .expected_config_version != $ENV.PREVIOUS_VERSION' \
   bash ../../common/scripts/konnect_api_request.sh | jq -er '.body.expected_config_version')"
 API_PATH="$GATEWAY_PATH/nodes" WANT_VERSION="$version" \
-  EXPECTED_JQ='any(.data[]; (.version | startswith("2.4.")) and .config_version == $ENV.WANT_VERSION)' \
+  EXPECTED_JQ='any(.data[]; (.version | capture("^(?<major>[0-9]+)\\.(?<minor>[0-9]+)") | [(.major | tonumber), (.minor | tonumber)] >= [2, 4]) and .config_version == $ENV.WANT_VERSION)' \
   bash ../../common/scripts/konnect_api_request.sh >/dev/null
 
 collector() {
