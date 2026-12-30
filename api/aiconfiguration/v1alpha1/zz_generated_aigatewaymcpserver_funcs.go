@@ -10,6 +10,37 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *AIGatewayMCPServer) GetKonnectLabels() map[string]string {
+	if obj.Spec.APISpec.AIGatewayMCPServerConfig == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.AIGatewayMCPServerConfig.Type {
+	case AIGatewayMCPServerConfigTypeConversionListener:
+		if variant := obj.Spec.APISpec.AIGatewayMCPServerConfig.ConversionListener; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayMCPServerConfigTypeConversionOnly:
+		if variant := obj.Spec.APISpec.AIGatewayMCPServerConfig.ConversionOnly; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayMCPServerConfigTypeListener:
+		if variant := obj.Spec.APISpec.AIGatewayMCPServerConfig.Listener; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayMCPServerConfigTypePassthroughListener:
+		if variant := obj.Spec.APISpec.AIGatewayMCPServerConfig.PassthroughListener; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayMCPServerConfigTypeUpstreamServer:
+		if variant := obj.Spec.APISpec.AIGatewayMCPServerConfig.UpstreamServer; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	}
+	return nil
+}
+
 // GetKonnectStatus returns the Konnect status contained in the AIGatewayMCPServer status.
 func (obj *AIGatewayMCPServer) GetKonnectStatus() *konnectv1alpha2.KonnectEntityStatus {
 	return &obj.Status.KonnectEntityStatus

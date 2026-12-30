@@ -521,6 +521,13 @@
   duplicate is sent once the value is free, for example after the other object
   is renamed or deleted.
   [#7120](https://github.com/Kong/kong-operator/pull/7120)
+- The operator no longer sends a `KonnectEventGateway` or one of its Event
+  Gateway entities whose labels Konnect would reject. Konnect takes at most 50
+  labels per entity, including the 8 the operator adds (such as `k8s-uid` and
+  `managed-by`), so an object with more than 42 labels of its own was sent and
+  rejected. It is now marked `Programmed=False` with reason `Invalid` and a
+  message telling how many labels to remove.
+  [#7130](https://github.com/Kong/kong-operator/pull/7130)
 - The admission webhook no longer fails or wrongly rejects changes while
   another `Gateway` is starting, for example `KongPlugin` changes failing with
   `internal validation error`. It now validates against a Kong Gateway that

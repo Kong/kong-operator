@@ -9,6 +9,41 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *EventGatewayVirtualClusterProducePolicy) GetKonnectLabels() map[string]string {
+	if obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.Type {
+	case EventGatewayVirtualClusterProducePolicyConfigTypeEncryptPolicy:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.EncryptPolicy; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterProducePolicyConfigTypeParsedRecordEncryptFieldsPolicyCreate:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordEncryptFieldsPolicyCreate; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterProducePolicyConfigTypeParsedRecordMaskFieldsProducePolicyCreate:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordMaskFieldsProducePolicyCreate; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterProducePolicyConfigTypeModifyHeadersPolicyCreate:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ModifyHeadersPolicyCreate; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterProducePolicyConfigTypeProduceSchemaValidationPolicy:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ProduceSchemaValidationPolicy; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterProducePolicyConfigTypeParsedRecordTranscodeProducePolicyCreate:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterProducePolicyConfig.ParsedRecordTranscodeProducePolicyCreate; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	}
+	return nil
+}
+
 // GetKonnectStatus returns the Konnect status contained in the EventGatewayVirtualClusterProducePolicy status.
 func (obj *EventGatewayVirtualClusterProducePolicy) GetKonnectStatus() *konnectv1alpha2.KonnectEntityStatus {
 	return &obj.Status.KonnectEntityStatus

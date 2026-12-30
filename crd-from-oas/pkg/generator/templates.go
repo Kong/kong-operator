@@ -361,7 +361,29 @@ import (
 	"{{.Path}}"
 {{- end}}
 {{- end}}
-){{end}}{{if .KonnectLabelsField}}
+){{end}}{{if .UnionLabelsAccessor}}
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *{{.EntityName}}) GetKonnectLabels() map[string]string {
+{{- if .SupportsMirror}}
+	if obj.Spec.APISpec == nil {
+		return nil
+	}
+{{- end}}
+	if obj.Spec.APISpec.{{.UnionLabelsAccessor.WrapperFieldName}} == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.{{.UnionLabelsAccessor.WrapperFieldName}}.Type {
+{{- range .UnionLabelsAccessor.Variants}}
+	case {{.TypeConst}}:
+		if variant := obj.Spec.APISpec.{{$.UnionLabelsAccessor.WrapperFieldName}}.{{.FieldName}}; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+{{- end}}
+	}
+	return nil
+}
+{{end}}{{if .KonnectLabelsField}}
 // GetKonnectLabels gets the Konnect labels from the object's API spec.
 func (obj *{{.EntityName}}) GetKonnectLabels() map[string]string {
 {{- if .SupportsMirror}}
@@ -3346,6 +3368,10 @@ import (
 {{- end}}
 
 ` + flattenSDKUnionsHelper + `
+{{- if .HasUnionLabelsEntities}}
+
+` + konnectLabelsOfHelper + `
+{{- end}}
 
 ` + flattenSensitiveDataHelper + `
 ` + flattenSensitiveDataExceptHelper + `

@@ -10,6 +10,33 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *AIGatewayDatastore) GetKonnectLabels() map[string]string {
+	if obj.Spec.APISpec.AIGatewayDatastoreConfig == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.AIGatewayDatastoreConfig.Type {
+	case AIGatewayDatastoreConfigTypeRedisCE:
+		if variant := obj.Spec.APISpec.AIGatewayDatastoreConfig.RedisCE; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayDatastoreConfigTypeRedisEE:
+		if variant := obj.Spec.APISpec.AIGatewayDatastoreConfig.RedisEE; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayDatastoreConfigTypeTokenVault:
+		if variant := obj.Spec.APISpec.AIGatewayDatastoreConfig.TokenVault; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayDatastoreConfigTypeVectorDB:
+		if variant := obj.Spec.APISpec.AIGatewayDatastoreConfig.VectorDB; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	}
+	return nil
+}
+
 // GetKonnectStatus returns the Konnect status contained in the AIGatewayDatastore status.
 func (obj *AIGatewayDatastore) GetKonnectStatus() *konnectv1alpha2.KonnectEntityStatus {
 	return &obj.Status.KonnectEntityStatus

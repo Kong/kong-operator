@@ -247,6 +247,19 @@ func flattenSDKUnion(x map[string]any, discriminator string) (any, bool) {
 	return x, true
 }
 
+// konnectLabelsOf returns the labels as Konnect labels, or nil when there are
+// none.
+func konnectLabelsOf[K ~string, V ~string](labels map[K]V) map[string]string {
+	if labels == nil {
+		return nil
+	}
+	out := make(map[string]string, len(labels))
+	for key, value := range labels {
+		out[string(key)] = string(value)
+	}
+	return out
+}
+
 // flattenSensitiveData recursively replaces any SensitiveDataSource (or
 // dedicated per-field DataSource, or ConfigMapDataSource) JSON object shape
 // {"type": "inline|secretRef|configMapRef", "value": X, ...} with the bare value X,

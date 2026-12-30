@@ -1339,6 +1339,35 @@ func TestGenerateCRDFuncs_GeneratesKonnectLabelAccessors(t *testing.T) {
 		assert.Contains(t, content, "converted[key] = string(value)")
 	})
 
+	t.Run("labels on the variants of a root union", func(t *testing.T) {
+		labels := &parser.Property{Name: "labels", Type: "object", RefName: "Labels", AdditionalProperties: &parser.Property{Name: "value", Type: "string"}}
+		withLabels := &parser.Schema{Name: "DecryptPolicy", Properties: []*parser.Property{{Name: "name", Type: "string"}, labels}}
+		withoutLabels := &parser.Schema{Name: "SkipPolicy", Properties: []*parser.Property{{Name: "name", Type: "string"}}}
+		schema := &parser.Schema{
+			Name: "CreateConsumePolicy",
+			OneOf: []*parser.Property{
+				{RefName: "DecryptPolicy"},
+				{RefName: "SkipPolicy"},
+			},
+			DiscriminatorMapping: map[string]string{"decrypt": "DecryptPolicy", "skip": "SkipPolicy"},
+		}
+
+		g := NewGenerator(Config{
+			APIGroup:   "x-konnect.konghq.com",
+			APIVersion: "v1alpha1",
+		})
+		g.parsed = &parser.ParsedSpec{Schemas: map[string]*parser.Schema{"DecryptPolicy": withLabels, "SkipPolicy": withoutLabels}}
+
+		content, err := g.generateCRDFuncs("CreateConsumePolicy", schema)
+		require.NoError(t, err)
+		_, err = format.Source([]byte(content))
+		require.NoError(t, err)
+		assert.Contains(t, content, "func (obj *ConsumePolicy) GetKonnectLabels() map[string]string {")
+		assert.Contains(t, content, "if variant := obj.Spec.APISpec.ConsumePolicyConfig.Decrypt; variant != nil {\n\t\t\treturn konnectLabelsOf(variant.Labels)")
+		assert.NotContains(t, content, "ConsumePolicyConfig.Skip; variant", "a variant without labels isn't read")
+		assert.NotContains(t, content, "SetKonnectLabels")
+	})
+
 	t.Run("without labels field", func(t *testing.T) {
 		schema := &parser.Schema{
 			Name: "CreatePortal",
@@ -1360,6 +1389,41 @@ func TestGenerateCRDFuncs_GeneratesKonnectLabelAccessors(t *testing.T) {
 		assert.NotContains(t, content, "GetKonnectLabels")
 		assert.NotContains(t, content, "SetKonnectLabels")
 	})
+}
+
+func TestGenerateCommonTypes_KonnectLabelsOfOnlyForUnionLabels(t *testing.T) {
+	labels := &parser.Property{Name: "labels", Type: "object", RefName: "Labels", AdditionalProperties: &parser.Property{Name: "value", Type: "string"}}
+	union := func(variant *parser.Schema) *parser.ParsedSpec {
+		return &parser.ParsedSpec{
+			Schemas: map[string]*parser.Schema{"DecryptPolicy": variant},
+			RequestBodies: map[string]*parser.Schema{"CreateConsumePolicy": {
+				Name:                 "CreateConsumePolicy",
+				OneOf:                []*parser.Property{{RefName: "DecryptPolicy"}},
+				DiscriminatorMapping: map[string]string{"decrypt": "DecryptPolicy"},
+			}},
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		parsed *parser.ParsedSpec
+		want   bool
+	}{
+		{name: "a union variant has labels", parsed: union(&parser.Schema{Properties: []*parser.Property{{Name: "name", Type: "string"}, labels}}), want: true},
+		{name: "no union variant has labels", parsed: union(&parser.Schema{Properties: []*parser.Property{{Name: "name", Type: "string"}}})},
+		{name: "labels outside a union", parsed: &parser.ParsedSpec{RequestBodies: map[string]*parser.Schema{
+			"CreatePortal": {Name: "CreatePortal", Properties: []*parser.Property{labels}},
+		}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := NewGenerator(Config{APIGroup: "x-konnect.konghq.com", APIVersion: "v1alpha1"})
+			g.parsed = tc.parsed
+			content, err := g.generateCommonTypes(nil)
+			require.NoError(t, err)
+			_, err = format.Source([]byte(content))
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, strings.Contains(content, "func konnectLabelsOf["))
+		})
+	}
 }
 
 func TestGenerateCRDFuncs_GeneratesKonnectFuncs(t *testing.T) {

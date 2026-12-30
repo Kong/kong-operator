@@ -9,6 +9,25 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *EventGatewayListenerPolicy) GetKonnectLabels() map[string]string {
+	if obj.Spec.APISpec.EventGatewayListenerPolicyConfig == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.EventGatewayListenerPolicyConfig.Type {
+	case EventGatewayListenerPolicyConfigTypeForwardToVirtualClust:
+		if variant := obj.Spec.APISpec.EventGatewayListenerPolicyConfig.ForwardToVirtualClust; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayListenerPolicyConfigTypeEventGatewayTLSListen:
+		if variant := obj.Spec.APISpec.EventGatewayListenerPolicyConfig.EventGatewayTLSListen; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	}
+	return nil
+}
+
 // GetKonnectStatus returns the Konnect status contained in the EventGatewayListenerPolicy status.
 func (obj *EventGatewayListenerPolicy) GetKonnectStatus() *konnectv1alpha2.KonnectEntityStatus {
 	return &obj.Status.KonnectEntityStatus

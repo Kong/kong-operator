@@ -10,6 +10,25 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *AIGatewayCustomPolicy) GetKonnectLabels() map[string]string {
+	if obj.Spec.APISpec.AIGatewayCustomPolicyConfig == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.AIGatewayCustomPolicyConfig.Type {
+	case AIGatewayCustomPolicyConfigTypeInstalled:
+		if variant := obj.Spec.APISpec.AIGatewayCustomPolicyConfig.Installed; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayCustomPolicyConfigTypeStreaming:
+		if variant := obj.Spec.APISpec.AIGatewayCustomPolicyConfig.Streaming; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	}
+	return nil
+}
+
 // GetKonnectStatus returns the Konnect status contained in the AIGatewayCustomPolicy status.
 func (obj *AIGatewayCustomPolicy) GetKonnectStatus() *konnectv1alpha2.KonnectEntityStatus {
 	return &obj.Status.KonnectEntityStatus

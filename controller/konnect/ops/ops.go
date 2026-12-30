@@ -139,6 +139,9 @@ func Create[
 	case *konnectv1alpha1.MCPServer:
 		// MCPServer is mirror-only, so we use Konnect as the source of truth for it.
 		err = ensureMCPServer(ctx, sdk.GetMCPServersSDK(), ent)
+	case *konnectv1alpha1.KonnectEventGateway:
+		err = sendChecked(ctx, cl, ent, checkAll[*konnectv1alpha1.KonnectEventGateway](),
+			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
 	case *configurationv1alpha1.EventGatewayListener:
 		err = sendChecked(ctx, cl, ent, checkAll(checkEventGatewayListener, withReader(sdkReader{sdk}, checkEventGatewayName[*configurationv1alpha1.EventGatewayListener])),
 			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
@@ -830,6 +833,9 @@ func Update[
 		err = nil // DataPlaneCertificates are immutable.
 	case *aiconfigurationv1alpha1.AIGatewayConsumerCredential:
 		err = nil // AIGatewayConsumerCredentials are immutable.
+	case *konnectv1alpha1.KonnectEventGateway:
+		err = sendChecked(ctx, cl, ent, checkAll[*konnectv1alpha1.KonnectEventGateway](),
+			func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
 	case *configurationv1alpha1.EventGatewayStaticKey:
 		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayName[*configurationv1alpha1.EventGatewayStaticKey]),
 			func() error { return updateEventGatewayStaticKey(ctx, cl, sdk.GetEventGatewayStaticKeysSDK(), ent) })

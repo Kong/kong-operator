@@ -59,10 +59,14 @@ func IsNotSent(err error) bool {
 	return ok
 }
 
-// sendChecked sends the object with send, if check finds it can be sent.
+// sendChecked sends the object with send, if it has no more labels than
+// Konnect takes (see checkLabelCount) and check finds it can be sent.
 func sendChecked[T client.Object](
 	ctx context.Context, cl client.Client, obj T, check func(context.Context, client.Client, T) error, send func() error,
 ) error {
+	if err := checkLabelCount(obj); err != nil {
+		return err
+	}
 	err := check(ctx, cl, obj)
 	switch {
 	case err == nil:

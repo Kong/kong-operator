@@ -10,6 +10,113 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *AIGatewayModelProvider) GetKonnectLabels() map[string]string {
+	if obj.Spec.APISpec.AIGatewayModelProviderConfig == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.AIGatewayModelProviderConfig.Type {
+	case AIGatewayModelProviderConfigTypeAnthropic:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Anthropic; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeAzure:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Azure; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeBaseten:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Baseten; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeBedrock:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Bedrock; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeCerebras:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Cerebras; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeCohere:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Cohere; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeDashscope:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Dashscope; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeDatabricks:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Databricks; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeDeepseek:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Deepseek; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeFireworks:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Fireworks; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeGemini:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Gemini; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeHuggingface:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Huggingface; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeKimi:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Kimi; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeLlama2:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Llama2; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeMeta:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Meta; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeMistral:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Mistral; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeOllama:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Ollama; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeOpenai:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Openai; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeSagemaker:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Sagemaker; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeTogetherai:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Togetherai; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeTypesafe:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Typesafe; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeVercel:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Vercel; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeVllm:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Vllm; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayModelProviderConfigTypeXai:
+		if variant := obj.Spec.APISpec.AIGatewayModelProviderConfig.Xai; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	}
+	return nil
+}
+
 // GetKonnectStatus returns the Konnect status contained in the AIGatewayModelProvider status.
 func (obj *AIGatewayModelProvider) GetKonnectStatus() *konnectv1alpha2.KonnectEntityStatus {
 	return &obj.Status.KonnectEntityStatus

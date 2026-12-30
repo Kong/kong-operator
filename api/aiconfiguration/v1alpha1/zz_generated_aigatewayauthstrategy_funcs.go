@@ -10,6 +10,25 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *AIGatewayAuthStrategy) GetKonnectLabels() map[string]string {
+	if obj.Spec.APISpec.AIGatewayAuthStrategyConfig == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.AIGatewayAuthStrategyConfig.Type {
+	case AIGatewayAuthStrategyConfigTypeKeyAuth:
+		if variant := obj.Spec.APISpec.AIGatewayAuthStrategyConfig.KeyAuth; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case AIGatewayAuthStrategyConfigTypeOpenIDConnect:
+		if variant := obj.Spec.APISpec.AIGatewayAuthStrategyConfig.OpenIDConnect; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	}
+	return nil
+}
+
 // GetKonnectStatus returns the Konnect status contained in the AIGatewayAuthStrategy status.
 func (obj *AIGatewayAuthStrategy) GetKonnectStatus() *konnectv1alpha2.KonnectEntityStatus {
 	return &obj.Status.KonnectEntityStatus

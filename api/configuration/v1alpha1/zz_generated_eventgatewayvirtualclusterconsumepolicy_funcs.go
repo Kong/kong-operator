@@ -9,6 +9,45 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *EventGatewayVirtualClusterConsumePolicy) GetKonnectLabels() map[string]string {
+	if obj.Spec.APISpec.EventGatewayVirtualClusterConsumePolicyConfig == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.EventGatewayVirtualClusterConsumePolicyConfig.Type {
+	case EventGatewayVirtualClusterConsumePolicyConfigTypeDecryptPolicy:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterConsumePolicyConfig.DecryptPolicy; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterConsumePolicyConfigTypeParsedRecordDecryptFieldsPolicyCreate:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterConsumePolicyConfig.ParsedRecordDecryptFieldsPolicyCreate; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterConsumePolicyConfigTypeParsedRecordMaskFieldsConsumePolicyCreate:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterConsumePolicyConfig.ParsedRecordMaskFieldsConsumePolicyCreate; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterConsumePolicyConfigTypeModifyHeadersPolicyCreate:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterConsumePolicyConfig.ModifyHeadersPolicyCreate; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterConsumePolicyConfigTypeConsumeSchemaValidationPolicy:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterConsumePolicyConfig.ConsumeSchemaValidationPolicy; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterConsumePolicyConfigTypeSkipRecordPolicyCreate:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterConsumePolicyConfig.SkipRecordPolicyCreate; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	case EventGatewayVirtualClusterConsumePolicyConfigTypeParsedRecordTranscodeConsumePolicyCreate:
+		if variant := obj.Spec.APISpec.EventGatewayVirtualClusterConsumePolicyConfig.ParsedRecordTranscodeConsumePolicyCreate; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	}
+	return nil
+}
+
 // GetKonnectStatus returns the Konnect status contained in the EventGatewayVirtualClusterConsumePolicy status.
 func (obj *EventGatewayVirtualClusterConsumePolicy) GetKonnectStatus() *konnectv1alpha2.KonnectEntityStatus {
 	return &obj.Status.KonnectEntityStatus

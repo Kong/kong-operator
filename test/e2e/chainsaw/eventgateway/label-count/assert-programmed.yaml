@@ -1,0 +1,11 @@
+# The object of kind kind named name is Programmed for its current
+# generation: Konnect holds it as it is.
+apiVersion: ($api_version)
+kind: ($kind)
+metadata:
+  name: ($name)
+(@)->obj:
+  status:
+    (conditions[?type == 'Programmed']):
+      - status: 'True'
+        observedGeneration: ($obj.metadata.generation)

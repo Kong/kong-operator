@@ -9,6 +9,21 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
+// GetKonnectLabels gets the Konnect labels from the variant of the object's
+// API spec its type selects.
+func (obj *EventGatewaySchemaRegistry) GetKonnectLabels() map[string]string {
+	if obj.Spec.APISpec.EventGatewaySchemaRegistryConfig == nil {
+		return nil
+	}
+	switch obj.Spec.APISpec.EventGatewaySchemaRegistryConfig.Type {
+	case EventGatewaySchemaRegistryConfigTypeSchemaRegistryConfluent:
+		if variant := obj.Spec.APISpec.EventGatewaySchemaRegistryConfig.SchemaRegistryConfluent; variant != nil {
+			return konnectLabelsOf(variant.Labels)
+		}
+	}
+	return nil
+}
+
 // GetKonnectStatus returns the Konnect status contained in the EventGatewaySchemaRegistry status.
 func (obj *EventGatewaySchemaRegistry) GetKonnectStatus() *konnectv1alpha2.KonnectEntityStatus {
 	return &obj.Status.KonnectEntityStatus
