@@ -25,6 +25,7 @@ import (
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	"github.com/kong/kong-operator/v2/internal/gwadmin/gwadminapi"
+	"github.com/kong/kong-operator/v2/internal/utils/eventgatewaycheck"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
 )
 
@@ -55,7 +56,7 @@ func (c *configuration) addVirtualClusters(ctx context.Context, cl uidResolver, 
 		// Clients reach a virtual cluster by its DNS label: Konnect refuses two
 		// with the same one.
 		unique: func(_ *configurationv1alpha1.EventGatewayVirtualCluster, e gwadminapi.EventGatewayVirtualClusterOnPrem) []uniqueValue {
-			return []uniqueValue{{scope: "spec.apiSpec.dnsLabel", value: e.DnsLabel}}
+			return []uniqueValue{{scope: eventgatewaycheck.DNSLabelScope, value: e.DnsLabel}}
 		},
 		// A policy chain owning a virtual cluster left out holds back the
 		// configuration (see addClusterPolicyChains).

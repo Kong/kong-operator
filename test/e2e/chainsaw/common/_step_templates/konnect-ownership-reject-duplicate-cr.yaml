@@ -15,11 +15,21 @@
 #   - collection_path_jq: jq expression, evaluated against the CR, yielding the
 #     Konnect API path of the entity collection (see konnect_entity_of_resource.sh).
 #   - konnect_token, konnect_url: Konnect API token and host.
+#
+# Optional bindings:
+#   - duplicate_reason: Reason of the duplicate's Programmed=False condition,
+#     passed in use.with.bindings: a binding of the step doesn't override it.
+#     Defaults to FailedToCreate: the create was attempted, and the existing
+#     entity declined. Event Gateway entities pass Invalid: the operator
+#     doesn't send a name its gateway already has (see ops.checkUnique).
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: StepTemplate
 metadata:
   name: konnect-ownership-reject-duplicate-cr
 spec:
+  bindings:
+    - name: duplicate_reason
+      value: FailedToCreate
   try:
     - description: Record the existing CR's Konnect entity.
       script:
@@ -54,12 +64,12 @@ spec:
             value: ($duplicate_cr_name)
           - name: NAMESPACE
             value: ($namespace)
+          - name: WANT_REASON
+            value: &duplicate_reason ($duplicate_reason)
           - name: JQ_CONDITION
-            # FailedToCreate proves the reconciliation attempted the create
-            # (and declined the existing entity), rather than stopping earlier.
             value: &not_programmed >-
               .status | (.id // "") == ""
-              and ([.conditions[]? | select(.type == "Programmed" and .status == "False" and .reason == "FailedToCreate")] | length) == 1
+              and ([.conditions[]? | select(.type == "Programmed" and .status == "False" and .reason == $ENV.WANT_REASON)] | length) == 1
         content: |
           bash ../../common/scripts/wait_for_resource_reconciled.sh
     - description: |
@@ -82,6 +92,8 @@ spec:
             value: ($duplicate_cr_name)
           - name: NAMESPACE
             value: ($namespace)
+          - name: WANT_REASON
+            value: *duplicate_reason
           - name: JQ_CONDITION
             value: *not_programmed
         content: |

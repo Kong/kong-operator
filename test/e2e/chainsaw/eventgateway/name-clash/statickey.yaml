@@ -1,0 +1,15 @@
+# The static key object_name named key_name, with an inline 256-bit value.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayStaticKey
+metadata:
+  name: ($object_name)
+spec:
+  gatewayRef:
+    type: namespacedRef
+    namespacedRef:
+      name: ($keg_cp_name)
+  apiSpec:
+    name: ($key_name)
+    value:
+      type: inline
+      value: ($key_value)

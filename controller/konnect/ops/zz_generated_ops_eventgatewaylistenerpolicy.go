@@ -8,6 +8,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
+	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
@@ -124,6 +125,42 @@ func deleteEventGatewayListenerPolicy(
 		return handleDeleteError(ctx, errWrap, obj)
 	}
 	return nil
+}
+
+// getEventGatewayListenerPolicy returns the entity Konnect holds for obj, or nil when Konnect
+// holds none of it. obj must have a Konnect ID.
+func getEventGatewayListenerPolicy(
+	ctx context.Context,
+	sdk sdkkonnectgo.EventGatewayListenerPoliciesSDK,
+	obj *configurationv1alpha1.EventGatewayListenerPolicy,
+) (*sdkkonnectcomp.EventGatewayListenerPolicy, error) {
+	gatewayID := obj.GetGatewayID()
+	if gatewayID == "" {
+		return nil, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "Gateway", Op: GetOp}
+	}
+	eventGatewayListenerID := obj.GetEventGatewayListenerID()
+	if eventGatewayListenerID == "" {
+		return nil, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "EventGatewayListener", Op: GetOp}
+	}
+	id := obj.GetKonnectStatus().GetKonnectID()
+	if id == "" {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: it has no Konnect ID", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	resp, err := sdk.GetEventGatewayListenerPolicy(ctx, sdkkonnectops.GetEventGatewayListenerPolicyRequest{
+		GatewayID:  gatewayID,
+		ListenerID: eventGatewayListenerID,
+		PolicyID:   id,
+	})
+	if err != nil {
+		if ErrIsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if resp == nil || resp.EventGatewayListenerPolicy == nil {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: the response holds no entity", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	return resp.EventGatewayListenerPolicy, nil
 }
 
 func getEventGatewayListenerPolicyForUID(

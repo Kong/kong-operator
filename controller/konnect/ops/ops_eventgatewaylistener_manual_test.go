@@ -218,11 +218,16 @@ func TestCheckEventGatewayListener(t *testing.T) {
 			want:   clash("19092 on every address", "EventGatewayListener default/a"),
 		},
 		{
-			// Created within the same second: by namespace, then by name.
+			// Created within the same second, with the same name: by
+			// namespace (see eventgatewaycheck.ByCreation).
 			name:  "the first by namespace of two created at once",
-			check: listenerObject(t, "b", `["0.0.0.0"]`, `[19092]`, 1),
+			check: listenerObject(t, "a", `["0.0.0.0"]`, `[19092]`, 1),
 			others: []client.Object{
-				otherNamespaceListener(t, `[19092]`, 1),
+				func() client.Object {
+					l := otherNamespaceListener(t, `[19092]`, 1)
+					l.SetUID("uid-other-a")
+					return l
+				}(),
 				grantFrom("EventGatewayListener", "KonnectEventGateway", konnectv1alpha1.GroupVersion.Group),
 			},
 		},

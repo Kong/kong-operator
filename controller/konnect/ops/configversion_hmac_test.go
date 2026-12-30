@@ -566,7 +566,7 @@ func TestUpdateSecretBearingEntityPersistsKeyedSyncStatus(t *testing.T) {
 	version := newFakeConfigVersion(t)
 	sdk.DPNodesSDK = version.sdk
 	cert, secret := newTestKongCertificateFromSecret()
-	cl := fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(secret).Build()
+	cl := withEventGatewayIndexes(fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get())).WithObjects(secret).Build()
 	syncPeriod := time.Minute
 
 	_, syncResult, err := Update(t.Context(), sdk, syncPeriod, cl, &metricsmocks.MockRecorder{}, cert, newKeyedTracker(t, &oldKey, nil))
@@ -623,7 +623,7 @@ func TestUpdateGeneratedSecretBearingEntityPersistsKeyedSyncStatus(t *testing.T)
 		Name: "registry-auth", Namespace: "default",
 		Data: map[string][]byte{"password": []byte("registry-password")},
 	}
-	cl := fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(secret).Build()
+	cl := withEventGatewayIndexes(fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get())).WithObjects(secret).Build()
 
 	registry := testGeneratedEventGatewaySchemaRegistryForSDKOps()
 	registry.Spec.APISpec.SchemaRegistryConfluent.Config.Authentication = &configurationv1alpha1.SchemaRegistryConfluentConfigAuthentication{
@@ -717,7 +717,7 @@ func TestUpdateCredentialPersistsUnkeyedSyncStatus(t *testing.T) {
 	sdk.KongCredentialsAPIKeySDK = apiKeys.sdk
 	version := newFakeConfigVersion(t)
 	sdk.DPNodesSDK = version.sdk
-	cl := fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get()).Build()
+	cl := withEventGatewayIndexes(fakectrlruntimeclient.NewClientBuilder().WithScheme(scheme.Get())).Build()
 	cred := newTestKongCredentialAPIKey()
 
 	_, syncResult, err := Update(t.Context(), sdk, time.Minute, cl, &metricsmocks.MockRecorder{}, cred, newKeyedTracker(t, &key, nil))

@@ -8,6 +8,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	sdkkonnectgo "github.com/Kong/sdk-konnect-go"
+	sdkkonnectcomp "github.com/Kong/sdk-konnect-go/models/components"
 	sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"
 
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
@@ -144,6 +145,42 @@ func deleteEventGatewayVirtualClusterConsumePolicy(
 		return handleDeleteError(ctx, errWrap, obj)
 	}
 	return nil
+}
+
+// getEventGatewayVirtualClusterConsumePolicy returns the entity Konnect holds for obj, or nil when Konnect
+// holds none of it. obj must have a Konnect ID.
+func getEventGatewayVirtualClusterConsumePolicy(
+	ctx context.Context,
+	sdk sdkkonnectgo.EventGatewayVirtualClusterConsumePoliciesSDK,
+	obj *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy,
+) (*sdkkonnectcomp.EventGatewayPolicy, error) {
+	gatewayID := obj.GetGatewayID()
+	if gatewayID == "" {
+		return nil, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "Gateway", Op: GetOp}
+	}
+	virtualClusterID := obj.GetVirtualClusterID()
+	if virtualClusterID == "" {
+		return nil, CantPerformOperationWithoutParentIDError{Entity: obj, Parent: "EventGatewayVirtualCluster", Op: GetOp}
+	}
+	id := obj.GetKonnectStatus().GetKonnectID()
+	if id == "" {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: it has no Konnect ID", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	resp, err := sdk.GetEventGatewayVirtualClusterConsumePolicy(ctx, sdkkonnectops.GetEventGatewayVirtualClusterConsumePolicyRequest{
+		GatewayID:        gatewayID,
+		VirtualClusterID: virtualClusterID,
+		PolicyID:         id,
+	})
+	if err != nil {
+		if ErrIsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if resp == nil || resp.EventGatewayPolicy == nil {
+		return nil, fmt.Errorf("can't get %s %s from Konnect: the response holds no entity", obj.GetTypeName(), client.ObjectKeyFromObject(obj))
+	}
+	return resp.EventGatewayPolicy, nil
 }
 
 func getEventGatewayVirtualClusterConsumePolicyForUID(

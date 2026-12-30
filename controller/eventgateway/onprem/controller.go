@@ -282,7 +282,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, gateway *eventgatewayv1alpha
 	var cfg configuration
 	build := func() (err error) {
 		cfg, err = buildConfigurationWith(ctx, r.Client, gateway, secretHint, sent, &r.inputsHashes)
-		return err
+		if err != nil {
+			return err
+		}
+		return cfg.unchecked(gateway)
 	}
 	err := build()
 	if err != nil {

@@ -25,8 +25,21 @@ import (
 )
 
 // ReconciliationWatchOptionsForEntity returns the watch options for the given
-// Konnect entity type.
+// Konnect entity type, and the watches of the entities its name is compared
+// with in its gateway, if any (see othersOfGateway).
 func ReconciliationWatchOptionsForEntity[
+	T constraints.SupportedKonnectEntityType,
+	TEnt constraints.EntityType[T],
+](
+	cl client.Client,
+	ent TEnt,
+) []func(*ctrl.Builder) *ctrl.Builder {
+	return append(reconciliationWatchOptionsOfKind[T](cl, ent), othersOfGateway(ent, cl)...)
+}
+
+// reconciliationWatchOptionsOfKind returns the watch options of the kind of
+// the Konnect entity.
+func reconciliationWatchOptionsOfKind[
 	T constraints.SupportedKonnectEntityType,
 	TEnt constraints.EntityType[T],
 ](

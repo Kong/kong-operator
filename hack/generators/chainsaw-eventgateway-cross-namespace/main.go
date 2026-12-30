@@ -476,12 +476,11 @@ func (sc *scenarios) scenarioN(a axis) {
 	case chain:
 		sc.assertMessage("assert-"+tag+"-conflicting", "Another chain of the "+chainParent(sc.res.kind)+" can't claim it: it names the owner with its namespace.",
 			dup, condition{"PolicyChainOwnerValid", "False", "ConflictingChain"}, "(join('/', [$referrer_namespace, '"+b.referrer.Name+"']))")
-	case sc.gw == onprem:
+	default:
+		// Konnect refuses the name, so the operator doesn't send it, as with
+		// an OnPremEventGateway.
 		sc.assertMessage("assert-"+tag+"-conflicting", "The "+sc.res.kind+" of another namespace named the same can't take the name.",
 			dup, condition{"Programmed", "False", "Invalid"}, strconv.Quote(strconv.Quote(b.referrer.Name)))
-	default:
-		sc.assertCondition("assert-"+tag+"-conflicting", "The "+sc.res.kind+" of another namespace named the same can't be created in Konnect.",
-			dup, "Programmed", "False", "FailedToCreate")
 	}
 	if sc.gw == onprem {
 		// The conflicting object was never sent: it is only left out. A chain

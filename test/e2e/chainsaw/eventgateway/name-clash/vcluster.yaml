@@ -1,0 +1,17 @@
+# The anonymous virtual cluster virtual_cluster_name with the DNS label
+# dns_label.
+apiVersion: configuration.konghq.com/v1alpha1
+kind: EventGatewayVirtualCluster
+metadata:
+  name: ($virtual_cluster_name)
+spec:
+  eventGatewayBackendClusterRef:
+    type: namespacedRef
+    namespacedRef:
+      name: clash-backend-cluster
+  apiSpec:
+    name: ($virtual_cluster_name)
+    dnsLabel: ($dns_label)
+    aclMode: enforce_on_gateway
+    authentication:
+      - type: anonymous

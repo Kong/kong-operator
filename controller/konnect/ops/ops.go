@@ -140,18 +140,38 @@ func Create[
 		// MCPServer is mirror-only, so we use Konnect as the source of truth for it.
 		err = ensureMCPServer(ctx, sdk.GetMCPServersSDK(), ent)
 	case *configurationv1alpha1.EventGatewayListener:
-		err = sendChecked(ctx, cl, ent, checkEventGatewayListener, func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+		err = sendChecked(ctx, cl, ent, checkAll(checkEventGatewayListener, withReader(sdkReader{sdk}, checkEventGatewayName[*configurationv1alpha1.EventGatewayListener])),
+			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
 	case *configurationv1alpha1.EventGatewayListenerPolicy:
-		err = sendChecked(ctx, cl, ent, checkEventGatewayListenerPolicy, func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+		err = sendChecked(ctx, cl, ent, checkAll(checkEventGatewayListenerPolicy, withReader(sdkReader{sdk}, checkEventGatewayPolicyName[*configurationv1alpha1.EventGatewayListenerPolicy])),
+			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
 	case *configurationv1alpha1.EventGatewayBackendCluster:
 		// Not in Konnect yet, Konnect holds no virtual cluster of it: no lock.
-		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayBackendCluster), func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayBackendCluster, checkEventGatewayName[*configurationv1alpha1.EventGatewayBackendCluster]),
+			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
 	case *configurationv1alpha1.EventGatewayVirtualCluster:
 		err = withAnonymousRuleLock(ent.GetEventGatewayBackendClusterID(), func() error {
-			return sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayVirtualCluster), func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+			return sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayVirtualCluster, checkEventGatewayVirtualClusterDNSLabel, checkEventGatewayName[*configurationv1alpha1.EventGatewayVirtualCluster]),
+				func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
 		})
 	case *configurationv1alpha1.EventGatewayVirtualClusterPolicy:
-		err = sendChecked(ctx, cl, ent, checkEventGatewayVirtualClusterPolicy, func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+		err = sendChecked(ctx, cl, ent, checkAll(checkEventGatewayVirtualClusterPolicy, withReader(sdkReader{sdk}, checkEventGatewayPolicyName[*configurationv1alpha1.EventGatewayVirtualClusterPolicy])),
+			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+	case *configurationv1alpha1.EventGatewayVirtualClusterProducePolicy:
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayPolicyName[*configurationv1alpha1.EventGatewayVirtualClusterProducePolicy]),
+			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+	case *configurationv1alpha1.EventGatewayStaticKey:
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayName[*configurationv1alpha1.EventGatewayStaticKey]),
+			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+	case *configurationv1alpha1.EventGatewayTLSTrustBundle:
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayName[*configurationv1alpha1.EventGatewayTLSTrustBundle]),
+			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+	case *configurationv1alpha1.EventGatewaySchemaRegistry:
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayName[*configurationv1alpha1.EventGatewaySchemaRegistry]),
+			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
+	case *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy:
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayPolicyName[*configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy]),
+			func() error { return CreateGeneratedOps(ctx, sdk, cl, e) })
 
 	// ---------------------------------------------------------------------
 	// TODO: add other manually maintained Konnect types here
@@ -811,7 +831,8 @@ func Update[
 	case *aiconfigurationv1alpha1.AIGatewayConsumerCredential:
 		err = nil // AIGatewayConsumerCredentials are immutable.
 	case *configurationv1alpha1.EventGatewayStaticKey:
-		err = updateEventGatewayStaticKey(ctx, cl, sdk.GetEventGatewayStaticKeysSDK(), ent)
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayName[*configurationv1alpha1.EventGatewayStaticKey]),
+			func() error { return updateEventGatewayStaticKey(ctx, cl, sdk.GetEventGatewayStaticKeysSDK(), ent) })
 	case *configurationv1alpha1.EventGatewayVirtualClusterPolicyChain:
 		var applied bool
 		applied, err = applyEventGatewayVirtualClusterPolicyChain(ctx, cl, sdk.GetEventGatewayVirtualClusterPoliciesSDK(), ent, UpdateOp)
@@ -842,14 +863,38 @@ func Update[
 
 	case *configurationv1alpha1.EventGatewayBackendCluster:
 		err = withAnonymousRuleLock(ent.GetKonnectID(), func() error {
-			return sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayBackendCluster), func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+			return sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayBackendCluster, checkEventGatewayName[*configurationv1alpha1.EventGatewayBackendCluster]),
+				func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
 		})
 	case *configurationv1alpha1.EventGatewayVirtualCluster:
 		err = withAnonymousRuleLock(ent.GetEventGatewayBackendClusterID(), func() error {
-			return sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayVirtualCluster), func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+			return sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayVirtualCluster, checkEventGatewayVirtualClusterDNSLabel, checkEventGatewayName[*configurationv1alpha1.EventGatewayVirtualCluster]),
+				func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
 		})
 	case *configurationv1alpha1.EventGatewayVirtualClusterPolicy:
-		err = sendChecked(ctx, cl, ent, checkEventGatewayVirtualClusterPolicy, func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+		err = sendChecked(ctx, cl, ent, checkAll(checkEventGatewayVirtualClusterPolicy, withReader(sdkReader{sdk}, checkEventGatewayPolicyName[*configurationv1alpha1.EventGatewayVirtualClusterPolicy])),
+			func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+	case *configurationv1alpha1.EventGatewayVirtualClusterProducePolicy:
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayPolicyName[*configurationv1alpha1.EventGatewayVirtualClusterProducePolicy]),
+			func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+	case *configurationv1alpha1.EventGatewayTLSTrustBundle:
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayName[*configurationv1alpha1.EventGatewayTLSTrustBundle]),
+			func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+	case *configurationv1alpha1.EventGatewaySchemaRegistry:
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayName[*configurationv1alpha1.EventGatewaySchemaRegistry]),
+			func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+	case *configurationv1alpha1.EventGatewayListener:
+		// Its ports and addresses can't change once in Konnect: only its name
+		// is checked.
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayName[*configurationv1alpha1.EventGatewayListener]),
+			func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+	case *configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy:
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayPolicyName[*configurationv1alpha1.EventGatewayVirtualClusterConsumePolicy]),
+			func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
+	case *configurationv1alpha1.EventGatewayListenerPolicy:
+		// How it forwards can't change once in Konnect: only its name is checked.
+		err = sendChecked(ctx, cl, ent, withReader(sdkReader{sdk}, checkEventGatewayPolicyName[*configurationv1alpha1.EventGatewayListenerPolicy]),
+			func() error { return UpdateGeneratedOps(ctx, sdk, cl, g, e) })
 
 	// ---------------------------------------------------------------------
 	// TODO: add other manually maintained Konnect types here

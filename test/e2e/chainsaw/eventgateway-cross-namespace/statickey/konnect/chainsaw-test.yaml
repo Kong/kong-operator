@@ -567,9 +567,9 @@ spec:
         - name: secret_ref_namespace
           value: ($namespace)
     - name: 36-assert-gw-n-conflicting
-      description: "[N, its name] The EventGatewayStaticKey of another namespace named the same can't be created in Konnect."
+      description: "[N, its name] The EventGatewayStaticKey of another namespace named the same can't take the name."
       use:
-        template: ../../_step_templates/assert-condition.yaml
+        template: ../../_step_templates/assert-condition-message.yaml
       bindings:
         - name: object_api_version
           value: configuration.konghq.com/v1alpha1
@@ -584,7 +584,9 @@ spec:
         - name: condition_status
           value: "False"
         - name: condition_reason
-          value: FailedToCreate
+          value: Invalid
+        - name: message_part
+          value: "\"key-gw-n\""
     - name: 37-assert-gw-n-first-kept
       description: "[N, its name] The first EventGatewayStaticKey keeps its name."
       use:

@@ -1,0 +1,336 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: eventgateway-name-clash
+spec:
+  description: |
+    Konnect refuses a virtual cluster with the DNS label of another virtual
+    cluster of its gateway, and a policy with the name of another policy of
+    its gateway, whatever their kind. Such an object isn't sent, and reports
+    why with the reason Invalid, as on an OnPremEventGateway:
+
+    1. A virtual cluster on a DNS label taken isn't created: Konnect holds
+       the other one only.
+    2. Once the other one is renamed, it is created.
+    3. A consume policy with the name of a produce policy of another virtual
+       cluster isn't created: Konnect holds the produce policy only.
+    4. Once the produce policy is deleted, it is created.
+    5. Two static keys with the name of another static key of the gateway
+       aren't created; once the other one is deleted, the older of the two
+       is, and the newer one now names it.
+
+    No data plane is needed.
+  bindings:
+    - name: test_name
+      value: ($namespace)
+    - name: konnect_token
+      value: (env('KONNECT_TOKEN'))
+    - name: konnect_url
+      value: (env('KONNECT_SERVER_URL') || 'eu.api.konghq.tech')
+    - name: auth_secret_name
+      value: (join('-', [($test_name), 'konnect-auth-secret']))
+    - name: auth_secret_namespace
+      value: ($namespace)
+    - name: konnect_auth_name
+      value: (join('-', [($test_name), 'konnect-api-auth']))
+    - name: konnect_auth_namespace
+      value: ($namespace)
+    - name: keg_cp_name
+      value: (join('-', [($test_name), 'keg']))
+  steps:
+    - name: Create-auth-secret
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAuthSecret.yaml
+    - name: Create-konnect-api-auth
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectAPIAuthConfiguration-secretref.yaml
+    - name: Create-konnect-eventgateway
+      use:
+        template: ../../common/_step_templates/apply-assert-konnectEventGateway.yaml
+    - name: Create-backend-cluster
+      bindings:
+        - name: backend_cluster_name
+          value: clash-backend-cluster
+      use:
+        template: ../../common/_step_templates/apply-assert-eventGatewayBackendCluster.yaml
+    - name: Create-virtual-cluster
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: virtual_cluster_name
+                value: first
+              - name: dns_label
+                value: orders
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: first
+
+    - name: 1-Virtual-cluster-on-a-DNS-label-taken
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: virtual_cluster_name
+                value: second
+              - name: dns_label
+                value: orders
+        - assert:
+            file: assert-taken.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: second
+              - name: scope
+                value: spec.apiSpec.dnsLabel
+              - name: value
+                value: orders
+              - name: owner
+                value: EventGatewayVirtualCluster
+              - name: owner_name
+                value: first
+        # Konnect holds first only.
+        - script:
+            env:
+              - name: RESOURCE_TYPE
+                value: eventgatewayvirtualclusters.configuration.konghq.com
+              - name: RESOURCE_NAME
+                value: first
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: COLLECTION_PATH_JQ
+                value: '"/v1/event-gateways/" + .status.gatewayID.id + "/virtual-clusters"'
+            content: |
+              bash ../../common/scripts/konnect_entity_of_resource.sh
+            outputs:
+              - name: first_vc
+                value: (json_parse($stdout))
+        - script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: API_PATH
+                value: ($first_vc.collection_path)
+              - name: EXPECTED_JQ
+                value: '(.data | map(.name)) == ["first"]'
+              - name: RETRY_COUNT
+                value: "5"
+            content: |
+              bash ../../common/scripts/konnect_api_request.sh
+
+    - name: 2-Sent-once-the-label-is-free
+      try:
+        - apply:
+            file: vcluster.yaml
+            bindings:
+              - name: virtual_cluster_name
+                value: first
+              - name: dns_label
+                value: payments
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: first
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualCluster
+              - name: name
+                value: second
+
+    - name: 3-Policy-name-taken-by-another-kind
+      try:
+        - apply:
+            file: policy.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualClusterProducePolicy
+              - name: object_name
+                value: produce-headers
+              - name: virtual_cluster_name
+                value: first
+              - name: policy_name
+                value: headers
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualClusterProducePolicy
+              - name: name
+                value: produce-headers
+        - apply:
+            file: policy.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualClusterConsumePolicy
+              - name: object_name
+                value: consume-headers
+              - name: virtual_cluster_name
+                value: second
+              - name: policy_name
+                value: headers
+        - assert:
+            file: assert-taken.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualClusterConsumePolicy
+              - name: name
+                value: consume-headers
+              - name: scope
+                value: policy name
+              - name: value
+                value: headers
+              - name: owner
+                value: EventGatewayVirtualClusterProducePolicy
+              - name: owner_name
+                value: produce-headers
+        # Konnect holds no consume policy of second.
+        - script:
+            env:
+              - name: RESOURCE_TYPE
+                value: eventgatewayvirtualclusters.configuration.konghq.com
+              - name: RESOURCE_NAME
+                value: second
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: COLLECTION_PATH_JQ
+                value: '"/v1/event-gateways/" + .status.gatewayID.id + "/virtual-clusters"'
+            content: |
+              bash ../../common/scripts/konnect_entity_of_resource.sh
+            outputs:
+              - name: second_vc
+                value: (json_parse($stdout))
+        - script:
+            env:
+              - name: KONNECT_TOKEN
+                value: ($konnect_token)
+              - name: KONNECT_URL
+                value: ($konnect_url)
+              - name: API_PATH
+                value: (join('', [$second_vc.entity_path, '/consume-policies']))
+              - name: EXPECTED_JQ
+                value: '((if type == "array" then . else .data end) | length) == 0'
+              - name: RETRY_COUNT
+                value: "5"
+            content: |
+              bash ../../common/scripts/konnect_api_request.sh
+
+    - name: 4-Sent-once-the-other-one-goes
+      try:
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayVirtualClusterProducePolicy
+              name: produce-headers
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayVirtualClusterConsumePolicy
+              - name: name
+                value: consume-headers
+
+    - name: 5-Static-key-name-taken
+      try:
+        - apply:
+            file: statickey.yaml
+            bindings:
+              - name: object_name
+                value: first-key
+              - name: key_name
+                value: orders-key
+              - name: key_value
+                value: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayStaticKey
+              - name: name
+                value: first-key
+        - apply:
+            file: statickey.yaml
+            bindings:
+              - name: object_name
+                value: second-key
+              - name: key_name
+                value: orders-key
+              - name: key_value
+                value: ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=
+        - assert:
+            file: assert-taken.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayStaticKey
+              - name: name
+                value: second-key
+              - name: scope
+                value: spec.apiSpec.name
+              - name: value
+                value: orders-key
+              - name: owner
+                value: EventGatewayStaticKey
+              - name: owner_name
+                value: first-key
+        - apply:
+            file: statickey.yaml
+            bindings:
+              - name: object_name
+                value: third-key
+              - name: key_name
+                value: orders-key
+              - name: key_value
+                value: YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODk=
+        - assert:
+            file: assert-taken.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayStaticKey
+              - name: name
+                value: third-key
+              - name: scope
+                value: spec.apiSpec.name
+              - name: value
+                value: orders-key
+              - name: owner
+                value: EventGatewayStaticKey
+              - name: owner_name
+                value: first-key
+        - delete:
+            ref:
+              apiVersion: configuration.konghq.com/v1alpha1
+              kind: EventGatewayStaticKey
+              name: first-key
+        - assert:
+            file: assert-programmed.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayStaticKey
+              - name: name
+                value: second-key
+        - assert:
+            file: assert-taken.yaml
+            bindings:
+              - name: kind
+                value: EventGatewayStaticKey
+              - name: name
+                value: third-key
+              - name: scope
+                value: spec.apiSpec.name
+              - name: value
+                value: orders-key
+              - name: owner
+                value: EventGatewayStaticKey
+              - name: owner_name
+                value: second-key

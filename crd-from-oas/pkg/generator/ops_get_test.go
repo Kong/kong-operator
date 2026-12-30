@@ -54,6 +54,35 @@ func TestGenerateOpsGet(t *testing.T) {
 		assert.Contains(t, content, `"sigs.k8s.io/controller-runtime/pkg/client"`)
 	})
 
+	t.Run("emitted with the request type of an entity with two parents", func(t *testing.T) {
+		g := skipUnchangedEventGatewayTestGenerator()
+		g.config.ReconcilerConfig["EventGatewayVirtualClusterProducePolicy"] = &config.ReconcilerConfig{IsRoot: new(false)}
+		schema := &parser.Schema{
+			OperationID:        "create-event-gateway-virtual-cluster-produce-policy",
+			Tags:               []string{"Event Gateway Virtual Cluster Produce Policies"},
+			SuccessResponseRef: "EventGatewayPolicy",
+			Dependencies: []*parser.Dependency{
+				{ParamName: "gatewayId", EntityName: "Gateway"},
+				{ParamName: "virtualClusterId", EntityName: "VirtualCluster"},
+			},
+			GetOperationID:        "get-event-gateway-virtual-cluster-produce-policy",
+			GetTags:               []string{"Event Gateway Virtual Cluster Produce Policies"},
+			GetPathParams:         []string{"gatewayId", "virtualClusterId", "policyId"},
+			GetSuccessResponseRef: "EventGatewayPolicy",
+		}
+		opsConfig := &config.EntityOpsConfig{Ops: map[string]*config.OpConfig{"get": {}}}
+		res, err := g.generateEntityOpsFile("EventGatewayVirtualClusterProducePolicy", schema, opsConfig)
+		require.NoError(t, err)
+		require.NotNil(t, res.File)
+		content := res.File.Content
+
+		assert.Contains(t, content, "gatewayID := obj.GetGatewayID()")
+		assert.Contains(t, content, "virtualClusterID := obj.GetVirtualClusterID()")
+		assert.Contains(t, content, "resp, err := sdk.GetEventGatewayVirtualClusterProducePolicy(ctx, sdkkonnectops.GetEventGatewayVirtualClusterProducePolicyRequest{\n"+
+			"\t\tGatewayID: gatewayID,\n\t\tVirtualClusterID: virtualClusterID,\n\t\tPolicyID: id,\n\t})", "formatted later by gofmt")
+		assert.Contains(t, content, `sdkkonnectops "github.com/Kong/sdk-konnect-go/models/operations"`)
+	})
+
 	t.Run("not emitted without ops.get", func(t *testing.T) {
 		g := skipUnchangedEventGatewayTestGenerator()
 		opsConfig := getTestOpsConfig()

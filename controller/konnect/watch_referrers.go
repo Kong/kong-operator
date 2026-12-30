@@ -3,13 +3,11 @@ package konnect
 import (
 	"strconv"
 
-	apimeta "k8s.io/apimachinery/pkg/api/meta"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
-	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
+	"github.com/kong/kong-operator/v2/controller/konnect/ops"
 )
 
 // referrerChanged lets through the changes of an object referencing others
@@ -38,11 +36,7 @@ func referrerChanged() predicate.Predicate {
 // programmedCondition returns the status, reason and observed generation of
 // the Programmed condition of the object, or "" when it has none.
 func programmedCondition(obj any) string {
-	withConditions, ok := obj.(interface{ GetConditions() []metav1.Condition })
-	if !ok {
-		return ""
-	}
-	cond := apimeta.FindStatusCondition(withConditions.GetConditions(), konnectv1alpha1.KonnectEntityProgrammedConditionType)
+	cond := ops.ProgrammedCondition(obj)
 	if cond == nil {
 		return ""
 	}

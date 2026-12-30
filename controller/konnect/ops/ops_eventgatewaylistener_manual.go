@@ -14,6 +14,7 @@ import (
 	commonv1alpha1 "github.com/kong/kong-operator/v2/api/common/v1alpha1"
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	"github.com/kong/kong-operator/v2/internal/utils/crossnamespace"
+	"github.com/kong/kong-operator/v2/internal/utils/eventgatewaycheck"
 	"github.com/kong/kong-operator/v2/internal/utils/index"
 	"github.com/kong/kong-operator/v2/internal/utils/listenerports"
 )
@@ -254,12 +255,7 @@ func inOrder[T interface {
 		return 0
 	}
 	slices.SortStableFunc(out, func(a, b T) int {
-		return cmp.Or(
-			cmp.Compare(notInKonnect(a), notInKonnect(b)),
-			a.GetCreationTimestamp().Compare(b.GetCreationTimestamp().Time),
-			cmp.Compare(a.GetNamespace(), b.GetNamespace()),
-			cmp.Compare(a.GetName(), b.GetName()),
-		)
+		return cmp.Or(cmp.Compare(notInKonnect(a), notInKonnect(b)), eventgatewaycheck.ByCreation(a, b))
 	})
 	return out, nil
 }

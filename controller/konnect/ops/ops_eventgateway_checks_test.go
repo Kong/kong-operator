@@ -22,7 +22,6 @@ import (
 	configurationv1alpha1 "github.com/kong/kong-operator/v2/api/configuration/v1alpha1"
 	kcfgkonnect "github.com/kong/kong-operator/v2/api/konnect"
 	konnectv1alpha1 "github.com/kong/kong-operator/v2/api/konnect/v1alpha1"
-	"github.com/kong/kong-operator/v2/internal/utils/index"
 	"github.com/kong/kong-operator/v2/modules/manager/scheme"
 	k8sutils "github.com/kong/kong-operator/v2/pkg/utils/kubernetes"
 	sdkwrappermocks "github.com/kong/kong-operator/v2/test/mocks/sdkmocks"
@@ -30,11 +29,7 @@ import (
 
 func newCheckClient(t *testing.T, objs ...client.Object) client.Client {
 	t.Helper()
-	builder := fake.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(objs...)
-	for _, opt := range index.OptionsForEventGatewayVirtualClusterKonnectIDs() {
-		builder = builder.WithIndex(opt.Object, opt.Field, opt.ExtractValueFn)
-	}
-	return builder.Build()
+	return withEventGatewayIndexes(fake.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(objs...)).Build()
 }
 
 func fromYAML[T any](t *testing.T, doc string) *T {
@@ -142,8 +137,10 @@ func changed[T client.Object](obj T) T {
 // fakeReader is what Konnect holds, by Konnect ID: an ID it has no entry for
 // is one it holds none of. It records every read.
 type fakeReader struct {
-	bcs   map[string]*sdkkonnectcomp.BackendCluster
-	vcs   map[string]*sdkkonnectcomp.VirtualCluster
+	bcs map[string]*sdkkonnectcomp.BackendCluster
+	vcs map[string]*sdkkonnectcomp.VirtualCluster
+	// names are the names of the entities, by Konnect ID.
+	names map[string]string
 	err   error
 	reads []string
 }
@@ -156,6 +153,12 @@ func (r *fakeReader) BackendCluster(_ context.Context, bc *configurationv1alpha1
 func (r *fakeReader) VirtualCluster(_ context.Context, vc *configurationv1alpha1.EventGatewayVirtualCluster) (*sdkkonnectcomp.VirtualCluster, error) {
 	r.reads = append(r.reads, "vc")
 	return r.vcs[vc.GetKonnectID()], r.err
+}
+
+func (r *fakeReader) Name(_ context.Context, obj uniqueObject) (string, bool, error) {
+	r.reads = append(r.reads, obj.GetName())
+	name, ok := r.names[obj.GetKonnectID()]
+	return name, ok, r.err
 }
 
 // holds returns a reader holding bc-id allowing anonymous virtual clusters
@@ -528,15 +531,12 @@ func TestEventGatewayNotSentAcrossObjects(t *testing.T) {
 func TestEventGatewayCheckFailedOnUpdate(t *testing.T) {
 	t.Parallel()
 	vc := changed(virtualClusterObject(t, "enforce_on_gateway", true))
-	builder := fake.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(vc).
+	builder := withEventGatewayIndexes(fake.NewClientBuilder().WithScheme(scheme.Get()).WithObjects(vc).
 		WithInterceptorFuncs(interceptor.Funcs{
 			List: func(context.Context, client.WithWatch, client.ObjectList, ...client.ListOption) error {
 				return errors.New("the cache is unavailable")
 			},
-		})
-	for _, opt := range index.OptionsForEventGatewayVirtualClusterKonnectIDs() {
-		builder = builder.WithIndex(opt.Object, opt.Field, opt.ExtractValueFn)
-	}
+		}))
 	recorder := &countingRecorder{}
 	_, _, err := Update(t.Context(), sdkwrappermocks.NewMockSDKWrapperWithT(t), time.Minute, builder.Build(), recorder, vc, nil)
 	require.ErrorContains(t, err, "failed to check whether it can be sent: the cache is unavailable")
