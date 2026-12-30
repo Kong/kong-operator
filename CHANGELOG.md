@@ -85,6 +85,20 @@
 
 - Operator now adds the Google Cloud Marketplace consumption tracking label `goog-partner-solution` to the pod template of every workload it creates when the operator runs on GKE. The label value is the Konnect hybrid or Kong Software listing value, depending on whether the workload consumes Konnect.
   [#7189](https://github.com/Kong/kong-operator/pull/7189)
+- With `spec.delivery` set to `ImageVolume`, the KongPluginInstallation controller checks that the
+  API server keeps image volumes. When the API server drops image volumes, the
+  `KongPluginInstallation` isn't accepted, and its DataPlanes keep their current Deployment. Image
+  volumes need Kubernetes 1.35 or later, or the `ImageVolume` feature gate, available from
+  Kubernetes 1.31, and a container runtime that supports them.
+  [#6914](https://github.com/Kong/kong-operator/pull/6914)
+
+### Fixes
+
+- DataPlanes now react to changes of the KongPluginInstallations they reference when only the
+  DataPlane controllers are enabled. The DataPlane indexes were registered only when the
+  ControlPlane or Gateway controller was enabled, so those updates were missed. The
+  KongPluginInstallation controller must still be enabled.
+  [#6914](https://github.com/Kong/kong-operator/pull/6914)
 
 ### Fixes
 
