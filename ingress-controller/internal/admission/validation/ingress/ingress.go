@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/blang/semver/v4"
 	"github.com/go-logr/logr"
 	"github.com/kong/go-kong/kong"
+	"github.com/kong/semver/v4"
 	netv1 "k8s.io/api/networking/v1"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 

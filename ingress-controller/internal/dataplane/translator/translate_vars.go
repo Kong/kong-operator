@@ -3,7 +3,7 @@ package translator
 import (
 	"regexp"
 
-	"github.com/blang/semver/v4"
+	"github.com/kong/semver/v4"
 )
 
 // -----------------------------------------------------------------------------

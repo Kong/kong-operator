@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/kong/go-kong/kong"
-	"github.com/kong/semver/v4"
 	"github.com/samber/lo"
 
 	tlsutil "github.com/kong/kong-operator/v2/ingress-controller/internal/util/tls"
@@ -106,7 +105,7 @@ func NewKongClientForWorkspace(
 	if err != nil {
 		return nil, KongGatewayUnsupportedVersionError{msg: fmt.Sprintf("invalid Kong version: %v", err)}
 	}
-	kongSemVersion := semver.Version{Major: kongVersion.Major(), Minor: kongVersion.Minor(), Patch: kongVersion.Patch()}
+	kongSemVersion := versions.MustFromKongVersion(kongVersion)
 	if kongSemVersion.LT(versions.MinimumDataPlaneVersion) {
 		return nil, KongGatewayUnsupportedVersionError{msg: fmt.Sprintf(
 			"version: %q is not supported, the lowest supported version is: %q",

@@ -51,7 +51,7 @@ func ValidateMinimalSupportedKongVersion(ctx context.Context, proxyAdminURL *url
 	if err != nil {
 		return kong.Version{}, err
 	}
-	kongSemVersion := semver.Version{Major: kongVersion.Major(), Minor: kongVersion.Minor(), Patch: kongVersion.Patch()}
+	kongSemVersion := versions.MustFromKongVersion(kongVersion)
 	if kongSemVersion.LT(versions.MinimumDataPlaneVersion) {
 		return kong.Version{}, TooOldKongGatewayError{
 			actualVersion:   kongSemVersion,
