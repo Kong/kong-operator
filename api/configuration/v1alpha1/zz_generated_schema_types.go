@@ -8070,6 +8070,8 @@ type SchemaRegistryConfluentConfig struct {
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Format=uri
+	// +kubebuilder:validation:Pattern=`^[Hh][Tt][Tt][Pp][Ss]?://([^/?#@]+@)?[^/?#@:\s][^/?#@\s]*([/?#].*)?$`
 	Endpoint string `json:"endpoint,omitzero"`
 	// The format of the message.
 	//
@@ -8488,6 +8490,8 @@ type VirtualClusterAuthenticationJWKS struct {
 	//
 	// +required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:Format=uri
+	// +kubebuilder:validation:Pattern=`^[Hh][Tt][Tt][Pp][Ss]?://([^/?#@]+@)?[^/?#@:\s][^/?#@\s]*([/?#].*)?$`
 	Endpoint string `json:"endpoint,omitzero"`
 	// Total time from establishing connection to receive a response from JWKS
 	// endpoint.

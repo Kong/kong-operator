@@ -1602,6 +1602,7 @@ apiGroupVersions:
       inlineSensitiveValueLength: true
       unionMemberRules: true
       oasMaxLengthOnly: true
+      httpURLs: true
     # Don't generate groupversion_info.go for this API group — it is hand-written.
     # zz_generated_groupversion_info.go (addKnownTypesGenerated) is still emitted.
     generateGroupVersionInfo: false

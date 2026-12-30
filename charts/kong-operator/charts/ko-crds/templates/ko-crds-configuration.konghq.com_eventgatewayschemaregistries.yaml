@@ -120,7 +120,9 @@ spec:
                                 then
                               rule: 'self.type == ''basic'' ? has(self.basic) : !has(self.basic)'
                           endpoint:
+                            format: uri
                             minLength: 1
+                            pattern: ^[Hh][Tt][Tt][Pp][Ss]?://([^/?#@]+@)?[^/?#@:\s][^/?#@\s]*([/?#].*)?$
                             type: string
                           schemaType:
                             enum:

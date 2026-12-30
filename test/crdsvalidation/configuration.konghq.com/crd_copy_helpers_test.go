@@ -59,6 +59,24 @@ func installCRDCopyAt(
 	drop func(apiextensionsv1.ValidationRule) bool,
 ) *crdCopy {
 	t.Helper()
+	return installCRDCopyWithout(t, cfg, file, group, path, func(schema *apiextensionsv1.JSONSchemaProps) bool {
+		before := len(schema.XValidations)
+		schema.XValidations = slices.DeleteFunc(schema.XValidations, drop)
+		return len(schema.XValidations) < before
+	})
+}
+
+// installCRDCopyWithout is installCRDCopyAt with the schema at path changed by
+// strip instead, e.g. without its pattern, which returns whether it removed
+// any validation. It fails the test if strip removes none.
+func installCRDCopyWithout(
+	t *testing.T,
+	cfg *rest.Config,
+	file, group string,
+	path []string,
+	strip func(*apiextensionsv1.JSONSchemaProps) bool,
+) *crdCopy {
+	t.Helper()
 	ctx := t.Context()
 
 	s := runtime.NewScheme()
@@ -75,11 +93,11 @@ func installCRDCopyAt(
 	withRules.Annotations = nil
 
 	withoutRules := withRules.DeepCopy()
-	removed := 0
+	removed := false
 	for i := range withoutRules.Spec.Versions {
-		removed += dropRulesAt(withoutRules.Spec.Versions[i].Schema.OpenAPIV3Schema, path, drop)
+		removed = stripAt(withoutRules.Spec.Versions[i].Schema.OpenAPIV3Schema, path, strip) || removed
 	}
-	require.Positive(t, removed, "no validation rule of %s at %v matches", file, path)
+	require.True(t, removed, "no validation of %s at %v removed", file, path)
 
 	require.NoError(t, cl.Create(ctx, withoutRules))
 	t.Cleanup(func() {
@@ -111,26 +129,24 @@ func installCRDCopyAt(
 	}
 }
 
-// dropRulesAt removes the validation rules for which drop returns true from
-// the schema at path under schema (see installCRDCopyAt), and returns how
-// many it removed: none when the path doesn't exist.
-func dropRulesAt(schema *apiextensionsv1.JSONSchemaProps, path []string, drop func(apiextensionsv1.ValidationRule) bool) int {
+// stripAt applies strip to the schema at path under schema (see
+// installCRDCopyAt), and returns whether it removed any validation: not when
+// the path doesn't exist.
+func stripAt(schema *apiextensionsv1.JSONSchemaProps, path []string, strip func(*apiextensionsv1.JSONSchemaProps) bool) bool {
 	if len(path) == 0 {
-		before := len(schema.XValidations)
-		schema.XValidations = slices.DeleteFunc(schema.XValidations, drop)
-		return before - len(schema.XValidations)
+		return strip(schema)
 	}
 	if path[0] == "items" {
 		if schema.Items == nil || schema.Items.Schema == nil {
-			return 0
+			return false
 		}
-		return dropRulesAt(schema.Items.Schema, path[1:], drop)
+		return stripAt(schema.Items.Schema, path[1:], strip)
 	}
 	child, ok := schema.Properties[path[0]]
 	if !ok {
-		return 0
+		return false
 	}
-	removed := dropRulesAt(&child, path[1:], drop)
+	removed := stripAt(&child, path[1:], strip)
 	schema.Properties[path[0]] = child
 	return removed
 }

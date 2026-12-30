@@ -102,6 +102,9 @@ type ValidationConfig struct {
 	// OASMaxLengthOnly emits only the maxLength the OAS sets: no default on a
 	// string without one, except an enum, and none on inline sensitive values.
 	OASMaxLengthOnly bool `yaml:"oasMaxLengthOnly,omitempty"`
+	// HTTPURLs emits the uri format of a string, and requires the http or https
+	// scheme and a host: the uri format alone admits e.g. host:port or a path.
+	HTTPURLs bool `yaml:"httpURLs,omitempty"`
 }
 
 // CommonTypesConfig holds configuration for common types that can be shared
